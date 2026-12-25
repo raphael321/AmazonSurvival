@@ -89,6 +89,6 @@ personagem e do mundo, e corrija o que estiver errado, um problema por vez. Meç
 
 - **Som:** nenhum ainda.
 - **Mais animais:** anta, capivara, jacaré-açu, ariranha e outros precisam de modelo.
-- **Esqueleto:** harpia, oxalaia, pycnonemosaurus e sucuri vieram sem ossos. Hoje andam com movimento simples no corpo inteiro.
+- **Animais:** todos têm esqueleto. A harpia só fica pousada e segue o jogador com a cabeça: o modelo tem as asas coladas no corpo e precisa de outra versão, de asas abertas, para voar.
 - **Caverna, cachoeira e folclore** da versão de navegador ainda não vieram para o Unity.
 - **FPS real:** só dá para medir no seu PC.

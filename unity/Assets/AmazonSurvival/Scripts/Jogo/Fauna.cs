@@ -11,6 +11,8 @@ namespace AmazonSurvival
         public readonly List<Criatura> todas = new List<Criatura>();
         readonly List<Peixe> peixes = new List<Peixe>();
         GameObject harpia;
+        RigBicho corpoHarpia;
+        float mira, miraAlvo, tMira;
         PlantaViva poleiro;
         long idPoleiro;
         float relogio = 1, tPeixe, tHarpia = 6;
@@ -56,6 +58,24 @@ namespace AmazonSurvival
             if ((relogio -= Time.deltaTime) < 0) { relogio = 2.2f; Nasce(p); }
             if ((tPeixe -= Time.deltaTime) < 0) { tPeixe = 0.8f; Cardume(p); }
             if ((tHarpia -= Time.deltaTime) < 0) { tHarpia = 5; Pousa(p); }
+        }
+
+        // a harpia segue o jogador com a cabeça, aos trancos, como as aves fazem
+        void LateUpdate()
+        {
+            if (!harpia || corpoHarpia == null || !corpoHarpia.TemOssos) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            if (dt <= 0) return;
+            if ((tMira -= dt) < 0)
+            {
+                tMira = UnityEngine.Random.Range(0.8f, 2.6f);
+                var d = (Jogo.I.jogador.transform.position - harpia.transform.position).Plano();
+                bool olhaJogador = d.magnitude < 40 && UnityEngine.Random.value < 0.7f;
+                float g = olhaJogador ? Vector3.SignedAngle(harpia.transform.forward, d, Vector3.up) : UnityEngine.Random.Range(-70f, 70f);
+                miraAlvo = -Mathf.Clamp(g, -80, 80) * Mathf.Deg2Rad;
+            }
+            mira = Mathf.Lerp(mira, miraAlvo, 1 - Mathf.Exp(-14 * dt));
+            corpoHarpia.Anima(new RigBicho.Pose { vel = 0, andar = 1, correr = 2, t = Time.time, mira = mira }, dt, 1);
         }
 
         void Nasce(Vector3 p)
@@ -118,7 +138,7 @@ namespace AmazonSurvival
             var v = Jogo.I.vegetacao.Perto(p, 70, "matacao", "tronco_a", "tronco_b", "pedra_a", "pedra_b");
             var par = Jogo.I.acervo.Acha("harpia");
             if (!v || par == null || !par.prefab) return;
-            if (!harpia) harpia = Instantiate(par.prefab, transform);
+            if (!harpia) { harpia = Instantiate(par.prefab, transform); corpoHarpia = new RigBicho(harpia.transform, harpia.transform, null, false); }
             poleiro = v; idPoleiro = v.id;
             var c = v.GetComponentInChildren<Collider>();
             float topo = c ? c.bounds.max.y + 0.1f : v.transform.position.y + 0.5f;

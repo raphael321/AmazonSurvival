@@ -58,7 +58,7 @@
   "tam": [
    2.0799999237060547,
    11.010000228881836,
-   6.440000057220459
+   6.630000114440918
   ],
   "tris": 14804,
   "ossos": [
@@ -127,20 +127,66 @@
   "tam": [
    3.3399999141693115,
    12.0,
-   6.059999942779541
+   6.199999809265137
   ],
   "tris": 14496,
-  "ossos": [],
+  "ossos": [
+   "0_Left_Limb_0",
+   "0_Left_Limb_1",
+   "0_Left_Limb_2",
+   "0_Left_Limb_3",
+   "0_Right_Limb_0",
+   "0_Right_Limb_1",
+   "0_Right_Limb_2",
+   "0_Right_Limb_3",
+   "Arm_Left_0",
+   "Arm_Left_1",
+   "Arm_Left_2",
+   "Arm_Right_0",
+   "Arm_Right_1",
+   "Arm_Right_2",
+   "Head_0",
+   "Head_1",
+   "Head_2",
+   "Root",
+   "Spine_0",
+   "Tail_0",
+   "Tail_1",
+   "Tail_2"
+  ],
   "anim": []
  },
  "pycnonemosaurus": {
   "tam": [
    2.259999990463257,
    8.0,
-   4.090000152587891
+   4.190000057220459
   ],
   "tris": 14666,
-  "ossos": [],
+  "ossos": [
+   "0_Left_Limb_0",
+   "0_Left_Limb_1",
+   "0_Left_Limb_2",
+   "0_Left_Limb_3",
+   "0_Right_Limb_0",
+   "0_Right_Limb_1",
+   "0_Right_Limb_2",
+   "0_Right_Limb_3",
+   "Arm_Left_0",
+   "Arm_Left_1",
+   "Arm_Left_2",
+   "Arm_Right_0",
+   "Arm_Right_1",
+   "Arm_Right_2",
+   "Head_0",
+   "Head_1",
+   "Head_2",
+   "Root",
+   "Spine_0",
+   "Tail_0",
+   "Tail_1",
+   "Tail_2"
+  ],
   "anim": []
  },
  "harpia": {
@@ -150,17 +196,53 @@
    1.0
   ],
   "tris": 23986,
-  "ossos": [],
+  "ossos": [
+   "Foot_Left_0",
+   "Foot_Left_1",
+   "Foot_Right_0",
+   "Foot_Right_1",
+   "Head_0",
+   "Head_1",
+   "Root",
+   "Spine_0",
+   "Tail_0",
+   "Tail_1",
+   "Wing_Left_0",
+   "Wing_Left_1",
+   "Wing_Right_0",
+   "Wing_Right_1"
+  ],
   "anim": []
  },
  "sucuri": {
   "tam": [
-   1.8899999856948853,
+   1.8799999952316284,
    6.0,
    1.0399999618530273
   ],
-  "tris": 23994,
-  "ossos": [],
+  "tris": 19532,
+  "ossos": [
+   "Head_0",
+   "Head_1",
+   "Head_2",
+   "Root",
+   "Spine_01",
+   "Spine_02",
+   "Spine_03",
+   "Spine_04",
+   "Spine_05",
+   "Spine_06",
+   "Spine_07",
+   "Spine_08",
+   "Spine_09",
+   "Spine_10",
+   "Spine_11",
+   "Spine_12",
+   "Spine_13",
+   "Spine_14",
+   "Spine_15",
+   "Spine_16"
+  ],
   "anim": []
  }
 }

@@ -278,7 +278,7 @@ namespace AmazonSurvival
             bool nada = chao < boia;
             if (nada) chao = boia + Mathf.Sin(t * 1.4f) * 0.03f;
             if (vPulo > 0 || pulo > 0) { pulo += vPulo * dt; vPulo -= 13 * dt; if (pulo <= 0) { pulo = 0; vPulo = 0; } }
-            float baixa = deita * altura * (rig.TemOssos ? 0.36f : 0.05f) + agacha * altura * 0.1f;
+            float baixa = deita * rig.Descida(altura) + agacha * altura * 0.1f;
             p.y = Mathf.Lerp(transform.position.y, chao - baixa + pulo, 1 - Mathf.Exp(-dt * (pulo > 0 ? 40 : 14)));
             float inc = nada ? 0 : Mathf.Clamp(-Mathf.Atan2(hF - hB, meio * 2) * Mathf.Rad2Deg, -20, 20);
             if (pulo > 0) inc = Mathf.Clamp(-vPulo * 5, -20, 20);

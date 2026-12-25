@@ -3,12 +3,14 @@ Uso: python3 bichos_unity.py <pasta dos glb> <saida>"""
 import bpy, sys, os, glob, math, json
 import numpy as np
 from mathutils import Matrix, Vector
-ENT, OUT = sys.argv[1:3]; os.makedirs(OUT + '/Texturas', exist_ok=True)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from esqueletos import monta, neutra
+ENT, OUT = sys.argv[1:3]; SO = os.environ.get('SO', '').split()  # SO='oxalaia sucuri' refaz só esses; os.makedirs(OUT + '/Texturas', exist_ok=True)
 # nome: (arquivo, comprimento em m, triângulos no LOD0, giro manual em graus ou None = pela cabeça)
 B = {'onca': ('leopard_pattern_tiles_3d_model.glb', 2.1, 0, None), 'amazonssauro': ('dinosaur_3d_model_2.glb', 11, 0, None), 'cobra': ('snake_3d_model.glb', 1.7, 0, None),
      'oxalaia': ('oxalaia.glb', 12, 0, -90), 'pycnonemosaurus': ('Pycnonemosaurus.glb', 8, 0, -90), 'harpia': ('harpia.glb', 1.0, 24000, -90), 'sucuri': ('sucuri.glb', 6, 24000, -90)}
-inf = {}
+inf = json.load(open(OUT + '/bichos.json')) if SO and os.path.exists(OUT + '/bichos.json') else {}
 for nome, (arq, comp, tris, giro) in B.items():
+    if SO and nome not in SO: continue
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     for a in list(bpy.data.actions): bpy.data.actions.remove(a)
     f = sorted(glob.glob(f'{ENT}/*-{arq}'))[0]; ims = set(bpy.data.images); bpy.ops.import_scene.gltf(filepath=f); obs = list(bpy.context.scene.objects)
@@ -34,8 +36,12 @@ for nome, (arq, comp, tris, giro) in B.items():
     n = sum(len(p.vertices) - 2 for p in m.data.polygons)
     if tris and n > tris:
         import bmesh; bm = bmesh.new(); bm.from_mesh(m.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5 * comp); bm.to_mesh(m.data); bm.free(); md = m.modifiers.new('d', 'DECIMATE'); md.ratio = tris / n; bpy.context.view_layer.objects.active = m; bpy.ops.object.modifier_apply(modifier='d')
+    if nome == 'amazonssauro': neutra(m, rig, ('0', '1'))
+    if not rig: rig = monta(nome, m)  # quem veio sem ossos ganha esqueleto aqui
     m.data.materials.clear(); mt = bpy.data.materials.new(nome); mt.name = nome; m.data.materials.append(mt); m.name = m.data.name = 'malha'
     if rig: rig.name = 'esqueleto'
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in ([rig] if rig else []) + [m]: o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=f'{OUT}/{nome}.fbx', use_selection=True, object_types={'ARMATURE', 'MESH'}, apply_scale_options='FBX_SCALE_ALL', bake_space_transform=not rig, add_leaf_bones=False, bake_anim=bool(rig and bpy.data.actions), bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, mesh_smooth_type='OFF', path_mode='STRIP')
     co = np.array([m.matrix_world @ v.co for v in m.data.vertices]); inf[nome] = dict(tam=(co.max(0) - co.min(0)).round(2).tolist(), tris=sum(len(p.vertices) - 2 for p in m.data.polygons), ossos=sorted(rig.data.bones.keys()) if rig else [], anim=[(a.name, tuple(a.frame_range)) for a in bpy.data.actions])
     # foto de conferência (de cima e de lado)

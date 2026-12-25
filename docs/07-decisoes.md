@@ -157,3 +157,12 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Revisão independente do código:** 23 pontos corrigidos antes da primeira abertura (os piores: a interface nascia antes da hora e a tecla E abria e fechava o baú no mesmo quadro).
 - **Unity só pelo PC do Raphael:** a sessão na nuvem não alcança o Unity nem o MCP do PC. Teste e ajuste visual são feitos por uma sessão do Claude Code aberta no PC, com o texto pronto de `11-unity.md`.
 - **Não testado:** o projeto nunca foi aberto no Unity. Ver `11-unity.md`.
+
+## 2026-12-25 — Esqueleto dos quatro animais que faltavam
+
+- Oxalaia, Pycnonemosaurus, sucuri e harpia ganharam ossos por código (`unity/tools/blender/esqueletos.py`), com os nomes que o `RigBicho.cs` já procura. Dispensa o UniRig (que exige placa NVIDIA de 8 GB).
+- Dinos modelados no meio do passo (os dois carnívoros e o Amazonssauro) foram levados à pose neutra, senão mancam.
+- **Erro antigo corrigido no Unity:** o joelho dobrava ao contrário e o pé levantava na hora do apoio. A passada agora sai do comprimento da perna. Simulação no Blender: o pé de apoio escorrega no máximo 2 cm. O protótipo `game3d/` ainda tem o erro (`src/rigs.js`, só afeta o Amazonssauro).
+- Sucuri: os três tufos de mato colados no modelo foram retirados.
+- Ideias de prompts de vídeo analisadas: servem boia na onda (canoa), respingo por força e som ligado à ação. Fora: LYGIA (licença gratuita não permite uso comercial).
+- **Não testado no Unity.** A prévia `unity/previas/animais.mp4` é do Blender, com a mesma conta de movimento.
