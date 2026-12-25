@@ -1,0 +1,1 @@
+{ "name": "AmazonSurvival.Editor", "rootNamespace": "AmazonSurvival.EditorTools", "references": ["AmazonSurvival.Nucleo", "AmazonSurvival.Jogo", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.HighDefinition.Runtime"], "includePlatforms": ["Editor"], "autoReferenced": true }

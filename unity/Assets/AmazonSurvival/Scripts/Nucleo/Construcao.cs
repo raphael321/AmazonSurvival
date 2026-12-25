@@ -41,7 +41,11 @@ namespace AmazonSurvival
         public static bool DeBorda(string t) => CamadaDe(t) == "borda" || t == "porta" || t == "escada";
         static bool EhParede(string t) => t == "parede" || t == "parede_porta" || t == "parede_janela";
 
-        public Peca Em(Vaga v, string camada) => pecas.FirstOrDefault(p => p.vaga.Equals(v) && CamadaDe(p.tipo) == camada);
+        public Peca Em(Vaga v, string camada)
+        {
+            for (int k = 0; k < pecas.Count; k++) if (pecas[k].vaga.Equals(v) && CamadaDe(pecas[k].tipo) == camada) return pecas[k];
+            return null;
+        }
         bool Chao(int i, int j, int a) => Em(new Vaga(i, j, a), "chao") != null;
         bool Parede(Vaga v) { var p = Em(v, "borda"); return p != null && EhParede(p.tipo); }
 
@@ -113,6 +117,9 @@ namespace AmazonSurvival
             else if (tipo == "telhado") g = giro * 90;
             return (x, y, z, g);
         }
+
+        /// <summary>A escada sempre desce para fora do assoalho em que se apoia.</summary>
+        public float GrausEscada(Vaga v) => v.lado == 0 ? (Chao(v.i, v.j, 0) ? 180 : 0) : (Chao(v.i, v.j, 0) ? 270 : 90);
 
         /// <summary>A melhor vaga para a peça perto do ponto mirado (no espaço da casa). Falso se nenhuma serve.</summary>
         public bool Procura(string t, float x, float y, float z, out Vaga melhor, float alcance = 2.6f)

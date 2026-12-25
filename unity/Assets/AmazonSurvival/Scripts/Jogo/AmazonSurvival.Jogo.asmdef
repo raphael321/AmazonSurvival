@@ -1,0 +1,1 @@
+{ "name": "AmazonSurvival.Jogo", "rootNamespace": "AmazonSurvival", "references": ["AmazonSurvival.Nucleo", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.HighDefinition.Runtime"], "autoReferenced": true }
