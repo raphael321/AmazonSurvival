@@ -1,22 +1,26 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
 
-// Água azul com rio correndo. Um mapa (textura) em volta do jogador guarda, por ponto:
-// R = profundidade, G/B = direção do fluxo do rio (tangente ao traçado do ruído de rio).
-// O shader usa "flowmap" (duas fases de rolagem misturadas) para as ondinhas correrem rio
-// abaixo, clareia no raso, faz espuma branca na margem e brilhos do sol.
+import { TEX } from './texturas.js';
+import { LUZ, LUZ_GLSL } from './luz.js';
+import { SKY, SKY_GLSL } from './sky.js';
+
+// Água realista dos dois tipos amazônicos: branca (barrenta, tipo Solimões) e clara/azulada
+// (tipo Tapajós). Um mapa em volta do jogador guarda por ponto: R = profundidade, G/B = correnteza,
+// A = tipo de água. O shader rola ondulações pela correnteza (flowmap de duas fases), reflete o
+// céu de verdade (com a linha escura da mata na borda) e deixa ver o fundo só no raso.
 // O mapa é refeito aos poucos (fatias por quadro) quando o jogador se afasta.
 
-const N = 128; // texels de lado
-const SIZE = 4096; // unidades do mundo cobertas
+const N = 240; // texels de lado
+const SIZE = 9600; // unidades do mundo cobertas
 
 const VERT = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
-varying vec2 vXZ;
+varying vec3 vP;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
-  vXZ = wp.xz;
+  vP = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -26,58 +30,77 @@ const FRAG = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
 ${WIND_GLSL}
-uniform sampler2D uMap;
+${LUZ_GLSL}
+${SKY_GLSL}
+uniform sampler2D uMap, uOndas;
 uniform vec3 uOrigin; // x, z do canto e tamanho
-uniform vec3 uShallow;
-uniform vec3 uDeep;
-uniform vec3 uFoam;
-uniform vec3 uWhiteS, uWhiteD;
+uniform vec3 uClaraRaso, uClaraFundo, uBarroRaso, uBarroFundo;
 uniform float uFiel; // 1 = bacias barrentas e azuis alternadas, 0 = tudo azul
-varying vec2 vXZ;
-float ripples(vec2 p) {
-  return wNoise(p * 0.012) * 0.6 + wNoise(p * 0.031 + 7.0) * 0.4;
-}
+varying vec3 vP;
+vec2 onda(vec2 p) { return texture2D(uOndas, p).xy * 2.0 - 1.0; }
 void main() {
-  vec2 uv = (vXZ - uOrigin.xy) / uOrigin.z;
-  vec4 m = texture2D(uMap, uv);
-  bool inside = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0;
-  float depth = inside ? m.r : 1.0;
-  vec2 flow = inside ? (m.gb * 2.0 - 1.0) : vec2(0.0);
-  // flowmap: duas fases defasadas, misturadas em triângulo (sem "pulo" na volta)
-  float spd = 70.0;
-  float ph0 = fract(uTime * 0.18), ph1 = fract(uTime * 0.18 + 0.5);
-  float mixk = abs(ph0 * 2.0 - 1.0);
-  // o vento também arrasta a superfície um pouco
-  vec2 drift = uWindDir * uWindStr * uTime * 6.0;
-  float r0 = ripples(vXZ - flow * spd * ph0 * 6.0 - drift);
-  float r1 = ripples(vXZ - flow * spd * ph1 * 6.0 - drift + 31.0);
-  float r = mix(r0, r1, mixk);
-  float dk = smoothstep(0.02, 0.75, depth);
-  float preta = inside ? m.a : 0.5;
-  // bacias alternam: rio barrento (água branca, opaca) e rio azul (estilizado, transparente)
-  vec3 real = mix(mix(uWhiteS, uWhiteD, dk), mix(uShallow, uDeep, dk), preta);
-  vec3 col = mix(mix(uShallow, uDeep, dk), real, uFiel);
-  // reflexo do céu (mais forte de longe): é o que separa a água barrenta do chão de terra
-  float far = smoothstep(300.0, 2200.0, length(vXZ - cameraPosition.xz));
-  col = mix(col, vec3(0.80, 0.86, 0.86), uFiel * (1.0 - preta) * (0.12 + 0.3 * far));
-  // faixas de luz chapadas (toon) nas cristas das ondinhas
-  col += vec3(0.07, 0.09, 0.1) * step(0.35, r);
-  col -= vec3(0.03, 0.04, 0.04) * step(r, -0.4);
-  // brilho do sol: pontos que correm com o fluxo
-  float glint = wNoise(vXZ * 0.08 - flow * uTime * 9.0 + vec2(uTime * 0.7, 0.0));
-  col = mix(col, vec3(1.0), step(0.78, glint) * 0.75 * smoothstep(0.1, 0.4, depth));
-  // espuma branca na margem, recortada por ruído que se move
-  float shore = 1.0 - smoothstep(0.0, 0.14, depth);
-  float fn = wNoise(vXZ * 0.035 + vec2(uTime * 0.35, -uTime * 0.2));
-  float foam = step(0.62, shore + 0.28 * fn);
-  col = mix(col, uFoam, foam * 0.9);
-  // transparente o bastante para ver os peixes logo abaixo da superfície
-  // a barrenta é turva (quase opaca); a azul mantém a transparência de antes
-  float alpha = mix(0.6, 0.84, smoothstep(0.0, 0.6, depth));
-  alpha = mix(alpha, mix(mix(0.78, 0.92, dk), alpha, preta), uFiel);
+  vec2 xz = vP.xz, uv = (xz - uOrigin.xy) / uOrigin.z;
+  vec4 m = texture2D(uMap, clamp(uv, 0.002, 0.998));
+  bool fora = uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0;
+  float depth = fora ? 1.0 : m.r;
+  if (depth < 0.004) discard;
+  vec2 flow = fora ? vec2(0.0) : (m.gb * 2.0 - 1.0);
+  float clara = mix(1.0, m.a, uFiel);
+  float dist = length(cameraPosition - vP);
+  // duas fases defasadas misturadas em triângulo: a ondulação corre rio abaixo sem "pulo"
+  float ph0 = fract(uTime * 0.11), ph1 = fract(uTime * 0.11 + 0.5), mk = abs(ph0 * 2.0 - 1.0);
+  vec2 dv = uWindDir * uWindStr * uTime;
+  vec2 a = xz - flow * 330.0 * ph0, b = xz - flow * 330.0 * ph1 + 71.0;
+  vec2 n = mix(onda(a / 250.0) + onda(a / 97.0 - dv * 0.02), onda(b / 250.0) + onda(b / 97.0 - dv * 0.02), mk);
+  n += onda(xz / 640.0 + dv * 0.012) * 0.9 + onda(xz / 41.0 - dv * 0.05) * 0.35 * smoothstep(1500.0, 200.0, dist);
+  float forca = mix(0.10, 0.055, clara) * (0.55 + 0.6 * length(flow)) / (1.0 + dist / 2600.0);
+  vec3 nn = normalize(vec3(n.x * forca, 1.0, n.y * forca));
+  vec3 V = normalize(cameraPosition - vP);
+  float fres = 0.02 + 0.98 * pow(1.0 - max(0.0, dot(nn, V)), 4.0);
+  // cor do corpo d'água: some a luz no fundo; o barro espalha a luz de volta
+  float k = 1.0 - exp(-depth * mix(5.0, 2.4, clara));
+  vec3 corpo = mix(mix(uBarroRaso, uBarroFundo, k), mix(uClaraRaso, uClaraFundo, k), clara);
+  corpo *= luzDifusa(vec3(0.0, 1.0, 0.0));
+  // reflexo: céu real; perto do horizonte entra a parede de mata das margens
+  vec3 R = reflect(-V, nn);
+  R.y = abs(R.y);
+  vec3 ceu = pow(corDoCeu(R), vec3(2.2)) * 0.82;
+  vec3 mata = vec3(0.035, 0.055, 0.03) * luzDifusa(vec3(0.0, 1.0, 0.0)) * 1.4;
+  float borda = 1.0 - smoothstep(0.20, 0.42, R.y + n.x * 0.05);
+  ceu = mix(ceu, mata, borda * 0.88 * smoothstep(6500.0, 1500.0, dist));
+  vec3 col = mix(corpo, ceu, clamp(fres, 0.0, 0.92));
+  // sol: brilho quebrado pelas ondas
+  float esp = pow(max(0.0, dot(normalize(V + uSunDir), normalize(vec3(n.x * forca * 2.2, 1.0, n.y * forca * 2.2)))), 420.0);
+  col += uSunCol * esp * 0.55;
+  // beira: água rasa transparente e um fio de espuma fina
+  float raso = smoothstep(0.0, 0.10, depth);
+  float fio = (1.0 - smoothstep(0.0, 0.07, abs(depth - 0.035 - 0.02 * n.x))) * 0.22 * (0.5 + 0.5 * length(flow));
+  col = mix(col, vec3(0.75, 0.72, 0.62) * luzDifusa(vec3(0.0, 1.0, 0.0)), fio);
+  float alpha = max(mix(0.30, mix(0.965, 0.90, clara), smoothstep(0.0, mix(0.22, 0.6, clara), depth)) * raso, fres * raso);
   gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
+
+// mapa de ondas que repete sem emenda (soma de senos com número inteiro de voltas)
+function ondas() {
+  const S = 256, d = new Uint8Array(S * S * 4), W = [];
+  let s = 7;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) { const k = 2 + Math.floor(r() * 13), a = r() * Math.PI * 2, kx = Math.round(Math.cos(a) * k), ky = Math.round(Math.sin(a) * k); if (kx || ky) W.push([kx, ky, r() * 6.283, 1 / Math.hypot(kx, ky) ** 0.85]); }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    let gx = 0, gy = 0;
+    for (const [kx, ky, p, a] of W) { const c = Math.cos(((kx * x + ky * y) / S) * 6.28318 + p + 0.9 * Math.sin(((ky * x - kx * y) / S) * 6.28318)) * a; gx += c * kx * 0.18; gy += c * ky * 0.18; }
+    const o = (y * S + x) * 4;
+    d[o] = Math.max(0, Math.min(255, 127.5 + gx * 60)); d[o + 1] = Math.max(0, Math.min(255, 127.5 + gy * 60)); d[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
 
 export class Water {
   constructor(scene, world) {
@@ -92,15 +115,18 @@ export class Water {
       ...windUniforms,
       uMap: { value: this.tex },
       uOrigin: { value: new THREE.Vector3(-1e6, -1e6, SIZE) },
-      uShallow: { value: new THREE.Color('#5fb7c9') },
-      uDeep: { value: new THREE.Color('#1d5f8e') },
-      uFoam: { value: new THREE.Color('#eef8f4') },
-      uWhiteS: { value: new THREE.Color('#c9ad7e') },
-      uWhiteD: { value: new THREE.Color('#a8875a') },
+      ...LUZ,
+      uCeu: { value: TEX.ceu },
+      uHorizonte: { value: SKY.horizonSrgb },
+      uOndas: { value: ondas() },
+      uClaraRaso: { value: new THREE.Color('#4f8a86') },
+      uClaraFundo: { value: new THREE.Color('#123f55') },
+      uBarroRaso: { value: new THREE.Color('#84683f') },
+      uBarroFundo: { value: new THREE.Color('#634e30') },
       uFiel: { value: 1 },
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, fog: true, transparent: true, depthWrite: false });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000, 1, 1).rotateX(-Math.PI / 2), mat);
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(17000, 17000, 1, 1).rotateX(-Math.PI / 2), mat);
     this.mesh.renderOrder = 1;
     scene.add(this.mesh);
     this.job = null;
@@ -114,25 +140,15 @@ export class Water {
 
   // um texel: profundidade + direção do rio
   sample(x, y, o) {
-    const f = this.world.field, g = f.gen, p = f.p;
-    const h = f.H(x, y);
-    const d = this.stage;
-    d[o] = Math.max(0, Math.min(255, (-h / 45) * 255));
+    const f = this.world.field, h = f.H(x, y), d = this.stage;
+    d[o] = Math.max(0, Math.min(255, ((3 - h) / 48) * 255));
     let fx = 0, fy = 0;
-    if (h < 2 && p.riverWidth > 0) {
-      // tangente ao traçado: o rio corre ao longo da linha onde o ruído cruza zero
-      const i = x / 64, j = y / 64, e = 0.4, sc = p.riverScale;
-      const F = (a, b) => g.river.fbm(a / sc, b / sc, 3, 0.45);
-      const v = F(i, j), gx = F(i + e, j) - F(i - e, j), gy = F(i, j + e) - F(i, j - e);
-      const l = Math.hypot(gx, gy) || 1;
-      const inRiver = 1 - Math.min(1, Math.max(0, (Math.abs(v) - p.riverWidth * 0.5) / (p.riverWidth * 2)));
-      const k = 0.15 + 0.85 * inRiver; // lagoas: quase paradas
-      fx = (-gy / l) * k;
-      fy = (gx / l) * k;
-    }
+    if (h < 3) [fx, fy] = f.flow(x, y);
     d[o + 1] = (fx * 0.5 + 0.5) * 255;
     d[o + 2] = (fy * 0.5 + 0.5) * 255;
-    d[o + 3] = f.waterType(x, y) * 255;
+    // igarapé de terra firme corre claro; só perto da foz pega a cor do rio
+    const a = f.amz.at(x, y), claro = a.d1 < 60 ? Math.max(0, Math.min(1, (a.e0 - 60) / 260)) : 0;
+    d[o + 3] = Math.max(f.waterType(x, y), claro) * 255;
   }
 
   update(px, py, budgetMs = 2) {

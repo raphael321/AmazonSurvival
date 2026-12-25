@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toonRamp } from './toon.js';
+import { TEX } from './texturas.js';
 import { T, BLOCK } from './field.js';
 import { buildProps } from './props3d.js';
 
@@ -10,38 +10,72 @@ export const CHUNK = BLOCK * T;
 const LOD_SEG = [48, 24, 12];
 const lodFor = (d) => (d <= 1.6 ? 0 : d <= 3.6 ? 1 : 2);
 
-const terrainMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() });
+// Chão com texturas fotográficas misturadas por ambiente (folhiço, musgo, capim, lama, areia, rocha)
+const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 // buraco no terreno (boca da caverna): corredor do ponto A (x, z, raio) ao ponto B (x, z);
 // raio 0 = sem buraco. Só onde o túnel ainda está raso, embaixo da boca.
 export const terrainHole = { value: new THREE.Vector3(0, 0, 0) };
 export const terrainHoleB = { value: new THREE.Vector2(0, 0) };
 terrainMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uHole = terrainHole;
-  sh.uniforms.uHoleB = terrainHoleB;
-  sh.vertexShader = 'varying vec2 vHoleW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHoleW = (modelMatrix * vec4(position, 1.0)).xz;');
-  sh.fragmentShader = 'uniform vec3 uHole;\nuniform vec2 uHoleB;\nvarying vec2 vHoleW;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+  Object.assign(sh.uniforms, {
+    uHole: terrainHole, uHoleB: terrainHoleB, tFolhas: { value: TEX.chao_folhas }, tMusgo: { value: TEX.chao_musgo }, tLama: { value: TEX.chao_lama }, tAreia: { value: TEX.chao_areia },
+    tRocha: { value: TEX.chao_rocha }, tCapim: { value: TEX.chao_capim }, tFolhasN: { value: TEX.chao_folhas_n },
+  });
+  sh.vertexShader = 'attribute vec4 aSolo;\nattribute float aSombra;\nvarying vec3 vW, vWN;\nvarying vec4 vSolo;\nvarying float vSombra;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+vW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vSolo = aSolo; vSombra = aSombra;`);
+  sh.fragmentShader = `uniform vec3 uHole;
+uniform vec2 uHoleB;
+uniform sampler2D tFolhas, tMusgo, tLama, tAreia, tRocha, tCapim, tFolhasN;
+varying vec3 vW, vWN;
+varying vec4 vSolo;
+varying float vSombra;
+` + sh.fragmentShader.replace('void main() {', `void main() {
   if (uHole.z > 0.0) {
     vec2 ab = uHoleB - uHole.xy;
-    float t0 = dot(vHoleW - uHole.xy, ab) / max(dot(ab, ab), 1.0);
+    float t0 = dot(vW.xz - uHole.xy, ab) / max(dot(ab, ab), 1.0);
     // começo reto (sem a "tampa" redonda antes do ponto A)
-    if (t0 > 0.0 && distance(vHoleW, uHole.xy + ab * min(t0, 1.0)) < uHole.z) discard;
-  }`);
+    if (t0 > 0.0 && distance(vW.xz, uHole.xy + ab * min(t0, 1.0)) < uHole.z) discard;
+  }`).replace('#include <map_fragment>', `
+  vec2 P = vW.xz;
+  float dist = length(vViewPosition), longe = smoothstep(350.0, 2400.0, dist);
+  // manchas largas quebram a repetição das texturas
+  float macro = texture2D(tMusgo, P / 2300.0).g * 0.6 + texture2D(tFolhas, P.yx / 5100.0).g * 0.4;
+  float man = smoothstep(0.10, 0.26, macro);
+  vec3 folhas = mix(texture2D(tFolhas, P / 118.0).rgb, texture2D(tFolhas, P.yx / 410.0 + 0.37).rgb, 0.25 + 0.5 * longe);
+  folhas = mix(vec3(dot(folhas, vec3(0.3, 0.55, 0.15))), folhas, 0.72) * vec3(0.92, 0.86, 0.78);
+  vec3 musgo = texture2D(tMusgo, P / 150.0).rgb * vec3(0.92, 1.0, 0.82);
+  folhas = mix(folhas, musgo, man * 0.9);
+  // barranco: terra exposta projetada de lado (sem textura esticada)
+  vec3 an = abs(normalize(vWN));
+  vec2 PL = an.x > an.z ? vW.zy : vW.xy;
+  vec3 terraNua = mix(texture2D(tLama, PL / 230.0).rgb * vec3(1.45, 1.12, 0.82), texture2D(tMusgo, PL / 170.0).rgb, 0.55 * man);
+  folhas = mix(folhas, terraNua, smoothstep(0.78, 0.60, an.y));
+  vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lama = texture2D(tLama, P / 190.0).rgb;
+  vec3 areia = texture2D(tAreia, P / 330.0).rgb * vec3(1.42, 1.22, 0.90);
+  vec3 rocha = texture2D(tRocha, an.y > 0.62 ? P / 420.0 : PL / 420.0).rgb;
+  // mistura pela "altura" da textura (o claro fica por cima): transição recortada, não esfumada
+  float w0 = max(0.0, 1.0 - vSolo.x - vSolo.y - vSolo.z - vSolo.w);
+  vec4 w = vSolo; vec3 lum = vec3(0.3, 0.55, 0.15);
+  float f0 = w0 * (0.25 + 2.4 * dot(folhas, lum));
+  w *= vec4(0.25 + 2.4 * dot(capim, lum), 0.35 + 2.4 * dot(lama, lum), 0.4 + dot(areia, lum), 0.3 + 2.0 * dot(rocha, lum));
+  f0 = f0 * f0; w = w * w;
+  vec3 solo = (folhas * f0 + capim * w.x + lama * w.y + areia * w.z + rocha * w.w) / max(1e-4, f0 + w.x + w.y + w.z + w.w);
+  solo *= 0.78 + 0.5 * macro / 0.35 * 0.55;
+  float molhado = smoothstep(18.0, 0.0, vW.y);
+  solo *= mix(1.0, 0.52, molhado);
+  // sob o dossel, além do alcance da sombra em tempo real
+  solo *= mix(1.0, 0.32, vSombra * smoothstep(650.0, 1150.0, dist));
+  diffuseColor.rgb *= solo;`).replace('#include <normal_fragment_maps>', `
+  vec3 nt = texture2D(tFolhasN, P / 118.0).xyz * 2.0 - 1.0;
+  vec3 wn = normalize(vWN);
+  wn.xz += vec2(nt.x, -nt.y) * 0.5 * (1.0 - longe) * (1.0 - vSolo.z);
+  normal = normalize((viewMatrix * vec4(normalize(wn), 0.0)).xyz);`);
 };
-
-const C = (hex) => new THREE.Color(hex);
-const MUD = C('#6e5634'), BANK = C('#5a4a32'), GRASS_LO = C('#5d6a38'), GRASS_HI = C('#4a6a3a');
-const FOREST = C('#33472c'), LITTER = C('#4f4128'), VARZEA = C('#7d6744'), ROCK = C('#8a8470'), ROCK_DK = C('#6b6656'), BED = C('#4a3a22');
-
-function hash(x, y) {
-  const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-  return s - Math.floor(s);
-}
 
 function buildChunkGeometry(field, cx, cy, SEG) {
   const n = SEG + 1, step = CHUNK / SEG;
-  const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
-  const rockH = field.rockH;
-  const c = new THREE.Color();
+  const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), solo = new Float32Array(n * n * 4), som = new Float32Array(n * n);
+  const g0 = {};
   // amostra uma faixa a mais em volta para derivadas sem costura entre chunks
   const hs = new Float32Array((n + 2) * (n + 2));
   for (let j = -1; j <= n; j++)
@@ -58,20 +92,13 @@ function buildChunkGeometry(field, cx, cy, SEG) {
       nor[k * 3] = -dx / l;
       nor[k * 3 + 1] = 1 / l;
       nor[k * 3 + 2] = -dy / l;
-      const slope = Math.hypot(dx, dy);
-      // cor por altitude, inclinação e bioma
-      if (h < -4) c.copy(BED);
-      else if (h < 6) c.copy(BANK).lerp(MUD, Math.max(0, (h + 4) / 10));
-      // várzea: faixa baixa junto da água, lama clara deixada pela cheia
-      else if (h < 18 && slope < 0.5) c.copy(VARZEA).lerp(GRASS_LO, (h - 6) / 12);
-      else if (h > rockH || slope > 0.95) c.copy(ROCK_DK).lerp(ROCK, hash(x, y));
-      // sub-bosque: pouca luz, chão de folhas secas com manchas de musgo
-      else if (field.forest(x, y)) c.copy(LITTER).lerp(FOREST, hash(x * 0.011, y * 0.011) * 0.6);
-      else c.copy(GRASS_LO).lerp(GRASS_HI, Math.min(1, h / Math.max(1, rockH)));
-      const v = 0.94 + hash(x * 0.37, y * 0.37) * 0.12;
-      col[k * 3] = c.r * v;
-      col[k * 3 + 1] = c.g * v;
-      col[k * 3 + 2] = c.b * v;
+      const g = field.ground(x, y, Math.hypot(dx, dy), g0);
+      solo[k * 4] = g.capim; solo[k * 4 + 1] = g.lama; solo[k * 4 + 2] = g.areia; solo[k * 4 + 3] = g.rocha;
+      som[k] = g.sombra;
+      // laterita: barranco de terra avermelhada
+      col[k * 3] = 1 + 0.75 * g.laterita;
+      col[k * 3 + 1] = 1 + 0.02 * g.laterita;
+      col[k * 3 + 2] = 1 - 0.38 * g.laterita;
     }
   // saias: uma borda vertical abaixo dos quatro lados esconde frestas entre níveis de detalhe
   const edge = [];
@@ -80,19 +107,13 @@ function buildChunkGeometry(field, cx, cy, SEG) {
   for (let i = n - 2; i >= 0; i--) edge.push((n - 1) * n + i); // sul
   for (let j = n - 2; j >= 1; j--) edge.push(j * n); // oeste
   const base = n * n, ne = edge.length;
-  const P = new Float32Array((base + ne) * 3), N = new Float32Array((base + ne) * 3), C = new Float32Array((base + ne) * 3);
-  P.set(pos); N.set(nor); C.set(col);
-  edge.forEach((v, k) => {
-    const o = (base + k) * 3;
-    P[o] = pos[v * 3]; P[o + 1] = pos[v * 3 + 1] - 60; P[o + 2] = pos[v * 3 + 2];
-    N[o] = nor[v * 3]; N[o + 1] = nor[v * 3 + 1]; N[o + 2] = nor[v * 3 + 2];
-    C[o] = col[v * 3]; C[o + 1] = col[v * 3 + 1]; C[o + 2] = col[v * 3 + 2];
-  });
-  const idx = new Uint32Array(SEG * SEG * 6 + ne * 6);
+  const ext = (a, k) => { const b = new Float32Array((base + ne) * k); b.set(a); edge.forEach((v, q) => { for (let c = 0; c < k; c++) b[(base + q) * k + c] = a[v * k + c]; }); return b; };
+  const P = ext(pos, 3);
+  for (let q = 0; q < ne; q++) P[(base + q) * 3 + 1] -= 60;
+  const idx = new Uint16Array(SEG * SEG * 6 + ne * 6);
   let t = 0;
   for (let k = 0; k < ne; k++) {
     const a = edge[k], b = edge[(k + 1) % ne], a2 = base + k, b2 = base + ((k + 1) % ne);
-    // dupla face (não importa a ordem): a saia aparece de qualquer lado
     idx[t++] = a; idx[t++] = b; idx[t++] = a2;
     idx[t++] = b; idx[t++] = b2; idx[t++] = a2;
   }
@@ -105,8 +126,10 @@ function buildChunkGeometry(field, cx, cy, SEG) {
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(ext(nor, 3), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(ext(col, 3), 3));
+  g.setAttribute('aSolo', new THREE.BufferAttribute(ext(solo, 4), 4));
+  g.setAttribute('aSombra', new THREE.BufferAttribute(ext(som, 1), 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   return g;
@@ -119,7 +142,7 @@ export class TerrainStreamer {
     this.scene = scene;
     this.world = world;
     this.chunks = new Map();
-    this.radius = 6; // enxerga longe (terceira pessoa); detalhe cai com a distância
+    this.radius = 7; // enxerga longe (terceira pessoa); detalhe cai com a distância
     this.stats = { built: 0, disposed: 0, ms: 0, queue: 0 };
   }
 
@@ -163,12 +186,9 @@ export class TerrainStreamer {
     const mesh = new THREE.Mesh(buildChunkGeometry(field, i * CHUNK, j * CHUNK, LOD_SEG[lod]), terrainMat);
     mesh.receiveShadow = lod < 2;
     group.add(mesh);
-    // objetos e pontes só nos chunks próximos; os distantes são só relevo na névoa
-    let props = { group: new THREE.Group(), list: [], dispose() {} };
-    if (lod < 2) {
-      this.world.bridges.forChunk(i, j); // ponte do trecho de rio (entra no orçamento do chunk)
-      props = buildProps(this.world, i, j);
-    }
+    // perto: tudo; longe: só as árvores (fotos de 2 triângulos)
+    if (lod < 2) this.world.bridges.forChunk(i, j); // ponte do trecho (entra no orçamento do chunk)
+    const props = buildProps(this.world, i, j, lod);
     group.add(props.group);
     this.scene.add(group);
     this.chunks.set(k, { i, j, group, mesh, props, lod });

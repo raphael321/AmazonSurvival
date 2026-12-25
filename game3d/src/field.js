@@ -1,54 +1,47 @@
 import { Gen, T, HL, BLOCK, DEFAULTS } from '../../game/src/world/gen.js';
+import { Amazonia, smooth } from './amazonia.js';
 
-// Campo de altura contínuo para o 3D, a partir do MESMO gerador do 2D (Perlin + fBm).
+// Campo de altura e ambientes do mundo 3D. O relevo e os rios vêm de amazonia.js (geografia
+// da várzea amazônica); do gerador 2D ficam só as manchas de clareira.
 // Unidades de mundo do jogo: x leste, y sul, z para cima. Água na altura 0.
 
 export { T, BLOCK };
 
 export const DEFAULTS3D = {
   ...DEFAULTS,
-  heightScale: 1.8, // multiplica a altura (1 nível = 30 unidades); alto = vistas com verticalidade
+  heightScale: 1.0, // altura da terra firme
   terrace: 0, // 0 = encosta suave, 1 = degraus de bloco (estilo 2D)
   maxSlope: 1.5, // inclinação máxima que dá para SUBIR (tangente); descer é livre
-  deco: 0.02, // troncos, tocos, ouriços de castanha
-  build: 0.01, // construções espalhadas (pré-visualização)
-  bridges: 0.75, // chance de ponte em cada trecho de rio (por chunk)
+  heightExponent: 1.4,
+  waterLevel: 0.8, // cheia/vazante: acima de 0,8 a várzea alaga
+  rioLargura: 300, // meia-largura do rio principal
+  meandros: 1, // sinuosidade
+  igarapes: 0.8, // chance de igarapé em cada curva
+  lagos: 0.6, // lagos em ferradura
+  varzea: 760, // largura média da planície que alaga
+  terraFirme: 150, // altura do barranco
+  serras: 1, // serras e morros de pedra (raros)
+  deco: 0.018, // troncos caídos
+  build: 0, // construções espalhadas (pré-visualização): fora do mapa natural
+  bridges: 0.75, // chance de ponte em cada trecho de igarapé (por chunk)
   bridgeSpan: 520, // vão máximo de uma ponte
   cliffs: 0.5, // chance de penhasco/falésia em cada trecho de encosta íngreme
-  // Amazônia de verdade: ~84% da terra em mata fechada, ~12% de água (rios e lagos), pouca rocha
-  forestAmount: 0.75, // no 2D era 0.28
-  waterLevel: 0.8,
-  riverWidth: 0.022,
-  heightExponent: 1.4,
-  rockLine: 0.8,
-  blackWater: 0.5, // fração das bacias de água azul; o resto é barrenta (água branca, tipo Solimões)
-};
-
-const smooth = (a, b, x) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
+  forestAmount: 0.86, // clareiras são raras na terra firme
+  forestTrees: 1, // densidade das árvores
+  bush: 1, // densidade do sub-bosque
+  blackWater: 0.5, // fração das bacias de água preta/clara; o resto é barrenta (tipo Solimões)
 };
 
 export class Field {
   constructor(params) {
     this.p = { ...DEFAULTS3D, ...params };
     this.gen = new Gen(this.p);
+    this.amz = new Amazonia(this.p);
   }
 
   // altura em unidades do jogo (negativa = abaixo d'água)
   H(x, y) {
-    const p = this.p, g = this.gen;
-    const i = x / T, j = y / T;
-    let e = g.elevation(i, j) - p.waterLevel; // em níveis, relativo à água
-    if (p.terrace > 0) e += (Math.round(e) - e) * p.terrace;
-    let h = e * HL * p.heightScale;
-    // rios: escavam as terras baixas
-    if (p.riverWidth > 0 && e < 1.5) {
-      const rv = g.riverAt(i, j);
-      const k = 1 - smooth(p.riverWidth * 0.6, p.riverWidth * 1.6, rv);
-      h = h * (1 - k) + Math.min(h, -14) * k;
-    }
-    return h;
+    return this.amz.at(x, y).h;
   }
 
   slope(x, y) {
@@ -56,11 +49,54 @@ export class Field {
     return Math.hypot(this.H(x + d, y) - this.H(x - d, y), this.H(x, y + d) - this.H(x, y - d)) / (2 * d);
   }
 
-  forest(x, y) {
-    return this.gen.forestAt(x / T, y / T) > this.gen.forestTh && this.H(x, y) < this.rockH;
+  // ambiente do ponto: rio, igarape, lago, praia, igapo, varzea, buritizal, clareira, serra, terra
+  habitat(x, y) {
+    const o = this.amz.at(x, y), { h, e0, d1, d2, w1, bar, terra, serra } = o;
+    if (h < -6 && (e0 < 0 || d1 < 0 || d2 < 0)) return e0 < 0 ? 'rio' : d2 < 0 ? 'lago' : 'igarape';
+    if (e0 < 215 && bar > 0.22 && h < 30) return 'praia';
+    if (terra < 0.5) return h < 5 ? 'igapo' : 'varzea';
+    if (d1 < 90 + w1 * 3 && h < 62) return 'buritizal';
+    if (serra > 0.25 && h > this.rockH) return 'serra';
+    return this.gen.forestAt(x / T, y / T) > this.gen.forestTh ? 'terra' : 'clareira';
   }
 
-  // 0 = água branca (barrenta, sedimento dos Andes, tipo Solimões), 1 = rio azul.
+  // tudo o que o chão precisa por vértice: altura, pesos das texturas e cor (o resto é folhiço)
+  ground(x, y, slope, out) {
+    const o = this.amz.at(x, y), { h, e0, d1, w1, bar, terra, serra } = o;
+    const mata = this.gen.forestAt(x / T, y / T) > this.gen.forestTh, baixio = terra > 0.5 ? smooth(130 + w1 * 3, 60 + w1 * 3, d1) * smooth(80, 50, h) : 0;
+    const areia = smooth(0.12, 0.34, bar) * smooth(250, 170, e0) * smooth(44, 26, h);
+    const rocha = Math.max(serra > 0.2 ? smooth(this.rockH - 40, this.rockH + 60, h) : 0, smooth(0.85, 1.15, slope) * (0.35 + 0.65 * Math.min(1, serra * 3)));
+    const barranco = smooth(0.42, 0.8, slope) * smooth(900, 300, e0) * (1 - rocha);
+    const lama = Math.max(smooth(15, 3, h), barranco, (1 - terra) * 0.38);
+    const capim = Math.max(terra > 0.5 && !mata ? 1 : 0, baixio, (1 - terra) * 0.3 * smooth(6, 14, h));
+    out.capim = capim * (1 - areia) * (1 - rocha) * (1 - barranco);
+    out.lama = lama * (1 - areia);
+    out.areia = areia;
+    out.rocha = rocha;
+    out.laterita = barranco * smooth(14, 40, h); // barranco de laterita: terra vermelha exposta
+    out.sombra = (mata || terra < 0.5) && h > 2 ? (1 - areia) * (1 - baixio * 0.7) * (1 - rocha) : 0;
+    return out;
+  }
+
+  // sob as copas? (chão de folhas, quase sem capim)
+  forest(x, y) {
+    const b = this.habitat(x, y);
+    return b === 'terra' || b === 'varzea' || b === 'igapo';
+  }
+
+  // correnteza: direção (unitária) e força 0..1
+  flow(x, y) {
+    const o = this.amz.at(x, y), l = Math.hypot(o.tx, o.ty) || 1, k = o.e0 < 60 ? 1 : o.d1 < 40 ? 0.7 : 0.05;
+    return [(o.tx / l) * k, (o.ty / l) * k];
+  }
+
+  // igarapé estreito o bastante para uma ponte (não o rio principal nem lago)
+  isStream(x, y) {
+    const o = this.amz.at(x, y);
+    return o.d1 < 0 && o.e0 > 120 && o.d2 > 60;
+  }
+
+  // 0 = água branca (barrenta, sedimento dos Andes, tipo Solimões), 1 = água preta/azulada.
   // Bacias grandes, com fronteira nítida na confluência (como o Encontro das Águas).
   waterType(x, y) {
     const n = this.gen.forest.fbm(x / 64 / 140 + 311.7, y / 64 / 140 - 97.3, 2, 0.5);
@@ -68,6 +104,7 @@ export class Field {
   }
 
   get rockH() {
-    return this.gen.rockLevel * HL * this.p.heightScale;
+    return this.p.terraFirme + 260;
   }
 }
+export { HL };

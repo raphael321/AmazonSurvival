@@ -1,17 +1,19 @@
 import * as THREE from 'three';
 
-// Estilo HQ em 3D: sombreamento chapado em 3 tons (rampa de toon) + contorno de tinta.
-// Mesma regra do 2D: luz do topo-esquerda, sombra em blocos, contorno escuro (#1d1a12).
+// Materiais dos personagens e modelos pintados. Nasceu como estilo HQ (3 tons + contorno de
+// tinta); desde a versão realista a luz é natural e sem contorno.
 
 export const INK = new THREE.Color('#1d1a12');
 
-// rampa de 3 degraus (sombra / base / luz), sem gradiente
+// Luz natural: a rampa agora é contínua (igual a um material difuso comum) e o contorno de
+// tinta fica desligado. Voltar ao estilo desenhado é só trocar esta rampa e ligar INK_MATERIAL.
 let ramp = null;
 export function toonRamp() {
   if (ramp) return ramp;
-  const data = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
-  ramp = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-  ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+  const N = 64, data = new Uint8Array(N * 4);
+  for (let i = 0; i < N; i++) { const v = Math.max(0, ((i + 0.5) / N) * 2 - 1) * 255; data.set([v, v, v, 255], i * 4); }
+  ramp = new THREE.DataTexture(data, N, 1, THREE.RGBAFormat);
+  ramp.minFilter = ramp.magFilter = THREE.LinearFilter;
   ramp.needsUpdate = true;
   return ramp;
 }
@@ -24,7 +26,7 @@ export function toon(color, opts = {}) {
 }
 
 // Contorno por casco invertido: cópia da malha um pouco inflada, só faces de trás, em tinta.
-const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, visible: false });
 export function inkHull(geometry, thickness) {
   const g = geometry.clone();
   const pos = g.attributes.position, nor = g.attributes.normal;

@@ -67,8 +67,8 @@ export class Fish {
       for (const m of [mesh, ink]) { m.frustumCulled = false; scene.add(m); }
       return { mesh, ink };
     };
-    this.small = make(SMALL, '#c98a3a'); // tambaqui/pacu: dourado
-    this.big = make(BIG, '#7a4a3a'); // pirarucu: escuro avermelhado
+    this.small = make(SMALL, '#5b5636'); // tambaqui/pacu: oliva-dourado
+    this.big = make(BIG, '#4a382e'); // pirarucu: escuro avermelhado
     this.fish = [];
     for (let k = 0; k < SMALL + BIG; k++) this.fish.push({ big: k >= SMALL, alive: false });
     this.splashes = [];
@@ -86,14 +86,10 @@ export class Fish {
     this.e = new THREE.Euler();
   }
 
-  // direção do rio no ponto (tangente à linha onde o ruído de rio cruza zero)
+  // direção da correnteza no ponto
   flowAt(x, y) {
-    const f = this.world.field, p = f.p, g = f.gen, sc = p.riverScale, e = 0.4;
-    const F = (a, b) => g.river.fbm(a / sc, b / sc, 3, 0.45);
-    const i = x / 64, j = y / 64;
-    const gx = F(i + e, j) - F(i - e, j), gy = F(i, j + e) - F(i, j - e);
-    const l = Math.hypot(gx, gy) || 1;
-    return [-gy / l, gx / l];
+    const [fx, fy] = this.world.field.flow(x, y), l = Math.hypot(fx, fy) || 1;
+    return [fx / l, fy / l];
   }
 
   spawn(f, px, py) {
@@ -101,8 +97,8 @@ export class Fish {
     for (let k = 0; k < 14; k++) {
       const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 1100;
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
-      if (H(x, y) > (f.big ? -14 : -8)) continue; // só na água funda
-      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 9 : 4 + Math.random() * 3, seed: Math.random() * 100, jump: -1, jt: 0, size: f.big ? 34 + Math.random() * 10 : 8 + Math.random() * 5 });
+      if (H(x, y) > (f.big ? -44 : -16)) continue; // só na água funda
+      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 6 + Math.random() * 4, seed: Math.random() * 100, jump: -1, jt: 0, size: f.big ? 34 + Math.random() * 10 : 8 + Math.random() * 5 });
       return;
     }
   }
@@ -121,7 +117,7 @@ export class Fish {
       const sp = f.big ? 45 : 70 + noise.noise(f.seed + 9, t) * 30;
       let nx = f.x + Math.cos(f.ang) * sp * dt, ny = f.y + Math.sin(f.ang) * sp * dt;
       // margem à frente: vira
-      if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > -6) { f.ang += Math.PI * (0.6 + Math.random() * 0.5); nx = f.x; ny = f.y; }
+      if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > (f.big ? -36 : -13)) { f.ang += Math.PI * (0.6 + Math.random() * 0.5); nx = f.x; ny = f.y; }
       f.x = nx;
       f.y = ny;
       // salto de vez em quando (só os pequenos): arco acima da água e respingo

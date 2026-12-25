@@ -1,5 +1,6 @@
 import { RigBody } from './rigs.js';
 import * as THREE from 'three';
+import { recorta } from './vista.js';
 import { toonRamp, INK_MATERIAL } from './toon.js';
 
 // Dinossauros da Amazônia ("Ecos do Cretáceo"), desenhados por código:
@@ -73,7 +74,7 @@ const T3 = (p, v) => v.set(p[0], p[2], p[1]);
 
 class Crew {
   constructor(scene, cap = 1600) {
-    const mat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: toonRamp() });
+    const mat = recorta(new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: toonRamp() }));
     const mk = (geo, ink) => {
       const m = new THREE.InstancedMesh(geo, mat, cap);
       m.frustumCulled = false;
@@ -791,7 +792,7 @@ class ModelBody {
     };
     this.group = new THREE.Group();
     this.group.rotation.order = 'YZX';
-    this.mesh = new THREE.Mesh(model.geometry, patch(model.material));
+    this.mesh = new THREE.Mesh(model.geometry, recorta(patch(model.material)));
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false; // o shader move vértices para fora da caixa original

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
+import { LUZ, LUZ_GLSL } from './luz.js';
 import { rng } from '../../game/src/engine/math.js';
 
 // Gramado em volta do personagem (como na referência): folhas presas ao mundo em células;
@@ -8,9 +9,9 @@ import { rng } from '../../game/src/engine/math.js';
 // personagem passa. Um único InstancedBufferGeometry com "vagas" por célula.
 
 const CELL = 128;
-const PER_CELL = 260; // folhas por célula (densidade 1)
+const PER_CELL = 420; // folhas por célula (densidade 1)
 
-export const grassSettings = { radius: 1150, density: 1, height: 1 };
+export const grassSettings = { radius: 760, density: 1, height: 1 };
 
 const VERT = /* glsl */ `
 #include <common>
@@ -23,6 +24,7 @@ attribute vec3 aOffset;
 attribute vec3 aParams; // giro, altura, variação de cor
 varying float vH;
 varying float vVar;
+varying vec3 vN;
 void main() {
   float c = cos(aParams.x), s = sin(aParams.x);
   float t = position.y;
@@ -42,11 +44,13 @@ void main() {
   // o personagem abre caminho
   vec2 away = aOffset.xz - uPlayer.xz;
   bend += normalize(away + 0.001) * smoothstep(55.0, 0.0, length(away)) * 22.0 * t;
+  bend += vec2(-s, c) * t * t * h * (0.25 + 0.5 * fract(aParams.z * 13.7)); // cada folha arqueia para um lado
   p.xz += bend;
   p.y -= length(bend) * 0.4 * t;
   vec4 mvPosition = viewMatrix * vec4(aOffset + p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   vH = t;
+  vN = normalize(vec3(-s * 0.35, 1.0, c * 0.35));
   vVar = aParams.z;
   #include <fog_vertex>
 }`;
@@ -54,23 +58,24 @@ void main() {
 const FRAG = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
-uniform vec3 uBase;
-uniform vec3 uTip;
-uniform vec3 uTip2;
+${LUZ_GLSL}
+uniform vec3 uBase, uTip, uTip2;
 varying float vH;
 varying float vVar;
+varying vec3 vN;
 void main() {
-  vec3 tip = mix(uTip, uTip2, vVar);
-  vec3 col = mix(uBase, tip, smoothstep(0.05, 1.0, vH));
-  // faixa de luz chapada perto da ponta (mesmo estilo toon)
-  col *= 0.86 + 0.18 * step(0.62, vH);
+  // lâmina escura embaixo (sombra das vizinhas), ponta clara; algumas secas
+  vec3 col = mix(uBase, mix(uTip, uTip2, vVar * vVar), smoothstep(0.0, 0.9, vH));
+  col *= luzDifusa(normalize(vN)) * (0.35 + 0.75 * vH);
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
 
 function bladeGeometry() {
   // folha afinando em 2 segmentos (5 vértices, 3 triângulos); y vai de 0 a 1
-  const w = 3.2;
+  const w = 1.0;
   const pos = new Float32Array([-w, 0, 0, w, 0, 0, -w * 0.6, 0.55, 0, w * 0.6, 0.55, 0, 0, 1, 0]);
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -82,10 +87,10 @@ export class Grass {
   constructor(scene, world) {
     this.world = world;
     // vagas suficientes para o raio máximo do painel (1200)
-    const maxCells = Math.ceil(((1600 + CELL) * 2 / CELL + 1) ** 2);
+    const maxCells = Math.ceil(((1200 + CELL) * 2 / CELL + 1) ** 2);
     this.slots = maxCells;
-    this.cap = maxCells * PER_CELL * 2; // até densidade 2
-    this.perSlot = PER_CELL * 2;
+    this.cap = maxCells * Math.round(PER_CELL * 1.5); // até densidade 1,5
+    this.perSlot = Math.round(PER_CELL * 1.5);
     const g = bladeGeometry();
     this.offset = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
     this.params = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
@@ -96,13 +101,14 @@ export class Grass {
     g.instanceCount = this.cap;
     this.uniforms = {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      ...LUZ,
       ...windUniforms, // mesmas referências: o vento atualiza tudo junto
       uPlayer: { value: new THREE.Vector3() },
       uRadius: { value: grassSettings.radius },
       uHeight: { value: grassSettings.height },
-      uBase: { value: new THREE.Color('#2c4a24') },
-      uTip: { value: new THREE.Color('#86b04a') },
-      uTip2: { value: new THREE.Color('#b7c25a') },
+      uBase: { value: new THREE.Color('#26351a') },
+      uTip: { value: new THREE.Color('#64793a') },
+      uTip2: { value: new THREE.Color('#8d8f4e') },
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, fog: true, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, mat);
@@ -114,7 +120,7 @@ export class Grass {
   }
 
   reset() {
-    for (const slot of this.cells.values()) this.clearSlot(slot);
+    for (const slot of this.cells.values()) if (slot >= 0) this.clearSlot(slot);
     this.free = [...Array(this.slots).keys()].reverse();
     this.cells.clear();
   }
@@ -131,32 +137,40 @@ export class Grass {
     const f = this.world.field, n = Math.min(this.perSlot, Math.round(PER_CELL * grassSettings.density));
     const off = this.offset.array, par = this.params.array, rockH = f.rockH;
     const base = slot * this.perSlot;
+    let postas = 0;
     // gerador por célula (seed = célula): posições espalhadas de verdade, iguais toda vez
     const r = rng(Math.imul(ci, 73856093) ^ Math.imul(cj, 19349663) ^ 0x5bd1e995);
     for (let k = 0; k < this.perSlot; k++) {
       const idx = base + k;
       par[idx * 3 + 1] = 0;
       const x = (ci + r()) * CELL, y = (cj + r()) * CELL;
-      const rot = r() * Math.PI, hgt = 20 + r() * 22, tint = r(), keep = r();
+      const rot = r() * Math.PI, hgt = 16 + r() * r() * 34, tint = r();
       if (k >= n) continue;
       const h = f.H(x, y);
-      if (h < 4 || h > rockH) continue; // nada de grama na água, na lama da margem nem na rocha
+      if (h < 5 || h > rockH) continue; // nada de grama na água, na lama da margem nem na rocha
+      const hab = f.habitat(x, y);
+      if (hab === 'praia' || hab === 'serra') continue;
       // sub-bosque da terra firme tem só 2–15% da luz: quase nada de capim, chão de folhas
-      if (f.forest(x, y) && keep > 0.08) continue;
+      // sob as copas quase não há capim: rareia e encolhe na borda da mata, sem corte seco
+      let borda = 1;
+      if (hab === 'varzea' || hab === 'igapo') continue;
+      if (hab === 'terra') { borda = 1 - (f.gen.forestAt(x / 64, y / 64) - f.gen.forestTh) / 0.05; if (borda < tint) continue; }
       if (f.slope(x, y) > 0.95) continue;
       // várzea: capim alto da beira (canarana)
       const bank = h < 22 ? 1.6 : 1;
+      postas++;
       off[idx * 3] = x;
       off[idx * 3 + 1] = h - 1;
       off[idx * 3 + 2] = y;
       par[idx * 3] = rot;
-      par[idx * 3 + 1] = hgt * bank;
+      par[idx * 3 + 1] = hgt * bank * (0.55 + 0.45 * borda);
       par[idx * 3 + 2] = tint;
     }
     this.offset.addUpdateRange(base * 3, this.perSlot * 3);
     this.params.addUpdateRange(base * 3, this.perSlot * 3);
     this.offset.needsUpdate = true;
     this.params.needsUpdate = true;
+    return postas;
   }
 
   update(px, py, pz, budgetMs = 2) {
@@ -170,7 +184,7 @@ export class Grass {
     // libera células que saíram do círculo
     for (const [k, slot] of this.cells) {
       const [i, j] = k.split(',').map(Number);
-      if (!inside(i, j)) { this.clearSlot(slot); this.free.push(slot); this.cells.delete(k); }
+      if (!inside(i, j)) { if (slot >= 0) { this.clearSlot(slot); this.free.push(slot); } this.cells.delete(k); }
     }
     this.free.sort((a, b) => b - a);
     // pede as que entraram, mais perto primeiro
@@ -182,8 +196,9 @@ export class Grass {
     for (const [i, j] of want) {
       if (!this.free.length || performance.now() - t0 > budgetMs) break;
       const slot = this.free.pop();
-      this.cells.set(i + ',' + j, slot);
-      this.fillCell(i, j, slot);
+      // célula sem capim (mata fechada, água, praia) não ocupa vaga nem custa vértices
+      if (this.fillCell(i, j, slot) > 4) this.cells.set(i + ',' + j, slot);
+      else { this.clearSlot(slot); this.free.push(slot); this.cells.set(i + ',' + j, -1); }
     }
     // só desenha até a maior vaga em uso (o resto nem passa pelo shader)
     let maxSlot = -1;

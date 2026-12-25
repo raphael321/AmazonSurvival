@@ -47,7 +47,7 @@ export class Physics {
     if (!models) return out;
     const take = (p) => {
       if (!p.phys || w.cut.has(p.id) || Math.abs(p.x - x) > r + (p.phys.reach || 0) || Math.abs(p.y - y) > r + (p.phys.reach || 0)) return;
-      const model = models[p.phys.name];
+      const model = p.phys.model || models[p.phys.name];
       if (!model) return;
       if (!p.phys.inverse) {
         p.phys.inverse = new THREE.Matrix4().copy(p.phys.m).invert();
@@ -148,6 +148,9 @@ export class Physics {
       return e.z;
     }
     e.swimming = false;
+    // rede de segurança: ninguém cai para fora do mundo
+    const cv = this.world.cave, fundo = (cv && cv.ready ? Math.min(-100, cv.hall.floor) : -100) - 250;
+    if (e.z < fundo) { e.z = Math.max(0, this.world.field.H(e.x, e.y)); e.vz = 0; e.grounded = true; return e.z; }
     const g = this.groundAt(e.x, e.y, e.z);
     if (e.wantJump && e.grounded) e.vz = 360;
     e.wantJump = false;

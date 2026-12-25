@@ -69,9 +69,9 @@ export class WindTrails {
         let ux = b[0] - a[0], uy = b[1] - a[1];
         const l = Math.hypot(ux, uy) || 1;
         // fita horizontal, mais grossa no meio
-        const w = 2.6 * Math.sin(Math.PI * (s / (SEG - 1)));
+        const w = 1.1 * Math.sin(Math.PI * (s / (SEG - 1)));
         const nx = (-uy / l) * w, ny = (ux / l) * w;
-        const al = life * 0.75 * Math.sin(Math.PI * (s / (SEG - 1)));
+        const al = life * 0.16 * Math.sin(Math.PI * (s / (SEG - 1)));
         const quad = [[a, 1], [b, 1], [b, -1], [a, 1], [b, -1], [a, -1]];
         for (const [q, side] of quad) {
           this.pos[v * 3] = q[0] + nx * side;

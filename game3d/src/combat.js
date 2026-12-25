@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { toonRamp, INK_MATERIAL } from './toon.js';
+import { toonRamp } from './toon.js';
+import { ARVORES } from './flora.js';
 
 // Inventário (barra 1–4), armas, corte de árvores e flechas.
 // Armas: dano em animais, dano em árvores (o machado derruba rápido), alcance.
@@ -10,7 +11,7 @@ export const WEAPONS = {
   arco: { nome: 'Arco', dano: 34, arvore: 0, alcance: 0, melee: false },
 };
 // vida das árvores (golpes de facão) e madeira que cada uma dá
-const TREE = { forest: { hp: 12, madeira: 4 }, samauma: { hp: 30, madeira: 10 }, acai: { hp: 5, madeira: 2 } };
+// vida e madeira de cada espécie: flora.js (ARVORES)
 
 export class Inventory {
   constructor() {
@@ -144,19 +145,19 @@ export class Combat {
     // árvore: tronco à frente, dentro do alcance
     let best = null, bd = Infinity;
     for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) {
-      if (!TREE[q.kind] || this.world.cut.has(q.id)) continue;
+      if (q.kind !== 'tree' || this.world.cut.has(q.id)) continue;
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
       const r = (q.collider || 24) + w.alcance;
       if (d < r && (dx * fx + dy * fy) / (d || 1) > 0.15 && d < bd) { bd = d; best = q; }
     }
     if (!best) return false;
-    const T = TREE[best.kind];
+    const T = ARVORES[best.sp];
     const hp = (this.treeHp.has(best.id) ? this.treeHp.get(best.id) : T.hp) - w.arvore;
     this.treeHp.set(best.id, hp);
     if (hp <= 0) {
       this.fell(best, p);
       this.inv.madeira += T.madeira;
-      this.say(`Árvore derrubada! +${T.madeira} madeira`, best.x, best.y, (best.z || 0) + 140, '#c9a46a');
+      this.say(`${T.nome}: derrubada! +${T.madeira} madeira`, best.x, best.y, (best.z || 0) + 140, '#c9a46a');
     } else this.say(w.arvore >= 3 ? 'Tchac!' : 'Toc', best.x, best.y, (best.z || 0) + 100, '#d8c9a0');
     return true;
   }
@@ -182,16 +183,13 @@ export class Combat {
     for (const [name, m] of parts) {
       const e = this.world.pool.entries.get(name);
       if (!e) continue;
-      const mat = new THREE.MeshToonMaterial({ map: e.mat.map || null, color: e.mat.map ? '#ffffff' : e.mat.color || '#4a6a3a', gradientMap: toonRamp() });
-      for (const [geo, mt] of [[e.geo, mat], [e.inkGeo, INK_MATERIAL]]) {
-        if (!geo) continue;
-        const mesh = new THREE.Mesh(geo, mt);
-        mesh.matrixAutoUpdate = false;
-        mesh.castShadow = mt !== INK_MATERIAL;
-        mesh.userData.base = m.clone();
-        group.add(mesh);
-        meshes.push(mesh);
-      }
+if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de perto
+      const mesh = new THREE.Mesh(e.geo, e.mat);
+      mesh.matrixAutoUpdate = false;
+      mesh.castShadow = true;
+      mesh.userData.base = m.clone();
+      group.add(mesh);
+      meshes.push(mesh);
     }
     this.scene.add(group);
     const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;

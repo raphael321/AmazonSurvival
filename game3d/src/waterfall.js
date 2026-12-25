@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LUZ, LUZ_GLSL } from './luz.js';
 
 // Cachoeira: procura no relevo um barranco alto colado na água (lago ou rio) e desce uma
 // "cortina" d'água acompanhando a encosta, com espuma no pé, névoa subindo e pedras na borda.
@@ -20,27 +21,41 @@ void main() {
 const FRAG = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
+${LUZ_GLSL}
 uniform float uTime;
-uniform vec3 uWater, uLight;
 varying vec2 vUv;
 varying float vFoam;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
-  // faixas que descem (a água acelera para baixo: v cresce mais rápido no fim)
-  float v = vUv.y * 6.0 - uTime * 2.6;
-  float streak = n(vec2(vUv.x * 18.0, v)) * 0.6 + n(vec2(vUv.x * 40.0, v * 2.0)) * 0.4;
-  vec3 col = mix(uWater, uLight, smoothstep(0.35, 0.8, streak));
-  // espuma branca: no pé da queda e onde a água bate nas pedras
-  col = mix(col, vec3(1.0), clamp(vFoam + step(0.78, streak) * 0.6, 0.0, 1.0));
-  // bordas desfiadas
-  float edge = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
-  float a = edge * (0.78 + 0.2 * streak);
-  if (a < 0.05) discard;
+  // véus finos que descem: fios verticais longos + respingos rápidos, desalinhados pelo ruído
+  float x = vUv.x + (n(vec2(vUv.x * 5.0, vUv.y * 0.6)) - 0.5) * 0.12, v = vUv.y;
+  float fios = n(vec2(x * 34.0, v * 0.55 - uTime * 1.5)) * 0.45 + n(vec2(x * 90.0, v * 1.1 - uTime * 2.3)) * 0.35 + n(vec2(x * 190.0, v * 2.6 - uTime * 3.4)) * 0.20;
+  float pulso = n(vec2(x * 7.0, v * 0.8 - uTime * 1.9));
+  float branco = smoothstep(0.30, 0.66, fios * 0.8 + pulso * 0.28 + vFoam * 0.35);
+  vec3 col = mix(vec3(0.17, 0.17, 0.12), vec3(0.86, 0.88, 0.86), branco) * luzDifusa(normalize(vec3(-0.4, 0.7, 0.0)));
+  float beira = smoothstep(0.0, 0.32, vUv.x) * smoothstep(1.0, 0.68, vUv.x) * smoothstep(0.0, 0.45, vUv.y + (n(vec2(x * 9.0, 3.0)) - 0.5) * 0.4);
+  float a = smoothstep(0.12, 0.60, beira * (0.55 + fios * 0.9)) * mix(0.72, 0.97, branco) * (1.0 - smoothstep(0.75, 1.0, vFoam) * 0.6);
   gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
+
+// mancha macia (névoa e espuma): sem bordas duras
+function macia(irregular) {
+  const S = 128, c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = S;
+  const im = g.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (x / S - 0.5) * 2, dy = (y / S - 0.5) * 2, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const k = irregular ? 0.55 + 0.25 * Math.sin(a * 7 + r * 9) * Math.sin(a * 3 - r * 14) + 0.2 * Math.random() : 1;
+    im.data.set([255, 255, 255, 255 * Math.max(0, 1 - r) ** (irregular ? 0.8 : 1.6) * k], (y * S + x) * 4);
+  }
+  g.putImageData(im, 0, 0);
+  return new THREE.CanvasTexture(c);
+}
 
 export class Waterfall {
   constructor(scene, world) {
@@ -117,9 +132,8 @@ export class Waterfall {
     g.setIndex(idx);
     this.uniforms = {
       uTime: { value: 0 },
-      uWater: { value: new THREE.Color('#5aa8c4') },
-      uLight: { value: new THREE.Color('#d9f1f4') },
-      ...THREE.UniformsLib.fog,
+      ...LUZ,
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: true });
     this.sheet = new THREE.Mesh(g, mat);
@@ -128,8 +142,8 @@ export class Waterfall {
     // espuma no pé: anel branco que pulsa
     const end = pts[N];
     this.base = [end[0], end[1]];
-    const foamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
-    this.ring = new THREE.Mesh(new THREE.CircleGeometry(1, 28), foamMat);
+    const foamMat = new THREE.MeshBasicMaterial({ color: '#d9d8cc', map: macia(true), transparent: true, opacity: 0.8, depthWrite: false });
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), foamMat);
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.set(end[0], 1.5, end[1]);
     this.scene.add(this.ring);
@@ -138,7 +152,7 @@ export class Waterfall {
     this.mist = { n: M, p: new Float32Array(M * 3), life: new Float32Array(M), v: new Float32Array(M * 3) };
     const mg = new THREE.BufferGeometry();
     mg.setAttribute('position', new THREE.BufferAttribute(this.mist.p, 3));
-    this.mistPts = new THREE.Points(mg, new THREE.PointsMaterial({ color: '#f4fbfb', size: 46, transparent: true, opacity: 0.35, depthWrite: false, sizeAttenuation: true }));
+    this.mistPts = new THREE.Points(mg, new THREE.PointsMaterial({ color: '#dfe6e4', map: macia(false), size: 130, transparent: true, opacity: 0.24, depthWrite: false, sizeAttenuation: true }));
     this.mistPts.frustumCulled = false;
     this.scene.add(this.mistPts);
     for (let i = 0; i < M; i++) this.respawn(i, Math.random());
@@ -147,11 +161,16 @@ export class Waterfall {
     for (let i = 0; i <= N; i += 4) zone.push({ x: pts[i][0], y: pts[i][1], r: 110 + (i / N) * 70 });
     this.clearZones = zone;
     const props = [];
-    const rock = (x, y, variant, size) => props.push({ id: 'cachoeira' + props.length, kind: 'cliff', x, y, z: f.H(x, y) - 8, variant, size, foot: 120 * size, shadow: 0 });
-    rock(bx + side[0] * 150, by + side[1] * 150, 2, 1.2);
-    rock(bx - side[0] * 150, by - side[1] * 150, 2, 1.1);
-    rock(end[0] + side[0] * 190, end[1] + side[1] * 190, 2, 0.9);
-    rock(end[0] - side[0] * 200, end[1] - side[1] * 200, 1, 0.55);
+    // pedras com líquen meio enterradas: duas grandes cobrem as pontas do lábio, o resto cerca o pé
+    const rock = (lado, frente, p, s, sp = 'matacao') => {
+      const x = p[0] + side[0] * lado + dx * frente, y = p[1] + side[1] * lado + dy * frente;
+      props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp, x, y, z: Math.max(-20, f.H(x, y)) - 14 * s, s, rot: props.length * 2.3 + 0.4 });
+    };
+    const topo = [bx, by];
+    rock(120, 0, topo, 1.25); rock(-125, 10, topo, 1.1);
+    rock(185, 60, topo, 0.8); rock(-190, 40, topo, 0.9, 'pedra_b');
+    rock(190, 10, end, 1.2); rock(-195, -10, end, 1.05);
+    rock(150, -70, end, 0.6, 'pedra_a'); rock(-130, -80, end, 0.7, 'pedra_c');
     this.props = props;
     this.top = pts[0];
     return pts;
@@ -172,7 +191,8 @@ export class Waterfall {
     if (!this.sheet) return;
     this.t += dt;
     this.uniforms.uTime.value = this.t;
-    const s = 120 + Math.sin(this.t * 3) * 12;
+    const s = 210 + Math.sin(this.t * 1.3) * 8;
+    this.ring.rotation.z = this.t * 0.05;
     this.ring.scale.set(s, s, 1);
     const m = this.mist;
     for (let i = 0; i < m.n; i++) {

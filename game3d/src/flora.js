@@ -1,0 +1,289 @@
+import * as THREE from 'three';
+import { TEX } from './texturas.js';
+import { LUZ, LUZ_GLSL } from './luz.js';
+import { VISTA } from './vista.js';
+import { LONGE } from './flora-meta.js';
+import { windUniforms, WIND_GLSL } from './wind.js';
+
+// Flora amazônica: modelos feitos no Blender (tools/blender/flora.py) em metros; 48 unidades = 1 m.
+// Perto: malha com folhas fotografadas. Longe: uma foto da própria planta num cartão que gira
+// para a câmera (2 triângulos), todas as espécies numa única chamada de desenho.
+export const M = 48;
+
+// tronco (raio de colisão), vida e madeira no machado, e peças da malha
+export const ARVORES = {
+  sumauma: { nome: 'Samaúma', raio: 96, hp: 40, madeira: 14 },
+  castanheira: { nome: 'Castanheira', raio: 34, hp: 28, madeira: 10 },
+  angelim: { nome: 'Angelim', raio: 27, hp: 18, madeira: 7 },
+  matamata: { nome: 'Matamatá', raio: 24, hp: 15, madeira: 6 },
+  ipe: { nome: 'Ipê-amarelo', raio: 21, hp: 18, madeira: 7 },
+  igapo: { nome: 'Árvore do igapó', raio: 34, hp: 12, madeira: 5 },
+  acai: { nome: 'Açaizeiro', raio: 30, hp: 5, madeira: 2 },
+  buriti: { nome: 'Buriti', raio: 17, hp: 8, madeira: 3 },
+  paxiuba: { nome: 'Paxiúba', raio: 30, hp: 5, madeira: 2 },
+  embauba: { nome: 'Embaúba', raio: 12, hp: 4, madeira: 2 },
+  arvoreta: { nome: 'Árvore jovem', raio: 8, hp: 3, madeira: 1 },
+  arvoreta2: { nome: 'Árvore jovem', raio: 8, hp: 3, madeira: 1 },
+};
+export const RIGIDOS = new Set(['pedra_a', 'pedra_b', 'pedra_c', 'matacao', 'tronco_a', 'tronco_b']);
+
+// ---------- onde cada espécie nasce (pesos por ambiente) ----------
+// terra firme: angelim, matamatá, castanheira; várzea: samaúma, açaí, embaúba; baixio: buriti...
+const DOSSEL = {
+  terra: [0.6, { angelim: 3, matamata: 3, castanheira: 0.9, ipe: 0.16, sumauma: 0.1, acai: 0.7, paxiuba: 1.3, embauba: 0.12 }],
+  varzea: [0.52, { sumauma: 0.42, matamata: 1.7, igapo: 0.8, angelim: 0.8, acai: 2, embauba: 1.1, paxiuba: 0.7, buriti: 0.15 }],
+  igapo: [0.5, { igapo: 4, acai: 0.7, buriti: 0.3 }],
+  buritizal: [0.5, { buriti: 3, acai: 1.3, embauba: 0.4, paxiuba: 0.3 }],
+  clareira: [0.1, { embauba: 3, angelim: 1, ipe: 0.6, acai: 0.6 }],
+  serra: [0.1, { matamata: 1, ipe: 0.6 }],
+};
+// andar do meio: árvores jovens finas que fecham a vista entre os troncos
+const JOVEM = {
+  terra: [0.27, { arvoreta: 1.2, arvoreta2: 1 }],
+  varzea: [0.2, { arvoreta: 1, arvoreta2: 1 }],
+  igapo: [0.1, { arvoreta2: 1 }],
+  buritizal: [0.12, { arvoreta: 1 }],
+  clareira: [0.05, { arvoreta2: 1 }],
+  serra: [0.12, { arvoreta2: 1 }],
+};
+const MEIO = {
+  terra: [0.42, { muda: 5, ubim: 3.2, mamorana: 0.9, heliconia: 0.35 }],
+  varzea: [0.4, { muda: 3, heliconia: 3, mamorana: 1.6, ubim: 1 }],
+  igapo: [0.12, { mamorana: 3, muda: 1 }],
+  buritizal: [0.36, { heliconia: 3, mamorana: 1.4, muda: 1 }],
+  clareira: [0.24, { heliconia: 3, muda: 2, mamorana: 1 }],
+};
+const CHAO = {
+  terra: [0.36, { feto: 3, anturio: 1.8, calateia: 1.3, taja: 0.5 }],
+  varzea: [0.42, { taja: 2, capim: 3, feto: 1.2, anturio: 1 }],
+  igapo: [0.1, { taja: 2, capim: 1 }],
+  buritizal: [0.6, { capim: 6, taja: 1.6, feto: 0.6 }],
+  clareira: [0.62, { capim: 7, feto: 1, anturio: 0.3 }],
+  serra: [0.2, { capim: 3, feto: 1 }],
+  praia: [0.03, { capim: 1 }],
+};
+const PEDRA = { serra: 0.05, igarape: 0.03, terra: 0.004, buritizal: 0.012 };
+
+function hash2(i, j, s) {
+  let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = Math.imul(h ^ (h >>> 16), 2246822507);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+function escolhe(tab, r) {
+  let t = 0;
+  for (const k in tab) t += tab[k];
+  r *= t;
+  for (const k in tab) if ((r -= tab[k]) <= 0) return k;
+  return Object.keys(tab)[0];
+}
+
+// plantas de um chunk; longe (soDossel) só entram as árvores
+export function planta(world, ci, cj, soDossel, out) {
+  const f = world.field, p = f.p, seed = p.seed | 0, B = 1024;
+  const camada = (n, tab, s, dens, jit, make) => {
+    const cel = B / n;
+    for (let b = 0; b < n; b++)
+      for (let a = 0; a < n; a++) {
+        const i = ci * n + a, j = cj * n + b, r = hash2(i, j, seed + s);
+        if (r >= 0.62 * dens) continue; // nenhum ambiente passa disso: evita consultar o relevo à toa
+        const x = (i + 0.5 + (hash2(i, j, seed + s + 1) - 0.5) * jit) * cel, y = (j + 0.5 + (hash2(i, j, seed + s + 2) - 0.5) * jit) * cel;
+        const hab = f.habitat(x, y), t = tab[hab];
+        if (!t || r >= t[0] * dens) continue;
+        make(escolhe(t[1], hash2(i, j, seed + s + 3)), x, y, hash2(i, j, seed + s + 4), hash2(i, j, seed + s + 5), i + ',' + j, hab);
+      }
+  };
+  camada(4, DOSSEL, 1101, p.forestTrees, 0.8, (sp, x, y, r1, r2, id) => {
+    const h = f.H(x, y);
+    if (h < (sp === 'igapo' ? -26 : sp === 'buriti' || sp === 'acai' ? 0 : 3) || f.slope(x, y) > 0.75) return;
+    const s = 0.8 + r1 * 0.38;
+    out.push({ id: 'a' + id, kind: 'tree', sp, x, y, z: h - 6, s, rot: r2 * 6.283, collider: ARVORES[sp].raio * s });
+    if (sp === 'castanheira' && !soDossel) out.push({ id: 'o' + id, kind: 'deco', variant: 1, x: x + 90 * Math.cos(r2 * 40), y: y + 90 * Math.sin(r2 * 40) });
+  });
+  camada(6, JOVEM, 1151, p.forestTrees, 0.95, (sp, x, y, r1, r2, id) => {
+    const h = f.H(x, y);
+    if (h < 2 || f.slope(x, y) > 0.8) return;
+    const s = 0.7 + r1 * 0.75;
+    out.push({ id: 'j' + id, kind: 'tree', sp, x, y, z: h - 4, s, rot: r2 * 6.283, collider: 8 * s });
+  });
+  if (soDossel) return;
+  camada(8, MEIO, 1201, p.bush, 0.95, (sp, x, y, r1, r2, id) => {
+    const h = f.H(x, y);
+    if (h > (sp === 'mamorana' ? -8 : 3) && f.slope(x, y) < 0.9) out.push({ id: 'm' + id, kind: 'planta', sp: sp === 'mamorana' && r1 > 0.5 ? 'mamorana2' : sp, x, y, z: h - 2, s: 0.75 + r1 * 0.55, rot: r2 * 6.283 });
+  });
+  camada(16, CHAO, 1301, p.bush, 1, (sp, x, y, r1, r2, id) => {
+    const h = f.H(x, y);
+    if (h > 2.5 && f.slope(x, y) < 0.95) out.push({ id: 'c' + id, kind: 'planta', sp: r2 > 0.5 && (sp === 'feto' || sp === 'anturio') ? sp + '2' : sp, x, y, z: h - 1.5, s: 0.7 + r1 * 0.6, rot: r2 * 12.566 });
+  });
+  // vitória-régia nos lagos, pedras no leito e na serra, troncos caídos, camu-camu na beira
+  for (let b = 0; b < 16; b++)
+    for (let a = 0; a < 16; a++) {
+      const i = ci * 16 + a, j = cj * 16 + b, r = hash2(i, j, seed + 1401);
+      if (r > 0.3) continue;
+      const x = (i + hash2(i, j, seed + 1402)) * 64, y = (j + hash2(i, j, seed + 1403)) * 64, r1 = hash2(i, j, seed + 1404), id = i + ',' + j, hab = f.habitat(x, y), h = f.H(x, y);
+      if (hab === 'lago') { if (h < -9) out.push({ id: 'v' + id, kind: 'planta', sp: 'vitoria', x, y, z: 0.6, s: 0.6 + r1 * 0.7, rot: r1 * 40 }); continue; }
+      if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6, s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
+      if (h < 4) continue;
+      const mata = hab === 'terra' || hab === 'varzea', r2 = hash2(i, j, seed + 1405);
+      if (mata && r2 < p.deco) out.push({ id: 't' + id, kind: 'planta', sp: r1 < 0.55 ? 'tronco_a' : 'tronco_b', x, y, z: h - 4, s: 0.8 + r1 * 0.5, rot: r1 * 60 });
+      else if (r2 > 1 - (hab === 'varzea' || hab === 'buritizal' ? 0.13 : 0.02) * (p.camu / 0.1)) out.push({ id: 'k' + id, kind: 'bush', fruit: true, variant: 0, x, y });
+    }
+}
+
+// ---------- materiais ----------
+const NEAR_FADE = /* glsl */ `
+  {
+    float corte = clamp((vCamD - 45.0) / 75.0, 0.0, 1.0);
+    corte = min(corte, vVista);
+    if (vCamD < uAlvo.w) corte = min(corte, smoothstep(0.55, 1.15, distance(gl_FragCoord.xy, uAlvo.xy) / uAlvo.z) + 0.06);
+    if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > corte) discard;
+  }`;
+function vento(m, { folha = false, cor3 = false, fade = false, rigido = false } = {}) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, windUniforms, VISTA);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform vec4 uAlvo;\nuniform vec3 uAlvoW;\nvarying vec3 vTom;\nvarying float vCamD, vVista;')
+      .replace('#include <project_vertex>', /* glsl */ `
+vec4 wpos = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  wpos = instanceMatrix * wpos;
+  vec4 worg = modelMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+#else
+  vec4 worg = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+#endif
+wpos = modelMatrix * wpos;
+${rigido ? '' : /* glsl */ `float swH = max(0.0, wpos.y - worg.y);
+vec2 swW = windAt(worg.xz);
+float swF = sin(uTime * 1.7 + worg.x * 0.02 + wpos.y * 0.013) * 0.5 + sin(uTime * 2.9 + wpos.x * 0.03 + wpos.z * 0.027) * ${folha ? '0.5' : '0.0'};
+float swK = min(swH, 420.0);
+wpos.xz += swW * (9.0 * swK * swK / 90000.0 + 0.012 * min(swH, 900.0)) * (1.0 + 0.35 * swF);
+${folha ? 'wpos.y += sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindStr * min(2.2, swH * 0.012);' : ''}`}
+vec4 mvPosition = viewMatrix * wpos;
+gl_Position = projectionMatrix * mvPosition;
+vCamD = -mvPosition.z;
+// planta enraizada no corredor câmera → personagem some inteira
+vec2 cr = uAlvoW.xz - cameraPosition.xz;
+float ct = dot(worg.xz - cameraPosition.xz, cr) / max(dot(cr, cr), 1.0);
+vVista = uAlvo.w > 0.0 && ct < 0.93 ? smoothstep(70.0, 150.0, distance(worg.xz, cameraPosition.xz + cr * max(ct, 0.0))) : 1.0;
+float t1 = fract(sin(dot(floor(worg.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
+vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
+`);
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uAlvo;\nvarying vec3 vTom;\nvarying float vCamD, vVista;');
+    fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
+  diffuseColor.rgb *= vTom;
+  ${folha ? 'vec2 mm = fwidth(vMapUv * vec2(textureSize(map, 0))); diffuseColor.a *= 1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.28; // folhas não "somem" de longe' : ''}
+  ${fade ? NEAR_FADE : ''}`);
+    if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0;');
+    if (folha) {
+      // normal da copa (não vira nas costas do cartão) + luz que atravessa a folha contra o sol
+      fs = fs.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\n  vec3 normal = normalize(vNormal);\n  vec3 nonPerturbedNormal = normal;')
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  #if NUM_DIR_LIGHTS > 0
+    float contra = max(0.0, -dot(normal, directionalLights[0].direction));
+    float olho = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 4.0);
+    reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (0.22 * contra + 0.30 * olho) * RECIPROCAL_PI * 2.0;
+  #endif`);
+    }
+    sh.fragmentShader = fs;
+  };
+  m.customProgramCacheKey = () => ['flora', folha, cor3, fade, rigido].join();
+  return m;
+}
+const mats = {};
+function material(nome) {
+  if (mats[nome]) return mats[nome];
+  let m;
+  if (nome === 'folhagem') m = vento(new THREE.MeshLambertMaterial({ map: TEX.folhagem, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }), { folha: true, cor3: true, fade: true });
+  else if (nome.startsWith('casca')) m = vento(new THREE.MeshLambertMaterial({ map: TEX[nome], normalMap: TEX[nome + '_n'], normalScale: new THREE.Vector2(1.1, -1.1), vertexColors: true }), { cor3: true, fade: true });
+  else if (nome.endsWith('_S')) m = vento(new THREE.MeshLambertMaterial({ map: TEX[nome], alphaTest: 0.42, side: THREE.DoubleSide }), { folha: true, fade: true });
+  else m = vento(new THREE.MeshLambertMaterial({ map: TEX[nome] }), { rigido: nome.endsWith('_R'), fade: true });
+  return (mats[nome] = m);
+}
+
+// ---------- foto da planta que gira para a câmera ----------
+// a "matriz" da instância guarda: coluna 0 = largura, altura, ladrilho; coluna 3 = posição
+const cartao = new THREE.ShaderMaterial({
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...LUZ, map: { value: TEX.longe } },
+  fog: true,
+  vertexShader: /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+varying vec2 vUv2;
+varying vec3 vN, vTom;
+void main() {
+  vec3 org = instanceMatrix[3].xyz;
+  float w = instanceMatrix[0].x, h = instanceMatrix[0].y, tile = instanceMatrix[0].z;
+  vec2 to = normalize(cameraPosition.xz - org.xz + 0.001);
+  w *= 1.0 + 0.35 * smoothstep(1800.0, 3600.0, distance(cameraPosition.xz, org.xz)); // dossel fecha ao longe
+  vec3 r = vec3(to.y, 0.0, -to.x);
+  float t1 = fract(sin(dot(floor(org.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
+  vTom = vec3(1.02 + 0.44 * t1) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
+  vec3 p = org + r * position.x * w + vec3(0.0, position.y * h, 0.0);
+  float u = t2 > 0.5 ? position.x + 0.5 : 0.5 - position.x;
+  vUv2 = (vec2(mod(tile, 8.0), floor(tile / 8.0)) + vec2(mix(0.008, 0.992, u), 1.0 - mix(0.004, 0.996, position.y))) / vec2(8.0, 4.0);
+  vN = r * position.x * 0.9 + vec3(0.0, (position.y - 0.45) * 1.7, 0.0) + vec3(to.x, 0.0, to.y) * 0.65;
+  vec4 mvPosition = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+  fragmentShader: /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+${LUZ_GLSL}
+uniform sampler2D map;
+varying vec2 vUv2;
+varying vec3 vN, vTom;
+void main() {
+  vec4 t = texture2D(map, vUv2);
+  vec2 mm = fwidth(vUv2 * vec2(textureSize(map, 0)));
+  if (t.a * (1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.25) < 0.45) discard;
+  vec3 n = normalize(vN);
+  gl_FragColor = vec4(t.rgb * vTom * luzDifusa(n) * 0.9, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
+});
+
+// vitória-régia: prato com borda erguida e nervuras (gerada por código)
+function vitoria() {
+  const N = 26, P = [], C = [], I = [], anel = [[0, 0, 0.5], [0.45, 0, 0.75], [0.94, 0, 0.9], [1, 0.09, 1.0], [1.0, 0.0, -1]];
+  for (const [r, y, k] of anel) for (let i = 0; i < N; i++) {
+    const a = 0.10 + (i / (N - 1)) * (Math.PI * 2 - 0.20), v = (i % 2 ? 0.88 : 1.06) * Math.abs(k);
+    P.push(Math.cos(a) * r, y, Math.sin(a) * r);
+    C.push(...(k < 0 ? [0.20, 0.06, 0.07] : [0.075 * v, 0.17 * v, 0.045 * v]));
+  }
+  for (let j = 0; j < anel.length - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i; I.push(a, a + 1, a + N, a + 1, a + N + 1, a + N); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(I);
+  g.computeVertexNormals();
+  return g;
+}
+
+// registra tudo no pool de instâncias. `partes`: { 'sumauma__T': { geometry, matName } }
+const PERTO = { tree: 1500, planta: 560 };
+export function registra(pool, partes) {
+  const q = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  pool.define('longe', { geo: q, mat: cartao, cast: false, far: 7600, receive: false });
+  const esp = {};
+  for (const [nome, { geometry, matName }] of Object.entries(partes)) {
+    const [sp, tag] = nome.split('__'), arv = !!ARVORES[sp];
+    geometry.computeBoundingBox();
+    const bb = geometry.boundingBox;
+    const e = (esp[sp] ||= { pecas: [], h: 0, r: 0 });
+    e.h = Math.max(e.h, bb.max.y);
+    e.r = Math.max(e.r, bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
+    e.pecas.push('f:' + nome);
+    const rig = RIGIDOS.has(sp);
+    pool.define('f:' + nome, { geo: geometry, mat: material(matName), cast: arv || rig || sp === 'mamorana' || sp === 'muda', far: arv ? PERTO.tree : rig ? 1700 : sp === 'capim' ? 1500 : PERTO.planta });
+    if (rig) pool.flora[sp] = { geometry, size: bb.getSize(new THREE.Vector3()) };
+  }
+  pool.define('f:vitoria', { geo: vitoria(), mat: vento(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { rigido: true }), cast: false, far: 3600 });
+  esp.vitoria = { pecas: ['f:vitoria'], h: 0.1, r: 1 };
+  pool.especies = esp;
+}
+export function foto(sp) {
+  return LONGE[sp] || LONGE[sp.replace(/2$/, '')] || null;
+}

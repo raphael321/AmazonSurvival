@@ -5,6 +5,9 @@
 const MINI = { samples: 96, step: 64, px: 176 }; // 96 amostras × 64 u ≈ 6 km de lado
 const BIG = { samples: 220, step: 160, px: 560 }; // ≈ 35 km de lado
 
+// cores por ambiente (visão de satélite)
+const COR = { rio: [122, 98, 62], igarape: [122, 98, 62], lago: [52, 92, 104], praia: [222, 200, 150], igapo: [38, 66, 52], varzea: [70, 108, 54], buritizal: [132, 156, 70], clareira: [156, 164, 92], serra: [150, 142, 126], terra: [36, 74, 38] };
+
 const CSS = `
 #map-mini{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:15;
   width:${MINI.px}px;height:${MINI.px}px;border:3px solid #1d1a12;border-radius:10px;box-shadow:0 0 0 2px rgba(217,192,138,.45);background:#2a2418;cursor:pointer}
@@ -13,6 +16,7 @@ const CSS = `
 #map-big figure{margin:0;padding:12px;background:#3a2a1c;border:3px solid #1d1a12;border-radius:10px;color:#f4ead2;font:600 13px "Trebuchet MS",system-ui,sans-serif;max-width:calc(100vw - 32px)}
 #map-big canvas{display:block;width:min(${BIG.px}px,calc(100vw - 60px),calc(100vh - 140px));aspect-ratio:1;border-radius:6px}
 #map-big figcaption{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px;color:#d9c08a}
+#map-big figcaption span{line-height:1.7}
 #map-big figcaption i{display:inline-block;width:10px;height:10px;border:1px solid #1d1a12;margin:0 4px 0 10px;vertical-align:-1px}
 `;
 
@@ -31,7 +35,7 @@ export class GameMap {
     this.bigWrap.id = 'map-big';
     this.bigWrap.hidden = true;
     this.bigWrap.innerHTML = `<figure><div class="cv"></div><figcaption><span>Mapa · M fecha</span>
-      <span><i style="background:#c9893b"></i>ponte<i style="background:#3a5c60"></i>rio/lagoa<i style="background:#2f4a2c"></i>mata fechada<i style="background:#9c9680"></i>rocha<i style="background:#e3743b"></i>você</span></figcaption></figure>`;
+      <span><i style="background:#c9893b"></i>ponte<i style="background:#96764e"></i>rio barrento<i style="background:#346e7e"></i>rio azul<i style="background:#dec896"></i>praia<i style="background:#466c36"></i>várzea<i style="background:#264234"></i>igapó<i style="background:#244a26"></i>terra firme<i style="background:#849c46"></i>buritizal<i style="background:#968e7e"></i>serra<i style="background:#e3743b"></i>você</span></figcaption></figure>`;
     this.big = this.makeCanvas(BIG);
     this.bigWrap.querySelector('.cv').appendChild(this.big);
     this.bigWrap.addEventListener('click', (e) => { if (e.target === this.bigWrap) this.toggle(false); });
@@ -60,18 +64,12 @@ export class GameMap {
     const x0 = cx - (n / 2) * step, y0 = cy - (n / 2) * step;
     const H = new Float32Array((n + 1) * (n + 1));
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = f.H(x0 + i * step, y0 + j * step);
-    const rockH = f.rockH;
     for (let j = 1; j <= n; j++)
       for (let i = 1; i <= n; i++) {
-        const h = H[j * (n + 1) + i];
-        let c;
-        // água em tom frio só no mapa, para separar bem de margem e barro
-        if (h < -6) c = [58, 92, 96];
-        else if (h < 0) c = [92, 126, 120];
-        else if (h < 5) c = [138, 112, 70];
-        else if (h > rockH) c = [156, 150, 128];
-        else if (f.forest(x0 + i * step, y0 + j * step)) c = [47, 74, 44];
-        else { const t = Math.min(1, h / rockH); c = [86 + 10 * t, 108 + 14 * t, 58 + 4 * t]; }
+        const h = H[j * (n + 1) + i], x = x0 + i * step, y = y0 + j * step, hab = f.habitat(x, y);
+        let c = COR[hab];
+        // rio barrento ou azul, como na água de verdade
+        if (hab === 'rio' || hab === 'igarape' || hab === 'lago') { const k = f.waterType(x, y); c = [150 - 98 * k, 118 - 8 * k, 78 + 48 * k]; }
         if (h >= 0) {
           const slope = h - H[(j - 1) * (n + 1) + (i - 1)];
           const k = 1 + Math.max(-0.35, Math.min(0.35, slope / (step * 0.6)));

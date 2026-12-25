@@ -43,8 +43,7 @@ export class Bridges {
     const pick = Math.floor(hash2(ri, rj, (p.seed | 0) + 771) * 4);
     if ((ci - ri * 2) + (cj - rj * 2) * 2 !== pick) return null;
     if (hash2(ri, rj, (p.seed | 0) + 777) > (p.bridges ?? 0.75)) return null;
-    if (!(p.riverWidth > 0)) return null;
-    const isRiver = (x, y) => f.gen.riverAt(x / 64, y / 64) < p.riverWidth * 1.4;
+    const isRiver = (x, y) => f.isStream(x, y); // só igarapé: o rio grande se cruza a nado
     const maxSpan = p.bridgeSpan ?? 520;
     let best = null;
     const march = (x, y, dx, dy) => {

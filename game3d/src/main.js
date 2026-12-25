@@ -22,12 +22,18 @@ import { Water } from './water.js';
 import { WindTrails, Campfire } from './fx3d.js';
 import { GameCamera } from './camera3d.js';
 import { Fish } from './fish.js';
-import { Sky, SKY } from './sky.js';
+import { Sky, SKY, SUN_DIR } from './sky.js';
+import { carregaTexturas } from './texturas.js';
+import { loadFlora } from './assets.js';
+import { registra } from './flora.js';
+import { VISTA } from './vista.js';
+import { LUZ, atualizaLuz } from './luz.js';
+import { Qualidade } from './qualidade.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
 // com IK, lógica do jogador e da capivara, HUD. Coordenadas do jogo -> three: (x, z, y).
 
-const STORE = 'amazon-survival-3d:params:v3'; // v3: mata fechada dominante e menos água (ajustes salvos antes voltam ao padrão)
+const STORE = 'amazon-survival-3d:params:v4'; // v4: relevo e rios amazônicos (os ajustes salvos antes voltam ao padrão)
 const loadParams = () => {
   try { return { ...DEFAULTS3D, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) { return { ...DEFAULTS3D }; }
 };
@@ -36,8 +42,10 @@ const saveParams = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p))
 // ---------- renderer, cena, luz ----------
 const host = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false; // refeito quadro sim, quadro não (metade do custo)
 renderer.shadowMap.type = THREE.PCFShadowMap;
 host.appendChild(renderer.domElement);
 const hud = document.getElementById('hud');
@@ -46,12 +54,12 @@ const hctx = hud.getContext('2d');
 const scene = new THREE.Scene();
 // perspectiva atmosférica: o longe se funde na cor do horizonte do céu
 scene.background = SKY.horizon;
-scene.fog = new THREE.FogExp2(SKY.horizon, 0.00028); // ar úmido da floresta
+scene.fog = new THREE.FogExp2(SKY.horizon, 0.00023); // ar úmido da floresta
 
-const hemi = new THREE.HemisphereLight('#e8f0d0', '#4a3a24', 1.4);
+const hemi = new THREE.HemisphereLight('#c9dcec', '#8f8a55', 2.6);
 scene.add(hemi);
 // sol do topo-esquerda da tela (oeste no mundo), quente de fim de tarde
-const sun = new THREE.DirectionalLight('#ffe2a8', 2.4);
+const sun = new THREE.DirectionalLight('#ffedd0', 4.0);
 let caveLight = 0;
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -60,13 +68,14 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
 // luz de referência (a caverna escurece a partir destes valores)
-const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 1.4, sunBase: 2.4, fogBase: SKY.horizon.clone(), fogDensity: 0.00028 };
-const SUN_DIR = new THREE.Vector3(-0.85, 1.1, -0.15).normalize();
+const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 2.6, sunBase: 4.0, fogBase: SKY.horizon.clone(), fogDensity: 0.00023 };
 
 
 const camera = new THREE.PerspectiveCamera(55, 1, 5, 14000);
 const gameCam = new GameCamera(camera, renderer.domElement);
-const sky = new Sky(scene, SUN_DIR);
+const sky = new Sky(scene);
+LUZ.uSunDir.value.copy(SUN_DIR);
+const qualidade = new Qualidade(renderer);
 
 // ---------- mundo e entidades ----------
 const params = loadParams();
@@ -116,6 +125,9 @@ player.height = 88; // cápsula de colisão
 capy.height = 52;
 player.swimDepth = -50; // nadando: água no peito
 capy.swimDepth = -22; // capivara nada com o lombo de fora
+// flora e texturas fotográficas
+loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e));
+carregaTexturas(window.__ASSET_BASE || '').catch((e) => console.error('texturas não carregaram', e));
 // modelos 3D carregam em segundo plano: o mundo abre na hora e eles aparecem ao chegar
 loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(m); dinos.models = m; cave.setModels(m); }).catch((e) => console.warn('modelos não carregaram', e));
 const gameMap = new GameMap(world);
@@ -153,13 +165,13 @@ mon.addBinding(stats, 'msChunk', { readonly: true, label: 'ms/chunk', format: (v
 mon.addBinding(stats, 'draws', { readonly: true, label: 'draw calls', format: (v) => v.toFixed(0) });
 const groups = [
   ['Terreno', [
+['Rios', [['meandros', 'meandros (curvas)', 0.3, 1.15, 0.05], ['rioLargura', 'largura do rio', 120, 520, 10], ['igarapes', 'igarapés', 0, 1, 0.05], ['lagos', 'lagos em ferradura', 0, 1, 0.05], ['varzea', 'largura da várzea', 200, 1800, 20], ['waterLevel', 'cheia / vazante', 0, 2, 0.05], ['blackWater', 'rios azuis (fração)', 0, 1, 0.05], ['bridges', 'pontes (chance)', 0, 1, 0.05], ['bridgeSpan', 'vão máx. da ponte', 150, 900, 10]]],
+    ['Terra firme', [['terraFirme', 'altura do barranco', 40, 320, 5], ['heightScale', 'altura das colinas', 0, 3, 0.05], ['serras', 'serras', 0, 1.6, 0.05], ['heightExponent', 'expoente', 0.4, 4, 0.05], ['terrace', 'degraus', 0, 1, 0.05], ['maxSlope', 'subida máx.', 0.3, 3, 0.05]]],
     ['Ruído', [['frequency', 'frequência', 0.005, 0.15, 0.001], ['octaves', 'oitavas', 1, 8, 1], ['persistence', 'persistência', 0.1, 0.9, 0.01], ['lacunarity', 'lacunaridade', 1.2, 3.5, 0.05]]],
-    ['Forma', [['maxHeight', 'altura máx.', 1, 20, 0.5], ['heightExponent', 'expoente', 0.4, 4, 0.05], ['waterLevel', 'nível da água', 0, 8, 0.1], ['heightScale', 'escala vertical', 0.3, 3, 0.05], ['terrace', 'degraus', 0, 1, 0.05], ['rockLine', 'linha da rocha', 0.2, 1, 0.01], ['maxSlope', 'subida máx.', 0.3, 3, 0.05]]],
-    ['Rios', [['riverScale', 'tamanho das curvas', 10, 160, 1], ['riverWidth', 'largura', 0, 0.2, 0.005], ['bridges', 'pontes (chance)', 0, 1, 0.05], ['bridgeSpan', 'vão máx. da ponte', 150, 900, 10], ['blackWater', 'rios azuis (fração)', 0, 1, 0.05]]],
   ]],
   ['Bioma', [
-    ['Mata fechada', [['forestScale', 'tamanho', 4, 80, 1], ['forestAmount', 'quantidade', 0, 0.7, 0.01]]],
-    ['Objetos', [['samauma', 'samaúmas', 0, 0.03, 0.001], ['acai', 'açaizeiros', 0, 0.2, 0.005], ['bush', 'moitas', 0, 0.25, 0.005], ['camu', 'camu-camu', 0, 0.8, 0.01], ['rock', 'pedras', 0, 0.15, 0.005], ['forestTrees', 'árvores na mata', 0, 1, 0.05], ['deco', 'troncos e tocos', 0, 0.15, 0.005], ['build', 'construções', 0, 0.1, 0.002], ['cliffs', 'penhascos', 0, 1, 0.05]]],
+    ['Mata', [['forestTrees', 'árvores', 0, 1.5, 0.05], ['bush', 'sub-bosque', 0, 1.5, 0.05], ['forestAmount', 'mata x clareiras', 0.3, 1, 0.01], ['forestScale', 'tamanho das clareiras', 4, 80, 1]]],
+    ['Objetos', [['deco', 'troncos caídos', 0, 0.1, 0.002], ['camu', 'camu-camu', 0, 0.8, 0.01], ['rock', 'pedras', 0, 0.15, 0.005], ['cliffs', 'penhascos', 0, 1, 0.05]]],
   ]],
 ];
 let rebuildTimer;
@@ -188,8 +200,8 @@ const windF = pane.addFolder({ title: 'Vento e grama', expanded: false });
 windF.addBinding(windSettings, 'strength', { label: 'força do vento', min: 0, max: 2.5, step: 0.05 });
 windF.addBinding(windSettings, 'direction', { label: 'direção (°)', min: 0, max: 360, step: 1 });
 windF.addBinding(windSettings, 'gust', { label: 'rajadas', min: 0, max: 1, step: 0.05 });
-windF.addBinding(grassSettings, 'radius', { label: 'raio da grama', min: 250, max: 1600, step: 10 });
-windF.addBinding(grassSettings, 'density', { label: 'densidade', min: 0, max: 2, step: 0.05 }).on('change', () => grass.reset());
+windF.addBinding(grassSettings, 'radius', { label: 'raio da grama', min: 250, max: 1200, step: 10 });
+windF.addBinding(grassSettings, 'density', { label: 'densidade', min: 0, max: 1.5, step: 0.05 }).on('change', () => grass.reset());
 windF.addBinding(grassSettings, 'height', { label: 'altura', min: 0.3, max: 2, step: 0.05 });
 const camF = pane.addFolder({ title: 'Câmera e mundo', expanded: false });
 camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, max: 1200, step: 10 });
@@ -200,6 +212,7 @@ camF.addBinding(dinos, 'enabled', { label: 'dinossauros' });
 if (params.aguaReal === undefined) params.aguaReal = 1;
 water.uniforms.uFiel.value = params.aguaReal;
 camF.addBinding(params, 'aguaReal', { label: 'rios barrentos (0 = só azul)', min: 0, max: 1, step: 0.05 }).on('change', (e) => { water.uniforms.uFiel.value = e.value; saveParams(params); });
+camF.addBinding(qualidade, 'auto', { label: 'segurar 60 FPS' });
 camF.addBinding(view, 'fly', { label: 'modo voo' });
 camF.addBinding(view, 'shadows', { label: 'sombras' }).on('change', () => { sun.castShadow = view.shadows; });
 camF.addBinding(params, 'seed', { label: 'seed', min: 1, max: 99999, step: 1 }).on('change', rebuild);
@@ -231,7 +244,8 @@ addEventListener('resize', resize);
 resize();
 
 // ---------- jogo ----------
-const target = new THREE.Vector3();
+const target = new THREE.Vector3(), _sx = new THREE.Vector3(), _sy = new THREE.Vector3();
+let quadro = 0;
 const toScreen = (x, y, z) => {
   const v = new THREE.Vector3(x, z, y).project(camera);
   return [(v.x * 0.5 + 0.5) * sw, (-v.y * 0.5 + 0.5) * sh, v.z < 1];
@@ -282,7 +296,7 @@ function interact() {
   }
 }
 
-let hint = '', fps = 60, fpsAcc = 0, fpsN = 0, last = performance.now(), reported = false;
+let hint = '', fps = 60, fpsAcc = 0, fpsN = 0, last = performance.now(), last0 = 0, reported = false;
 
 // a entrada é relativa à tela: com a câmera em 45° vale a mesma conversão do isométrico
 const wrapInput = {
@@ -372,18 +386,36 @@ function update(dt) {
     const len = Math.hypot(bx - ax, by - ay) || 1;
     const hide = new Set();
     for (const p of world.streamer.propsNear((ax + bx) / 2, (ay + by) / 2, len / 2 + 120)) {
-      if (p.kind !== 'samauma' && p.kind !== 'acai' && p.kind !== 'forest' && p.kind !== 'cliff') continue;
+      if (p.kind !== 'cliff') continue; // a flora se recorta sozinha (VISTA)
       const u = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / (len * len)));
       if (u > 0.92) continue; // atrás do personagem não atrapalha
       const dd = Math.hypot(p.x - (ax + (bx - ax) * u), p.y - (ay + (by - ay) * u));
-      if (dd < (p.kind === 'samauma' ? 150 : p.kind === 'forest' ? 170 : p.kind === 'cliff' ? p.foot * 0.8 : 30)) hide.add(p.id);
+      if (dd < (p.foot * 0.8)) hide.add(p.id);
     }
     world.pool.setHidden(hide);
   } else world.pool.setHidden(new Set());
   target.copy(gameCam.target);
   sky.update(world.time, camera);
-  sun.position.copy(target).addScaledVector(SUN_DIR, 1800);
-  sun.target.position.copy(target);
+  // sombra: a cada 2 quadros, com o centro preso na grade de texels (sombra não treme ao andar)
+  if (view.shadows && (quadro++ & 1) === 0) {
+    const tx = 2200 / 2048;
+    _sx.set(-SUN_DIR.z, 0, SUN_DIR.x).normalize();
+    _sy.crossVectors(SUN_DIR, _sx);
+    const a = Math.round(target.dot(_sx) / tx) * tx - target.dot(_sx), b = Math.round(target.dot(_sy) / tx) * tx - target.dot(_sy);
+    sun.target.position.copy(target).addScaledVector(_sx, a).addScaledVector(_sy, b);
+    sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 1800);
+    renderer.shadowMap.needsUpdate = true;
+  }
+  atualizaLuz(hemi, sun);
+  world.pool.detalhe = qualidade.detalhe;
+  world.pool.cull(camera);
+  // círculo livre em volta do personagem na tela (em pixels do buffer)
+  {
+    const pr = renderer.getPixelRatio(), v = _sx.set(player.x, player.z + 50, player.y), prof = v.distanceTo(camera.position);
+    VISTA.uAlvoW.value.copy(v);
+    v.project(camera);
+    VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' ? prof - 45 : 0);
+  }
   updateWind(world.time);
   water.update(player.x, player.y);
   waterfall.update(dt);
@@ -419,6 +451,8 @@ function frame(now) {
     fpsAcc += now - last;
     fpsN++;
     last = now;
+    qualidade.mede(now - (last0 || now));
+    last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
     update(dt);
     renderer.render(scene, camera);
@@ -431,4 +465,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__game = { cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };

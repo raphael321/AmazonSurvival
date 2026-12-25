@@ -1,7 +1,6 @@
 import { Field, T } from './field.js';
 import { TerrainStreamer } from './terrain3d.js';
 import { PropPool } from './props3d.js';
-import { inflate } from './assets.js';
 import { Bridges } from './bridges3d.js';
 import { Physics } from './physics3d.js';
 
@@ -78,7 +77,11 @@ export class World3D {
       const step = Math.hypot(x - px, y - py);
       // nadando dá para escalar a margem para sair do rio
       const limit = e.swimming ? 2.5 : this.params.maxSlope;
-      return surf(x, y) - hHere <= limit * step + 0.5;
+      if (surf(x, y) - hHere <= limit * step + 0.5) return true;
+      // barranco baixo (até a cintura): sobe escalando
+      if (step < 0.01) return true;
+      const ux = (x - px) / step, uy = (y - py) / step;
+      return surf(px + ux * 45, py + uy * 45) - hHere <= 48 && surf(px + ux * 22, py + uy * 22) - hHere <= 44;
     };
     const ok = climbOk;
     if (!ok(e.x, e.y)) {
@@ -113,18 +116,20 @@ export class World3D {
           const cx = (i0 + di + 0.5) * T, cy = (j0 + dj + 0.5) * T;
           // chão livre e plano, sem samaúma colada (a câmera em 3ª pessoa precisa de espaço)
           // clareira (fora da mata fechada) para a câmera ter espaço
-          if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 120 || !this.field.forest(cx, cy)) && !this.streamer.propsNear(cx, cy, 400).some((p) => (p.kind === 'samauma' && Math.hypot(p.x - cx, p.y - cy) < 260) || (p.kind === 'cliff' && Math.hypot(p.x - cx, p.y - cy) < p.foot + 80))) return [cx, cy];
+if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !this.field.forest(cx, cy)) && !this.streamer.propsNear(cx, cy, 300).some((p) => p.kind === 'cliff' && Math.hypot(p.x - cx, p.y - cy) < p.foot + 80)) return [cx, cy];
         }
     return [x, y];
   }
 
-  inClearZone(x, y) {
-    for (const z of this.clearZones) if (Math.hypot(x - z.x, y - z.y) < z.r) return true;
+  // o: objeto que quer nascer ali (árvore grande precisa de mais folga por causa da copa)
+  inClearZone(x, y, o) {
+    const k = o && o.kind === 'tree' ? (o.sp === 'sumauma' ? 420 : o.sp.startsWith('arvoreta') ? 50 : 170) : o && o.kind === 'planta' && o.sp === 'capim' ? -70 : 0;
+    for (const z of this.clearZones) if (Math.hypot(x - z.x, y - z.y) < z.r + k) return true;
     return false;
   }
 
   setModels(models) {
-    this.pool.setModels(models, inflate);
+    this.pool.setModels(models);
   }
 
   update(dt, x, y) {
@@ -139,7 +144,7 @@ export class World3D {
     }
     // instâncias refeitas quando chunks mudam ou o jogador anda um pouco (distância de desenho)
     const c0 = this.pool.center;
-    if (this.pool.dirty || !c0 || Math.hypot(x - c0[0], y - c0[1]) > 250) {
+    if (this.pool.dirty || !c0) {
       const all = [];
       for (const c of this.streamer.chunks.values()) for (const p of c.props.list) if (!this.cut.has(p.id)) all.push(p);
       all.push(...this.extras);

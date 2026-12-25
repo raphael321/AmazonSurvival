@@ -61,6 +61,7 @@ function toFloat(src, matrix) {
   copy('position', 3);
   copy('normal', 3);
   copy('uv', 2);
+  copy('color', 3);
   if (src.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(src.index.array), 1));
   g.applyMatrix4(matrix);
   if (!g.attributes.normal) g.computeVertexNormals();
@@ -80,4 +81,13 @@ export function inflate(geometry, t) {
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
   if (geometry.index) g.setIndex(geometry.index);
   return g;
+}
+
+// flora do Blender: { 'sumauma__T': { geometry, matName } } (texturas vêm de texturas.js)
+export async function loadFlora(base = '') {
+  const gltf = await loadOne(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), base, 'assets/flora.glb');
+  gltf.scene.updateMatrixWorld(true);
+  const out = {};
+  gltf.scene.traverse((o) => { if (o.isMesh) out[o.name] = { geometry: toFloat(o.geometry, o.matrixWorld), matName: o.material.name }; });
+  return out;
 }

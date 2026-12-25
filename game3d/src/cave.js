@@ -43,6 +43,8 @@ export class Cave {
         const back = [500, 800, 1100].map((d) => f.H(x - ix * d, y - iy * d));
         const rise = Math.min(...back) - h;
         if (rise < -40) continue;
+        // chegada seca: nada de rio na frente da boca
+        if ([150, 300, 450, 600].some((d) => f.H(x + ix * d, y + iy * d) < 5)) continue;
         const score = rise - r * 0.05;
         if (!best || score > best.score) best = { score, x, y, h, front: [ix, iy] };
       }
@@ -257,7 +259,10 @@ export class Cave {
     if (z > H - 30) return false;
     const hl = this.hall;
     if (Math.hypot(x - hl.x, y - hl.y) < hl.r * 1.2) return true;
-    for (const p of this.path) if (Math.abs(p.x - x) < 180 && Math.abs(p.y - y) < 180) return true;
+    // antes do começo do túnel é sempre lado de fora (quem sai do rio está abaixo do barranco)
+    const p0 = this.path[0];
+    if ((x - p0.x) * Math.cos(p0.dir) + (y - p0.y) * Math.sin(p0.dir) < 0) return false;
+    for (const p of this.path) if (Math.abs(p.x - x) < 180 && Math.abs(p.y - y) < 180 && z > p.floor - 90) return true;
     return false;
   }
 

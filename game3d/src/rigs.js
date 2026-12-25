@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { toonRamp, INK } from './toon.js';
+import { recorta } from './vista.js';
 
 // Animais com esqueleto (auto-rig da Tripo): o modelo vem com ossos e, às vezes, com
 // animações prontas (ex.: "preset:quadruped:walk"). Onde há animação, ela toca no ritmo da
@@ -31,7 +32,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
-const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, visible: false });
 
 export class RigBody {
   constructor(scene, gltf, sp) {
@@ -41,7 +42,7 @@ export class RigBody {
     // material toon com a textura pintada + contorno de tinta preso ao mesmo esqueleto
     this.root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      o.material = new THREE.MeshToonMaterial({ map: o.material.map, gradientMap: toonRamp() });
+      o.material = recorta(new THREE.MeshToonMaterial({ map: o.material.map, gradientMap: toonRamp() }));
       o.castShadow = true;
       o.receiveShadow = true;
       o.frustumCulled = false;
