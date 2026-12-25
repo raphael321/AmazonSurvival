@@ -161,7 +161,7 @@ for o in objs + [corpo]:
 bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT'); eb = rig.data.edit_bones
 for L, S in (('Left', 'e'), ('Right', 'd')):
     a, b, h = eb[L + 'HandIndex1'].head, eb[L + 'HandPinky1'].head, eb[L + 'Hand'].head; meio = (a + b) / 2; dorso = (a - h).cross(b - h).normalized() * (1 if L == 'Left' else -1)
-    n = eb.new('pega_' + S); n.head = meio * .75 + h * .25 - dorso * .035 * (1 if (dorso.z > 0) else -1); n.tail = n.head + (a - b).normalized() * .08; n.parent = eb[L + 'Hand']
+    n = eb.new('pega_' + S); n.head = meio * .75 + h * .25 - dorso * .035 * (1 if (dorso.z > 0) else -1); n.tail = n.head + (a - b).normalized() * .08; n.parent = eb[L + 'Hand']; n.align_roll(meio - h)  # Z do osso = para onde o fio da ferramenta aponta
 bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---------- movimentos ----------

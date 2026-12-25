@@ -1,0 +1,16 @@
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+*.csproj
+*.sln
+*.slnx
+.vs/
+.idea/
+# gerado pelo menu "Amazon Survival > Montar jogo"
+/Assets/AmazonSurvival/Gerado/
+/Assets/AmazonSurvival/Gerado.meta

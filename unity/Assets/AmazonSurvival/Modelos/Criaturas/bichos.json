@@ -1,0 +1,166 @@
+{
+ "onca": {
+  "tam": [
+   0.46000000834465027,
+   2.0999999046325684,
+   0.9100000262260437
+  ],
+  "tris": 14718,
+  "ossos": [
+   "0_Left_Limb_0",
+   "0_Left_Limb_1",
+   "0_Left_Limb_2",
+   "0_Left_Limb_3",
+   "0_Right_Limb_0",
+   "0_Right_Limb_1",
+   "0_Right_Limb_2",
+   "0_Right_Limb_3",
+   "1_Left_Limb_0",
+   "1_Left_Limb_1",
+   "1_Left_Limb_2",
+   "1_Left_Limb_3",
+   "1_Right_Limb_0",
+   "1_Right_Limb_1",
+   "1_Right_Limb_2",
+   "1_Right_Limb_3",
+   "Head_0",
+   "Head_1",
+   "Head_2",
+   "Root",
+   "Spine_0",
+   "Spine_1",
+   "Spine_2",
+   "Spine_3",
+   "Spine_4",
+   "Spine_5",
+   "Tail_0",
+   "Tail_1",
+   "Tail_2",
+   "bone_17",
+   "bone_22",
+   "bone_23",
+   "bone_24",
+   "bone_25",
+   "bone_34",
+   "bone_35"
+  ],
+  "anim": [
+   [
+    "preset:quadruped:walk",
+    [
+     0.0,
+     61.0
+    ]
+   ]
+  ]
+ },
+ "amazonssauro": {
+  "tam": [
+   2.0799999237060547,
+   11.010000228881836,
+   6.440000057220459
+  ],
+  "tris": 14804,
+  "ossos": [
+   "0_Left_Limb_0",
+   "0_Left_Limb_1",
+   "0_Left_Limb_2",
+   "0_Right_Limb_0",
+   "0_Right_Limb_1",
+   "0_Right_Limb_2",
+   "1_Left_Limb_0",
+   "1_Left_Limb_1",
+   "1_Left_Limb_2",
+   "1_Right_Limb_0",
+   "1_Right_Limb_1",
+   "1_Right_Limb_2",
+   "1_Right_Limb_3",
+   "Head_0",
+   "Head_1",
+   "Head_2",
+   "Root",
+   "Spine_0",
+   "Spine_1",
+   "Tail_0",
+   "Tail_1",
+   "Tail_2",
+   "bone_15",
+   "bone_16",
+   "bone_20",
+   "bone_25",
+   "bone_26",
+   "bone_27",
+   "bone_28",
+   "bone_29"
+  ],
+  "anim": []
+ },
+ "cobra": {
+  "tam": [
+   0.8899999856948853,
+   1.5700000524520874,
+   0.30000001192092896
+  ],
+  "tris": 13887,
+  "ossos": [
+   "Head_0",
+   "Root",
+   "Spine_0",
+   "Spine_1",
+   "Spine_2",
+   "Spine_3",
+   "Tail_0",
+   "Tail_1",
+   "bone_10",
+   "bone_11",
+   "bone_12",
+   "bone_13",
+   "bone_14",
+   "bone_16",
+   "bone_7",
+   "bone_8",
+   "bone_9"
+  ],
+  "anim": []
+ },
+ "oxalaia": {
+  "tam": [
+   3.3399999141693115,
+   12.0,
+   6.059999942779541
+  ],
+  "tris": 14496,
+  "ossos": [],
+  "anim": []
+ },
+ "pycnonemosaurus": {
+  "tam": [
+   2.259999990463257,
+   8.0,
+   4.090000152587891
+  ],
+  "tris": 14666,
+  "ossos": [],
+  "anim": []
+ },
+ "harpia": {
+  "tam": [
+   0.5099999904632568,
+   1.0,
+   1.0
+  ],
+  "tris": 23986,
+  "ossos": [],
+  "anim": []
+ },
+ "sucuri": {
+  "tam": [
+   1.8899999856948853,
+   6.0,
+   1.0399999618530273
+  ],
+  "tris": 23994,
+  "ossos": [],
+  "anim": []
+ }
+}
