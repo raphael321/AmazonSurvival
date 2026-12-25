@@ -19,6 +19,8 @@ namespace AmazonSurvival
         Inventario fora;
         string movel, categoria = "Tudo";
         bool aberto, pausado;
+        /// <summary>Quadro em que uma janela abriu ou fechou: a mesma tecla não pode valer duas vezes.</summary>
+        public int quadroJanela = -1;
         (Inventario inv, int i) pego = (null, -1);
         float tRapido, dor, tPreto;
         string assinatura = "";
@@ -138,7 +140,7 @@ namespace AmazonSurvival
             }
             var s = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             s.AddToClassList("receitas");
-            s.mouseWheelScrollSize = 300;
+            s.mouseWheelScrollSize = 30;
             c3.Add(s);
             listaReceitas = s;
             filaBox = El("fila", c3);
@@ -251,7 +253,8 @@ namespace AmazonSurvival
             bool bancada = j.Perto("bancada"), fogo = j.Perto("fogueira");
             // só refaz a lista quando algo que ela mostra mudou
             var a = categoria + bancada + fogo + j.vitais.nivel + "|" + string.Join(",", j.mochila.casas.Where(c => !Inventario.Vazia(c)).Select(c => c.id + c.n));
-            if (a == assinatura) return;
+            var rato = Mouse.current;
+            if (a == assinatura || rato != null && (rato.leftButton.isPressed || rato.leftButton.wasReleasedThisFrame)) return; // não troca o botão no meio do clique
             assinatura = a;
             listaReceitas.Clear();
             var l = Catalogo.Receitas.Where(r => categoria == "Tudo" || Classe(r.faz) == categoria)
@@ -281,6 +284,7 @@ namespace AmazonSurvival
             fora = inv;
             movel = qual;
             aberto = true;
+            quadroJanela = Time.frameCount;
             assinatura = "";
             tituloMeio.text = titulo ?? "Sobrevivente";
             Grade(gradeMochila, casasMochila, Jogo.I.mochila);
@@ -288,7 +292,7 @@ namespace AmazonSurvival
             Sobrevivente();
             Liga(painel, true);
         }
-        public void Fecha() { aberto = false; fora = null; movel = null; pego = (null, -1); Liga(arrasta, false); Liga(painel, false); }
+        public void Fecha() { if (aberto) quadroJanela = Time.frameCount; aberto = false; fora = null; movel = null; pego = (null, -1); Liga(arrasta, false); Liga(painel, false); }
 
         VisualElement Tela(string classe) { tela.Clear(); tela.style.display = DisplayStyle.Flex; tela.pickingMode = PickingMode.Position; return El(classe, tela); }
 
@@ -343,7 +347,7 @@ namespace AmazonSurvival
                 Linha("Roupa", Jogo.KITS[kit].nome, d => kit = Roda(kit, d, Jogo.KITS.Length));
                 Tx("Segure o botão direito e arraste para girar.", "nota", c);
                 var fim = El("escolha", c);
-                Bt("Voltar", MostraMenu, "", fim);
+                Bt("Voltar", () => { j.jogador.Aplica(j.estado); MostraMenu(); }, "", fim); // desfaz a prova de roupa
                 Bt("Começar", () => { Carrega(); j.Comeca(true, a, kit); }, "ouro", fim);
                 if (Estado.Existe) Tx("Começar um novo jogo substitui o jogo salvo no próximo salvamento.", "falta", c);
             }
@@ -433,7 +437,7 @@ namespace AmazonSurvival
             {
                 if (t.escapeKey.wasPressedThisFrame) { if (aberto) Fecha(); else Pausa(!pausado); }
                 else if (!pausado && (t.tabKey.wasPressedThisFrame || t.iKey.wasPressedThisFrame)) { if (aberto) Fecha(); else Abre(); }
-                else if (aberto && t.eKey.wasPressedThisFrame && movel != null) Fecha();
+                else if (aberto && movel != null && quadroJanela != Time.frameCount && (t.eKey.wasPressedThisFrame || movel == "bolsa" && t.bKey.wasPressedThisFrame)) Fecha();
             }
             bool solto = Aberta;
             UnityEngine.Cursor.lockState = solto ? CursorLockMode.None : CursorLockMode.Locked;

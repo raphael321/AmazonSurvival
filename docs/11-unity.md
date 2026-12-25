@@ -48,6 +48,8 @@ Se o montador mostrar avisos, copie o texto da janela **Console** e me mande. El
 
 ## 5. Ligar o Claude ao Unity (recomendado)
 
+Precisa ser o Claude Code **aberto no PC**: a sessão da nuvem não enxerga o Unity. Se o MCP já está instalado, pule para o passo 5.
+
 Com isto o Claude Code do seu PC vê a cena, lê o Console, aperta Play e corrige sozinho. É o que mais acelera daqui para a frente.
 
 1. Instale o Claude Code: https://code.claude.com/docs/en/setup

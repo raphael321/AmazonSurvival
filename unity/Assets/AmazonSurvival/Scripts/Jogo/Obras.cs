@@ -110,6 +110,7 @@ namespace AmazonSurvival
             Coloca(it);
         }
 
+        public void Para() { Construindo = false; if (fantasma) Limpa(); }
         void Limpa() { if (fantasma) Destroy(fantasma); fantasma = null; idFantasma = null; motivo = null; }
 
         void Pinta()
@@ -194,8 +195,8 @@ namespace AmazonSurvival
             if (p.y - lo > ESTEIO) { motivo = "Fundo ou inclinado demais para os esteios."; return false; }
             foreach (var c in Physics.OverlapBox(p + Vector3.up * 0.4f, new Vector3(1.4f, 0.9f, 1.4f), r, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                if (c is TerrainCollider || c.GetComponentInParent<CasaViva>()) continue;
-                motivo = c.GetComponentInParent<PlantaViva>() ? "Tire a árvore ou a pedra do caminho antes." : "Tem algo no caminho.";
+                if (c is TerrainCollider || casaAlvo && c.GetComponentInParent<CasaViva>() == casaAlvo) continue;
+                motivo = c.GetComponentInParent<CasaViva>() ? "Perto demais de outra casa." : c.GetComponentInParent<PlantaViva>() ? "Tire a árvore ou a pedra do caminho antes." : "Tem algo no caminho.";
                 return false;
             }
             return true;

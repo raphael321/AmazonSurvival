@@ -97,7 +97,7 @@ namespace AmazonSurvival.EditorTools
             if (!File.Exists(origem)) { Aviso("Não achei o Lit.shader do HDRP; as plantas ficam sem vento."); return; }
             var s = File.ReadAllText(origem);
             // fica só o SubShader normal: o de ray tracing não passa pelo vértice
-            int a = s.IndexOf("SubShader", StringComparison.Ordinal), b = a < 0 ? -1 : s.IndexOf("SubShader", a + 9, StringComparison.Ordinal), f = s.LastIndexOf("FallBack", StringComparison.OrdinalIgnoreCase);
+            int a = s.IndexOf("SubShader", StringComparison.Ordinal), b = a < 0 ? -1 : s.IndexOf("SubShader", a + 9, StringComparison.Ordinal), f = s.LastIndexOf("FallBack \"", StringComparison.Ordinal);
             if (b > 0 && f > b) s = s.Substring(0, b) + s.Substring(f);
             const string DADOS = "#include \"Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl\"";
             if (!s.Contains(DADOS)) { Aviso("O Lit.shader mudou de formato; as plantas ficam sem vento."); return; }
@@ -171,7 +171,16 @@ namespace AmazonSurvival.EditorTools
             EditorUtility.SetDirty(p);
             AssetDatabase.SaveAssets();
             AssetDatabase.ImportAsset(G + nome + ".asset", ImportAssetOptions.ForceUpdate);
-            return AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(G + nome + ".asset");
+            p = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(G + nome + ".asset");
+            uint Numero() => new SerializedObject(p).FindProperty("profile.hash")?.uintValue ?? 0;
+            if (Numero() == 0)
+            {
+                // é o que o menu do próprio HDRP chama ao criar um perfil
+                typeof(DiffusionProfileSettings).Assembly.GetType("UnityEditor.Rendering.HighDefinition.DiffusionProfileHashTable")?.GetMethod("UpdateDiffusionProfileHashNow")?.Invoke(null, new object[] { p });
+                AssetDatabase.SaveAssets();
+                if (Numero() == 0) Aviso(nome + ": sem número de perfil; folhas e pele ficam sem luz por dentro. Rode Montar jogo de novo.");
+            }
+            return p;
         }
 
         static Color Cor(string s) => ColorUtility.TryParseHtmlString(s, out var c) ? c : Color.white;
@@ -422,7 +431,8 @@ namespace AmazonSurvival.EditorTools
         // ---------- terreno ----------
         static void Chao(Acervo a)
         {
-            var defs = new (string n, float lado, float liso)[] { ("chao_folhas", 3.2f, 0.12f), ("chao_capim", 3f, 0.1f), ("chao_lama", 3.4f, 0.42f), ("chao_areia", 4.5f, 0.12f), ("chao_rocha", 4f, 0.2f), ("chao_laterita", 3.8f, 0.2f) };
+            // o lado da textura divide 128 m, senão aparece uma emenda reta entre os ladrilhos
+            var defs = new (string n, float lado, float liso)[] { ("chao_folhas", 3.2f, 0.12f), ("chao_capim", 128f / 43, 0.1f), ("chao_lama", 128f / 38, 0.42f), ("chao_areia", 128f / 28, 0.12f), ("chao_rocha", 4f, 0.2f), ("chao_laterita", 128f / 34, 0.2f) };
             a.chao = defs.Select(d =>
             {
                 var t = Asset(G + "Terreno/" + d.n + ".terrainlayer", () => new TerrainLayer());

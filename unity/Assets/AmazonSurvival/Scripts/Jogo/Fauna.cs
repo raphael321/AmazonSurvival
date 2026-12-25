@@ -11,6 +11,8 @@ namespace AmazonSurvival
         public readonly List<Criatura> todas = new List<Criatura>();
         readonly List<Peixe> peixes = new List<Peixe>();
         GameObject harpia;
+        PlantaViva poleiro;
+        long idPoleiro;
         float relogio = 1, tPeixe, tHarpia = 6;
 
         public void Aplica(Estado e)
@@ -111,11 +113,13 @@ namespace AmazonSurvival
         // a harpia espera pousada numa pedra ou tronco e muda de poleiro quando o jogador se afasta
         void Pousa(Vector3 p)
         {
-            if (harpia && (harpia.transform.position - p).XZ().sqrMagnitude < 75 * 75) return;
+            bool firme = poleiro && poleiro.gameObject.activeSelf && poleiro.id == idPoleiro; // alguém pode ter quebrado a pedra
+            if (harpia && firme && (harpia.transform.position - p).XZ().sqrMagnitude < 75 * 75) return;
             var v = Jogo.I.vegetacao.Perto(p, 70, "matacao", "tronco_a", "tronco_b", "pedra_a", "pedra_b");
             var par = Jogo.I.acervo.Acha("harpia");
             if (!v || par == null || !par.prefab) return;
             if (!harpia) harpia = Instantiate(par.prefab, transform);
+            poleiro = v; idPoleiro = v.id;
             var c = v.GetComponentInChildren<Collider>();
             float topo = c ? c.bounds.max.y + 0.1f : v.transform.position.y + 0.5f;
             var o = c ? c.bounds.center : v.transform.position;

@@ -53,6 +53,8 @@ namespace AmazonSurvival
             if (prontos.TryDequeue(out var d)) Monta(d); // um por quadro
         }
 
+        // o primeiro e o último ponto da pintura ficam na borda: vizinhos casam sem degrau
+        const float PASSO = LADO / (LADO - 1f);
         static Dados Calcula(Mundo m, Vector2Int c)
         {
             var d = new Dados { c = c, h = new float[N, N], a = new float[LADO, LADO, CAMADAS] };
@@ -62,7 +64,7 @@ namespace AmazonSurvival
                 for (int i = 0; i < LADO; i++)
                 {
                     float dx = d.h[j, i + 1] - d.h[j, i], dz = d.h[j + 1, i] - d.h[j, i];
-                    var w = m.ChaoEm(c.x * LADO + i + 0.5f, c.y * LADO + j + 0.5f, Mathf.Sqrt(dx * dx + dz * dz));
+                    var w = m.ChaoEm(c.x * LADO + i * PASSO, c.y * LADO + j * PASSO, Mathf.Sqrt(dx * dx + dz * dz));
                     d.a[j, i, 0] = w.folhas; d.a[j, i, 1] = w.capim; d.a[j, i, 2] = w.lama;
                     d.a[j, i, 3] = w.areia; d.a[j, i, 4] = w.rocha; d.a[j, i, 5] = w.laterita;
                 }
@@ -96,6 +98,7 @@ namespace AmazonSurvival
             t.terrainData.SetAlphamaps(0, 0, d.a);
             t.gameObject.SetActive(true);
             ativos[d.c] = t;
+            Terrain.SetConnectivityDirty(); // reaproveitado, ele tem vizinhos novos
         }
     }
 }

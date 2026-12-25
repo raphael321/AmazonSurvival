@@ -49,7 +49,7 @@ namespace AmazonSurvival
             camadas.SetInputWeight(1, 0);
             // máscara: só os ossos da cintura para cima
             var ossos = animator.GetComponentsInChildren<Transform>(true);
-            var mascara = new AvatarMask { transformCount = ossos.Length };
+            mascara = new AvatarMask { transformCount = ossos.Length };
             for (int i = 0; i < ossos.Length; i++)
             {
                 mascara.SetTransformPath(i, Caminho(ossos[i], animator.transform));
@@ -93,11 +93,12 @@ namespace AmazonSurvival
                 for (int i = 0; i < peso[k].Length; i++) { peso[k][i] = Mathf.MoveTowards(peso[k][i], i == atual[k] ? 1 : 0, dt / Mathf.Max(0.01f, mistura[k])); soma += peso[k][i]; }
                 for (int i = 0; i < peso[k].Length; i++) mix[k].SetInputWeight(i, soma > 0 ? peso[k][i] / soma : 0);
             }
-            if (atual[1] >= 0 && !clipes[atual[1]].isLooping && tocando[1][atual[1]].GetTime() >= clipes[atual[1]].length - 0.12f) atual[1] = -1;
+            if (atual[1] >= 0 && tocando[1][atual[1]].GetTime() >= clipes[atual[1]].length - 0.12f) atual[1] = -1;
             pesoCima = Mathf.MoveTowards(pesoCima, atual[1] >= 0 ? 1 : 0, dt / 0.12f);
             camadas.SetInputWeight(1, pesoCima);
         }
 
-        public void Dispose() { if (grafo.IsValid()) grafo.Destroy(); }
+        AvatarMask mascara;
+        public void Dispose() { if (mascara) UnityEngine.Object.Destroy(mascara); if (grafo.IsValid()) grafo.Destroy(); }
     }
 }

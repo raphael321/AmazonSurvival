@@ -14,6 +14,7 @@ namespace AmazonSurvival
     }
 
     /// <summary>O corpo visível do sobrevivente: pele, cabelo, roupas vestidas e a ferramenta na mão.</summary>
+    [DefaultExecutionOrder(50)]
     public sealed class Personagem : MonoBehaviour
     {
         public static readonly Color[] CABELOS = { Color.white, new Color(0.45f, 0.42f, 0.42f), new Color(1.5f, 1.05f, 0.7f), new Color(2.2f, 1.7f, 1f), new Color(1.6f, 0.65f, 0.4f), new Color(2.1f, 2.1f, 2.1f) };
@@ -143,16 +144,20 @@ namespace AmazonSurvival
 
         void Update() => anim?.Passa(Time.deltaTime);
 
+        Quaternion dobrada;
         void LateUpdate()
         {
             if (!montado || !coxaE) return;
             // sentado na garupa: coxas para a frente e abertas, joelhos dobrados
             var d = transform.right;
             var f = transform.forward;
+            // se a animação não mexeu no osso (jogo em pausa), a dobra do quadro anterior ainda está lá
+            if (coxaE.localRotation == dobrada) return;
             coxaE.rotation = Quaternion.AngleAxis(-28, f) * Quaternion.AngleAxis(-62, d) * coxaE.rotation;
             coxaD.rotation = Quaternion.AngleAxis(28, f) * Quaternion.AngleAxis(-62, d) * coxaD.rotation;
             pernaE.rotation = Quaternion.AngleAxis(66, d) * pernaE.rotation;
             pernaD.rotation = Quaternion.AngleAxis(66, d) * pernaD.rotation;
+            dobrada = coxaE.localRotation;
         }
 
         void OnDestroy() { anim?.Dispose(); foreach (var m in copias) if (m) Destroy(m); }

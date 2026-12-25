@@ -65,7 +65,9 @@ namespace AmazonSurvival
         {
             var p = transform.position;
             float h = Jogo.I.mundo.Altura(p.x, p.z);
-            if (Physics.Raycast(p + Vector3.up * 3, Vector3.down, out var r, 12, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) h = Mathf.Max(h, r.point.y);
+            // da cintura primeiro: dentro de casa, de mais alto acertaria o piso de cima
+            foreach (float alto in new[] { 1.2f, 3 })
+                if (Physics.Raycast(p + Vector3.up * alto, Vector3.down, out var r, alto + 9, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) { h = Mathf.Max(h, r.point.y); break; }
             Teleporta(new Vector3(p.x, Mathf.Max(h, -1.3f) + 0.05f, p.z));
         }
 
@@ -74,11 +76,11 @@ namespace AmazonSurvival
         {
             var j = Jogo.I;
             ocupado -= Time.deltaTime;
-            if (j.fase != Fase.Jogando) { dica = null; if (corpo.anim != null && j.fase != Fase.Morto) corpo.anim.Corpo("parado"); return; }
+            if (j.fase != Fase.Jogando) { dica = null; if (corpo.anim != null && j.fase != Fase.Morto) corpo.anim.Corpo("parado"); if (j.fase == Fase.Morto && cc.enabled) cc.Move(Vector3.down * (Time.deltaTime * 4)); return; }
             bool livre = !j.ui.Aberta && T != null && M != null;
             if (montaria) Cavalga(livre); else Anda(livre);
             Procura();
-            if (!livre) { mirando = false; return; }
+            if (!livre) { mirando = false; j.obras.Para(); return; }
             Teclas();
         }
 
@@ -202,7 +204,8 @@ namespace AmazonSurvival
             float roda = M.scroll.ReadValue().y;
             if (Mathf.Abs(roda) > 0.01f && !j.obras.Construindo) Escolhe((casa + (roda < 0 ? 1 : 7)) % 8);
             mirando = NaMao?.id == "arco" && M.rightButton.isPressed && !montaria;
-            if (T.eKey.wasPressedThisFrame && ocupado <= 0)
+            bool janela = j.ui.quadroJanela == Time.frameCount;
+            if (T.eKey.wasPressedThisFrame && ocupado <= 0 && !janela)
             {
                 if (alvoE != null) alvoE.Interage();
                 else if (aguaPerto) Bebe();
@@ -212,16 +215,19 @@ namespace AmazonSurvival
                 if (montaria) Desmonta();
                 else if (naMira && naMira.doma.domado && naMira.especie.montavel && !naMira.morto && (naMira.transform.position - transform.position).magnitude < ALCANCE + naMira.especie.comprimento * 0.5f) Monta(naMira);
             }
-            if (T.bKey.wasPressedThisFrame)
+            if (T.bKey.wasPressedThisFrame && !janela)
             {
                 var c = montaria ? montaria : naMira;
                 if (c && c.bolsa != null && !c.morto && (c.transform.position - transform.position).magnitude < ALCANCE + c.especie.comprimento * 0.6f) { j.ui.Abre(c.bolsa, "Bolsa: " + c.Titulo, "bolsa"); return; }
             }
             if (T.tKey.wasPressedThisFrame && NaMao?.id == "arco") { flecha = flecha == "flecha" ? "flecha_timbo" : "flecha"; j.Aviso("Munição: " + Catalogo.Itens[flecha].nome.ToLower()); }
             j.obras.Construtor(NaMao, M, T);
-            if (M.leftButton.isPressed && ocupado <= 0 && !j.obras.Construindo) Usa();
+            // depois de construir, só volta a bater quando soltar o botão
+            if (j.obras.Construindo) trava = true; else if (!M.leftButton.isPressed) trava = false;
+            if (M.leftButton.isPressed && ocupado <= 0 && !trava) Usa();
         }
 
+        bool trava;
         void Escolhe(int i) { casa = i; corpo.Segura(NaMao?.id); Jogo.I.ui.Barra(); }
 
         void Bebe()
@@ -335,13 +341,16 @@ namespace AmazonSurvival
                 if (a == null) { if (!hits[k].collider.isTrigger && melhor == 0) { onde = hits[k].distance > 0 ? hits[k].point : onde; } continue; }
                 int nota = a is Criatura c ? (c.doma.domado || c.morto ? 0 : 3) : hits[k].collider.isTrigger ? 1 : 2;
                 if (nota <= melhor) continue;
-                melhor = nota; alvo = a; onde = hits[k].distance > 0 ? hits[k].point : hits[k].collider.ClosestPoint(Peito);
+                melhor = nota; alvo = a; onde = hits[k].distance > 0 ? hits[k].point : Perto(hits[k].collider);
             }
             if (alvo == null) yield break;
             alvo.Leva(new Golpe { dano = (it?.dano ?? 5) * Jogo.I.vitais.forca, item = it, ponto = onde, direcao = dir, doJogador = true });
             Jogo.I.camera3.Treme(onde, 0.12f);
             if (it != null && !Inventario.Vazia(Jogo.I.mochila.casas[i]) && Jogo.I.mochila.casas[i].id == it.id && Jogo.I.mochila.Gasta(i)) Jogo.I.Aviso($"{it.nome} quebrou.");
         }
+
+        // ClosestPoint não aceita malha côncava (pedras e troncos)
+        Vector3 Perto(Collider c) => c is MeshCollider m && !m.convex ? c.bounds.ClosestPoint(Peito) : c.ClosestPoint(Peito);
 
         void Atira(Item arco)
         {
@@ -420,6 +429,7 @@ namespace AmazonSurvival
             Desmonta();
             j.fase = Fase.Morto;
             StopAllCoroutines();
+            j.obras.Para();
             // as coisas ficam numa trouxa no lugar da morte
             var bolsa = new Inventario(40);
             for (int i = 0; i < 40; i++) { bolsa.casas[i] = j.mochila.casas[i]; j.mochila.casas[i] = null; }

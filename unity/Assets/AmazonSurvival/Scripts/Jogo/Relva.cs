@@ -31,6 +31,7 @@ namespace AmazonSurvival
             if (!material || !material.enableInstancing) enabled = false;
         }
 
+        public void Limpa() { celulas.Clear(); centro = new Vector2Int(int.MinValue, 0); }
         public void Refaz(Vector3 p, float r)
         {
             int n = Mathf.CeilToInt(r / CEL);

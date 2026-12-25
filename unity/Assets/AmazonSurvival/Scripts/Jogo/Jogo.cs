@@ -55,10 +55,15 @@ namespace AmazonSurvival
             fauna = Filho<Fauna>("Fauna");
             jogador = Filho<Jogador>("Jogador");
             camera3 = cam.gameObject.AddComponent<Camera3>();
-            ui = gameObject.AddComponent<Interface>();
         }
 
-        void Start() { Aplica(); ui.MostraMenu(); }
+        void Start()
+        {
+            // só aqui: a raiz da interface não existe antes do OnEnable do UIDocument
+            ui = gameObject.AddComponent<Interface>();
+            Aplica();
+            ui.MostraMenu();
+        }
 
         public static readonly (string nome, (string enc, string id)[] pecas)[] KITS =
         {
@@ -101,7 +106,7 @@ namespace AmazonSurvival
 
         public void Comeca(bool novo, Aparencia a, int kit = 0)
         {
-            if (novo) { estado = Novo(a, kit); Posiciona(); fila.Clear(); Aplica(); }
+            if (novo) { estado = Novo(a, kit); Posiciona(); fila.Clear(); vegetacao.Limpa(); relva.Limpa(); Aplica(); }
             fase = Fase.Carregando;
             espera = 0;
         }

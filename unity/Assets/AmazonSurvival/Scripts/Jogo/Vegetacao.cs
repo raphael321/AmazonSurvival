@@ -112,6 +112,15 @@ namespace AmazonSurvival
             l.vivas.Add(v);
         }
 
+        /// <summary>Jogo novo: replanta tudo sem as clareiras do jogo anterior.</summary>
+        public void Limpa()
+        {
+            foreach (var l in lotes.Values) foreach (var v in l.vivas) if (v && v.lote == (object)l) Guarda(v);
+            lotes.Clear();
+            emObra = null;
+            centro = new Vector2Int(int.MinValue, 0);
+        }
+
         void Guarda(PlantaViva v)
         {
             v.lote = null;

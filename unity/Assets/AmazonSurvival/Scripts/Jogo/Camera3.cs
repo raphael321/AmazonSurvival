@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 namespace AmazonSurvival
 {
     /// <summary>Câmera em terceira pessoa, por cima do ombro, que não atravessa parede nem tronco.</summary>
+    [DefaultExecutionOrder(100)]
     public sealed class Camera3 : MonoBehaviour
     {
         public float yaw, pitch = 12, sensibilidade = 0.11f;

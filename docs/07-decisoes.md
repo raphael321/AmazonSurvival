@@ -154,4 +154,6 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Personagem:** corpo, peles, cabelos e roupas do MakeHuman (CC0), movimentos captados da CMU. Roupa atual e de trabalho, sem fantasia "tribal".
 - **Licença:** três peças (dois cabelos e a barba) foram trocadas porque o arquivo dizia AGPL3 e o catálogo dizia CC0. Só entra o que o autor declara CC0 (ver `10-creditos.md`).
 - **Timbó** aparece como sonífero de animal. É liberdade de jogo: na vida real o cipó é usado para atordoar peixes. O texto do item diz isso.
+- **Revisão independente do código:** 23 pontos corrigidos antes da primeira abertura (os piores: a interface nascia antes da hora e a tecla E abria e fechava o baú no mesmo quadro).
+- **Unity só pelo PC do Raphael:** a sessão na nuvem não alcança o Unity nem o MCP do PC. Teste e ajuste visual são feitos por uma sessão do Claude Code aberta no PC, com o texto pronto de `11-unity.md`.
 - **Não testado:** o projeto nunca foi aberto no Unity. Ver `11-unity.md`.
