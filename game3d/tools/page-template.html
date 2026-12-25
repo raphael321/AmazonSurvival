@@ -1,7 +1,14 @@
-<title>Amazon Survival 3D</title>
+<!DOCTYPE html>
+<html lang="pt-BR">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amazon Survival 3D</title>
+<meta name="claude:search" content="Jogo 3D de sobrevivência no navegador ambientado na Amazônia. O jogador explora em terceira pessoa rios em meandros, várzea, igapó, praias e mata fechada realista, encontra dinossauros, onça e capivara, derruba árvores, nada, luta e entra em uma caverna. Survival game, floresta, estilo mundo aberto com criaturas.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
+  *, *::before { box-sizing: border-box; }
+  body { margin: 0; }
+  [hidden] { display: none !important; }
   /* Tela única de jogo 3D: um só tema, de propósito. */
   :root { --bg: #aab98c; --ink: #1d1a12; --wood: #3a2a1c; --straw: #d9c08a; --text: #f4ead2; --warn: #e3743b; color-scheme: dark; }
   html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
@@ -19,7 +26,7 @@
 </style>
 <div id="app"></div>
 <canvas id="hud"></canvas>
-<button id="start" type="button"><span>Piloto 3D — clique para jogar<small>WASD andar · Shift correr · Clique golpe · E interagir · mouse gira a câmera (clique trava, Esc solta) · V visão tática · Espaço pula · roda zoom · M mapa · ` painel do mundo</small></span></button>
+<button id="start" type="button"><span>Piloto 3D — clique para jogar<small>WASD andar · Shift correr · Clique golpe · E interagir · mouse gira a câmera (clique trava, Esc solta) · Espaço pula · 1–4 armas · roda zoom · M mapa · ` painel do mundo</small></span></button>
 <div id="err" hidden></div>
 <script>
 (function () {
