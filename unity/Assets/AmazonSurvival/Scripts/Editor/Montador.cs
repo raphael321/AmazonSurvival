@@ -228,7 +228,20 @@ namespace AmazonSurvival.EditorTools
         {
             var b = new Bounds();
             bool tem = false;
-            foreach (var r in g.GetComponentsInChildren<Renderer>()) { if (tem) b.Encapsulate(r.bounds); else { b = r.bounds; tem = true; } }
+            foreach (var r in g.GetComponentsInChildren<Renderer>())
+            {
+                var c = r.bounds;
+                if (r is SkinnedMeshRenderer s)
+                {
+                    // a caixa de uma malha com ossos gira com o osso raiz e infla; mede os vértices de verdade
+                    var m = new Mesh();
+                    s.BakeMesh(m, true);
+                    var v = m.vertices;
+                    if (v.Length > 0) c = GeometryUtility.CalculateBounds(v, s.transform.localToWorldMatrix);
+                    UnityEngine.Object.DestroyImmediate(m);
+                }
+                if (tem) b.Encapsulate(c); else { b = c; tem = true; }
+            }
             return b;
         }
         static Dictionary<string, Tam> tamanhos;
