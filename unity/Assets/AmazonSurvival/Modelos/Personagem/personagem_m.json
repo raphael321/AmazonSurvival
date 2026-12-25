@@ -1,0 +1,517 @@
+{
+ "corpo": "m",
+ "peles": [
+  "pele_m1.jpg",
+  "pele_m2.jpg",
+  "pele_m3.jpg"
+ ],
+ "pecas": [
+  {
+   "nome": "base_short",
+   "encaixe": "base",
+   "tris": 500,
+   "cor": "base_short.jpg",
+   "alfa": false,
+   "normal": "base_short_n.jpg"
+  },
+  {
+   "nome": "camiseta",
+   "encaixe": "torso",
+   "tris": 2700,
+   "cor": "camiseta.jpg",
+   "alfa": false
+  },
+  {
+   "nome": "blusa_trico",
+   "encaixe": "torso",
+   "tris": 4164,
+   "cor": "blusa_trico.jpg",
+   "alfa": false
+  },
+  {
+   "nome": "camisa_social",
+   "encaixe": "torso",
+   "tris": 8012,
+   "cor": "camisa_social.jpg",
+   "alfa": false,
+   "normal": "camisa_social_n.jpg"
+  },
+  {
+   "nome": "jaqueta_campo",
+   "encaixe": "torso",
+   "tris": 4284,
+   "cor": "jaqueta_campo.jpg",
+   "alfa": false,
+   "normal": "jaqueta_campo_n.jpg"
+  },
+  {
+   "nome": "jeans",
+   "encaixe": "pernas",
+   "tris": 8660,
+   "cor": "jeans.jpg",
+   "alfa": false,
+   "normal": "jeans_n.jpg",
+   "canelaSomeCom": [
+    "bota_cano"
+   ]
+  },
+  {
+   "nome": "calca_cargo",
+   "encaixe": "pernas",
+   "tris": 392,
+   "cor": "calca_cargo.png",
+   "alfa": true,
+   "normal": "calca_cargo_n.jpg",
+   "canelaSomeCom": [
+    "bota_cano"
+   ]
+  },
+  {
+   "nome": "calca_la",
+   "encaixe": "pernas",
+   "tris": 2674,
+   "cor": "calca_la.jpg",
+   "alfa": false,
+   "canelaSomeCom": [
+    "bota_cano"
+   ]
+  },
+  {
+   "nome": "macacao",
+   "encaixe": "corpo",
+   "tris": 6986,
+   "cor": "macacao.jpg",
+   "alfa": false,
+   "normal": "macacao_n.jpg",
+   "canelaSomeCom": [
+    "bota_cano"
+   ]
+  },
+  {
+   "nome": "bota_couro",
+   "encaixe": "pes",
+   "tris": 4120,
+   "cor": "bota_couro.jpg",
+   "alfa": false,
+   "normal": "bota_couro_n.jpg"
+  },
+  {
+   "nome": "bota_cano",
+   "encaixe": "pes",
+   "tris": 6320,
+   "cor": "bota_cano.jpg",
+   "alfa": false
+  },
+  {
+   "nome": "tenis",
+   "encaixe": "pes",
+   "tris": 3064,
+   "cor": "tenis.jpg",
+   "alfa": false
+  },
+  {
+   "nome": "luva",
+   "encaixe": "maos",
+   "tris": 4544,
+   "cor": "luva.jpg",
+   "alfa": false
+  },
+  {
+   "nome": "chapeu",
+   "encaixe": "cabeca",
+   "tris": 1244,
+   "cor": "chapeu.jpg",
+   "alfa": false,
+   "normal": "chapeu_n.jpg"
+  },
+  {
+   "nome": "chapeu_mata",
+   "encaixe": "cabeca",
+   "tris": 771,
+   "cor": "chapeu_mata.jpg",
+   "alfa": false
+  },
+  {
+   "nome": "cabelo_curto",
+   "encaixe": "cabelo",
+   "tris": 3678,
+   "cor": "cabelo_curto_m.png",
+   "alfa": true
+  },
+  {
+   "nome": "cabelo_penteado",
+   "encaixe": "cabelo",
+   "tris": 1050,
+   "cor": "cabelo_penteado_m.png",
+   "alfa": true
+  },
+  {
+   "nome": "cabelo_longo",
+   "encaixe": "cabelo",
+   "tris": 4228,
+   "cor": "cabelo_longo_m.png",
+   "alfa": true,
+   "normal": "cabelo_longo_m_n.jpg"
+  },
+  {
+   "nome": "barba",
+   "encaixe": "barba",
+   "tris": 2760,
+   "cor": "barba.png",
+   "alfa": true
+  },
+  {
+   "nome": "olhos",
+   "encaixe": "fixo",
+   "cor": "olhos.jpg",
+   "alfa": false
+  },
+  {
+   "nome": "sobrancelha",
+   "encaixe": "fixo",
+   "cor": "sobrancelha.png",
+   "alfa": true
+  },
+  {
+   "nome": "cilios",
+   "encaixe": "fixo",
+   "cor": "cilios.png",
+   "alfa": true
+  }
+ ],
+ "zonas": [
+  {
+   "nome": "zona_0",
+   "somecom": []
+  },
+  {
+   "nome": "zona_1",
+   "somecom": [
+    "chapeu_mata"
+   ]
+  },
+  {
+   "nome": "zona_2",
+   "somecom": [
+    "camiseta",
+    "blusa_trico",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_3",
+   "somecom": [
+    "camiseta",
+    "blusa_trico",
+    "camisa_social",
+    "jaqueta_campo",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_4",
+   "somecom": [
+    "camiseta",
+    "blusa_trico",
+    "camisa_social",
+    "jaqueta_campo"
+   ]
+  },
+  {
+   "nome": "zona_5",
+   "somecom": [
+    "camiseta",
+    "blusa_trico",
+    "jaqueta_campo",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_6",
+   "somecom": [
+    "camiseta",
+    "camisa_social",
+    "jaqueta_campo",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_7",
+   "somecom": [
+    "blusa_trico"
+   ]
+  },
+  {
+   "nome": "zona_8",
+   "somecom": [
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_9",
+   "somecom": [
+    "camiseta",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_10",
+   "somecom": [
+    "blusa_trico",
+    "camisa_social",
+    "jaqueta_campo"
+   ]
+  },
+  {
+   "nome": "zona_11",
+   "somecom": [
+    "luva"
+   ]
+  },
+  {
+   "nome": "zona_12",
+   "somecom": [
+    "blusa_trico",
+    "camisa_social"
+   ]
+  },
+  {
+   "nome": "zona_13",
+   "somecom": [
+    "camisa_social"
+   ]
+  },
+  {
+   "nome": "zona_14",
+   "somecom": [
+    "blusa_trico",
+    "camisa_social",
+    "jaqueta_campo",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_15",
+   "somecom": [
+    "jaqueta_campo",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_16",
+   "somecom": [
+    "jaqueta_campo",
+    "jeans",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_17",
+   "somecom": [
+    "jaqueta_campo",
+    "jeans",
+    "calca_la",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_18",
+   "somecom": [
+    "jeans",
+    "calca_cargo",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_19",
+   "somecom": [
+    "jeans",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_20",
+   "somecom": [
+    "jeans",
+    "calca_cargo",
+    "calca_la",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_21",
+   "somecom": [
+    "blusa_trico",
+    "jaqueta_campo",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_22",
+   "somecom": [
+    "jaqueta_campo",
+    "jeans",
+    "calca_cargo",
+    "calca_la",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_23",
+   "somecom": [
+    "camisa_social",
+    "jaqueta_campo",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_24",
+   "somecom": [
+    "jeans",
+    "calca_la",
+    "macacao"
+   ]
+  },
+  {
+   "nome": "zona_25",
+   "somecom": [
+    "bota_couro",
+    "bota_cano",
+    "tenis"
+   ]
+  },
+  {
+   "nome": "zona_26",
+   "somecom": [
+    "calca_cargo",
+    "bota_couro",
+    "bota_cano",
+    "tenis"
+   ]
+  },
+  {
+   "nome": "zona_27",
+   "somecom": [
+    "bota_cano",
+    "tenis"
+   ]
+  },
+  {
+   "nome": "zona_28",
+   "somecom": [
+    "calca_la",
+    "macacao",
+    "bota_cano"
+   ]
+  },
+  {
+   "nome": "zona_29",
+   "somecom": [
+    "calca_cargo",
+    "calca_la",
+    "macacao",
+    "bota_cano"
+   ]
+  },
+  {
+   "nome": "zona_30",
+   "somecom": [
+    "calca_cargo",
+    "calca_la",
+    "bota_cano",
+    "tenis"
+   ]
+  },
+  {
+   "nome": "zona_31",
+   "somecom": [
+    "calca_la",
+    "bota_cano",
+    "tenis"
+   ]
+  },
+  {
+   "nome": "zona_32",
+   "somecom": [
+    "bota_couro",
+    "tenis"
+   ]
+  },
+  {
+   "nome": "zona_33",
+   "somecom": [
+    "calca_la",
+    "bota_couro",
+    "bota_cano",
+    "tenis"
+   ]
+  },
+  {
+   "nome": "zona_34",
+   "somecom": [
+    "calca_cargo",
+    "calca_la",
+    "bota_couro",
+    "bota_cano",
+    "tenis"
+   ]
+  }
+ ],
+ "clipes": [
+  {
+   "nome": "parado",
+   "ciclo": true,
+   "duracao": 2.967
+  },
+  {
+   "nome": "andar",
+   "ciclo": true,
+   "duracao": 1.033
+  },
+  {
+   "nome": "correr",
+   "ciclo": true,
+   "duracao": 0.767
+  },
+  {
+   "nome": "pular",
+   "ciclo": false,
+   "duracao": 0.933
+  },
+  {
+   "nome": "nadar",
+   "ciclo": true,
+   "duracao": 1.2
+  },
+  {
+   "nome": "machado",
+   "ciclo": false,
+   "duracao": 0.833
+  },
+  {
+   "nome": "espada",
+   "ciclo": false,
+   "duracao": 0.767
+  },
+  {
+   "nome": "arco",
+   "ciclo": false,
+   "duracao": 2.4
+  },
+  {
+   "nome": "coletar",
+   "ciclo": false,
+   "duracao": 1.467
+  },
+  {
+   "nome": "martelar",
+   "ciclo": true,
+   "duracao": 0.833
+  },
+  {
+   "nome": "beber",
+   "ciclo": false,
+   "duracao": 2.633
+  }
+ ]
+}
