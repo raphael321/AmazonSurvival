@@ -1,5 +1,14 @@
 # 05 — Direção de arte
 
+> **Atualização 2026-12-25 (pedido do Raphael: "mais realista possível"):** o jogo 3D (`game3d/`) agora é **realista**: texturas fotográficas, luz natural, sem contorno de tinta e sem tons chapados. As regras de HQ abaixo valem só para o piloto 2D (`game/`).
+>
+> Regras do 3D realista:
+> - Chão, cascas, folhas e pedras vêm de foto ou escaneamento **CC0** (créditos em `10-creditos.md`). Nada de objeto "de brinquedo" perto da câmera.
+> - Sombra da mata escura, mas legível: folha próxima nunca vira mancha preta; o sol entra em manchas.
+> - O longe se funde numa névoa úmida cinza-esverdeada; o dossel visto de cima é um tapete contínuo.
+> - Nada pode tampar o personagem: flora e animais entre ele e a câmera se recortam (`vista.js`).
+> - **60 FPS é requisito de arte**: planta distante é uma foto em 2 triângulos.
+
 ## Estilo
 
 - **HQ / ilustração chapada**: 2–3 tons por forma (base, sombra, luz) + **contorno escuro de tinta** (não preto puro: verde-musgo ou marrom muito escuro, ~#1d1a12).

@@ -35,3 +35,13 @@ Modelos de IA (Tripo, Meshy) costumam vir assim: **tudo numa malha só**, textur
 - Textura de cor basta; normal e rugosidade são descartadas.
 - Os originais ficam fora do git (pesados); só os otimizados entram em `game3d/www/assets/`.
 - Verificar a licença de uso comercial da ferramenta que gerou o modelo antes de vender o jogo.
+
+## Flora feita por script no Blender (2026-12-25)
+
+Precisa de `bpy` (pip) e das fontes CC0 baixadas (ver `10-creditos.md`), fora do git. Em `game3d/tools/blender/`:
+
+1. `atlas.py`: renderiza as folhas numa folha única (`folhagem`).
+2. `flora.py`: monta árvores, sub-bosque e a folha de fotos das plantas distantes (`longe`). Depois, `gltf-transform prune` e `meshopt` geram `www/assets/flora.glb`.
+3. `texturas.py`: empacota tudo em webp em `www/assets/tex/`.
+
+Cor de vértice vai dividida por 3 (o GLB limita a 1) e o jogo multiplica de volta. As medidas das fotos ficam em `src/flora-meta.js`.

@@ -13,9 +13,19 @@ Pesquisa feita em 2026-10-31 e o que já está aplicado no 3D.
 | Samaúma | Comum na várzea alta, junto com andiroba | Samaúma 3× mais comum perto d'água |
 | Capim | Não cresce sob o dossel; aparece em clareiras e nas margens (canarana, capim de várzea) | Capim mais alto na beira d'água (canarana) |
 
+## Ambientes do mapa (2026-12-25)
+
+| Ambiente | Onde | Flora |
+|---|---|---|
+| Terra firme | alto, longe do rio | castanheira, angelim, matamatá, ipê, paxiúba, ubim, mudas |
+| Várzea | planície que alaga, junto ao rio | samaúma, açaí, embaúba, helicônia |
+| Igapó | baixada alagada atrás do dique | árvores de base larga dentro d'água, mamorana |
+| Buritizal | fundo de vale dos igarapés | buriti, açaí, capim alto |
+| Lago em ferradura | meandro abandonado | vitória-régia |
+| Praia | curva de dentro do rio | areia e troncos trazidos pela cheia |
+
 ## Próximos passos de fidelidade (não feitos ainda)
 
-- Castanheira como árvore emergente da terra firme (modelo próprio).
 - Cheia e vazante (nível da água muda ao longo do "ano" do jogo; igapó com árvores dentro d'água).
 - Neblina de manhã sobre o dossel; chuva de fim de tarde.
 - Buriti (palmeira em leque) nos brejos; vitória-régia nos lagos de várzea.

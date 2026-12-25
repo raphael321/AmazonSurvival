@@ -132,3 +132,13 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Fim do túnel: anéis que entravam no salão viravam paredes soltas; agora o túnel atravessa a parede só o necessário e a abertura do salão é do tamanho dele.
 - O modelo da boca é vazado dos dois lados: um maciço de pedra tampa o fundo.
 - Dentro da caverna o céu e a água não são desenhados (nada aparece por frestas).
+
+## 2026-12-25 — Mapa fiel à Amazônia, visual realista e meta de 60 FPS
+
+- **Estilo:** o 3D troca o HQ/toon por **realismo** (pedido do Raphael). Ver `05-direcao-de-arte.md`.
+- **Relevo e rios** (`amazonia.js`, `field.js`): sai o ruído genérico, entra hidrografia com forma real: rios em **meandros**, **praia** na curva de dentro e **barranco** na de fora, **lagos em ferradura**, **igarapés** ramificados, **várzea**, **igapó**, **buritizal**, terra firme e serras raras. Rios barrentos e azuis continuam alternando; igarapé de terra firme corre claro. Ajustes salvos antes voltam ao padrão (chave v4).
+- **Flora** (`flora.js`): 12 árvores e palmeiras (samaúma, castanheira, angelim, matamatá, ipê, árvore de igapó, açaí, buriti, paxiúba, embaúba e 2 jovens) e sub-bosque, plantados por ambiente. Modelos feitos por script no Blender (`game3d/tools/blender/`).
+- **Desempenho:** quadro mais pesado no início caiu de 1,59 milhão para ~271 mil triângulos e de 459 para 178 chamadas de desenho. Planta distante vira foto, corte por planta fora da tela, sombra a cada 2 quadros e **resolução adaptativa** (`qualidade.js`). O FPS real só pode ser medido numa máquina com placa de vídeo.
+- **Vista livre** (`vista.js`): flora e animais entre a câmera e o personagem se recortam.
+- **Correções:** quem saía do rio perto da boca da caverna caía para fora do mundo (a caverna agora exige chegada seca e há rede de segurança); barranco até a cintura é escalável; peixes menos laranja e sempre submersos.
+- **Pendente:** personagem ainda é um boneco simples e destoa do resto; precisa de um modelo humano rigado.
