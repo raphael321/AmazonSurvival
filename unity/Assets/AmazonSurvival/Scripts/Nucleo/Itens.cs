@@ -90,7 +90,7 @@ namespace AmazonSurvival
             Add("flecha", "Flecha", Tipo.Municao, "Para o arco.", i => i.peso = 0.05f);
             Add("flecha_timbo", "Flecha com timbó", Tipo.Municao, "Derruba o animal de sono para domar.", i => { i.peso = 0.05f; i.torpor = 45; i.modelo = "flecha"; });
             Add("tocha", "Tocha", Tipo.Ferramenta, "Ilumina a noite.", i => { i.dano = 8; i.danoMadeira = 0.2f; i.durabilidade = 300; });
-            Add("cantil", "Cantil de cabaça", Tipo.Ferramenta, "Encha no rio e beba na trilha.", i => { i.durabilidade = 5; i.animacao = "beber"; });
+            Add("cantil", "Cantil de madeira", Tipo.Ferramenta, "Encha no rio e beba na trilha.", i => { i.durabilidade = 5; i.animacao = "beber"; });
             // ---------- roupas (peças do personagem) ----------
             void Roupa(string id, string nome, string enc, float arm, string cor, string sobre) => Add(id, nome, Tipo.Roupa, sobre, i => { i.encaixe = enc; i.armadura = arm; i.cor = cor; i.peso = 0.6f; i.durabilidade = 100; });
             Roupa("camiseta", "Camiseta", "torso", 1, "#7d8c5c", "Algodão leve.");

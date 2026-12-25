@@ -2,6 +2,8 @@
 
 Jogo de sobrevivência e domar criaturas inspirado em ARK, ambientado na Amazônia — fauna real, megafauna pré-histórica e folclore — rodando no navegador, com **tudo desenhado por código** em Canvas 2D.
 
+> **O jogo atual está em `unity/`** (Unity 6.3 LTS + HDRP). Passo a passo: [`docs/11-unity.md`](docs/11-unity.md). As pastas `game3d/` e `game/` são os protótipos de navegador.
+
 ## Como começar uma sessão no Claude Code
 
 ```bash

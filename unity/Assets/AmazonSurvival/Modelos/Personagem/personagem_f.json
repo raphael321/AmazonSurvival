@@ -155,8 +155,15 @@
   {
    "nome": "cabelo_curto",
    "encaixe": "cabelo",
-   "tris": 3460,
+   "tris": 3678,
    "cor": "cabelo_curto_f.png",
+   "alfa": true
+  },
+  {
+   "nome": "cabelo_crespo",
+   "encaixe": "cabelo",
+   "tris": 2192,
+   "cor": "cabelo_crespo_f.png",
    "alfa": true
   },
   {

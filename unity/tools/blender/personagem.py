@@ -33,8 +33,8 @@ PECAS = [
   ('chapeu', 'clothes', 'fedora01', 'cabeca', {'cinza': 1}),
   ('chapeu_mata', 'clothes', 'aethelraed_unraed_cloche_hat', 'cabeca', {}),
 ]
-if G == 'm': PECAS += [('cabelo_curto', 'hair', 'short01', 'cabelo', {}), ('cabelo_penteado', 'hair', 'short04', 'cabelo', {}), ('cabelo_longo', 'hair', 'culturalibre_hair_01', 'cabelo', {}), ('barba', 'clothes', 'wdg_scruffy_beard', 'barba', {})]
-else: PECAS += [('base_top', 'clothes', 'toigo_camisole_top', 'base', {'liso': 1}), ('cabelo_rabo', 'hair', 'ponytail01', 'cabelo', {}), ('cabelo_tranca', 'hair', 'braid01', 'cabelo', {}), ('cabelo_curto', 'hair', 'culturalibre_hair_02', 'cabelo', {}), ('cabelo_longo', 'hair', 'long01', 'cabelo', {})]
+if G == 'm': PECAS += [('cabelo_curto', 'hair', 'short01', 'cabelo', {}), ('cabelo_penteado', 'hair', 'short04', 'cabelo', {}), ('cabelo_longo', 'hair', 'long01', 'cabelo', {}), ('cabelo_crespo', 'hair', 'afro01', 'cabelo', {}), ('barba', 'clothes', 'rehmanpolanski_beard_viking', 'barba', {})]
+else: PECAS += [('base_top', 'clothes', 'toigo_camisole_top', 'base', {'liso': 1}), ('cabelo_rabo', 'hair', 'ponytail01', 'cabelo', {}), ('cabelo_tranca', 'hair', 'braid01', 'cabelo', {}), ('cabelo_curto', 'hair', 'short01', 'cabelo', {}), ('cabelo_crespo', 'hair', 'afro01', 'cabelo', {}), ('cabelo_longo', 'hair', 'long01', 'cabelo', {})]
 PELES = {'m': ['young_african_male', 'young_asian_male', 'young_caucasian_male'], 'f': ['young_african_female', 'young_asian_female', 'cutoff3d_indian_female_skin']}[G]
 # clipe: (arquivo, início, fim em quadros de 120 Hz, ciclo, dedos fechados)
 CLIPES = {'parado': ('07_01', 120, 248, 1, 0), 'andar': ('07_01', 120, 248, 1, 0), 'correr': ('16_35', 5, 101, 1, 0), 'pular': ('16_01', 84, 200, 0, 0), 'nadar': ('79_02', 460, 606, 1, 0),

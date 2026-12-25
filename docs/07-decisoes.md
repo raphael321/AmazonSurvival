@@ -142,3 +142,16 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Vista livre** (`vista.js`): flora e animais entre a câmera e o personagem se recortam.
 - **Correções:** quem saía do rio perto da boca da caverna caía para fora do mundo (a caverna agora exige chegada seca e há rede de segurança); barranco até a cintura é escalável; peixes menos laranja e sempre submersos.
 - **Pendente:** personagem ainda é um boneco simples e destoa do resto; precisa de um modelo humano rigado.
+
+## 2026-12-25 — Mudança para Unity 6.3 LTS com HDRP
+
+- **Decisão do Raphael:** mais realismo; o jogo passa para o **Unity** (PC/Steam, placa RTX, meta 60 FPS). A versão Three.js (`game3d/`) fica como protótipo jogável e referência do mapa.
+- **HDRP e não URP:** tem água, nuvens, névoa volumétrica, luz em unidades reais e pele/folha translúcidas prontas. Preço: exige placa boa e não roda no navegador.
+- **Escopo agora:** o básico de um survival de base e doma, com identidade própria: colher, fabricar, cozinhar, vestir, construir casa de palafita, domar, montar.
+- **Mapa idêntico ao do navegador:** o gerador foi reescrito em C# e bate com o JavaScript em 4 mil pontos (diferença zero).
+- **Regras separadas do Unity** (`Scripts/Nucleo`), para poder testar sem abrir o editor.
+- **Cena montada por código** (menu "Montar jogo"): materiais, prefabs, céu e cena nascem dos arquivos em `Modelos/`. Trocar um modelo é trocar o arquivo e montar de novo.
+- **Personagem:** corpo, peles, cabelos e roupas do MakeHuman (CC0), movimentos captados da CMU. Roupa atual e de trabalho, sem fantasia "tribal".
+- **Licença:** três peças (dois cabelos e a barba) foram trocadas porque o arquivo dizia AGPL3 e o catálogo dizia CC0. Só entra o que o autor declara CC0 (ver `10-creditos.md`).
+- **Timbó** aparece como sonífero de animal. É liberdade de jogo: na vida real o cipó é usado para atordoar peixes. O texto do item diz isso.
+- **Não testado:** o projeto nunca foi aberto no Unity. Ver `11-unity.md`.

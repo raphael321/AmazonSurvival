@@ -21,9 +21,12 @@ Leia antes de qualquer trabalho grande:
 | `docs/05-direcao-de-arte.md` | Estilo visual, paleta, câmera, regras de desenho |
 | `docs/06-roadmap.md` | Fases (MVP → v2 → v3) e critérios de pronto |
 | `docs/07-decisoes.md` | Registro de decisões tomadas (atualize sempre) |
+| `docs/11-unity.md` | Instalar, abrir, montar e jogar no Unity; ligar o Claude ao Unity |
 | `prompts/` | Prompts prontos para cada etapa |
 
 ## Stack e regras técnicas
+
+> **Atualização 2026-12-25 (vale sobre o resto desta seção):** o jogo agora é feito em **Unity 6.3 LTS + HDRP**, em `unity/`, para **PC/Steam com placa RTX**, visual **realista**, meta 60 FPS. Leia `docs/11-unity.md`. Regras puras em `Scripts/Nucleo` (sem `UnityEngine`), jogo em `Scripts/Jogo`, montador da cena em `Scripts/Editor`. Nunca edite `Assets/AmazonSurvival/Gerado/` à mão: mude a origem e rode "Amazon Survival > Montar jogo". Só entram materiais CC0 ou de licença comercial clara, listados em `docs/10-creditos.md`. `game3d/` e `game/` ficam como protótipos.
 
 > **Atualização 2026-10-31:** decidido: **o jogo é 3D em Three.js**, em `game3d/` (ver `docs/07-decisoes.md`). As regras abaixo valem para o piloto 2D em `game/`; no 3D usamos Three.js (WebGL), objetos/terreno gerados por código e, quando ele trouxer, modelos próprios em .glb leves. Alvo: navegador e Steam (Electron + steamworks.js).
 

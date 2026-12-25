@@ -1,0 +1,92 @@
+# 11 — Amazon Survival no Unity: do zero ao Play
+
+O jogo novo fica na pasta `unity/`. Unity **6.3 LTS** com **HDRP**, para PC com placa RTX.
+
+> **Estado em 25/12/2026:** todo o código compila contra o Unity 6.3 e as regras do jogo passam nos testes, mas o projeto **ainda não foi aberto no Unity**. A primeira abertura no seu PC é o primeiro teste de verdade: conte com ajustes.
+
+## 1. Instalar (uma vez só)
+
+1. Baixe o **Unity Hub** em https://unity.com/download e entre com a sua conta. A licença **Personal** é gratuita (até US$ 200 mil de receita em 12 meses).
+2. No Hub: **Installs > Install Editor > 6.3 LTS**. O projeto foi feito na versão **6000.3.31f1**; outra 6000.3 também serve (o Hub pergunta se pode converter, aceite).
+3. Baixe o **GitHub Desktop** (https://desktop.github.com), entre na sua conta e clone `raphael321/AmazonSurvival`. No alto, em **Current branch**, escolha `claude/vibrant-bell-wxsx3r`.
+
+## 2. Abrir e montar
+
+1. Unity Hub > **Projects > Add > Add project from disk** e escolha a pasta **`unity`** (a de dentro, não a pasta inteira do repositório).
+2. Abra. A primeira vez demora: o Unity importa todos os modelos e texturas.
+3. Vai aparecer "O jogo ainda não foi montado neste computador". Clique em **Montar**. Se não aparecer: menu **Amazon Survival > Montar jogo**.
+4. Terminou: aperte **Play** (o triângulo no alto).
+
+Se o montador mostrar avisos, copie o texto da janela **Console** e me mande. Ele confere o tamanho de cada modelo e avisa o que não bateu.
+
+## 3. Controles
+
+| Tecla | Ação |
+|---|---|
+| W A S D | andar |
+| Shift / Alt | correr / andar devagar (o bicho percebe menos) |
+| Espaço | pular; na água, subir |
+| C ou Ctrl | mergulhar |
+| E | colher, beber, abrir, dar comida ao animal, mandar seguir ou esperar |
+| Botão esquerdo | bater, usar, colocar peça |
+| Botão direito | mirar com o arco |
+| 1 a 8 ou roda do mouse | barra rápida |
+| Tab | mochila, roupas, atributos e fabricação |
+| R ou roda | girar a peça de construção |
+| X (segurar) | desmontar peça |
+| T | trocar tipo de flecha |
+| F | montar ou descer do animal |
+| B | bolsa do animal domado |
+| Esc | pausa e salvar |
+
+## 4. Primeira hora de jogo
+
+1. Colha capim (**E**) para ter fibra e pegue pedras e galhos. **Tab** e faça o **machado de pedra**.
+2. Derrube uma árvore. Faça **fogueira** e **lança** antes de escurecer: a onça caça à noite.
+3. Suba de nível, faça **bancada**, **fundação**, **paredes**, **telhado** e **rede** (é onde você renasce).
+4. **Domar:** o amazonssauro é manso, basta oferecer buriti. A onça precisa dormir antes: flecha com timbó, depois carne.
+
+## 5. Ligar o Claude ao Unity (recomendado)
+
+Com isto o Claude Code do seu PC vê a cena, lê o Console, aperta Play e corrige sozinho. É o que mais acelera daqui para a frente.
+
+1. Instale o Claude Code: https://code.claude.com/docs/en/setup
+2. Instale o **uv** (ele cuida do Python): https://docs.astral.sh/uv/getting-started/installation/
+3. No Unity: **Window > Package Manager > + > Install package from git URL** e cole:
+
+```
+https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main
+```
+
+4. No Unity: **Window > MCP for Unity > Configure All Detected Clients**.
+5. Com o Unity aberto, abra o Claude Code na pasta do repositório e cole:
+
+```
+Leia CLAUDE.md e docs/11-unity.md. O projeto Unity está em unity/ e nunca foi aberto antes.
+Pelo MCP do Unity: leia o Console, corrija todos os erros de compilação ou importação, rode o menu
+"Amazon Survival/Montar jogo", abra a cena Jogo, entre em Play, tire screenshots do menu, da criação de
+personagem e do mundo, e corrija o que estiver errado, um problema por vez. Meça o FPS em 1080p e 1440p
+(meta: 60). Registre as decisões em docs/07-decisoes.md e faça commits pequenos em português.
+```
+
+## 6. Onde fica cada coisa
+
+| Pasta (`unity/Assets/AmazonSurvival/`) | Conteúdo |
+|---|---|
+| `Scripts/Nucleo/` | regras puras: mapa, itens, receitas, sobrevivência, doma, encaixe da casa |
+| `Scripts/Jogo/` | o jogo: terreno, plantas, céu, água, jogador, animais, construção, interface |
+| `Scripts/Editor/` | importador e o menu "Montar jogo" |
+| `Modelos/` | FBX, texturas e fichas |
+| `Interface/` | ícones, cores e tema |
+| `Shaders/Vento.hlsl` | vento nas plantas |
+| `Gerado/` | criado pelo montador; não vai para o Git e pode ser refeito |
+
+**Item ou receita novos:** `Scripts/Nucleo/Itens.cs`. **Modelo novo de animal:** coloque o `.fbx` em `Modelos/Criaturas/`, o material em `Modelos/materiais.json`, a espécie em `Scripts/Nucleo/Sobrevivencia.cs` e rode **Montar jogo**.
+
+## 7. O que ainda falta
+
+- **Som:** nenhum ainda.
+- **Mais animais:** anta, capivara, jacaré-açu, ariranha e outros precisam de modelo.
+- **Esqueleto:** harpia, oxalaia, pycnonemosaurus e sucuri vieram sem ossos. Hoje andam com movimento simples no corpo inteiro.
+- **Caverna, cachoeira e folclore** da versão de navegador ainda não vieram para o Unity.
+- **FPS real:** só dá para medir no seu PC.

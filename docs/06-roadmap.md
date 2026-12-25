@@ -1,5 +1,23 @@
 # 06 — Roadmap
 
+> **Atualização 2026-12-25:** o jogo mudou para o Unity (ver `07-decisoes.md`). As etapas abaixo são da versão de navegador; o plano atual é este:
+
+## Plano Unity
+
+**U1 — Base (código escrito, falta abrir no Unity)**
+- [x] Mapa, plantas, água, céu com dia e noite, vento
+- [x] Personagem com 11 movimentos, criação de personagem e 14 peças de roupa
+- [x] 59 itens, 47 receitas, comida, níveis e atributos
+- [x] Casa de palafita com encaixe e apoio, baú, bancada, fogueira, rede
+- [x] Animais que caçam, fogem, são domados e montados
+- [ ] Abrir no PC do Raphael, corrigir e medir FPS
+
+**U2 — Vida:** som, anta, capivara, jacaré-açu, esqueleto para harpia, oxalaia, pycnonemosaurus e sucuri
+**U3 — Mundo:** caverna, cachoeira, cheia e seca, canoa
+**U4 — Lendas e Steam:** folclore como chefes, página na Steam, demo
+
+---
+
 Regra de ouro: **cada etapa termina jogável no navegador** e verificada com screenshots + `critico-de-arte`.
 
 ## Etapa 0 — Piloto técnico (1–3 sessões)

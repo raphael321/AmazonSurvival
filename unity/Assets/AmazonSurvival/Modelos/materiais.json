@@ -407,6 +407,18 @@
    "vento": false,
    "tinta": "#ffffff",
    "forca": 1
+  },
+  {
+   "nome": "peixe",
+   "cor": "../Criaturas/Texturas/peixe_d.jpg",
+   "normal": "",
+   "liso": 0.72,
+   "metal": 0,
+   "corte": false,
+   "doisLados": false,
+   "vento": false,
+   "tinta": "#ffffff",
+   "forca": 1
   }
  ]
 }

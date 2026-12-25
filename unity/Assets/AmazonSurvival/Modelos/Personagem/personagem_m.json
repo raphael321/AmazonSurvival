@@ -148,15 +148,21 @@
   {
    "nome": "cabelo_longo",
    "encaixe": "cabelo",
-   "tris": 4228,
+   "tris": 4108,
    "cor": "cabelo_longo_m.png",
-   "alfa": true,
-   "normal": "cabelo_longo_m_n.jpg"
+   "alfa": true
+  },
+  {
+   "nome": "cabelo_crespo",
+   "encaixe": "cabelo",
+   "tris": 2192,
+   "cor": "cabelo_crespo_m.png",
+   "alfa": true
   },
   {
    "nome": "barba",
    "encaixe": "barba",
-   "tris": 2760,
+   "tris": 5682,
    "cor": "barba.png",
    "alfa": true
   },
