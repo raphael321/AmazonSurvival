@@ -14,7 +14,7 @@ namespace AmazonSurvival
     public sealed class RigBicho
     {
         sealed class Osso { public Transform t; public Quaternion descanso; public Vector3 lado, cima, pos; }
-        sealed class Perna { public Osso[] o; public bool frente; public float fase, alt; }
+        sealed class Perna { public Osso[] o; public bool frente; public float fase, alt, avanco; }
 
         readonly Transform raiz, modelo;
         readonly List<Osso> todos = new List<Osso>(), pescoco = new List<Osso>(), cauda = new List<Osso>(), coluna = new List<Osso>(), bracos = new List<Osso>();
@@ -60,7 +60,7 @@ namespace AmazonSurvival
                     float meio = pernas.Average(p => p.o[0].pos.z);
                     foreach (var p in pernas) { p.frente = pernas.Count > 2 && p.o[0].pos.z > meio; if (p.frente) p.fase += 0.25f; }
                 }
-                foreach (var l in pernas) l.alt = Mathf.Max(0.05f, l.o[0].pos.y - l.o[l.o.Length - 1].pos.y);
+                foreach (var l in pernas) { var pe = l.o[l.o.Length - 1].pos; l.alt = Mathf.Max(0.05f, l.o[0].pos.y - pe.y); l.avanco = pe.z - l.o[0].pos.z; }
                 if (pernas.Count > 0) altPerna = pernas.Average(l => l.alt);
                 bipede = pernas.Count == 2 && pernas.All(l => l.o.Length == 4);
                 foreach (var s in new[] { "Left", "Right" }) if (A($"Arm_{s}_0") != null) bracos.Add(A($"Arm_{s}_0"));
@@ -120,7 +120,7 @@ namespace AmazonSurvival
                     // apoio: a coxa vai de frente para trás com o pé no chão; volta: joelho dobrado, pé no ar
                     float k = Mathf.Repeat(fase + l.fase, 1), f = l.frente ? -1 : 1;
                     float volta = Mathf.PI * Mathf.Max(0, k - apoio) / (1 - apoio), u = k < apoio ? 1 - 2 * k / apoio : -Mathf.Cos(volta), ergue = Mathf.Sin(volta) * dobra;
-                    float a0 = Mathf.Asin(Mathf.Clamp(u * meioPasso / l.alt, -0.9f, 0.9f)) * (1 - p.deita) + f * ergue * 0.35f, a1 = -f * ergue, a2 = f * ergue * 0.8f, a3 = 0;
+                    float a0 = Balanco(l, u * meioPasso) * (1 - p.deita) + f * ergue * 0.35f, a1 = -f * ergue, a2 = f * ergue * 0.8f, a3 = 0;
                     if (bipede)
                     {
                         a0 += 0.98f * p.deita; a1 -= 1.85f * p.deita; a2 += 1.8f * p.deita;
@@ -153,6 +153,9 @@ namespace AmazonSurvival
             float lado = Mathf.Sin(p.t * 0.4f + p.id) * 0.25f * (1 - mov) * (1 - p.deita) + p.ruge * Mathf.Sin(p.t * 34) * 0.06f + p.mira;
             foreach (var o in pescoco) { Gira(o, o.lado, olha / pescoco.Count); Gira(o, o.cima, lado / pescoco.Count); }
         }
+
+        /// <summary>Ângulo da coxa que leva o pé exatamente 'z' metros à frente (ou atrás) de onde ele nasceu, esteja ou não embaixo do quadril.</summary>
+        static float Balanco(Perna l, float z) => Mathf.Asin(Mathf.Clamp((l.avanco + z) / Mathf.Sqrt(l.avanco * l.avanco + l.alt * l.alt), -0.95f, 0.95f)) - Mathf.Atan2(l.avanco, l.alt);
 
         /// <summary>Sobe ou desce o corpo até o pé mais baixo ficar na altura em que nasceu.</summary>
         void Assenta()

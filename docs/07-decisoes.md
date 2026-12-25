@@ -162,7 +162,7 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 
 - Oxalaia, Pycnonemosaurus, sucuri e harpia ganharam ossos por código (`unity/tools/blender/esqueletos.py`), com os nomes que o `RigBicho.cs` já procura. Dispensa o UniRig (que exige placa NVIDIA de 8 GB).
 - Dinos modelados no meio do passo (os dois carnívoros e o Amazonssauro) foram levados à pose neutra, senão mancam.
-- **Erro antigo corrigido no Unity:** o joelho dobrava ao contrário e o pé levantava na hora do apoio. A passada agora sai do comprimento da perna. Simulação no Blender: o pé de apoio escorrega no máximo 2 cm. O protótipo `game3d/` ainda tem o erro (`src/rigs.js`, só afeta o Amazonssauro).
+- **Erro antigo corrigido no Unity:** o joelho dobrava ao contrário e o pé levantava na hora do apoio. A passada agora sai do comprimento da perna. Teste com o código C# real (`unity/tools/testes/passo`): o pé de apoio escorrega menos de 0,5 cm em todas as patas. A primeira medição, no Blender, só olhava as patas da esquerda; a conta foi refeita para patas que não nascem embaixo do quadril. O protótipo `game3d/` ainda tem o erro (`src/rigs.js`, só afeta o Amazonssauro).
 - Sucuri: os três tufos de mato colados no modelo foram retirados.
 - Ideias de prompts de vídeo analisadas: servem boia na onda (canoa), respingo por força e som ligado à ação. Fora: LYGIA (licença gratuita não permite uso comercial).
 - **Não testado no Unity.** A prévia `unity/previas/animais.mp4` é do Blender, com a mesma conta de movimento.
