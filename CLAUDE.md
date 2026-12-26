@@ -55,6 +55,7 @@ Skills instaladas em `.claude/skills/` (do repositório MIT `tech-leads-club/age
 | `chrome-devtools` | Depurar console, medir FPS e memória |
 | `perf-web-optimization` | Otimizar carregamento e peso |
 | `subagent-creator` | Criar novos subagentes especializados |
+| `light-scene` | Luz de cena no Unity (oficial da Unity, licença Unity Companion). Escrita para URP: em HDRP, siga `references/pipeline-notes.md`. Onde ela pede a `unity` CLI, use `unity/tools/controle.js` |
 
 Subagentes em `.claude/agents/`:
 
