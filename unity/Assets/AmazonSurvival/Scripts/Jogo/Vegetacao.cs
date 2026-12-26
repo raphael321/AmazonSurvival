@@ -96,6 +96,8 @@ namespace AmazonSurvival
         void Nasce(Lote l, Planta p)
         {
             var e = Jogo.I.estado;
+            // clareira onde o jogador nasce: sem mato atravessando o corpo no menu
+            if (p.camada != Camada.Dossel && Jogo.I.Clareira(p.x, p.z)) return;
             if (e.Cortada(p.id) || Jogo.I.obras.Ocupa(p.x, p.z, p.camada == Camada.Dossel ? 1.2f : 0.3f)) return;
             if (!livres.TryGetValue(p.especie, out var pilha)) livres[p.especie] = pilha = new Stack<PlantaViva>();
             PlantaViva v = null;

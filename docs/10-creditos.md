@@ -18,6 +18,7 @@ Os modelos do Raphael feitos na Tripo seguem a licença daquela conta: conferir 
 - **CMU Graphics Lab Motion Capture Database** (mocap.cs.cmu.edu): movimentos do personagem. Uso livre, inclusive em produto comercial; não pode revender os dados de captura em si. Crédito sugerido: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - **Unity**: arquivos de `Assets/Settings` vêm do modelo HDRP da Unity (licença de pacote da Unity, só para uso com o Unity).
 - **Feitos por script neste projeto** (`unity/tools/blender/`): árvores e palmeiras, kit de casa, móveis, ferramentas, tucunaré e ícones.
+- **Relevo, máscaras e tramas** (`_n`, `_m` e `Detalhe/`) feitos por `unity/tools/materiais/realismo.py` a partir das texturas acima.
 
 ### Sons (`unity/Assets/AmazonSurvival/Sons`)
 

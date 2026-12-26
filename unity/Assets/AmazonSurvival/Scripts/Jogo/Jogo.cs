@@ -46,6 +46,7 @@ namespace AmazonSurvival
             var ajustes = new AjustesMundo { semente = estado.semente };
             mundo = new Mundo(ajustes);
             oficina = new Oficina(ajustes);
+            inicio = mundo.PontoInicial();
             if (estado.pos == Vector3.zero) Posiciona();
             T Filho<T>(string n) where T : Component { var g = new GameObject(n); g.transform.SetParent(transform, false); return g.AddComponent<T>(); }
             Filho<Som>("Som");
@@ -82,9 +83,12 @@ namespace AmazonSurvival
             return e;
         }
 
+        (float x, float z) inicio;
+        public bool Clareira(float x, float z) => (x - inicio.x) * (x - inicio.x) + (z - inicio.z) * (z - inicio.z) < 2.4f * 2.4f;
+
         void Posiciona()
         {
-            var (x, z) = mundo.PontoInicial();
+            var (x, z) = inicio;
             estado.pos = new Vector3(x, mundo.Altura(x, z) + 0.1f, z);
             // de frente para o rio
             float melhor = float.MaxValue;

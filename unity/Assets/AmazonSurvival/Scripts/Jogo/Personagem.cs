@@ -29,7 +29,7 @@ namespace AmazonSurvival
         readonly Dictionary<string, SkinnedMeshRenderer> pecas = new Dictionary<string, SkinnedMeshRenderer>();
         readonly Dictionary<string, Mesh> originais = new Dictionary<string, Mesh>();
         readonly List<Mesh> copias = new List<Mesh>();
-        Transform maoD, maoE, coxaE, coxaD, pernaE, pernaD;
+        Transform cabeca, maoD, maoE, coxaE, coxaD, pernaE, pernaD;
         // cor da peça vai numa cópia do material: com MaterialPropertyBlock o HDRP erra o vetor de movimento da malha com ossos e a roupa sai borrada
         readonly Dictionary<string, Material> panos = new Dictionary<string, Material>();
         readonly Dictionary<(Material, Color), Material> pintados = new Dictionary<(Material, Color), Material>();
@@ -56,7 +56,7 @@ namespace AmazonSurvival
                 foreach (var r in modelo.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { pecas[r.name] = r; originais[r.name] = r.sharedMesh; panos[r.name] = r.sharedMaterial; }
                 foreach (var t in modelo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
                 Transform O(string n) => modelo.transform.Fundo(n);
-                maoD = O("pega_d"); maoE = O("pega_e");
+                cabeca = O("Head"); maoD = O("pega_d"); maoE = O("pega_e");
                 peE = O("LeftFoot"); peD = O("RightFoot");
                 coxaE = O("LeftUpLeg"); coxaD = O("RightUpLeg"); pernaE = O("LeftLeg"); pernaD = O("RightLeg");
                 anim = new Animador(modelo.GetComponentInChildren<Animator>(), corpo.clipes, O("Spine"));
@@ -155,9 +155,15 @@ namespace AmazonSurvival
 
         void Update() => anim?.Passa(Time.deltaTime);
 
-        Quaternion dobrada;
+        Quaternion dobrada, erguida;
         void LateUpdate()
         {
+            // a captura de movimento anda olhando 18 graus para o chão; ergue para o horizonte
+            if (cabeca && anim != null && cabeca.localRotation != erguida)
+            {
+                cabeca.rotation = Quaternion.AngleAxis(-14 * anim.Calmo, transform.right) * cabeca.rotation;
+                erguida = cabeca.localRotation;
+            }
             if (!montado || !coxaE) return;
             // sentado na garupa: coxas para a frente e abertas, joelhos dobrados
             var d = transform.right;
