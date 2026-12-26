@@ -13,6 +13,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.UIElements;
 using BotaoDoRato = UnityEngine.InputSystem.LowLevel.MouseButton;
 
@@ -137,6 +138,16 @@ namespace AmazonSurvival.EditorTools
             atual.responde(JsonUtility.ToJson(r));
         }
 
+        /// <summary>Liga ou desliga um recurso do HDRP só na câmera do Play (nomes de FrameSettingsField, como SSAO e Volumetrics). Serve para medir quanto cada um pesa.</summary>
+        static void Recurso(string nome, bool liga)
+        {
+            if (!Enum.TryParse(nome, true, out FrameSettingsField campo)) throw new Exception("Recurso desconhecido: " + nome);
+            var c = Camera.main.GetComponent<HDAdditionalCameraData>();
+            c.customRenderingSettings = true;
+            c.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)campo] = true;
+            c.renderingPathCustomFrameSettings.SetEnabled(campo, liga);
+        }
+
         static IEnumerator Faz(Pedido p)
         {
             switch (p.cmd)
@@ -180,6 +191,7 @@ namespace AmazonSurvival.EditorTools
                 case "foto": yield return Foto(p.arquivo); Situacao(); break;
                 case "fps": yield return Fps(Mathf.Max(1, p.segundos)); break;
                 case "sons": yield return Sons(Mathf.Max(0.5f, p.segundos)); break;
+                case "liga": case "desliga": Recurso(p.texto, p.cmd == "liga"); yield return 0.5f; break;
                 case "hora": j.relogio.hora = Mathf.Repeat(p.hora, 24); break;
                 case "da":
                     if (!Catalogo.Itens.ContainsKey(p.item)) throw new Exception("Item desconhecido: " + p.item);

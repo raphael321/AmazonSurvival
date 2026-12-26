@@ -183,5 +183,8 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 
 - Abriu **sem erro de compilação** e o "Montar jogo" terminou **sem avisos**. Os `.meta` entraram num commit só deles.
 - **Editor controlado por script, sem MCP:** `Scripts/Editor/Controle.cs` só acorda com o argumento `-controle <porta>` e atende `unity/tools/controle.js` (Play, clique, tecla, foto, FPS, sons). É o mesmo jeito do outro jogo do Raphael e dispensa instalar uv e pacote extra. Antes do Play ele guarda o jogo salvo e o devolve no fim.
-- O menu abre em Play, em 1080p. Vistos na foto: o **corpo da personagem sai borrado e transparente** e o escuro atrás do menu termina numa **linha dura**.
-- **Ainda não testado:** criação de personagem, mundo, sons e FPS.
+- **Roupa borrada e transparente, corrigida:** a cor da peça ia num `MaterialPropertyBlock`, e com ele o HDRP errava o vetor de movimento da malha com ossos; o borrão de movimento arrastava a roupa. Agora cada cor é uma cópia do material (`Personagem.cs`). Não usar `MaterialPropertyBlock` em malha com ossos.
+- **Linha dura no menu, corrigida:** o escuro virou um degradê desenhado em código, porque o USS não tem degradê.
+- `controle.js` ganhou `liga` e `desliga` de um recurso do HDRP por vez, para medir o peso de cada um.
+- **Primeiro FPS** (no editor, RTX 4050 de notebook, com outros programas abertos): 34 a 37 em 1080p e 24 em 1440p. Meta: 60.
+- Menu, criação de personagem, caminhada e sons (mata, rio, vento, aves, passos) funcionam em Play.
