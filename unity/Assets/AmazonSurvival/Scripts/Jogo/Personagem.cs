@@ -155,15 +155,9 @@ namespace AmazonSurvival
 
         void Update() => anim?.Passa(Time.deltaTime);
 
-        Quaternion dobrada, erguida;
+        Quaternion dobrada;
         void LateUpdate()
         {
-            // a captura de movimento anda olhando 18 graus para o chão; ergue para o horizonte
-            if (cabeca && anim != null && cabeca.localRotation != erguida)
-            {
-                cabeca.rotation = Quaternion.AngleAxis(-14 * anim.Calmo, transform.right) * cabeca.rotation;
-                erguida = cabeca.localRotation;
-            }
             if (!montado || !coxaE) return;
             // sentado na garupa: coxas para a frente e abertas, joelhos dobrados
             var d = transform.right;
