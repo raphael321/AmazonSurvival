@@ -48,6 +48,7 @@ namespace AmazonSurvival
             oficina = new Oficina(ajustes);
             if (estado.pos == Vector3.zero) Posiciona();
             T Filho<T>(string n) where T : Component { var g = new GameObject(n); g.transform.SetParent(transform, false); return g.AddComponent<T>(); }
+            Filho<Som>("Som");
             terreno = Filho<Terreno>("Terreno");
             vegetacao = Filho<Vegetacao>("Vegetacao");
             relva = Filho<Relva>("Relva");
@@ -139,7 +140,7 @@ namespace AmazonSurvival
         public bool PodeFazer(Receita r) => mochila.Pode(r, vitais.nivel, Perto("bancada"), Perto("fogueira"));
         public void Pede(Receita r)
         {
-            if (!PodeFazer(r)) return;
+            if (!PodeFazer(r)) { Som.Tela("ui_erro"); return; }
             if (fila.Count >= 12) { Aviso("A fila de fabricação está cheia."); return; }
             fila.Add(new Pedido { receita = r, falta = r.segundos });
         }
@@ -150,7 +151,7 @@ namespace AmazonSurvival
             if ((p.falta -= dt) > 0) return;
             fila.RemoveAt(0);
             // o material sai no fim; se foi gasto em outra coisa, avisa em vez de criar de graça
-            if (mochila.Fabrica(p.receita, vitais.nivel, true, true)) { ui.Ganhou(p.receita.faz, p.receita.qtd); Experiencia(2 + p.receita.pede.Sum(x => x.n) * 0.15f); }
+            if (mochila.Fabrica(p.receita, vitais.nivel, true, true)) { Som.Toca("fabrica", jogador.Peito, 0.8f, 20); ui.Ganhou(p.receita.faz, p.receita.qtd); Experiencia(2 + p.receita.pede.Sum(x => x.n) * 0.15f); }
             else Aviso($"Faltou material ou espaço para {Catalogo.Itens[p.receita.faz].nome.ToLower()}.");
         }
 
@@ -160,13 +161,15 @@ namespace AmazonSurvival
         {
             int sobra = mochila.Poe(id, n);
             if (n - sobra > 0) ui.Ganhou(id, n - sobra);
-            if (sobra > 0) Aviso("Mochila cheia.");
+            if (sobra > 0) { Aviso("Mochila cheia."); Som.Tela("ui_erro"); }
         }
         public void Experiencia(float q)
         {
             int antes = vitais.nivel;
             vitais.Ganha(q);
-            if (vitais.nivel > antes) Aviso($"Nível {vitais.nivel}! Você tem {vitais.pontos} ponto(s) para gastar (Tab).");
+            if (vitais.nivel <= antes) return;
+            Som.Tela("nivel");
+            Aviso($"Nível {vitais.nivel}! Você tem {vitais.pontos} ponto(s) para gastar (Tab).");
         }
 
         public void Salva(bool sozinho = false)

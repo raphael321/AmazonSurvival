@@ -106,7 +106,7 @@ namespace AmazonSurvival
             fantasma.SetActive(pode || motivo != null);
             fantasma.transform.SetPositionAndRotation(posAlvo, rotAlvo);
             if (!mouse.leftButton.wasPressedThisFrame) return;
-            if (!pode) { if (motivo != null) j.Aviso(motivo); return; }
+            if (!pode) { if (motivo != null) j.Aviso(motivo); Som.Tela("ui_erro"); return; }
             Coloca(it);
         }
 
@@ -230,6 +230,7 @@ namespace AmazonSurvival
             if (it.id == "fundacao" || it.tipo == Tipo.Movel) { float r = it.id == "fundacao" ? 2.3f : 1; j.vegetacao.Abre(posAlvo, r); j.relva.Refaz(posAlvo, r + 1); }
             j.mochila.Tira(it.id, 1);
             j.jogador.Gesto("martelar", 1.2f);
+            Som.Toca("constroi", posAlvo + Vector3.up * 0.5f, 0.9f, 45);
             Efeitos.Lascas(posAlvo + Vector3.up * 0.3f, Vector3.up, new Color(0.6f, 0.46f, 0.3f), 8);
             j.Experiencia(3);
             proxima = 0;
@@ -253,6 +254,7 @@ namespace AmazonSurvival
                 {
                     if (m.bolsa != null && Array.Exists(m.bolsa.casas, c => !Inventario.Vazia(c))) { Jogo.I.Aviso("Esvazie antes de recolher."); return; }
                     if (!m.perdido) Jogo.I.Recebe(m.tipo, 1);
+                    Som.Toca("desmonta", m.transform.position, 0.6f, 35);
                     Tira(m);
                     return;
                 }
@@ -296,6 +298,7 @@ namespace AmazonSurvival
 
         public void Desfaz(PecaViva v, bool devolve)
         {
+            Som.Toca("desmonta", v.transform.position + Vector3.up, 1, 50);
             var caiu = casa.Tira(v.dados);
             if (devolve) Jogo.I.Recebe(v.dados.tipo, 1);
             Some(v.dados);
@@ -325,7 +328,7 @@ namespace AmazonSurvival
         {
             dados.aberta = aberta;
             if (jaPronta) { ang = aberta ? 100 : 0; if (dados.tipo == "porta") modelo.localRotation = Quaternion.Euler(0, ang, 0); enabled = false; }
-            else enabled = true;
+            else { enabled = true; Som.Toca(aberta ? "porta_abre" : "porta_fecha", transform.position + Vector3.up, 0.8f, 30); }
         }
         void Update()
         {
@@ -348,7 +351,7 @@ namespace AmazonSurvival
             tipo = t;
             perdido = perdeu;
             if (t == "bau") bolsa = b != null && b.casas != null && b.casas.Length > 0 ? b : new Inventario(40);
-            if (t == "fogueira") Efeitos.Chama(transform, new Vector3(0, 0.22f, 0), 0.75f, 170);
+            if (t == "fogueira") Som.Laco(Efeitos.Chama(transform, new Vector3(0, 0.22f, 0), 0.75f, 170).transform, "fogo", 0.9f, 26);
         }
         public string Dica()
         {
@@ -377,6 +380,7 @@ namespace AmazonSurvival
                 j.Salva(true);
                 return;
             }
+            if (tipo == "bau") Som.Toca("bau", transform.position, 0.8f, 20);
             j.ui.Abre(tipo == "bau" ? bolsa : null, tipo == "bau" ? (perdido ? "Suas coisas" : "Baú") : null, tipo);
         }
         void Update()

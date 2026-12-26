@@ -1,6 +1,7 @@
 using System; using System.Linq; using System.Collections.Generic; using AmazonSurvival;
 static partial class T {
   static partial void Regras() {
+    Ok(Passos.Testa() == 0, "som de passo: um por pisada, com o pé no chão");
     // catálogo
     var ruins = Catalogo.Receitas.SelectMany(r => r.pede.Select(p => p.id).Append(r.faz)).Where(i => !Catalogo.Itens.ContainsKey(i)).ToList(); Ok(ruins.Count == 0, $"{Catalogo.Itens.Count} itens, {Catalogo.Receitas.Count} receitas, sem ingrediente inexistente " + string.Join(",", ruins));
     var ruins2 = Catalogo.Recursos.Values.SelectMany(r => (r.da ?? new (string, int)[0]).Concat(r.colhe ?? new (string, int)[0])).Select(x => x.Item1).Concat(Especie.Todas.SelectMany(e => e.gosta.Concat(e.da.Select(d => d.id)))).Where(i => !Catalogo.Itens.ContainsKey(i)).ToList(); Ok(ruins2.Count == 0, "recursos e animais só dão itens que existem " + string.Join(",", ruins2));

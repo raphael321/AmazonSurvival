@@ -13,6 +13,7 @@ namespace AmazonSurvival
         public Par[] flora, pecas, bichos;
         public Corpo[] corpos;
         public Texture2D[] icones;
+        public AudioClip[] sons;
         public TerrainLayer[] chao; // folhas, capim, lama, areia, rocha, laterita
         public Material terreno, fantasma, proibido, fogo, fumaca, lasca;
 

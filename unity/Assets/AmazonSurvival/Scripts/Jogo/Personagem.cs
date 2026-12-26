@@ -33,6 +33,7 @@ namespace AmazonSurvival
         MaterialPropertyBlock mpb;
         [NonSerialized] public bool montado;
 
+        [NonSerialized] public Transform peE, peD;
         public void Monta(Aparencia a)
         {
             mpb ??= new MaterialPropertyBlock();
@@ -54,6 +55,7 @@ namespace AmazonSurvival
                 foreach (var t in modelo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
                 Transform O(string n) => modelo.transform.Fundo(n);
                 maoD = O("pega_d"); maoE = O("pega_e");
+                peE = O("LeftFoot"); peD = O("RightFoot");
                 coxaE = O("LeftUpLeg"); coxaD = O("RightUpLeg"); pernaE = O("LeftLeg"); pernaD = O("RightLeg");
                 anim = new Animador(modelo.GetComponentInChildren<Animator>(), corpo.clipes, O("Spine"));
                 anim.Corpo("parado");
@@ -139,7 +141,7 @@ namespace AmazonSurvival
             naMao.transform.localRotation = Quaternion.identity;
             foreach (var c in naMao.GetComponentsInChildren<Collider>()) Destroy(c);
             foreach (var t in naMao.GetComponentsInChildren<Transform>()) t.gameObject.layer = gameObject.layer;
-            if (id == "tocha") Efeitos.Chama(naMao.transform, new Vector3(0, 0.5f, 0), 0.35f, 45);
+            if (id == "tocha") Som.Laco(Efeitos.Chama(naMao.transform, new Vector3(0, 0.5f, 0), 0.35f, 45).transform, "fogo", 0.22f, 12);
         }
 
         void Update() => anim?.Passa(Time.deltaTime);

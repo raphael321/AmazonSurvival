@@ -29,6 +29,8 @@ namespace AmazonSurvival
         readonly float altPerna;
         /// <summary>Quanto o corpo desce ao deitar, em metros: pelo tamanho da perna, para a barriga encostar sem afundar.</summary>
         public float Descida(float altura) => bipede ? 0 : !TemOssos ? altura * 0.05f : altPerna * 0.6f;
+        /// <summary>Conta as pisadas: sobe um a cada pé que encosta no chão.</summary>
+        public int Pisadas { get; private set; }
         float fase, rasteja, olha, vira;
         public float virada;
 
@@ -93,7 +95,9 @@ namespace AmazonSurvival
             bool quatro = pernas.Count > 2;
             float amp0 = (quatro ? 0.32f + corre * 0.12f : 0.38f + corre * 0.25f) * mov, apoio = Mathf.Lerp(quatro ? 0.66f : 0.58f, 0.5f, corre), meioPasso = altPerna * Mathf.Sin(amp0);
             // a passada sai do tamanho da perna: o pé de apoio recua na mesma velocidade em que o corpo avança
+            float antes = fase;
             fase += p.vel * dt / (temClipe || pernas.Count == 0 ? comprimento * Mathf.Lerp(0.42f, 0.75f, corre) : Mathf.Max(meioPasso * 2 / apoio, 0.02f));
+            if (mov > 0.4f) foreach (var l in pernas) if (Mathf.Floor(fase + l.fase) > Mathf.Floor(antes + l.fase)) Pisadas++;
             vira = Mathf.Lerp(vira, Mathf.Clamp(-virada * 0.4f, -0.5f, 0.5f), dt * 5);
             if (!TemOssos)
             {

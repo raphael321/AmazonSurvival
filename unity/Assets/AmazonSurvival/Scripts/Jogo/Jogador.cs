@@ -51,6 +51,7 @@ namespace AmazonSurvival
             corpo.Monta(e.aparencia);
             e.mochila.mudou = () => corpo.Segura(NaMao?.id);
             corpo.Segura(NaMao?.id);
+            pes = null;
         }
         public void Guarda(Estado e)
         {
@@ -96,7 +97,7 @@ namespace AmazonSurvival
             var p = transform.position;
             float fundo = j.mundo.Altura(p.x, p.z);
             bool agua = fundo < -1.12f && p.y < -1.05f;
-            if (agua && !nadando) { nadando = true; vy *= 0.25f; }
+            if (agua && !nadando) { Som.Toca(vy < -5 ? "mergulho" : "nado", new Vector3(p.x, 0, p.z), 1, 40); tBraco = 0.9f; nadando = true; vy *= 0.25f; }
             if (!agua && nadando && (fundo > -1.05f || p.y > -0.6f)) nadando = false;
             submerso = p.y < -1.62f;
             bool pesado = j.mochila.Peso > j.mochila.pesoMax;
@@ -119,6 +120,7 @@ namespace AmazonSurvival
                 if (p.y < -0.35f) v *= 0.62f; // andando dentro d'água
                 if (cc.isGrounded)
                 {
+                    if (tempoAr > 0.3f) { Pisa(Mathf.Clamp(tempoAr, 0.7f, 1)); if (topo - p.y > 2.2f) Som.Toca("queda", p, Mathf.InverseLerp(1, 6, topo - p.y), 25); }
                     if (tempoAr > 0.25f && topo - p.y > 5) Fere((topo - p.y - 5) * 9, "A queda machucou.");
                     tempoAr = 0;
                     topo = p.y;
@@ -135,6 +137,25 @@ namespace AmazonSurvival
             if (mirando || ocupado > 0) olhar = cam.FrentePlana; else if (quer.sqrMagnitude > 0.01f) olhar = quer;
             if (olhar.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(olhar), 1 - Mathf.Exp(-dt * 12));
             Anima(plano.magnitude, dt);
+            if (nadando && plano.magnitude > 0.4f && (tBraco -= dt * (correndo ? 1.4f : 1)) < 0) { tBraco = 1.15f; Som.Toca("nado", new Vector3(p.x, Mathf.Min(0, p.y + 1.4f), p.z), submerso ? 0.3f : 0.65f, 25); }
+        }
+
+        // ---------- passos ----------
+        Pegada[] pes;
+        float tBraco;
+        void LateUpdate()
+        {
+            if (!corpo.peE || !corpo.peD) return;
+            pes ??= new[] { new Pegada(), new Pegada() };
+            bool a = pes[0].Pisou(transform.InverseTransformPoint(corpo.peE.position).z), b = pes[1].Pisou(transform.InverseTransformPoint(corpo.peD.position).z);
+            if (!a && !b || montaria || nadando || !cc.enabled || !cc.isGrounded || Jogo.I.fase != Fase.Jogando) return;
+            float v = plano.magnitude;
+            if (v > 0.4f) Pisa(v < 1.8f ? 0.4f : v < 4 ? 0.7f : 1);
+        }
+        void Pisa(float forca)
+        {
+            string piso = Som.Piso(transform.position);
+            Som.Toca("passo_" + piso, transform.position, forca, 26);
         }
 
         void Anima(float v, float dt)
@@ -233,8 +254,9 @@ namespace AmazonSurvival
         void Bebe()
         {
             var j = Jogo.I;
-            if (NaMao?.id == "cantil") { Pilha.uso = 0; j.mochila.mudou?.Invoke(); j.Aviso("Cantil cheio."); return; }
+            if (NaMao?.id == "cantil") { Som.Toca("passo_agua", Peito, 0.8f, 15); Pilha.uso = 0; j.mochila.mudou?.Invoke(); j.Aviso("Cantil cheio."); return; }
             Gesto("beber", 1.6f);
+            Som.Toca("bebe", Peito, 0.9f, 15);
             j.vitais.Bebe(28);
         }
 
@@ -255,6 +277,7 @@ namespace AmazonSurvival
                 Pilha.uso++;
                 j.mochila.mudou?.Invoke();
                 Gesto("beber", 1.6f);
+                Som.Toca("bebe", Peito, 0.9f, 15);
                 j.vitais.Bebe(35);
                 return;
             }
@@ -278,6 +301,7 @@ namespace AmazonSurvival
             if (--p.n <= 0) j.mochila.casas[i] = null;
             j.mochila.mudou?.Invoke();
             Gesto("beber", 2.2f);
+            Som.Toca("come", Peito, 0.9f, 15);
         }
 
         // ---------- roupa ----------
@@ -296,6 +320,7 @@ namespace AmazonSurvival
             foreach (var s in tira) { inv.Poe(corpo.vestido[s], 1); corpo.vestido.Remove(s); }
             corpo.vestido[enc] = id;
             corpo.Atualiza();
+            Som.Tela("veste");
             inv.mudou?.Invoke();
             return true;
         }
@@ -305,6 +330,7 @@ namespace AmazonSurvival
             if (Jogo.I.mochila.Poe(id, 1) > 0) { Jogo.I.Aviso("Mochila cheia."); return; }
             corpo.vestido.Remove(enc);
             corpo.Atualiza();
+            Som.Tela("veste");
         }
 
         /// <summary>Ponto do mundo no centro da tela.</summary>
@@ -325,7 +351,10 @@ namespace AmazonSurvival
 
         IEnumerator Acerta(Item it, int i, float atraso)
         {
-            yield return new WaitForSeconds(atraso);
+            // o ar assobia um instante antes de o golpe chegar
+            yield return new WaitForSeconds(Mathf.Max(0, atraso - 0.15f));
+            Som.Toca("golpe_ar", Peito, it == null ? 0.5f : 0.9f, 18, it == null ? 1.2f : 1);
+            yield return new WaitForSeconds(Mathf.Min(atraso, 0.15f));
             if (Jogo.I.fase != Fase.Jogando || montaria) yield break;
             var dir = (Mira(12) - Peito).normalized;
             float alc = it?.alcance ?? 1.9f;
@@ -335,18 +364,19 @@ namespace AmazonSurvival
             IAlvo alvo = null;
             Vector3 onde = Peito + dir * alc;
             int melhor = 0;
+            bool parede = false;
             for (int k = 0; k < n; k++)
             {
                 var a = hits[k].collider.GetComponentInParent<IAlvo>();
-                if (a == null) { if (!hits[k].collider.isTrigger && melhor == 0) { onde = hits[k].distance > 0 ? hits[k].point : onde; } continue; }
+                if (a == null) { if (!hits[k].collider.isTrigger && melhor == 0) { onde = hits[k].distance > 0 ? hits[k].point : onde; parede |= hits[k].collider.GetComponentInParent<PecaViva>() || hits[k].collider.GetComponentInParent<MovelVivo>(); } continue; }
                 int nota = a is Criatura c ? (c.doma.domado || c.morto ? 0 : 3) : hits[k].collider.isTrigger ? 1 : 2;
                 if (nota <= melhor) continue;
                 melhor = nota; alvo = a; onde = hits[k].distance > 0 ? hits[k].point : Perto(hits[k].collider);
             }
-            if (alvo == null) yield break;
+            if (alvo == null) { if (parede) Som.Toca("corte", onde, 0.55f, 30); yield break; }
             alvo.Leva(new Golpe { dano = (it?.dano ?? 5) * Jogo.I.vitais.forca, item = it, ponto = onde, direcao = dir, doJogador = true });
             Jogo.I.camera3.Treme(onde, 0.12f);
-            if (it != null && !Inventario.Vazia(Jogo.I.mochila.casas[i]) && Jogo.I.mochila.casas[i].id == it.id && Jogo.I.mochila.Gasta(i)) Jogo.I.Aviso($"{it.nome} quebrou.");
+            if (it != null && !Inventario.Vazia(Jogo.I.mochila.casas[i]) && Jogo.I.mochila.casas[i].id == it.id && Jogo.I.mochila.Gasta(i)) { Som.Toca("quebra", Peito, 1, 20); Jogo.I.Aviso($"{it.nome} quebrou."); }
         }
 
         // ClosestPoint não aceita malha côncava (pedras e troncos)
@@ -363,6 +393,7 @@ namespace AmazonSurvival
                 flecha = outra;
             }
             if (!montaria) Gesto("arco", 1.9f); else ocupado = 1.1f;
+            Som.Toca("arco_puxa", Peito, 0.8f, 12);
             StartCoroutine(Solta(arco, casa));
         }
         IEnumerator Solta(Item arco, int i)
@@ -371,10 +402,11 @@ namespace AmazonSurvival
             var j = Jogo.I;
             if (j.fase != Fase.Jogando || !j.mochila.Tira(flecha, 1)) yield break;
             var ini = Peito + Vector3.up * (montaria ? 0.5f : 0.2f) + j.camera3.FrentePlana * 0.45f;
+            Som.Toca("arco_solta", ini, 1, 35);
             var alvo = Mira(140);
             float dist = Vector3.Distance(ini, alvo);
             Flecha.Solta(ini, (alvo - ini).normalized + Vector3.up * dist * 0.0012f, arco.dano * j.vitais.forca, Catalogo.Itens[flecha].torpor, flecha);
-            if (j.mochila.Gasta(i)) j.Aviso("O arco quebrou.");
+            if (j.mochila.Gasta(i)) { Som.Toca("quebra", Peito, 1, 20); j.Aviso("O arco quebrou."); }
         }
 
         // ---------- montaria ----------
@@ -418,16 +450,21 @@ namespace AmazonSurvival
             float d = j.vitais.Fere(dano, aviso == null ? corpo.Armadura : 0);
             if (d < 0.5f) return;
             j.ui.Dor(d);
+            if (Time.time > tGemido) { tGemido = Time.time + 0.7f; Som.Toca("dor", Peito + Vector3.up * 0.3f, Mathf.Lerp(0.6f, 1, d / 30), 25, Garganta); }
             j.camera3.Treme(transform.position, Mathf.Clamp(d / 40, 0.15f, 0.8f));
             if (aviso != null) j.Aviso(aviso);
         }
 
+        float tGemido;
+        float Garganta => corpo.aparencia.corpo == "f" ? 1.28f : 1;
         public void Morre()
         {
             var j = Jogo.I;
             if (j.fase == Fase.Morto) return;
             Desmonta();
             j.fase = Fase.Morto;
+            Som.Toca("morre", Peito, 1, 30, Garganta);
+            Som.Toca("queda", transform.position, 0.8f, 25);
             StopAllCoroutines();
             j.obras.Para();
             // as coisas ficam numa trouxa no lugar da morte
@@ -462,7 +499,7 @@ namespace AmazonSurvival
         Vector3 v;
         float dano, torpor, t;
         string item;
-        bool parada;
+        bool parada, molhou;
 
         public static void Solta(Vector3 p, Vector3 dir, float dano, float torpor, string item)
         {
@@ -487,7 +524,7 @@ namespace AmazonSurvival
             if (t > 8) { Destroy(gameObject); return; }
             float dt = Time.deltaTime;
             v += Vector3.down * 9.8f * dt;
-            if (transform.position.y < 0) v *= Mathf.Exp(-dt * 3); // a água freia
+            if (transform.position.y < 0) { if (!molhou) { molhou = true; Som.Toca("passo_agua", transform.position, 0.8f, 45, 1.2f); } v *= Mathf.Exp(-dt * 3); } // a água freia
             var passo = v * dt;
             foreach (var h in Hits(passo))
             {
@@ -498,6 +535,8 @@ namespace AmazonSurvival
                 transform.position = h.point + v.normalized * 0.12f;
                 // árvore e parede não sofrem com flecha
                 if (cr || alvo is Peixe) alvo.Leva(new Golpe { dano = torpor > 0 ? dano * 0.35f : dano, torpor = torpor, ponto = h.point, direcao = v.normalized, doJogador = true, item = Catalogo.Itens["arco"] });
+                else if (h.collider is TerrainCollider) Som.Toca("passo_" + Som.Piso(h.point), h.point, 0.8f, 40, 1.15f);
+                else Som.Toca("flecha_crava", h.point, 1, 55);
                 parada = true;
                 t = 0;
                 if (cr || alvo is Peixe) transform.SetParent(((Component)alvo).transform, true);
@@ -514,6 +553,6 @@ namespace AmazonSurvival
             return r;
         }
         public string Dica() => parada ? "[E] Pegar flecha" : null;
-        public void Interage() { Jogo.I.Recebe(item, 1); Destroy(gameObject); }
+        public void Interage() { Som.Toca("pega", transform.position, 1, 12); Jogo.I.Recebe(item, 1); Destroy(gameObject); }
     }
 }

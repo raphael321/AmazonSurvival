@@ -87,7 +87,9 @@ personagem e do mundo, e corrija o que estiver errado, um problema por vez. Meç
 
 ## 7. O que ainda falta
 
-- **Som:** nenhum ainda.
+- **Som:** 147 arquivos em `Assets/AmazonSurvival/Sons`, ligados por `Scripts/Jogo/Som.cs`. Foram conferidos por medição e por um classificador de sons, não por ouvido humano, e nunca tocaram dentro do Unity. Ouça antes `previas/sons.mp4`. Se um som estiver ruim, diga o nome do arquivo.
+  - Refazer: `python3 tools/sons/baixa.py PASTA`, `python3 tools/sons/faz_sons.py PASTA [nomes]`, `python3 tools/sons/confere.py`.
+  - Mudou o código? `python3 tools/sons/confere_nomes.py` acusa som pedido que não existe.
 - **Mais animais:** anta, capivara, jacaré-açu, ariranha e outros precisam de modelo.
 - **Animais:** todos têm esqueleto. A harpia só fica pousada e segue o jogador com a cabeça: o modelo tem as asas coladas no corpo e precisa de outra versão, de asas abertas, para voar.
 - **Caverna, cachoeira e folclore** da versão de navegador ainda não vieram para o Unity.

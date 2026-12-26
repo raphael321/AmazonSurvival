@@ -62,6 +62,9 @@ namespace AmazonSurvival.EditorTools
                 Passo("Personagens", 0.65f); a.corpos = new[] { Pessoa("m"), Pessoa("f") }.Where(c => c != null).ToArray();
                 Passo("Efeitos e ícones", 0.8f); Efeitos(a);
                 a.icones = AssetDatabase.FindAssets("t:Texture2D", new[] { R + "Interface/Icones" }.Where(AssetDatabase.IsValidFolder).ToArray()).Select(AssetDatabase.GUIDToAssetPath).Select(AssetDatabase.LoadAssetAtPath<Texture2D>).ToArray();
+                Passo("Sons", 0.86f);
+                a.sons = AssetDatabase.FindAssets("t:AudioClip", new[] { R + "Sons" }.Where(AssetDatabase.IsValidFolder).ToArray()).Select(AssetDatabase.GUIDToAssetPath).Select(AssetDatabase.LoadAssetAtPath<AudioClip>).Where(c => c).ToArray();
+                if (a.sons.Length == 0) Aviso("Não achei os sons em Assets/AmazonSurvival/Sons.");
                 EditorUtility.SetDirty(a);
                 Passo("Cena", 0.9f); Cena(a);
                 AssetDatabase.SaveAssets();

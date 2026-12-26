@@ -24,6 +24,9 @@ namespace AmazonSurvival
         RigBicho rig;
         Rigidbody corpo;
         float vel, rumo, rumoAlvo, t, relogio, sentido = 1, pulo, vPulo, deita, ruge, come, agacha, morte, esperaMordida, raiva, inclX, desvio, tDesvio, altura;
+        float tVoz, voz = 1;
+        int pisadas;
+        Modo antes = Modo.Passeia;
         bool mordeu, guiado;
         Criatura presa; // alvo quando ajuda o dono ou briga com outro animal
         Vector3 casaPos;
@@ -67,6 +70,29 @@ namespace AmazonSurvival
             casaPos = transform.position;
             sentido = UnityEngine.Random.value < 0.5f ? -1 : 1;
             relogio = UnityEngine.Random.Range(1, 5f);
+            voz = UnityEngine.Random.Range(0.93f, 1.07f); // cada um tem a sua
+            tVoz = UnityEngine.Random.Range(8f, 60f);
+        }
+
+        // ---------- voz e passo ----------
+        bool Gigante => especie.comprimento > 5 && especie.id != "sucuri";
+        /// <summary>"ruge", "ataca" ou "dor". Quem não tem o som pedido usa o de ataque.</summary>
+        void Voz(string qual, float vol = 1, float tom = 1)
+        {
+            string s = especie.id + "_" + qual;
+            if (!Som.Tem(s)) s = especie.id + "_ataca";
+            Som.Toca(s, Boca, vol, Gigante ? 170 : especie.id == "onca" ? 95 : especie.id == "sucuri" ? 28 : 16, voz * tom, 0.03f);
+            tVoz = UnityEngine.Random.Range(25f, 75f);
+        }
+        void Soa(float dt)
+        {
+            if (modo != antes)
+            {
+                // quem não ronda (as cobras) avisa ao partir para cima
+                if (modo == Modo.Ruge || (modo == Modo.Avanca && antes < Modo.Ronda && !especie.rodeia)) Voz("ruge");
+                antes = modo;
+            }
+            if (!doma.dormindo && (tVoz -= dt) < 0) Voz("ruge", 0.55f);
         }
 
         public bool Hostil => !morto && !doma.domado && !doma.dormindo && (especie.dieta == Dieta.Carnivoro || raiva > 0);
@@ -77,6 +103,7 @@ namespace AmazonSurvival
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            if (!morto && Jogo.I.fase == Fase.Jogando) Soa(dt);
             t += dt;
             esperaMordida -= dt;
             raiva = Mathf.Max(0, raiva - dt);
@@ -99,6 +126,11 @@ namespace AmazonSurvival
             if (dt <= 0) return;
             bool longe = (transform.position - Jogo.I.cam.transform.position).sqrMagnitude > 130 * 130;
             if (!longe) rig.Anima(new RigBicho.Pose { vel = morto || doma.dormindo ? 0 : vel, andar = especie.andar, correr = especie.correr, deita = Mathf.Max(deita, 0), ruge = ruge, come = come, agacha = agacha, t = morto ? 0 : t, id = id }, dt, especie.comprimento);
+            if (rig.Pisadas != pisadas)
+            {
+                pisadas = rig.Pisadas;
+                if (Gigante && transform.position.y > -0.6f) { Som.Toca("passo_bicho", transform.position, Mathf.Lerp(0.5f, 1, vel / especie.correr), 75, 8 / (especie.comprimento + 1.5f) + 0.2f); if (!guiado) Jogo.I.camera3.Treme(transform.position, 0.05f); }
+            }
             if (guiado && Jogo.I.jogador.montaria == this) Jogo.I.jogador.Senta(transform.position + transform.up * (altura * (especie.comprimento > 5 ? 0.62f : 0.93f)) - transform.forward * especie.comprimento * 0.02f, transform.rotation);
         }
 
@@ -203,6 +235,7 @@ namespace AmazonSurvival
             if (esperaMordida > 0) return;
             esperaMordida = 1.5f;
             mordeu = true;
+            Voz("ataca");
             if (c) { c.Leva(new Golpe { dano = especie.dano, ponto = c.transform.position + Vector3.up, direcao = transform.forward, criatura = this }); return; }
             var j = Jogo.I.jogador;
             if (Mathf.Abs(j.transform.position.y - transform.position.y) > altura + 0.8f) return; // está em cima da palafita
@@ -235,7 +268,7 @@ namespace AmazonSurvival
                 if (d < especie.alcance + 0.8f && Vector3.Angle(v, transform.forward) < 65 && d < dm) { dm = d; m = c; }
             }
             if (m) Morde(m);
-            else { esperaMordida = 1.2f; foreach (var h in Physics.OverlapSphere(Boca, especie.alcance * 0.5f + 0.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) if (h.GetComponentInParent<PlantaViva>() is PlantaViva p) { p.Leva(new Golpe { dano = especie.dano, item = Catalogo.Itens["machado_pedra"], ponto = Boca, direcao = transform.forward, doJogador = true }); break; } }
+            else { esperaMordida = 1.2f; Voz("ataca"); foreach (var h in Physics.OverlapSphere(Boca, especie.alcance * 0.5f + 0.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) if (h.GetComponentInParent<PlantaViva>() is PlantaViva p) { p.Leva(new Golpe { dano = especie.dano, item = Catalogo.Itens["machado_pedra"], ponto = Boca, direcao = transform.forward, doJogador = true }); break; } }
         }
 
         // ---------- movimento ----------
@@ -314,6 +347,8 @@ namespace AmazonSurvival
         {
             if (morto || (doma.domado && g.doJogador)) return;
             vida -= g.dano;
+            Som.Toca("acerto", g.ponto, 1, 45);
+            if (vida > 0 && Time.time > tDor) { tDor = Time.time + 1.1f; Voz("dor", 0.9f); }
             Efeitos.Lascas(g.ponto, -g.direcao, new Color(0.3f, 0.03f, 0.02f), 7);
             if (g.torpor > 0) doma.Entorpece(g.torpor);
             else if (doma.dormindo) doma.Entorpece(-g.dano * 0.6f);
@@ -330,8 +365,11 @@ namespace AmazonSurvival
             if (g.doJogador) foreach (var c in Jogo.I.fauna.todas) if (c && c.doma.domado && !c.morto && c.modo == Modo.Segue && c != this) c.presa = this;
         }
 
+        float tDor;
         void Morre(Golpe g)
         {
+            Voz("dor", 1, 0.78f);
+            Som.Toca(Gigante ? "passo_bicho" : "queda", transform.position, 1, 60, Gigante ? 0.8f : 1);
             vida = 0;
             morto = true;
             if (guiado) Jogo.I.jogador.Desmonta();
@@ -373,6 +411,7 @@ namespace AmazonSurvival
             {
                 bool lamina = j.jogador.NaMao?.id == "facao";
                 foreach (var (item, n) in especie.da) j.Recebe(item, lamina ? Mathf.CeilToInt(n * 1.4f) : n);
+                Som.Toca(lamina ? "corte" : "pega", transform.position, 0.9f, 20);
                 j.jogador.Gesto("coletar", 1.4f);
                 j.fauna.Remove(this);
                 return;
@@ -381,12 +420,14 @@ namespace AmazonSurvival
             var c = Comida();
             if (c == null || !doma.Alimenta(c, Calmo)) return;
             j.mochila.Tira(c, 1);
+            Som.Toca("come", Boca, 1, 22, especie.comprimento > 5 ? 0.6f : 0.85f);
             if (!doma.dormindo) { modo = Modo.Come; relogio = 5; }
             if (!doma.domado) return;
             bolsa = new Inventario(20);
             vida = especie.vida;
             modo = Modo.Segue;
             j.fauna.Domou(this);
+            Som.Tela("amizade");
             j.Experiencia(30 + especie.doma * 4);
             j.Aviso($"{especie.nome} agora é sua companhia!");
         }

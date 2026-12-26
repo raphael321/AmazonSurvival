@@ -15,7 +15,7 @@ namespace AmazonSurvival
         float mira, miraAlvo, tMira;
         PlantaViva poleiro;
         long idPoleiro;
-        float relogio = 1, tPeixe, tHarpia = 6;
+        float relogio = 1, tPeixe, tHarpia = 6, tAssobio = 20;
 
         public void Aplica(Estado e)
         {
@@ -58,6 +58,11 @@ namespace AmazonSurvival
             if ((relogio -= Time.deltaTime) < 0) { relogio = 2.2f; Nasce(p); }
             if ((tPeixe -= Time.deltaTime) < 0) { tPeixe = 0.8f; Cardume(p); }
             if ((tHarpia -= Time.deltaTime) < 0) { tHarpia = 5; Pousa(p); }
+            if ((tAssobio -= Time.deltaTime) < 0)
+            {
+                tAssobio = UnityEngine.Random.Range(22f, 60f);
+                if (harpia && !j.relogio.Noite) Som.Toca("harpia", harpia.transform.position + Vector3.up * 0.8f, 1, 130, 1, 0.04f);
+            }
         }
 
         // a harpia segue o jogador com a cabeça, aos trancos, como as aves fazem
@@ -196,6 +201,7 @@ namespace AmazonSurvival
         public void Leva(Golpe g)
         {
             if (g.item == null) { susto = 1.6f; Jogo.I.Aviso("Com as mãos ele escapa. Use lança, facão ou flecha."); return; }
+            Som.Toca("nado", transform.position, 0.9f, 30, 1.25f);
             Jogo.I.Recebe("peixe_cru", 1);
             Jogo.I.Experiencia(3);
             Efeitos.Lascas(transform.position, Vector3.up, new Color(0.7f, 0.75f, 0.8f), 8);

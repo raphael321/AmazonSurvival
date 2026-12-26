@@ -31,7 +31,7 @@ namespace AmazonSurvival
         // ---------- peças de montar ----------
         static VisualElement El(string classe, VisualElement pai = null) { var e = new VisualElement(); foreach (var c in classe.Split(' ')) e.AddToClassList(c); pai?.Add(e); return e; }
         static Label Tx(string s, string classe, VisualElement pai = null) { var l = new Label(s); foreach (var c in classe.Split(' ')) l.AddToClassList(c); pai?.Add(l); return l; }
-        static Button Bt(string s, Action f, string classe, VisualElement pai = null) { var b = new Button(f) { text = s }; b.ClearClassList(); foreach (var c in ("botao " + classe).Trim().Split(' ')) b.AddToClassList(c); b.focusable = false; pai?.Add(b); return b; }
+        static Button Bt(string s, Action f, string classe, VisualElement pai = null) { var b = new Button(() => { Som.Tela("ui_clique"); f(); }) { text = s }; b.ClearClassList(); foreach (var c in ("botao " + classe).Trim().Split(' ')) b.AddToClassList(c); b.focusable = false; pai?.Add(b); return b; }
         static void Liga(VisualElement e, bool v) { if (e != null) e.style.display = v ? DisplayStyle.Flex : DisplayStyle.None; }
 
         /// <summary>Um quadradinho de item.</summary>
@@ -281,6 +281,7 @@ namespace AmazonSurvival
         // ---------- janelas ----------
         public void Abre(Inventario inv = null, string titulo = null, string qual = null)
         {
+            if (!aberto) Som.Tela("ui_abre");
             fora = inv;
             movel = qual;
             aberto = true;
@@ -292,7 +293,7 @@ namespace AmazonSurvival
             Sobrevivente();
             Liga(painel, true);
         }
-        public void Fecha() { if (aberto) quadroJanela = Time.frameCount; aberto = false; fora = null; movel = null; pego = (null, -1); Liga(arrasta, false); Liga(painel, false); }
+        public void Fecha() { if (aberto) { quadroJanela = Time.frameCount; Som.Tela("ui_abre", 0.7f); } aberto = false; fora = null; movel = null; pego = (null, -1); Liga(arrasta, false); Liga(painel, false); }
 
         VisualElement Tela(string classe) { tela.Clear(); tela.style.display = DisplayStyle.Flex; tela.pickingMode = PickingMode.Position; return El(classe, tela); }
 
@@ -306,7 +307,25 @@ namespace AmazonSurvival
             if (Estado.Existe) Bt("Continuar", () => { Carrega(); Jogo.I.Comeca(false, null); }, "grande", c);
             Bt("Novo jogo", MostraCriacao, "grande", c);
             Bt("Sair", Application.Quit, "grande", c);
+            Volumes(c);
             Controles(c);
+        }
+
+        // os dois volumes, no menu e na pausa
+        static void Volumes(VisualElement pai)
+        {
+            void Linha(string nome, Func<float> le, Action<float> poe)
+            {
+                var l = El("escolha", pai);
+                Tx(nome, "escolha-nome", l);
+                Label v = null;
+                void Muda(float d) { poe(Mathf.Round((le() + d) * 10) / 10); v.text = $"{le() * 100:0}%"; }
+                Bt("-", () => Muda(-0.1f), "mini", l);
+                v = Tx($"{le() * 100:0}%", "escolha-valor", l);
+                Bt("+", () => Muda(0.1f), "mini", l);
+            }
+            Linha("Volume", () => Som.Geral, x => Som.Geral = x);
+            Linha("Sons da mata", () => Som.Mata, x => Som.Mata = x);
         }
 
         static void Controles(VisualElement pai) => Tx("WASD andar · Shift correr · Espaço pular · Alt andar devagar · E interagir · Botão esquerdo bater ou usar · Botão direito mirar com o arco · 1 a 8 barra rápida · Tab mochila e fabricação · F montar · B bolsa do animal · C mergulhar · T trocar flecha · R girar peça · X (segure) desmontar · Esc pausa", "controles", pai);
@@ -398,6 +417,7 @@ namespace AmazonSurvival
             Bt("Continuar", () => Pausa(false), "grande", c);
             Bt("Salvar", () => { Jogo.I.Salva(); Pausa(false); }, "grande", c);
             Bt("Salvar e sair", () => { Jogo.I.Salva(); Application.Quit(); }, "grande", c);
+            Volumes(c);
             Controles(c);
         }
 

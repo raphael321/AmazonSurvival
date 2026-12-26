@@ -10,7 +10,7 @@ namespace AmazonSurvival.EditorTools
     {
         const string RAIZ = "Assets/AmazonSurvival/";
         bool Nosso => assetPath.StartsWith(RAIZ + "Modelos/");
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         void OnPreprocessModel()
         {
@@ -46,6 +46,21 @@ namespace AmazonSurvival.EditorTools
                 x.loopTime = ficha == null || ficha.ciclo;
             }
             m.clipAnimations = c;
+        }
+
+        // ambiente toca do disco; o resto fica pronto na memória para responder na hora
+        void OnPreprocessAudio()
+        {
+            if (!assetPath.StartsWith(RAIZ + "Sons/")) return;
+            var a = (AudioImporter)assetImporter;
+            bool amb = Path.GetFileName(assetPath).StartsWith("amb_");
+            a.loadInBackground = amb;
+            var s = a.defaultSampleSettings;
+            s.loadType = amb ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
+            s.compressionFormat = AudioCompressionFormat.Vorbis;
+            s.quality = 0.8f;
+            s.preloadAudioData = !amb;
+            a.defaultSampleSettings = s;
         }
 
         void OnPreprocessTexture()

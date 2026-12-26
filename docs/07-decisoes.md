@@ -166,3 +166,14 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Sucuri: os três tufos de mato colados no modelo foram retirados.
 - Ideias de prompts de vídeo analisadas: servem boia na onda (canoa), respingo por força e som ligado à ação. Fora: LYGIA (licença gratuita não permite uso comercial).
 - **Não testado no Unity.** A prévia `unity/previas/animais.mp4` é do Blender, com a mesma conta de movimento.
+
+## 2026-12-26 — Sons do jogo no Unity
+
+- 147 sons feitos por script (`unity/tools/sons/faz_sons.py`) a partir de 62 gravações livres; o resto é síntese. Nada de banco pago nem de gerador com crédito.
+- **A mata reage:** muda com a hora, com o vento que balança as folhas e com a distância da água, e **se cala quando um predador caça por perto**. O silêncio é o aviso.
+- Rugidos dos dinossauros: camadas de rosnados e bufos de cão, gato e "fera" tocados mais devagar. Berrante, tromba e baleia soavam a corneta e quase saíram.
+- Passo: sai no instante em que o osso do pé vira de frente para trás, medido na animação, com som conforme o chão (folha, capim, lama, areia, pedra, madeira, água). Teste: um som por pisada de 30 a 144 quadros por segundo.
+- Os ouvidos ficam perto da cabeça do personagem, não na câmera; senão o passo saía mais baixo que a mata.
+- Insetos agudos baixados em até 14 dB: tomavam 80% da energia do som da mata.
+- Volume geral e dos sons da mata no menu e na pausa.
+- **Não testado:** ninguém ouviu ainda, e o código só foi compilado aqui, nunca aberto no Unity. A verificação foi por medidas (estouro, silêncio, emenda) e por um classificador automático de sons.

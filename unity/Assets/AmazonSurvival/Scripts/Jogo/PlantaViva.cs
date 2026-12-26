@@ -56,6 +56,7 @@ namespace AmazonSurvival
             if (!mato && Jogo.I.estado.Colhida(id)) return;
             bool facao = Jogo.I.jogador.NaMao?.id == "facao";
             foreach (var (item, n) in r.colhe) Jogo.I.Recebe(item, facao && item == "fibra" ? n * 2 : n);
+            Som.Toca("colhe", transform.position + Vector3.up * 0.6f, 0.9f, 22);
             Jogo.I.jogador.Gesto("coletar", 1.7f);
             Jogo.I.Experiencia(0.6f);
             if (mato) Jogo.I.vegetacao.Some(this); else Jogo.I.estado.Colhe(id);
@@ -66,6 +67,9 @@ namespace AmazonSurvival
             if (r == null || !g.doJogador) return;
             if (r.tipo == "mato") { Interage(); return; }
             float f = g.item == null ? (r.tipo == "madeira" ? 0.35f : 0) : r.tipo == "madeira" ? g.item.danoMadeira : g.item.danoPedra;
+            bool pedra = r.tipo == "pedra";
+            // ferramenta errada bate seco, sem o som cheio do corte
+            Som.Toca(pedra ? "picareta" : f > 0 && g.item?.animacao == "machado" ? "machado" : "corte", g.ponto, f > 0 ? 1 : 0.45f, pedra ? 60 : 75, f > 0 ? 1 : 1.2f);
             if (f <= 0) { Jogo.I.Aviso(r.tipo == "pedra" ? "Precisa de uma picareta." : "Isso não corta madeira."); return; }
             f = Mathf.Min(f, vida);
             vida -= f;
@@ -97,11 +101,13 @@ namespace AmazonSurvival
             if (r.tipo == "madeira" && !especie.StartsWith("tronco"))
             {
                 // quem cai é uma cópia; a original volta para o estoque
+                Som.Toca("arvore_range", transform.position + Vector3.up * 3, 1, 90, 1, 0.02f);
                 var copia = Instantiate(gameObject, transform.position, pose);
                 Destroy(copia.GetComponent<PlantaViva>());
                 foreach (var c in copia.GetComponentsInChildren<Collider>()) c.enabled = false;
                 copia.AddComponent<Queda>().eixo = Vector3.Cross(Vector3.up, dir.Plano().normalized);
             }
+            else Som.Toca(r.tipo == "pedra" ? "desmonta" : "quebra", transform.position, 0.8f, 45, r.tipo == "pedra" ? 0.7f : 0.85f);
             Jogo.I.vegetacao.Some(this);
         }
     }
@@ -120,7 +126,7 @@ namespace AmazonSurvival
             {
                 vel += Mathf.Sin(ang * Mathf.Deg2Rad) * 62 * Time.deltaTime;
                 ang += vel * Time.deltaTime;
-                if (ang >= 86) { ang = 86; bateu = true; Jogo.I.camera3.Treme(transform.position, 0.5f); Efeitos.Lascas(transform.position + Vector3.Cross(eixo, Vector3.up) * -4, Vector3.up, new Color(0.2f, 0.3f, 0.12f), 24); }
+                if (ang >= 86) { ang = 86; bateu = true; Som.Toca("arvore_bate", transform.position + Vector3.Cross(eixo, Vector3.up) * 5, 1, 140); Jogo.I.camera3.Treme(transform.position, 0.5f); Efeitos.Lascas(transform.position + Vector3.Cross(eixo, Vector3.up) * 4, Vector3.up, new Color(0.2f, 0.3f, 0.12f), 24); }
                 transform.rotation = Quaternion.AngleAxis(ang, eixo) * pose;
             }
             else if ((t += Time.deltaTime) > 5)
