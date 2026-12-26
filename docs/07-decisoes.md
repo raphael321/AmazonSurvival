@@ -199,3 +199,13 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Skills do GitHub:** entrou `light-scene`, oficial da Unity (licença Unity Companion). `unity-hdrp` (a5c-ai) ficou de fora: é só uma lista de recursos.
 - **Não testado no Unity:** comparação feita no Blender (`unity/previas/realismo.png`) e código compilado com partes do HDRP simuladas. Falta ver na tela e medir o FPS.
 - **Pendente, de modelo:** barra serrilhada e ombro inflado da camiseta, hastes na boca da onça, fileira de rosetas no Oxalaia.
+
+## 2026-12-26 — Forma das pessoas e dos animais (branch `claude/project-thread-61ep4w-modelos`)
+
+- **Causa dos bonecos tortos:** a malha estava boa; o erro era a pose. A captura da CMU parte de braços na horizontal e a conversão não compensava a mão nem a cabeça, então o punho dobrava uns 70 graus para dentro. O "parado" era a média do andar, por isso ficava de joelhos dobrados.
+- **`unity/tools/blender/conserta_pessoa.py`** corrige o FBX pronto: punho, dedos, cabeça, postura parada nova, braços ao andar, agachar, ombros e braços mais finos, barra das blusas por fora da calça e cabelo comprido por fora da roupa. Rode uma vez depois do `personagem.py`; rodar duas vezes no mesmo arquivo corrige em dobro. Ossos, nomes, zonas e duração dos clipes não mudaram.
+- O jogo não ergue mais a cabeça em tempo real (`Personagem.cs`): a correção foi para os clipes.
+- **`conserta_bichos.py`:** onça sem as varetas no focinho (com a pele repintada) e jararaca sem os tufos de planta. O **tucunaré** foi refeito em `peixe_unity.py` (5,8 mil triângulos, nadadeiras com raios).
+- **Não vale consertar, refazer do zero:** Oxalaia (cabeça de bico de pato em vez de focinho de crocodilo, rosetas em fileira) e Pycnonemosaurus (cabeça sem olho nem dente legíveis). As referências de lado estão em `refs/CRIATURAS/para-modelar/`. A **jararaca** ainda é uma sucuri pequena: falta modelo próprio.
+- **Skills de Blender do GitHub:** no repositório oficial `anthropics/skills` não há nenhuma de 3D. `EL4CTEO/blender-skills` (MIT) serviu só de guia de leitura; os scripts dela não foram rodados nem instalados.
+- **Não testado no Unity:** conferido no Blender (`unity/previas/forma.png`).
