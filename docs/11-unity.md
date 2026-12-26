@@ -87,7 +87,7 @@ personagem e do mundo, e corrija o que estiver errado, um problema por vez. Meç
 
 ## 7. O que ainda falta
 
-- **Som:** 147 arquivos em `Assets/AmazonSurvival/Sons`, ligados por `Scripts/Jogo/Som.cs`. Foram conferidos por medição e por um classificador de sons, não por ouvido humano, e nunca tocaram dentro do Unity. Ouça antes `previas/sons.mp4`. Se um som estiver ruim, diga o nome do arquivo.
+- **Som:** 147 arquivos em `Assets/AmazonSurvival/Sons`, ligados por `Scripts/Jogo/Som.cs`. Aprovados pela prévia `previas/sons.mp4`, mas nunca tocaram dentro do Unity. Se um som estiver ruim, diga o nome do arquivo.
   - Refazer: `python3 tools/sons/baixa.py PASTA`, `python3 tools/sons/faz_sons.py PASTA [nomes]`, `python3 tools/sons/confere.py`.
   - Mudou o código? `python3 tools/sons/confere_nomes.py` acusa som pedido que não existe.
 - **Mais animais:** anta, capivara, jacaré-açu, ariranha e outros precisam de modelo.

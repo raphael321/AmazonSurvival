@@ -12,7 +12,7 @@
 - [x] Animais que caçam, fogem, são domados e montados
 - [ ] Abrir no PC do Raphael, corrigir e medir FPS
 
-**U2 — Vida:** som (feito, falta ouvir no Unity), anta, capivara, jacaré-açu, harpia voando (falta modelo de asas abertas). Esqueleto de oxalaia, pycnonemosaurus, sucuri e harpia: feito
+**U2 — Vida:** som (aprovado, falta testar no Unity), anta, capivara, jacaré-açu, harpia voando (falta modelo de asas abertas). Esqueleto de oxalaia, pycnonemosaurus, sucuri e harpia: feito
 **U3 — Mundo:** caverna, cachoeira, cheia e seca, canoa
 **U4 — Lendas e Steam:** folclore como chefes, página na Steam, demo
 

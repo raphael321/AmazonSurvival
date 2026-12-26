@@ -176,4 +176,5 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Os ouvidos ficam perto da cabeça do personagem, não na câmera; senão o passo saía mais baixo que a mata.
 - Insetos agudos baixados em até 14 dB: tomavam 80% da energia do som da mata.
 - Volume geral e dos sons da mata no menu e na pausa.
-- **Não testado:** ninguém ouviu ainda, e o código só foi compilado aqui, nunca aberto no Unity. A verificação foi por medidas (estouro, silêncio, emenda) e por um classificador automático de sons.
+- **Aprovados pelo Raphael** pela prévia `unity/previas/sons.mp4` (2026-12-26). Não trocar os sons sem pedido.
+- **Não testado no Unity:** o código só foi compilado aqui.
