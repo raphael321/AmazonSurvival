@@ -18,3 +18,15 @@ Os modelos do Raphael feitos na Tripo seguem a licença daquela conta: conferir 
 - **CMU Graphics Lab Motion Capture Database** (mocap.cs.cmu.edu): movimentos do personagem. Uso livre, inclusive em produto comercial; não pode revender os dados de captura em si. Crédito sugerido: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - **Unity**: arquivos de `Assets/Settings` vêm do modelo HDRP da Unity (licença de pacote da Unity, só para uso com o Unity).
 - **Feitos por script neste projeto** (`unity/tools/blender/`): árvores e palmeiras, kit de casa, móveis, ferramentas, tucunaré e ícones.
+
+### Sons (`unity/Assets/AmazonSurvival/Sons`)
+
+Lista completa, com item, arquivo e licença de cada gravação, em `unity/tools/sons/fontes.json`. Todas vêm do archive.org.
+
+- **The Designer's Choice UCS Collection**, Nicholas A. Judy: CC0. Os itens *Footsteps* e *food-drink* não têm o campo de licença preenchido; o texto deles libera uso pessoal e comercial, com crédito opcional.
+- **radio aporee ::: maps** (aporee.org/maps), gravações marcadas como domínio público (Public Domain Mark 1.0) por quem enviou:
+  - Amazônia: Tambopata, no Peru (Thijs Geritz), Yarinacocha, no Peru (3gatti), Tauary, no Brasil, e zogue-zogue (Felix Blume), La Chorrera, na Colômbia (eltemplario8).
+  - Outras matas: Panamá (3gatti), Petén (Anon6116), Rio Mindo (Chloé Despax), lagoa em Iracambi (melissapons).
+  - Bichos e ações: gavião (Matt Rogalsky), lenha (martinpufin), folhas em Berlim e cascalho (Peter Cusack), folhas na Itália (Giovanni Raciti), folhas em Dorset (aporee_30121_34649), lama (Andreas Usenbenz), praia (Richard Bentley).
+  - **Confirmar antes do lançamento:** a marca de domínio público foi posta por quem enviou. Vale escrever aos autores e guardar a resposta.
+- **Feitos por código:** baques, assobio do golpe, botões, recompensa e parte das batidas.
