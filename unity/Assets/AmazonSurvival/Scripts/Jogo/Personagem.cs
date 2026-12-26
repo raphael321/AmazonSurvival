@@ -30,13 +30,14 @@ namespace AmazonSurvival
         readonly Dictionary<string, Mesh> originais = new Dictionary<string, Mesh>();
         readonly List<Mesh> copias = new List<Mesh>();
         Transform maoD, maoE, coxaE, coxaD, pernaE, pernaD;
-        MaterialPropertyBlock mpb;
+        // cor da peça vai numa cópia do material: com MaterialPropertyBlock o HDRP erra o vetor de movimento da malha com ossos e a roupa sai borrada
+        readonly Dictionary<string, Material> panos = new Dictionary<string, Material>();
+        readonly Dictionary<(Material, Color), Material> pintados = new Dictionary<(Material, Color), Material>();
         [NonSerialized] public bool montado;
 
         [NonSerialized] public Transform peE, peD;
         public void Monta(Aparencia a)
         {
-            mpb ??= new MaterialPropertyBlock();
             bool troca = corpo == null || corpo.id != a.corpo;
             aparencia = a;
             if (troca)
@@ -45,13 +46,14 @@ namespace AmazonSurvival
                 if (modelo) Destroy(modelo);
                 pecas.Clear();
                 originais.Clear();
+                panos.Clear();
                 idNaMao = null;
                 corpo = Array.Find(Jogo.I.acervo.corpos, c => c.id == a.corpo) ?? Jogo.I.acervo.corpos[0];
                 ficha = JsonUtility.FromJson<Ficha>(corpo.ficha.text);
                 modelo = Instantiate(corpo.prefab, transform);
                 modelo.transform.localPosition = Vector3.zero;
                 modelo.transform.localRotation = Quaternion.identity;
-                foreach (var r in modelo.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { pecas[r.name] = r; originais[r.name] = r.sharedMesh; }
+                foreach (var r in modelo.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { pecas[r.name] = r; originais[r.name] = r.sharedMesh; panos[r.name] = r.sharedMaterial; }
                 foreach (var t in modelo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
                 Transform O(string n) => modelo.transform.Fundo(n);
                 maoD = O("pega_d"); maoE = O("pega_e");
@@ -87,10 +89,10 @@ namespace AmazonSurvival
                 if (!pecas.TryGetValue(p.nome, out var r)) continue;
                 r.gameObject.SetActive(liga);
                 if (!liga) continue;
-                mpb.Clear();
-                if (p.encaixe == "cabelo" || p.encaixe == "barba" || p.nome == "sobrancelha") mpb.SetColor("_BaseColor", CABELOS[Mathf.Clamp(aparencia.corCabelo, 0, CABELOS.Length - 1)]);
-                else if (Catalogo.Itens.TryGetValue(p.nome, out var it) && ColorUtility.TryParseHtmlString(it.cor, out var cor)) mpb.SetColor("_BaseColor", cor);
-                r.SetPropertyBlock(mpb);
+                Color? tinta = null;
+                if (p.encaixe == "cabelo" || p.encaixe == "barba" || p.nome == "sobrancelha") tinta = CABELOS[Mathf.Clamp(aparencia.corCabelo, 0, CABELOS.Length - 1)];
+                else if (Catalogo.Itens.TryGetValue(p.nome, out var it) && ColorUtility.TryParseHtmlString(it.cor, out var cor)) tinta = cor;
+                r.sharedMaterials = Enumerable.Repeat(Pintado(panos[p.nome], tinta), r.sharedMaterials.Length).ToArray();
             }
             foreach (var m in copias) Destroy(m);
             copias.Clear();
@@ -108,6 +110,13 @@ namespace AmazonSurvival
                 var m = corpo.peles[Mathf.Clamp(aparencia.pele, 0, corpo.peles.Length - 1)];
                 pele.sharedMaterials = Enumerable.Repeat(m, pele.sharedMesh.subMeshCount).ToArray();
             }
+        }
+
+        Material Pintado(Material m, Color? tinta)
+        {
+            if (!m || tinta == null) return m;
+            if (!pintados.TryGetValue((m, tinta.Value), out var c)) { pintados[(m, tinta.Value)] = c = new Material(m); c.SetColor("_BaseColor", tinta.Value); }
+            return c;
         }
 
         /// <summary>O nome de cada pedaço da malha fica guardado no prefab em NomesDasPartes.</summary>
@@ -162,6 +171,6 @@ namespace AmazonSurvival
             dobrada = coxaE.localRotation;
         }
 
-        void OnDestroy() { anim?.Dispose(); foreach (var m in copias) if (m) Destroy(m); }
+        void OnDestroy() { anim?.Dispose(); foreach (var m in copias) if (m) Destroy(m); foreach (var m in pintados.Values) if (m) Destroy(m); }
     }
 }
