@@ -4,6 +4,9 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/AmazonSurvival/Jogo.unity
+    guid: 78150e7f24140a74b97a7175d3f5085c
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
