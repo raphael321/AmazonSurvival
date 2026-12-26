@@ -80,7 +80,7 @@
 .arrasta { position: absolute; width: 52px; height: 52px; justify-content: center; align-items: center; }
 
 .tela { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
-.menu { position: absolute; left: 0; top: 0; bottom: 0; width: 560px; padding: 70px; justify-content: center; background-color: rgba(6, 10, 7, 0.62); }
+.menu { position: absolute; left: 0; top: 0; bottom: 0; width: 560px; padding: 70px; justify-content: center; }
 .logo { font-size: 44px; -unity-font-style: bold; letter-spacing: 3px; color: rgb(236, 214, 150); white-space: normal; }
 .sublogo { font-size: 17px; margin-top: 8px; margin-bottom: 26px; white-space: normal; }
 .controles { margin-top: 34px; font-size: 13px; white-space: normal; color: rgba(234, 227, 208, 0.66); }

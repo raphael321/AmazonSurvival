@@ -297,11 +297,33 @@ namespace AmazonSurvival
 
         VisualElement Tela(string classe) { tela.Clear(); tela.style.display = DisplayStyle.Flex; tela.pickingMode = PickingMode.Position; return El(classe, tela); }
 
+        /// <summary>O escuro atrás do menu vai sumindo para a direita, sem borda. O USS não tem degradê.</summary>
+        static void Degrade(MeshGenerationContext g)
+        {
+            float w = g.visualElement.layout.width, h = g.visualElement.layout.height;
+            if (!(w > 0) || !(h > 0)) return;
+            var paradas = new (float x, float alfa)[] { (0, 0.72f), (0.55f, 0.62f), (0.85f, 0.42f), (1.15f, 0.18f), (1.5f, 0) };
+            int n = paradas.Length;
+            var m = g.Allocate(n * 2, (n - 1) * 6);
+            foreach (var (x, alfa) in paradas)
+            {
+                Color32 cor = new Color(6 / 255f, 10 / 255f, 7 / 255f, alfa);
+                m.SetNextVertex(new Vertex { position = new Vector3(x * w, 0, Vertex.nearZ), tint = cor });
+                m.SetNextVertex(new Vertex { position = new Vector3(x * w, h, Vertex.nearZ), tint = cor });
+            }
+            for (int i = 0; i < n - 1; i++)
+            {
+                int a = i * 2;
+                foreach (int k in new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 }) m.SetNextIndex((ushort)k);
+            }
+        }
+
         public void MostraMenu()
         {
             Jogo.I.fase = Fase.Menu;
             Liga(hud, false); Fecha();
             var c = Tela("menu");
+            c.generateVisualContent += Degrade;
             Tx("AMAZON SURVIVAL", "logo", c);
             Tx("Sobreviva, construa e dome a floresta", "sublogo", c);
             if (Estado.Existe) Bt("Continuar", () => { Carrega(); Jogo.I.Comeca(false, null); }, "grande", c);
@@ -413,6 +435,7 @@ namespace AmazonSurvival
             Time.timeScale = v ? 0 : 1;
             if (!v) { tela.Clear(); Liga(tela, false); return; }
             var c = Tela("menu");
+            c.generateVisualContent += Degrade;
             Tx("Pausa", "logo", c);
             Bt("Continuar", () => Pausa(false), "grande", c);
             Bt("Salvar", () => { Jogo.I.Salva(); Pausa(false); }, "grande", c);
