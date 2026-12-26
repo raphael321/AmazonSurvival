@@ -152,7 +152,7 @@ def dobras(p, ossos, parte):
         h += corpo * .0032 * 1.5 * ruido3(p + warp[..., None] * .015, (13, 13, 4.5), 4) * (1 - cint * .6)
         # anéis tortos na manga, mais juntos no cotovelo
         s = ao / L; perto = np.exp(-((s - 1) / .30) ** 2) + .55 * np.exp(-((s - .18) / .2) ** 2) + .18
-        h += manga * .0036 * prega(ao * 150 + y * 34 + warp * 3.6) * perto * (.2 + .8 * manchas)
+        h += manga * .0014 * prega(ao * 150 + y * 34 + warp * 3.6) * perto * (.2 + .8 * manchas)
     if parte in ('baixo', 'tudo'):
         cox, joe, pe = B('LeftUpLeg'), B('LeftLeg'), B('LeftFoot'); gan = cox[2] - .07; ax = np.abs(x); abaixo = suave(cox[2] + .16, cox[2] + .02, z)
         r = np.hypot(ax, z - gan) + .02; ang = np.arctan2(z - gan, ax)
@@ -212,7 +212,19 @@ def pele(n=1024):
         print('PELE', g, 'sombra média %.2f' % a[vale].mean(), flush=True)
 
 
+def tom_igual(f, marca='amazon_tom'):
+    """o cabelo comprido veio com uma faixa clara no alto, que parecia uma tiara, e pontas vermelhas: iguala a cor de cima a baixo"""
+    from PIL.PngImagePlugin import PngInfo
+    im = Image.open(f)
+    if im.info.get(marca) == '1': return
+    a = np.asarray(im.convert('RGBA')).astype('f4'); v = a[..., 3] > 100; n = v.sum(1); tem = n > 20; soma = (a[..., :3] * v[..., None]).sum(1)
+    lin = np.where(tem[:, None], soma / np.maximum(n, 1)[:, None], np.nan); alvo = np.nanmedian(lin, 0); k = np.arange(len(lin)); lin = np.stack([np.interp(k, k[tem], lin[tem, c]) for c in range(3)], 1); lin = nd.gaussian_filter1d(lin, 12, axis=0)
+    a[..., :3] = np.clip(a[..., :3] * np.clip((alvo * .75 + lin * .25) / lin, .3, 2.6)[:, None], 0, 255); i = PngInfo(); i.add_text(marca, '1'); Image.fromarray(a.astype('u1'), 'RGBA').save(f, pnginfo=i); print('CABELO tom igualado', f)
+
+
 def cabelo():
+    for g in 'mf':
+        if os.path.exists(PES + f'cabelo_longo_{g}.png'): tom_igual(PES + f'cabelo_longo_{g}.png')
     for f in sorted(os.listdir(PES)):
         if (f.startswith('cabelo_') or f == 'barba.png') and f.endswith('.png'): relevo_da_cor(PES + f, PES + f[:-4] + '_n.jpg', 9, grosso=4, fino=.5)
 
