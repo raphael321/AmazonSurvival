@@ -1,23 +1,16 @@
 # Amazon Survival 🌿
 
-Jogo de sobrevivência e domar criaturas inspirado em ARK, ambientado na Amazônia — fauna real, megafauna pré-histórica e folclore — rodando no navegador, com **tudo desenhado por código** em Canvas 2D.
+Jogo de sobrevivência e domar criaturas inspirado em ARK, ambientado na Amazônia — fauna real, megafauna pré-histórica e folclore — para PC (Steam), com visual realista.
 
 > **O jogo atual está em `unity/`** (Unity 6.3 LTS + HDRP). Passo a passo: [`docs/11-unity.md`](docs/11-unity.md). As pastas `game3d/` e `game/` são os protótipos de navegador.
 
-## Como começar uma sessão no Claude Code
+## Abrir no seu PC
 
-```bash
-cd ~/Documents/"Amazon Survival"
-claude
-```
+1. **Baixar:** no GitHub Desktop, **File > Clone repository**, escolha `raphael321/AmazonSurvival`. Se a pasta `unity` não aparecer, troque a **Current branch** para `claude/vibrant-bell-wxsx3r`.
+2. **Unity:** no Unity Hub, **Projects > Add > Add project from disk**, escolha a pasta **`unity`** (a de dentro) e abra com o Unity **6000.3**. Clique em **Montar** e depois em **Play**.
+3. **Claude no PC:** no app do Claude, aba **Code**, ambiente **Local**, **Open folder…**, escolha a pasta **`AmazonSurvival`** inteira. Cole o texto de [`prompts/unity-primeira-abertura.md`](prompts/unity-primeira-abertura.md).
 
-Na primeira mensagem, cole o conteúdo de `prompts/01-piloto.md`. O Claude Code lê o `CLAUDE.md` automaticamente.
-
-Primeira vez usando a skill de navegador (instala o Playwright + Chromium):
-
-```bash
-cd .claude/skills/playwright-skill && npm run setup
-```
+Detalhes, controles e o que fazer se der erro: [`docs/11-unity.md`](docs/11-unity.md).
 
 ## Estrutura
 

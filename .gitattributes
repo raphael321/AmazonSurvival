@@ -1,0 +1,24 @@
+# Mesmos arquivos no Windows, no Mac e na nuvem: sem trocar a quebra de linha
+* text=auto eol=lf
+*.bat text eol=crlf
+*.fbx binary
+*.glb binary
+*.ogg binary
+*.mp3 binary
+*.mp4 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.hdr binary
+*.exr binary
+*.tga binary
+*.psd binary
+*.pdf binary
+*.ttf binary
+*.wasm binary
+# cena, materiais e afins do Unity: texto, mas sem tentar juntar versões linha a linha
+*.unity merge=binary
+*.asset merge=binary
+*.prefab merge=binary
+*.mat merge=binary
