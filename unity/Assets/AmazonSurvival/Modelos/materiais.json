@@ -183,7 +183,7 @@
   {
    "nome": "folhagem",
    "cor": "folhagem.png",
-   "normal": "",
+   "normal": "folhagem_n.jpg",
    "liso": 0.35,
    "metal": 0,
    "corte": true,
@@ -327,7 +327,7 @@
   {
    "nome": "onca",
    "cor": "../Criaturas/Texturas/onca_d.jpg",
-   "normal": "",
+   "normal": "../Criaturas/Texturas/onca_n.jpg",
    "liso": 0.25,
    "metal": 0,
    "corte": false,
@@ -339,7 +339,7 @@
   {
    "nome": "amazonssauro",
    "cor": "../Criaturas/Texturas/amazonssauro_d.jpg",
-   "normal": "",
+   "normal": "../Criaturas/Texturas/amazonssauro_n.jpg",
    "liso": 0.25,
    "metal": 0,
    "corte": false,
@@ -363,7 +363,7 @@
   {
    "nome": "oxalaia",
    "cor": "../Criaturas/Texturas/oxalaia_d.jpg",
-   "normal": "",
+   "normal": "../Criaturas/Texturas/oxalaia_n.jpg",
    "liso": 0.25,
    "metal": 0,
    "corte": false,
@@ -375,7 +375,7 @@
   {
    "nome": "pycnonemosaurus",
    "cor": "../Criaturas/Texturas/pycnonemosaurus_d.jpg",
-   "normal": "",
+   "normal": "../Criaturas/Texturas/pycnonemosaurus_n.jpg",
    "liso": 0.25,
    "metal": 0,
    "corte": false,
@@ -387,7 +387,7 @@
   {
    "nome": "harpia",
    "cor": "../Criaturas/Texturas/harpia_d.jpg",
-   "normal": "",
+   "normal": "../Criaturas/Texturas/harpia_n.jpg",
    "liso": 0.25,
    "metal": 0,
    "corte": false,
@@ -399,7 +399,7 @@
   {
    "nome": "sucuri",
    "cor": "../Criaturas/Texturas/sucuri_d.jpg",
-   "normal": "",
+   "normal": "../Criaturas/Texturas/sucuri_n.jpg",
    "liso": 0.45,
    "metal": 0,
    "corte": false,
@@ -411,7 +411,7 @@
   {
    "nome": "peixe",
    "cor": "../Criaturas/Texturas/peixe_d.jpg",
-   "normal": "",
+   "normal": "../Criaturas/Texturas/peixe_n.jpg",
    "liso": 0.72,
    "metal": 0,
    "corte": false,

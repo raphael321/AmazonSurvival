@@ -76,6 +76,16 @@ namespace AmazonSurvival
         public void Gesto(string nome, float velocidade = 1) => Toca(1, nome, velocidade, 0.08f, true);
         public void ParaGesto() => atual[1] = -1;
         public bool EmGesto => atual[1] >= 0;
+        /// <summary>Quanto do corpo está parado ou andando, sem gesto por cima (0 a 1).</summary>
+        public float Calmo
+        {
+            get
+            {
+                float s = 0, c = 0;
+                for (int i = 0; i < peso[0].Length; i++) { s += peso[0][i]; if (clipes[i].name == "parado" || clipes[i].name == "andar") c += peso[0][i]; }
+                return s > 0 ? c / s * (1 - pesoCima) : 0;
+            }
+        }
 
         void Toca(int k, string nome, float vel, float trans, bool reinicia)
         {

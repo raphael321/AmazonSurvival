@@ -10,7 +10,7 @@ namespace AmazonSurvival.EditorTools
     {
         const string RAIZ = "Assets/AmazonSurvival/";
         bool Nosso => assetPath.StartsWith(RAIZ + "Modelos/");
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         void OnPreprocessModel()
         {
@@ -63,6 +63,9 @@ namespace AmazonSurvival.EditorTools
             a.defaultSampleSettings = s;
         }
 
+        /// <summary>x_m = máscara do HDRP; x_dt = trama que se repete (ver tools/materiais/realismo.py).</summary>
+        static bool Dados(string nome) => nome.EndsWith("_dt") || nome.EndsWith("_m") && !nome.StartsWith("cabelo_");
+
         void OnPreprocessTexture()
         {
             var t = (TextureImporter)assetImporter;
@@ -80,6 +83,13 @@ namespace AmazonSurvival.EditorTools
             string nome = Path.GetFileNameWithoutExtension(assetPath);
             bool png = assetPath.EndsWith(".png");
             if (nome.EndsWith("_n")) t.textureType = TextureImporterType.NormalMap;
+            else if (Dados(nome))
+            {
+                // máscara e trama guardam números, não cor
+                t.textureType = TextureImporterType.Default;
+                t.sRGBTexture = false;
+                t.alphaIsTransparency = false;
+            }
             else
             {
                 t.textureType = TextureImporterType.Default;

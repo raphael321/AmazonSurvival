@@ -188,3 +188,14 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - `controle.js` ganhou `liga` e `desliga` de um recurso do HDRP por vez, para medir o peso de cada um.
 - **Primeiro FPS** (no editor, RTX 4050 de notebook, com outros programas abertos): 34 a 37 em 1080p e 24 em 1440p. Meta: 60.
 - Menu, criação de personagem, caminhada e sons (mata, rio, vento, aves, passos) funcionam em Play.
+
+## 2026-12-26 — Materiais mais realistas (branch `claude/project-thread-61ep4w`)
+
+- **Relevo por script** (`unity/tools/materiais/realismo.py`): dobras da roupa calculadas a partir do corpo, trama de malha, sarja e couro, poros da pele, escama e pelo dos animais, nervura das folhas. Nada de imagem de fora; a luz e as sombras não mudaram.
+- O Montador acha os arquivos pelo nome: `x_n` relevo, `x_m` máscara do HDRP, `Modelos/Detalhe/*_dt` trama. Mudou uma textura de cor? Rode o script e depois "Montar jogo".
+- **Folhas pretas, causa:** a copa e o capim nascem com a normal virada para fora, e o material espelhava a normal no verso; metade das folhas ficava virada para dentro. Agora `folhagem` e `longe` usam o modo "None". O capim também estava escuro porque o Unity não usa a cor por vértice que o clareava; o clareamento foi para a textura.
+- **Cabeça:** a captura parada e de andar olha 18 graus para baixo; o jogo ergue 14 graus só nesses dois movimentos.
+- **Clareira de 2,4 m** no ponto inicial, para nenhuma planta atravessar a personagem no menu.
+- **Skills do GitHub:** entrou `light-scene`, oficial da Unity (licença Unity Companion). `unity-hdrp` (a5c-ai) ficou de fora: é só uma lista de recursos.
+- **Não testado no Unity:** comparação feita no Blender (`unity/previas/realismo.png`) e código compilado com partes do HDRP simuladas. Falta ver na tela e medir o FPS.
+- **Pendente, de modelo:** barra serrilhada e ombro inflado da camiseta, hastes na boca da onça, fileira de rosetas no Oxalaia.

@@ -162,6 +162,48 @@ namespace AmazonSurvival.EditorTools
             HDMaterial.SetAlphaCutoff(m, 0.4f);
         }
 
+        /// <summary>Textura que pode não existir: relevo e máscara feitos por tools/materiais/realismo.py.</summary>
+        static Texture2D Se(string p) => File.Exists(p) ? AssetDatabase.LoadAssetAtPath<Texture2D>(p) : null;
+
+        /// <summary>Máscara (sombra das frestas e brilho) e trama fina que se repete por cima da textura.</summary>
+        static void Fino(Material m, Texture2D mascara, string trama, float vezes, float forca)
+        {
+            m.SetTexture("_MaskMap", mascara);
+            m.SetFloat("_SmoothnessRemapMin", 0); m.SetFloat("_SmoothnessRemapMax", 1);
+            m.SetFloat("_AORemapMin", 0); m.SetFloat("_AORemapMax", 1);
+            var t = trama == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(MOD + "Detalhe/" + trama + "_dt.png");
+            if (trama != null && !t) Aviso("Falta a trama " + trama);
+            m.SetTexture("_DetailMap", t);
+            m.SetTextureScale("_DetailMap", Vector2.one * vezes);
+            m.SetFloat("_DetailNormalScale", forca);
+            m.SetFloat("_DetailAlbedoScale", 0.8f);
+            m.SetFloat("_DetailSmoothnessScale", 0.8f);
+        }
+
+        // trama de cada peça de roupa: qual e quantas vezes ela se repete na textura
+        static (string trama, float vezes, float forca) Pano(string peca)
+        {
+            switch (peca)
+            {
+                case "camiseta": case "base_top": case "base_short": case "calca_la": case "tenis": return ("malha", 22, 0.8f);
+                case "bota_cano": case "bota_couro": case "luva": return ("couro", 9, 0.8f);
+                case "camisa_social": case "calca_cargo": case "jeans": case "jaqueta_campo": case "macacao": case "chapeu": case "chapeu_mata": return ("sarja", 36, 0.45f);
+                default: return (null, 1, 0);
+            }
+        }
+
+        // couro, escama ou pelo de cada animal
+        static (string trama, float vezes, float forca) Couro(string bicho)
+        {
+            switch (bicho)
+            {
+                case "onca": return ("pelo", 12, 0.4f);
+                case "sucuri": return ("escama", 26, 0.9f);
+                case "amazonssauro": case "oxalaia": case "pycnonemosaurus": return ("escama", 15, 0.8f);
+                default: return (null, 1, 0);
+            }
+        }
+
         static DiffusionProfileSettings Perfil(string nome, Color alcance, Color transmite, Vector2 espessura)
         {
             var p = Asset(G + nome + ".asset", ScriptableObject.CreateInstance<DiffusionProfileSettings>);
@@ -197,6 +239,13 @@ namespace AmazonSurvival.EditorTools
                 Mat(d.nome, d.vento ? vento : lit, m =>
                 {
                     Lit(m, Tex(d.cor), Tex(d.normal), Cor(d.tinta), d.liso, d.metal, d.corte, d.doisLados, d.forca <= 0 ? 1 : d.forca);
+                    if (d.cor != null && d.cor.StartsWith("../Criaturas/"))
+                    {
+                        var c = Couro(d.nome);
+                        Fino(m, Se(MOD + "Criaturas/Texturas/" + d.nome + "_m.png"), c.trama, c.vezes, c.forca);
+                    }
+                    // copa, capim e planta distante já nascem com a normal virada para fora: espelhar no verso deixava metade das folhas preta
+                    if (d.nome == "folhagem" || d.nome == "longe") m.SetFloat("_DoubleSidedNormalMode", 2);
                     if (!d.vento || !d.doisLados) return;
                     // folha contra o sol fica acesa por dentro
                     m.SetMaterialType(MaterialId.LitTranslucent);
@@ -399,7 +448,9 @@ namespace AmazonSurvival.EditorTools
             var f = JsonUtility.FromJson<Ficha>(ficha.text);
             var peles = f.peles.Select(p => Mat(Path.GetFileNameWithoutExtension(p), lit, m =>
             {
-                Lit(m, Tex(tx + p), null, Color.white, 0.44f);
+                string pele = tx + Path.GetFileNameWithoutExtension(p);
+                Lit(m, Tex(tx + p), Se(pele + "_n.jpg"), Color.white, 0.44f);
+                Fino(m, Se(pele + "_m.png"), "pele", 40, 0.6f);
                 m.SetMaterialType(MaterialId.LitSSS);
                 HDMaterial.SetDiffusionProfile(m, perfilPele);
             })).ToArray();
@@ -413,7 +464,13 @@ namespace AmazonSurvival.EditorTools
                     var p = Array.Find(f.pecas, x => x.nome == r.name);
                     if (p == null) { Aviso($"Peça sem ficha no personagem {id}: {r.name}"); continue; }
                     bool pelo = p.encaixe == "cabelo" || p.encaixe == "barba" || p.nome == "sobrancelha" || p.nome == "cilios";
-                    mat = Mat("roupa_" + id + "_" + p.nome, lit, m => Lit(m, Tex(tx + p.cor), string.IsNullOrEmpty(p.normal) ? null : Tex(tx + p.normal), Color.white, p.nome == "olhos" ? 0.92f : pelo ? 0.38f : p.nome.StartsWith("bota") ? 0.45f : 0.16f, 0, p.alfa, p.encaixe != "fixo" || p.alfa));
+                    mat = Mat("roupa_" + id + "_" + p.nome, lit, m =>
+                    {
+                        string base_ = tx + Path.GetFileNameWithoutExtension(p.cor);
+                        Lit(m, Tex(tx + p.cor), string.IsNullOrEmpty(p.normal) ? Se(base_ + "_n.jpg") : Tex(tx + p.normal), Color.white, p.nome == "olhos" ? 0.92f : pelo ? 0.3f : p.nome.StartsWith("bota") ? 0.45f : 0.16f, 0, p.alfa, p.encaixe != "fixo" || p.alfa);
+                        var t = Pano(p.nome);
+                        Fino(m, pelo ? null : Se(base_ + "_m.png"), t.trama, t.vezes, t.forca);
+                    });
                 }
                 r.sharedMaterials = Enumerable.Repeat(mat, r.sharedMaterials.Length).ToArray();
                 // a caixa da pose de descanso não cobre braços erguidos; folga evita que a roupa suma na borda da tela
