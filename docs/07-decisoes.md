@@ -178,3 +178,10 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Volume geral e dos sons da mata no menu e na pausa.
 - **Aprovados pelo Raphael** pela prévia `unity/previas/sons.mp4` (2026-12-26). Não trocar os sons sem pedido.
 - **Não testado no Unity:** o código só foi compilado aqui.
+
+## 2026-12-26 — Harpia de asas abertas (em avaliação)
+
+- No modelo pousado as asas são só um relevo do corpo; não há asa por dentro para desdobrar. `harpia_voo.fbx` aproveita corpo, cabeça e pés e ganha asas e cauda novas, pena por pena, feitas por código (`unity/tools/blender/harpia_voo.py` e `harpia_penas.py`).
+- 18 ossos (4 por asa), duas animações: `voar` (22 quadros) e `planar` (90 quadros). 2 m de asa a asa, 39.318 triângulos, textura extra `harpia_asas_d.jpg`.
+- O modelo pousado continua igual. O jogo ainda não usa a versão de voo: falta a aprovação do Raphael e o código de decolar, voar e pousar.
+- **Não testado no Unity.**
