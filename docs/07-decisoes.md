@@ -178,3 +178,10 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Volume geral e dos sons da mata no menu e na pausa.
 - **Aprovados pelo Raphael** pela prévia `unity/previas/sons.mp4` (2026-12-26). Não trocar os sons sem pedido.
 - **Não testado no Unity:** o código só foi compilado aqui.
+
+## 2026-12-26 — Primeira abertura no Unity (6000.3.31f1, no PC)
+
+- Abriu **sem erro de compilação** e o "Montar jogo" terminou **sem avisos**. Os `.meta` entraram num commit só deles.
+- **Editor controlado por script, sem MCP:** `Scripts/Editor/Controle.cs` só acorda com o argumento `-controle <porta>` e atende `unity/tools/controle.js` (Play, clique, tecla, foto, FPS, sons). É o mesmo jeito do outro jogo do Raphael e dispensa instalar uv e pacote extra. Antes do Play ele guarda o jogo salvo e o devolve no fim.
+- O menu abre em Play, em 1080p. Vistos na foto: o **corpo da personagem sai borrado e transparente** e o escuro atrás do menu termina numa **linha dura**.
+- **Ainda não testado:** criação de personagem, mundo, sons e FPS.
