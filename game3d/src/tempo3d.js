@@ -30,8 +30,8 @@ export const tempoSettings = { automatico: true, relogio: true, diaMin: 30, noit
 
 // luz por altura do sol (graus): cor e força do sol, céu, chão, horizonte (sRGB)
 const CHAVES = [
-  [-14, '#8fa8d8', 0.0, '#7f9cbc', '#4a5752', 2.5, '#1e2c38'],
-  [-6, '#ff9a5c', 0.0, '#5d6c96', '#41453f', 2.1, '#35435a'],
+  [-14, '#8fa8d8', 0.0, '#8e99a3', '#4b4f48', 1.25, '#0d1114'],
+  [-6, '#ff9a5c', 0.0, '#6b7389', '#43443f', 1.8, '#2b323d'],
   [-1, '#ff8442', 0.5, '#a89ab8', '#6b5646', 2.7, '#8f8893'],
   [4, '#ff9a55', 2.4, '#bdb6c8', '#7d6846', 2.7, '#b8a8a0'],
   [12, '#ffc489', 2.9, '#bccadd', '#80744c', 2.55, '#c4bfae'],
@@ -43,7 +43,7 @@ function srgb(hex) { const n = parseInt(hex.slice(1), 16); return new THREE.Vect
 
 const sm = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp;
 const FECHADO = { ceu: new THREE.Color('#aebbc0'), chao: new THREE.Color('#6f7159'), hor: srgb('#98a5a6'), horT: srgb('#566266') };
-const LUAR = new THREE.Color('#9db4e6'), CLARAO = new THREE.Color('#cfdcff'), INCL = 0.176;
+const LUAR = new THREE.Color('#b6c0d2'), CLARAO = new THREE.Color('#cfdcff'), INCL = 0.176;
 
 export class Tempo {
   /** refs = luzes de referência da caverna (hemi, sun, fog e os valores de base). */
@@ -137,7 +137,7 @@ export class Tempo {
     if (SUN_DIR.y < 0.09) { SUN_DIR.y = 0.09; SUN_DIR.normalize(); } // sombra não estica até o infinito
     LUZ.uSunDir.value.copy(SUN_DIR);
     const luar = sm(this.lua.y, 0.02, 0.35) * CLIMA.noite;
-    if (lua) { r.sun.color.copy(LUAR); solForca = 1.7 * luar * sm(-g, 3, 9) * mix(1, 0.15, fech); } else { r.sun.color.copy(b.sol); solForca *= sm(g, -3, 0); } // troca de astro só com a luz em zero
+    if (lua) { r.sun.color.copy(LUAR); solForca = 1.2 * luar * sm(-g, 3, 9) * mix(1, 0.15, fech); } else { r.sun.color.copy(b.sol); solForca *= sm(g, -3, 0); } // troca de astro só com a luz em zero
 
     const clarao = CLIMA.relampago, a = this.ambiente.uniforms;
     r.hemi.color.copy(b.ceu).lerp(_c.copy(FECHADO.ceu).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.75);
@@ -160,13 +160,13 @@ export class Tempo {
     SKY.horizon.setRGB(h.x, h.y, h.z, THREE.SRGBColorSpace);
     r.fogBase.copy(SKY.horizon);
     r.fog.color.copy(SKY.horizon);
-    r.fogDensity = r.fog.density = 0.00020 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva + 0.15 * CLIMA.noite);
+    r.fogDensity = r.fog.density = 0.00020 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva - 0.35 * CLIMA.noite);
     // ar úmido entre as árvores: mais denso junto do chão, aceso na direção do sol
     const cedo = 1 - sm(Math.abs(g), 4, 30);
     Object.assign(AR.uArSol.value, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });
     _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.025, 0.26, cedo) * (1 - caverna));
     Object.assign(AR.uArCor.value, { x: _c.r, y: _c.g, z: _c.b });
-    Object.assign(AR.uArBruma.value, { x: 0.00006 * (1 + 1.2 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo + 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
+    Object.assign(AR.uArBruma.value, { x: 0.00006 * (1 + 1.2 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo - 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
 
     // vento: o clima soma ao ajuste do painel
     windSettings.clima = mix(0.75, 2.6, v.vento);

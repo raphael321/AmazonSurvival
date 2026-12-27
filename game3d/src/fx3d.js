@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { windAt, windUniforms, WIND_GLSL } from './wind.js';
-import { CLIMA } from './clima.js';
+import { CLIMA, climaUniforms } from './clima.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
 import { toon } from './toon.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
@@ -148,7 +148,7 @@ export class Campfire {
     }));
     this.chama.position.y = 4;
     this.group.add(this.chama);
-    this.light = new THREE.PointLight('#ff8f45', 700, 620, 1.6);
+    this.light = new THREE.PointLight('#ff8f45', 700, 900, 1.6);
     this.light.position.set(0, 40, 0);
     this.group.add(this.light);
     scene.add(this.group);
@@ -166,14 +166,14 @@ export class Campfire {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { ...LUZ, ...windUniforms, uPe: { value: z + 30 }, uBrasa: this.fogo.uVivo, uTex: { value: puffTexture() }, uScale: { value: 600 } },
+      uniforms: { ...LUZ, ...windUniforms, uPe: { value: z + 30 }, uBrasa: this.fogo.uVivo, uNoite: climaUniforms.uNoite, uTex: { value: puffTexture() }, uScale: { value: 600 } },
       vertexShader: 'attribute float aSize; attribute float aAlpha; attribute vec2 aGiro; uniform float uScale; varying float vA; varying vec4 vG; void main(){ vA = aAlpha; vG = vec4(cos(aGiro.x), sin(aGiro.x), aGiro.y, position.y); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `uniform sampler2D uTex; uniform float uPe, uBrasa; varying float vA; varying vec4 vG; ${LUZ_GLSL} ${WIND_GLSL}
+      fragmentShader: `uniform sampler2D uTex; uniform float uPe, uBrasa, uNoite; varying float vA; varying vec4 vG; ${LUZ_GLSL} ${WIND_GLSL}
         void main(){
         vec2 q = gl_PointCoord - 0.5; q = vec2(q.x * vG.x - q.y * vG.y, q.x * vG.y + q.y * vG.x);
         float r = length(q) * 2.0, n = wNoise(q * 3.2 + vG.z) * 0.6 + wNoise(q * 7.5 + vG.z * 1.7) * 0.4; // volutas e buracos
         float a = smoothstep(1.0, 0.15, r + n * 0.55) * smoothstep(-0.55, 0.45, n + 0.25);
-        vec3 c = vec3(0.27, 0.262, 0.245) * luzDifusa(vec3(0.0, 1.0, 0.0)) + vec3(0.30, 0.10, 0.025) * uBrasa * exp(-max(0.0, vG.w - uPe) / 45.0);
+        vec3 c = vec3(0.27, 0.262, 0.245) * luzDifusa(vec3(0.0, 1.0, 0.0)) * mix(1.0, 0.45, uNoite) + vec3(0.30, 0.10, 0.025) * (1.0 + 1.5 * uNoite) * uBrasa * exp(-max(0.0, vG.w - uPe) / 45.0);
         gl_FragColor = vec4(c, a * vA);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -194,7 +194,7 @@ export class Campfire {
     this.chama.rotation.y = Math.atan2(camera.position.x - this.x, camera.position.z - this.y);
     const [wx, wy] = windAt(this.x, this.y, t), c = Math.cos(this.chama.rotation.y), s = Math.sin(this.chama.rotation.y);
     this.fogo.uDeita.value = wx * c - wy * s;
-    this.light.intensity = (700 + 2300 * CLIMA.noite) * (1 + noise.noise(t * 7, 4.2) * 0.22) * this.vivo;
+    this.light.intensity = (700 + 5300 * CLIMA.noite) * (1 + noise.noise(t * 7, 4.2) * 0.22) * this.vivo;
     this.smoke.material.uniforms.uScale.value = sh / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     // emite e move a fumaça: sobe, cresce, esmaece e é levada pelo vento
     this.acc += dt;

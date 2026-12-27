@@ -276,3 +276,5 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - O paredão quebra em **blocos** (`blocos()`), não em ruído suave, e desce aos saltos nos flancos. Cada vértice guarda se é fenda ou quina (`aFenda`), o que escurece as fendas e guia o musgo.
 - A absorção do barro caiu a cerca de um quarto: no raso aparecem o fundo, as pernas e os peixes.
 - Custo na RTX 4050, 1080p: `rio` 1,01 ms, `cachoeira` 0,92 ms, nado no sol 1,33 ms, nado na tempestade 1,42 ms.
+- **Noite de fogo, não de azul** (27/12, rodada 3): luar, céu e horizonte noturnos quase neutros e mais escuros (céu de 2,5 para 1,25, lua de 1,7 para 1,2), névoa mais rala à noite, fogueira mais forte (de 3000 para 6000 à noite, alcance de 620 para 900) e fumaça acesa pela brasa em vez de branca.
+- **O véu claro que sobra vem dos feixes** (`uFeixe`, em `pos.js`): na cachoeira ele é a névoa bege na frente da mata; à noite, um véu cinza sobre a trilha. Conferido desligando cada fonte de névoa em separado no mesmo ponto.
