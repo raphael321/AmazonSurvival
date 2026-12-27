@@ -1,8 +1,18 @@
+// Com --pasta <dir>, sai uma pasta (index.html + main.js + assets/) em vez de um arquivo só: é o jeito de
+// publicar quando a página passa de 16 MB. Uso: node tools/build-page.mjs --pasta <dir>
 // Monta a versão "página única" do jogo (para publicar como Artifact ou hospedar sem servidor):
 // código empacotado + modelos .glb embutidos em base64. Uso: npm run page -- <saída.html>
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+if (process.argv[2] === '--pasta') {
+  const dir = process.argv[3];
+  await build({ entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: true, outfile: dir + '/main.js' });
+  cpSync('www/assets', dir + '/assets', { recursive: true });
+  writeFileSync(dir + '/index.html', readFileSync('tools/page-template.html', 'utf8').replace('<!--GAME-->', '<script src="main.js"></script>'));
+  console.log('pasta pronta em', dir);
+  process.exit();
+}
 const out = process.argv[2] || 'dist/amazon-survival-3d.html';
 const r = await build({ entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: true, write: false });
 const js = r.outputFiles[0].text.replaceAll('</script', '<\\/script');
