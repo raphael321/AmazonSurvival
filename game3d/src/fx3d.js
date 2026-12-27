@@ -30,6 +30,7 @@ export class WindTrails {
     for (let i = 0; i < FOLHAS; i++) this.mesh.setColorAt(i, tons[i % tons.length]);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
+    this.mesh.layers.set(2); // se move depressa: desenhada depois do antisserrilhado temporal
     scene.add(this.mesh);
   }
 
@@ -158,6 +159,7 @@ export class Campfire {
     });
     this.smoke = new THREE.Points(g, mat);
     this.smoke.frustumCulled = false;
+    this.smoke.layers.set(2); this.chama.layers.set(2); this.light.layers.enable(2);
     this.smoke.renderOrder = 2;
     scene.add(this.smoke);
     this.acc = 0;

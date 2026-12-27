@@ -199,3 +199,14 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Oxalaia e Pycnonemosaurus:** só a cor mudou (tons de terra no lugar do preto e branco). A troca dos modelos segue em aberto com o Raphael.
 - **Pirarucu:** ainda é o corpo do tucunaré alongado e escurecido; falta modelo próprio. Aranha e morcego seguem feitos por código.
 - **FPS:** não medido em placa de vídeo.
+
+## 2026-12-27 — Céu, clima e luz de ambiente no navegador
+
+- **Uma fonte só para o tempo:** `clima.js` (`CLIMA`, `climaUniforms`, `ouveClima`). Só `tempo3d.js` escreve; terreno, água, animais e som leem. Estados: sol, nublado, chuva, tempestade, abrindo. Nada muda de um quadro para o outro.
+- **Céu calculado, sem foto:** atmosfera e nuvens com volume numa textura panorâmica, um pedaço de 48 por quadro. A foto do Poly Haven saiu do `game3d/`.
+- **Luz de ambiente por imagem** (`ambiente.js`): o mapa HDR sai desse céu, com a mata em volta e o chão embaixo, e é refeito a cada céu novo. Material realista usa o mapa e ignora a `HemisphereLight`, que fica para os outros; a força das duas é igualada em `tempo.brilho`. Não somar luz fixa.
+- **Névoa de distância e altura** (`nevoa.js`): trocada nos trechos `fog_*` do three, vale para todo material com névoa. Os valores são objetos partilhados: mudar os campos, nunca o objeto.
+- **Vento somado no tempo** (`uWindDesl`, `uWindDeslF`): direção × tempo dava um salto a cada rajada.
+- **Chuva, folhas soltas, chama e fumaça na camada 2:** ficam fora dos espelhos da água e do antisserrilhado temporal.
+- **Trovão e raio por código**, sem gravação; o som chega depois do clarão conforme a distância.
+- **Medido** (RTX 4050 de notebook, 1080p, tempestade, com outras frentes usando a placa): pedaço do céu 0,19 ms, luz de ambiente 0,13 ms uma vez a cada 48 quadros; domo, chuva e névoa abaixo da variação da medida. Cena 3,1 ms antes e depois.
