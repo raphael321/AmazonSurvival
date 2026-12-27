@@ -64,9 +64,13 @@ vec4 ft = texture2D(map, vMapUv);
 if (vTT.y > 1.5) ft = vec4(0.30, 0.30, 0.30, 1.0);
 float fl = dot(ft.rgb, vec3(0.3, 0.6, 0.1)), t1 = fract(vTT.x * 31.7), t2 = fract(vTT.x * 57.3);
 vec3 seca = mix(vec3(0.46, 0.25, 0.11), mix(vec3(0.78, 0.47, 0.20), vec3(0.40, 0.31, 0.21), t2), t1) * (0.30 + 0.85 * fract(vTT.x * 91.7));
+seca = mix(seca, vec3(dot(seca, vec3(0.33))) * vec3(1.0, 0.93, 0.84), 0.75 * step(0.72, fract(vTT.x * 13.3))); // parte já ficou cinza ou preta
+seca *= mix(1.0, 0.34, step(0.80, fract(vTT.x * 23.9)));
 if (t1 > 0.985) seca = vec3(0.85, 0.56, 0.13);          // recém-caída, amarela
 vec3 cor = vTT.y > 1.5 ? vec3(0.085, 0.058, 0.036) * (0.6 + 0.9 * t1) : vTT.y > 0.5 ? ft.rgb * mix(vec3(0.85, 0.95, 0.8), vec3(1.5, 1.35, 0.9), t1 * t1) : seca * (fl * 3.2 + 0.05);
 diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMolhado), ft.a);`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  { float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1)); reflectedLight.directSpecular *= min(1.0, 0.4 * dD / max(dS, 1e-5)); } // sem folha branca ao sol`)
         .replace('#include <normal_fragment_begin>', NORMAL_MACIA)
         .replace('#include <roughnessmap_fragment>', NR_LE('(vTT.y > 0.5 && vTT.y < 1.5 ? mix(1.0, 0.5, uMolhado) : mix(1.5, 1.0, uMolhado))'))
         .replace('#include <normal_fragment_maps>', NR_USA)
@@ -95,8 +99,8 @@ diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMol
       if (h < 7 || h > f.rockH || f.slope(mx, my) > 0.9) continue;
       const hab = f.habitat(mx, my), k = hab === 'terra' ? 1 : hab === 'varzea' ? 0.95 : hab === 'buritizal' ? 0.7 : hab === 'praia' ? 0.5 : hab === 'clareira' ? 0.3 : 0;
       const n = Math.round(64 * k * folhasSettings.density * (0.35 + q));
-      for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (0.15 + r()) * 58; um(mx + Math.cos(a) * d, my + Math.sin(a) * d, 2.6 + r() ** 3 * 15, (r() - 0.4) * 0.32, 0); }
-      if (k && r() < 0.5) um(mx, my, 22 + r() * 40, 0.02, 2);
+      for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (0.15 + r()) * 58; um(mx + Math.cos(a) * d, my + Math.sin(a) * d, 2.2 + r() ** 2.4 * 8.5, (r() - 0.4) * 0.32, 0); }
+      if (k) for (let q2 = r() * 3.4 | 0; q2 >= 0; q2--) um(mx + (r() - 0.5) * 90, my + (r() - 0.5) * 90, 7 + r() ** 2 * 48, 0.02, 2); // gravetos
       // broto: roseta de folhas novas
       if (k > 0.5 && r() < 0.55) { const g = r() * 6.283, nf = 4 + (r() * 3 | 0), s = 7 + r() * r() * 22; for (let i = 0; i < nf; i++) um(mx + 9, my + 4, s * (0.8 + r() * 0.4), 0.25 + r() * 0.75, 1, g + i * 2.4); }
     }

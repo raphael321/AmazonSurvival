@@ -389,7 +389,7 @@ export class Trilha {
           // andar do meio: árvores jovens e palmeiras
           if (hash(q, 80) < 0.3) { const sp = escolhe({ arvoreta: 2.2, arvoreta2: 2, acai: 0.9, paxiuba: 0.9 }, hash(q, 81)), pal = sp === 'acai' || sp === 'paxiuba'; arvore(sp, ...no(i, l * (w + 120 + 240 * hash(q, 82))), 0.8 + 0.45 * hash(q, 83), pal ? 30 : 8); }
           // pedras com musgo e troncos caídos na beira
-          if (hash(q, 90) < 0.11) { const s = 0.4 + 0.5 * hash(q, 91); planta(['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(hash(q, 92) * 4) | 0], ...no(i, l * (w + 40 + 45 * s)), s, { funda: 7 }); }
+          if (hash(q, 90) < 0.11) { const s = 0.4 + 0.5 * hash(q, 91); planta(['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(hash(q, 92) * 4) | 0], ...no(i, l * (w + 40 + 45 * s)), s, { funda: 7 + 15 * s }); }
           if (hash(q, 95) < 0.055 && !some) planta(hash(q, 96) < 0.55 ? 'tronco_a' : 'tronco_b', ...no(i, l * (w + 135)), 0.85 + 0.3 * hash(q, 97), { funda: 4, folga: 100, rot: -Math.atan2(p[i].ty, p[i].tx) + (hash(q, 98) - 0.5) * 0.7 });
         }
       }

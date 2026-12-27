@@ -69,7 +69,7 @@ const CHAO = {
   buritizal: [0.6, { capim: 6, taja: 1.6, feto: 0.6 }],
   clareira: [0.62, { capim: 7, feto: 1, anturio: 0.3 }],
   serra: [0.08, { capim: 2, feto: 1 }],
-  praia: [0.14, { capim: 3, taja: 1.6, filodendro: 0.8 }],
+  praia: [0.26, { capim: 4, taja: 1.6, filodendro: 0.8 }],
 };
 const FORRO = { terra: [0.5, { filodendro: 3, capim: 1 }], varzea: [0.45, { filodendro: 2, capim: 2 }] };
 // quanto da luz chega ao sub-bosque: a foto de longe não recebe a sombra das copas
@@ -212,7 +212,7 @@ export function planta(world, ci, cj, soDossel, out) {
       const h = f.H(x, y), sl = f.slope(x, y);
       if (h < 2 || h > 40 || !longeDaQueda(x, y) || naTrilha(f, x, y, 30)) continue;
       const praia = f.habitat(x, y) === 'praia', r1 = hash2(i, j, seed + 1454), r2 = hash2(i, j, seed + 1455), dono = trecho(f, x, y);
-      if (praia && (r > 0.34 || h < 9)) continue; // na praia, só capim e raiz lá no alto
+      if (praia && (r > 0.56 || h < 5)) continue; // na praia, só capim e raiz lá no alto
       const sp = escolhe(praia ? { capim: 4, barranco: 1, debruca: 0.5 } : sl > 0.28 ? { barranco: 3, capim: 2.6, feto: 2, debruca: dono === BEIRA[0] ? 0.6 : 1.8, filodendro: 1 } : { capim: 4, feto: 1.5, taja: 1.2, debruca: 0.8 }, r1), d = descida(f, x, y), deitado = sp === 'barranco' || sp === 'debruca';
       out.push({ id: 'z' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'capim' || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: h - (deitado ? 1 : 3), s: (sp === 'capim' ? 1 : 0.8) + 0.5 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.8 });
     }
@@ -225,7 +225,7 @@ export function planta(world, ci, cj, soDossel, out) {
       // margem: pedras e galhos trazidos pela água
       if (hab === 'praia' && h > -3 && h < 14 && r < 0.10) { out.push({ id: 'p' + id, kind: 'planta', sp: r1 < 0.8 ? ['pedra_a', 'pedra_b', 'pedra_c'][(r1 * 3.7) | 0] : 'tronco_b', x, y, z: h - 5, s: 0.22 + 0.4 * hash2(i, j, seed + 1407), rot: r1 * 50 }); continue; }
       if (hab === 'lago') { if (h < -9) out.push({ id: 'v' + id, kind: 'planta', sp: 'vitoria', x, y, z: 0.6, s: 0.6 + r1 * 0.7, rot: r1 * 40 }); continue; }
-      if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6, s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
+      if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6 - 15 * (0.5 + r1 * 0.9), s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
       // barranco da margem: plantas que se agarram e caem sobre a água, no lugar da faixa de terra lisa
       if (h > 2 && h < 34 && hab !== 'praia' && f.slope(x, y) > 0.3) {
         const sp = r1 < 0.4 ? 'feto' : r1 < 0.7 ? 'filodendro' : r1 < 0.88 || vaoDoRio(f, x, y) ? 'taja' : 'sororoca';
@@ -319,7 +319,9 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   ${rigido ? `// limo por cima de pedras e troncos caídos: o topo é verde, o lado mostra a pedra
   float lm = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   float limo = smoothstep(0.35, 0.85, vNW.y + 0.35 * sin(vPW.x * 0.061 + 2.0 * sin(vPW.z * 0.047)) + (lm - 0.12) * 1.6);
-  diffuseColor.rgb = mix(mix(vec3(lm), diffuseColor.rgb, 0.7), vec3(0.42, 0.52, 0.16) * (0.05 + lm * 1.5), limo * 0.85);` : ''}
+  diffuseColor.rgb = mix(mix(vec3(lm), diffuseColor.rgb, 0.7) * 1.45, vec3(0.42, 0.52, 0.16) * (0.05 + lm * 1.5), limo * 0.85);
+  // terra e folhas acumuladas no pé: a pedra nasce do chão em vez de pousar nele
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.095, 0.055) * (0.5 + 2.0 * lm), 0.85 * smoothstep(34.0, 14.0, vPe + 70.0 * (lm - 0.15) + 5.0 * sin(vPW.x * 0.11 + 1.7 * sin(vPW.z * 0.13))));` : ''}
   ${musgo ? `// musgo no pé do tronco e em manchas que sobem pelo lado da sombra
   float mr = sin(vPW.x * 0.083 + 2.0 * sin(vPW.y * 0.031)) * sin(vPW.z * 0.091 + 1.7 * sin(vPW.y * 0.047)), ml = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   gMusgo = smoothstep(0.35, 0.75, 0.95 - vPe / 330.0 + 0.42 * mr - 0.25 * vNW.z) * smoothstep(0.02, 0.10, ml + 0.05);
@@ -370,7 +372,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora13', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora14', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -417,7 +419,7 @@ void main() {
   vTom *= instanceMatrix[1].x;
   vec3 p = org + r * position.x * w + vec3(0.0, position.y * h, 0.0);
   float u = t2 > 0.5 ? position.x + 0.5 : 0.5 - position.x;
-  vUv2 = (vec2(mod(tile, 8.0), floor(tile / 8.0)) + vec2(mix(0.008, 0.992, u), 1.0 - mix(0.004, 0.996, position.y))) / vec2(8.0, 4.0);
+  vUv2 = (vec2(mod(tile, 8.0), floor(tile / 8.0)) + vec2(mix(0.008, 0.992, u), 1.0 - mix(0.004, 0.996, position.y))) / vec2(8.0, 5.0);
   vAlt = position.y; vLoc = position.xy;
   vN = r * position.x * 0.9 + vec3(0.0, (position.y - 0.45) * 1.7, 0.0) + vec3(to.x, 0.0, to.y) * 0.65;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
@@ -476,7 +478,7 @@ function vitoria() {
 const copaFurada = {}; // um por textura: o three troca o mapa do material de sombra a cada desenho
 // até onde vai o modelo inteiro; dali em diante é a foto (quando há), com troca suave no PropPool
 const PERTO = { tree: 1500, planta: 820 };
-export const ateOnde = (sp) => ARVORES[sp] ? PERTO.tree : RIGIDOS.has(sp) ? 2600 : /^(cipo|raiz|debruca|cortina)/.test(sp) ? 1700 : sp.startsWith('barranco') ? 1200 : /^(capim|sororoca)/.test(sp) ? 1150 : PERTO.planta;
+export const ateOnde = (sp) => ARVORES[sp] ? PERTO.tree : RIGIDOS.has(sp) ? 2600 : /^(cipo|raiz|debruca)/.test(sp) ? 1500 : sp.startsWith('cortina') ? 1000 : sp.startsWith('barranco') ? 1200 : sp.startsWith('capim') ? 750 : sp.startsWith('sororoca') ? 950 : PERTO.planta;
 export function registra(pool, partes) {
   const q = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   pool.define('longe', { geo: q, mat: cartao, cast: false, far: 7600, receive: false });
@@ -506,8 +508,6 @@ export function registra(pool, partes) {
   pool.especies = esp;
 }
 // plantas feitas por código sem foto própria: a de longe é a de uma planta do mesmo porte
-const FOTO_DE = { heliconia: 'mamorana', sororoca: 'mamorana', filodendro: 'anturio' };
 export function foto(sp) {
-  sp = FOTO_DE[sp] || sp;
   return LONGE[sp] || LONGE[sp.replace(/[2-4]$/, '')] || null;
 }

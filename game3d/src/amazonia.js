@@ -156,7 +156,7 @@ export class Amazonia {
     const a = (1 - fx) * (1 - fy), c = fx * (1 - fy), d = (1 - fx) * fy, e = fx * fy;
     const S = (F) => F[q] * a + F[q + 1] * c + F[q + N] * d + F[q + N + 1] * e;
     const n1 = this.n1, n2 = this.n2;
-    const wob = n2.noise(x / 210, y / 210) * 26 + n2.noise(x / 70, y / 70) * 8; // margem irregular
+    const wob = n2.noise(x / 210, y / 210) * 26 + n2.noise(x / 70, y / 70) * 11 + n2.noise(x / 33 + 5, y / 33) * 5; // margem irregular, com reentrâncias
     const e0 = (o.e0 = S(b.e0) + wob), bar = (o.bar = S(b.bar)), d1 = (o.d1 = S(b.d1) + wob * 0.45), w1 = (o.w1 = S(b.w1)), d2 = (o.d2 = S(b.d2) + wob * 0.6);
     o.tx = S(b.tx); o.ty = S(b.ty);
     const V = p.varzea;

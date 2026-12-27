@@ -24,11 +24,12 @@ function vnoise(x, y) {
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
 }
 
+const uBoca = { value: new THREE.Vector4() }; // posição da boca e para onde ela olha
 // Rocha da gruta: foto de rocha projetada dos três lados, com relevo, veios escorridos e poças de umidade
 function rochaGruta(op) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide, ...op });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tNR: { value: CHAO_NR }, uBoca });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPG, vNG;').replace('#include <begin_vertex>', `#include <begin_vertex>
   mat4 mG = modelMatrix;
   #ifdef USE_INSTANCING
@@ -36,7 +37,10 @@ function rochaGruta(op) {
   #endif
   vPG = (mG * vec4(position, 1.0)).xyz; vNG = mat3(mG) * (normal / vec3(dot(mG[0].xyz, mG[0].xyz), dot(mG[1].xyz, mG[1].xyz), dot(mG[2].xyz, mG[2].xyz)));`);
     const c = CAMADAS.indexOf('chao_rocha') + '.0';
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRocha; uniform highp sampler2DArray tNR; varying vec3 vPG, vNG;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uBoca; uniform sampler2D tRocha; uniform highp sampler2DArray tNR; varying vec3 vPG, vNG;')
+      .replace('#include <aomap_fragment>', `{ // de fora, a luz do dia morre logo depois da boca; quem está dentro enxerga pela tocha
+    float fora = smoothstep(150.0, 330.0, dot(cameraPosition.xz - uBoca.xy, uBoca.zw)), fundo = 230.0 - dot(vPG.xz - uBoca.xy, uBoca.zw);
+    reflectedLight.indirectDiffuse *= mix(1.0, 0.06, fora * smoothstep(0.0, 210.0, fundo)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 gN = normalize(vNG), gW = pow(abs(gN), vec3(4.0)); gW /= gW.x + gW.y + gW.z;
   vec3 gP = vPG / 210.0;
@@ -230,6 +234,7 @@ export class Cave {
     this.decorate();
     // ---- boca: modelo da Tripo, de frente para o início ----
     this.mouth = { x: mx, y: my, z: this.mouthZ, rot: Math.atan2(fx, fy) };
+    uBoca.value.set(mx, my, fx, fy);
     const p0 = path[0];
     let pB = path[path.length - 1];
     for (const q of path) if (q.floor + R * 1.9 < f.H(q.x, q.y) - 20) { pB = q; break; }

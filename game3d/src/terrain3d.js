@@ -94,9 +94,9 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   float molhado = molhaBeira(vW, uTime); // onde a água acabou de passar
   solo *= mix(1.0, 0.52, molhado);
   // chuva: terra encharcada escurece; no barro a água junta nos pontos baixos da textura
-  float plano = smoothstep(0.90, 0.985, an.y), barroso = clamp(vSolo.y * 1.3, 0.0, 1.0), alt = dot(lamaT, vec3(0.4, 0.5, 0.1));
-  float manchaA = texture2D(tMusgo, P / 260.0 + 0.3).g + 0.5 * texture2D(tFolhas, P / 83.0).g;
-  gAgua = uMolhado * barroso * plano * smoothstep(0.118, 0.080, alt + 0.45 * (manchaA - 0.075));
+  float plano = smoothstep(0.90, 0.985, an.y), barroso = clamp(vSolo.y * 1.3, 0.0, 1.0), alt = dot(texture2D(tLama, P / 190.0, 3.5).rgb, vec3(0.4, 0.5, 0.1)); // média de um palmo: a água junta em manchas, não em pontinhos
+  float manchaA = texture2D(tMusgo, P / 260.0 + 0.3).g + 0.5 * texture2D(tFolhas, P / 83.0, 3.0).g;
+  gAgua = uMolhado * barroso * plano * smoothstep(0.112, 0.088, alt + 0.45 * (manchaA - 0.075));
   vec3 encharca = mix(vec3(0.66, 0.64, 0.62), vec3(0.52, 0.48, 0.44), max(barroso, 0.8 * vSolo.z)); // a areia escurece quase como o barro
   solo *= mix(vec3(1.0), encharca, uMolhado * (1.0 - 0.7 * molhado));
   // sob o dossel, além do alcance da sombra em tempo real

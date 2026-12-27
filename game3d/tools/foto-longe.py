@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 J, DE, PARA, META = sys.argv[1:5]
 d = json.load(open(J)); X = np.asarray(Image.open(DE).convert('RGBA')).astype('f4') / 255
+if X.shape[0] < 2560: X = np.concatenate([X, np.zeros((2560 - X.shape[0], 2048, 4), 'f4')])  # 8 colunas x 5 fileiras
 for k, b in d['fotos']:
     t = np.frombuffer(base64.b64decode(b), 'u1').reshape(512, 256, 4).astype('f4') / 255; cx, cy = k % 8, k // 8
     # a cor da folha escorre para fora do recorte, senão a borda fica escura quando a foto diminui
