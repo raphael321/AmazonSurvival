@@ -30,3 +30,9 @@ Lista completa, com item, arquivo e licença de cada gravação, em `unity/tools
   - Bichos e ações: gavião (Matt Rogalsky), lenha (martinpufin), folhas em Berlim e cascalho (Peter Cusack), folhas na Itália (Giovanni Raciti), folhas em Dorset (aporee_30121_34649), lama (Andreas Usenbenz), praia (Richard Bentley).
   - **Confirmar antes do lançamento:** a marca de domínio público foi posta por quem enviou. Vale escrever aos autores e guardar a resposta.
 - **Feitos por código:** baques, assobio do golpe, botões, recompensa e parte das batidas.
+
+### Jogo no navegador (`game3d/`)
+
+- Pessoas, roupas e movimentos: MakeHuman (CC0) e CMU Motion Capture, os mesmos listados acima, convertidos por `game3d/tools/blender/exporta.py`.
+- Animais: modelos do Raphael (Tripo) e tucunaré por script, também convertidos do projeto Unity.
+- Capivara e espada: feitas por script neste projeto.

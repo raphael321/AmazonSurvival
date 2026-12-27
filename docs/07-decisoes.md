@@ -188,3 +188,14 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - `controle.js` ganhou `liga` e `desliga` de um recurso do HDRP por vez, para medir o peso de cada um.
 - **Primeiro FPS** (no editor, RTX 4050 de notebook, com outros programas abertos): 34 a 37 em 1080p e 24 em 1440p. Meta: 60.
 - Menu, criação de personagem, caminhada e sons (mata, rio, vento, aves, passos) funcionam em Play.
+
+## 2026-12-27 — O jogo volta para o navegador (Three.js)
+
+- **Decisão do Raphael:** voltar para o navegador com Three.js e modelos da Tripo ou do Blender. Substitui a de 2026-12-25 pelo Unity. `game3d/` é de novo o jogo principal; `unity/` para e fica guardado, com os PRs 1 e 2 abertos.
+- **Pessoas:** saíram as peças de cilindro e bola. O personagem é a malha MakeHuman já corrigida no PR 2, com ossos, roupa e nove gestos. Pernas e tronco tocam clipes separados, para golpear andando. Homem ou mulher se escolhe no painel (tecla `). Um só traje por corpo, para o arquivo ficar em 2 MB.
+- **Animais:** onça, sucuri, Amazonssauro, Oxalaia, Pycnonemosaurus e tucunaré usam os modelos do projeto Unity, com relevo e aspereza. A caverna passou a usar a sucuri de verdade. Saiu o desenho por código dos dinossauros.
+- **Capivara:** não havia modelo; foi modelada por script (`tools/blender/capivara.py`).
+- **Passada:** o erro de `rigs.js` (joelho para o lado errado, pé no ar no apoio) foi corrigido com a mesma conta do Unity. Medido no jogo: escorregão do pé de apoio 0% no Amazonssauro e até 4% no Oxalaia correndo.
+- **Oxalaia e Pycnonemosaurus:** só a cor mudou (tons de terra no lugar do preto e branco). A troca dos modelos segue em aberto com o Raphael.
+- **Pirarucu:** ainda é o corpo do tucunaré alongado e escurecido; falta modelo próprio. Aranha e morcego seguem feitos por código.
+- **FPS:** não medido em placa de vídeo.

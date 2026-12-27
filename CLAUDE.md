@@ -26,7 +26,9 @@ Leia antes de qualquer trabalho grande:
 
 ## Stack e regras técnicas
 
-> **Atualização 2026-12-25 (vale sobre o resto desta seção):** o jogo agora é feito em **Unity 6.3 LTS + HDRP**, em `unity/`, para **PC/Steam com placa RTX**, visual **realista**, meta 60 FPS. Leia `docs/11-unity.md`. Regras puras em `Scripts/Nucleo` (sem `UnityEngine`), jogo em `Scripts/Jogo`, montador da cena em `Scripts/Editor`. Nunca edite `Assets/AmazonSurvival/Gerado/` à mão: mude a origem e rode "Amazon Survival > Montar jogo". Só entram materiais CC0 ou de licença comercial clara, listados em `docs/10-creditos.md`. `game3d/` e `game/` ficam como protótipos.
+> **Atualização 2026-12-27 (vale sobre as de baixo):** o jogo **voltou para o navegador**: **Three.js, em `game3d/`**, com modelos da Tripo ou feitos no Blender (`game3d/tools/blender/`), visual realista, meta 60 FPS no PC do Raphael (RTX 4050 de notebook); Steam possível com Electron. O `unity/` parou e fica guardado. Pessoas e animais são modelos com ossos (`pessoa3d.js`, `rigs.js`), não peças feitas por código. FPS medido sem placa de vídeo não vale como resultado.
+
+> **Atualização 2026-12-25 (histórico, Unity parado):** o jogo agora é feito em **Unity 6.3 LTS + HDRP**, em `unity/`, para **PC/Steam com placa RTX**, visual **realista**, meta 60 FPS. Leia `docs/11-unity.md`. Regras puras em `Scripts/Nucleo` (sem `UnityEngine`), jogo em `Scripts/Jogo`, montador da cena em `Scripts/Editor`. Nunca edite `Assets/AmazonSurvival/Gerado/` à mão: mude a origem e rode "Amazon Survival > Montar jogo". Só entram materiais CC0 ou de licença comercial clara, listados em `docs/10-creditos.md`. `game3d/` e `game/` ficam como protótipos.
 
 > **Atualização 2026-10-31:** decidido: **o jogo é 3D em Three.js**, em `game3d/` (ver `docs/07-decisoes.md`). As regras abaixo valem para o piloto 2D em `game/`; no 3D usamos Three.js (WebGL), objetos/terreno gerados por código e, quando ele trouxer, modelos próprios em .glb leves. Alvo: navegador e Steam (Electron + steamworks.js).
 
