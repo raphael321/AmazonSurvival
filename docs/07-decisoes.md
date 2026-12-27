@@ -210,3 +210,13 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Crítica de arte independente** (antes da junção com a chuva): de 4,5 para 6,5. Os defeitos apontados foram corrigidos; a nota não foi refeita.
 - **Tempo por quadro** (RTX 4050, 1080p, ponto inicial, chuva, com outros programas usando a placa): base 5,5 ms, com esta frente 8,2 ms (mediana). O alvo de 60 FPS é 16,7 ms. As medições variaram muito entre rodadas (até 17 ms na mata).
 - **Testado no jogo:** andar, colher camu-camu e cortar três árvores jovens. Não testado: caverna e pontes.
+
+## 2026-12-27 — Mata em material físico (frente do terreno)
+
+- **Material:** chão, plantas, cascas, pedras, troncos, capim e folhas caídas em `MeshStandardMaterial`, com relevo e aspereza no mapa `nome_nr.webp` (`materia.js`). O brilho somado à mão (`brilho.js`) saiu. As seis camadas do chão usam uma pilha de texturas só (`CHAO_NR`), para não estourar o limite de 16 texturas por shader.
+- **Luz do céu:** a difusa vem só da HemisphereLight, igual à dos cartões de longe; o mapa de ambiente entra só como reflexo, reduzido debaixo da copa.
+- **Sol salpicado:** a sombra da copa tem furos escolhidos pelo ponto do chão onde o raio cai, então a mancha não anda com a câmera nem com o sol. Ajuste em `FUROS` (`materia.js`). Medido no mapa de sombra, no ponto "campo", num quadrado de 20 m: 10,6% do chão com sol antes, 36,4% com `FUROS` 0,5. O pedido é de 15 a 25%; passou para 0,6, ainda sem medir.
+- **Mata em camadas:** sororoca, helicônia, filodendro, cipós e raízes feitos por código (`mudas.js`). Raízes e cipós não nascem na trilha.
+- **Desempenho:** capim e folhas caídas em blocos recortados pela câmera (`tapete.js`); planta fora da vista entra só no mapa de sombra (`props3d.js`). Quadro inteiro a 1080p na RTX 4050, mediana e p95: trilha 8,4 e 10,4 ms; rio 6,8 e 8,8; campo 7,0 e 9,8. Triângulos: 1,54, 0,93 e 1,00 milhão; a trilha ainda passa do limite de 1,3.
+- **Comparação cega em 390 px** (crítico sem saber qual era a nova): diferença óbvia nos quatro pontos; a nova ganhou em trilha, campo e retrato e perdeu no rio.
+- **Ainda não visto no jogo:** as correções depois dessa crítica (folhas grandes em curva, cipós, pé das árvores jovens, sombra mais funda, margem com pedras).

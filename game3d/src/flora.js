@@ -139,6 +139,8 @@ export function planta(world, ci, cj, soDossel, out) {
       const i = ci * 16 + a, j = cj * 16 + b, r = hash2(i, j, seed + 1401);
       if (r > 0.3) continue;
       const x = (i + hash2(i, j, seed + 1402)) * 64, y = (j + hash2(i, j, seed + 1403)) * 64, r1 = hash2(i, j, seed + 1404), id = i + ',' + j, hab = f.habitat(x, y), h = f.H(x, y);
+      // margem: pedras e galhos trazidos pela água
+      if (hab === 'praia' && h > -3 && h < 14 && r < 0.10) { out.push({ id: 'p' + id, kind: 'planta', sp: r1 < 0.8 ? ['pedra_a', 'pedra_b', 'pedra_c'][(r1 * 3.7) | 0] : 'tronco_b', x, y, z: h - 5, s: 0.22 + 0.4 * hash2(i, j, seed + 1407), rot: r1 * 50 }); continue; }
       if (hab === 'lago') { if (h < -9) out.push({ id: 'v' + id, kind: 'planta', sp: 'vitoria', x, y, z: 0.6, s: 0.6 + r1 * 0.7, rot: r1 * 40 }); continue; }
       if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6, s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
       if (h < 4) continue;
@@ -162,7 +164,7 @@ function vento(m, { folha = false, cor3 = false, fade = false, rigido = false } 
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, windUniforms, VISTA, uniformesReflexo, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform float uChuva;\nuniform vec4 uAlvo;\nuniform vec3 uAlvoW;\nvarying vec3 vTom;\nvarying float vCamD, vVista;\nvarying vec3 vNW, vPW;')
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform float uChuva;\nuniform vec4 uAlvo;\nuniform vec3 uAlvoW;\nvarying vec3 vTom;\nvarying float vCamD, vVista, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -172,7 +174,7 @@ vec4 wpos = vec4(transformed, 1.0);
   vec4 worg = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
 #endif
 wpos = modelMatrix * wpos;
-vPW = wpos.xyz; vNW = inverseTransformDirection(transformedNormal, viewMatrix);
+vPW = wpos.xyz; vNW = inverseTransformDirection(transformedNormal, viewMatrix); vPe = wpos.y - worg.y;
 ${rigido ? '' : /* glsl */ `float swH = max(0.0, wpos.y - worg.y);
 vec2 swW = windAt(worg.xz);
 float swF = sin(uTime * 1.7 + worg.x * 0.02 + wpos.y * 0.013) * 0.5 + sin(uTime * 2.9 + wpos.x * 0.03 + wpos.z * 0.027) * ${folha ? '0.5' : '0.0'};
@@ -189,7 +191,7 @@ vVista = uAlvo.w > 0.0 && ct < 0.93 ? smoothstep(104.0, 114.0, distance(worg.xz,
 float t1 = fract(sin(dot(floor(worg.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
 vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
 `);
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + (folha ? '' : 'uniform float uTime;\n' + BEIRA_GLSL) + 'float gMolha;\nuniform highp sampler2DArray tNR;\nuniform vec4 uAlvo;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vVista;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + (folha ? '' : 'uniform float uTime;\n' + BEIRA_GLSL) + 'float gMolha;\nuniform highp sampler2DArray tNR;\nuniform vec4 uAlvo;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vVista, vPe;');
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
   gMolha = ${folha ? 'uMolhado' : 'max(uMolhado, molhaBeira(vPW, uTime))'}; // chuva, ou a margem que a água lava
   diffuseColor.rgb *= vTom;
@@ -197,7 +199,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   float lm = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   float limo = smoothstep(0.35, 0.85, vNW.y + 0.35 * sin(vPW.x * 0.061 + 2.0 * sin(vPW.z * 0.047)) + (lm - 0.12) * 1.6);
   diffuseColor.rgb = mix(mix(vec3(lm), diffuseColor.rgb, 0.7), vec3(0.42, 0.52, 0.16) * (0.05 + lm * 1.5), limo * 0.85);` : ''}
-  diffuseColor.rgb *= mix(1.0, ${folha ? '0.80' : '0.60'}, gMolha);
+  diffuseColor.rgb *= mix(1.0, ${folha ? '0.70' : '0.58'}, gMolha);
   ${folha ? 'vec2 mm = fwidth(vMapUv * vec2(textureSize(map, 0))); diffuseColor.a *= 1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.28; // folhas não "somem" de longe' : ''}
   ${fade ? NEAR_FADE : ''}`);
     if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0;');
@@ -214,7 +216,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   #endif`);
     }
     // aspereza e relevo do mapa; molhado alisa, mais ainda no que está virado para cima
-    const liso = `mix(1.0, mix(${folha ? '0.75, 0.58' : '0.62, 0.38'}, smoothstep(0.1, 0.8, vNW.y)), gMolha)`;
+    const liso = `mix(1.0, mix(${folha ? '0.68, 0.48' : '0.62, 0.38'}, smoothstep(0.1, 0.8, vNW.y)), gMolha)`;
     fs = fs.replace('#include <roughnessmap_fragment>', NR_LE(liso) + (solta ? /* glsl */ `
   vec3 pN = pow(abs(normalize(vNW)), vec3(4.0)); pN /= pN.x + pN.y + pN.z;
   vec3 rX = texture(tNR, vec3(vPW.zy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rY = texture(tNR, vec3(vPW.xz / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rZ = texture(tNR, vec3(vPW.xy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz;
@@ -223,10 +225,12 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   rX = rX * 2.0 - 1.0; rY = rY * 2.0 - 1.0; rZ = rZ * 2.0 - 1.0;
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -rX.y, rX.x) * pN.x + vec3(rY.x, 0.0, -rY.y) * pN.y + vec3(rZ.x, -rZ.y, 0.0) * pN.z, 0.0)).xyz * 1.1);` : ''))
       // debaixo da copa quase não há céu para refletir; o lado de baixo da folha não vê nenhum
-      .replace('#include <lights_fragment_maps>', CEU_REFLETIDO(folha ? '(0.08 + 0.26 * smoothstep(0.0, 0.9, vNW.y)) * mix(1.0, 0.42, uMolhado)' : '(0.10 + 0.30 * smoothstep(-0.2, 0.8, vNW.y)) * mix(1.0, 0.6, uMolhado)'));
+      .replace('#include <lights_fragment_maps>', CEU_REFLETIDO(folha ? '(0.08 + 0.26 * smoothstep(0.0, 0.9, vNW.y)) * mix(1.0, 0.95, uMolhado)' : '(0.10 + 0.30 * smoothstep(-0.2, 0.8, vNW.y)) * mix(1.0, 0.6, uMolhado)'));
+    // perto do chão, as outras plantas tapam o céu: o pé da planta escurece e assenta no solo
+    fs = fs.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.40, 1.0, smoothstep(-5.0, 150.0, vPe));');
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora', folha, cor3, fade, rigido, solta].join();
+  m.customProgramCacheKey = () => ['flora2', folha, cor3, fade, rigido, solta].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -334,6 +338,9 @@ export function registra(pool, partes) {
   esp.vitoria = { pecas: ['f:vitoria'], h: 0.1, r: 1 };
   pool.especies = esp;
 }
+// plantas feitas por código sem foto própria: a de longe é a de uma planta do mesmo porte
+const FOTO_DE = { heliconia: 'mamorana', sororoca: 'mamorana', filodendro: 'anturio' };
 export function foto(sp) {
+  sp = FOTO_DE[sp] || sp;
   return LONGE[sp] || LONGE[sp.replace(/[2-4]$/, '')] || null;
 }

@@ -29,7 +29,7 @@ export const NORMAL_MACIA = /* glsl */ `
   vec3 nonPerturbedNormal = normal;`;
 /** Sombra da copa com furos: o sol chega salpicado ao chão. O furo é escolhido pelo ponto do chão onde
  *  aquele raio cai, então atravessa todas as camadas de folha e a mancha fica parada quando o sol anda. */
-export const FUROS = { value: 0.5 }; // corte do ruído: menor = mais sol
+export const FUROS = { value: 0.6 }; // corte do ruído: menor = mais sol
 export function sombraFurada() {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.onBeforeCompile = (sh) => {

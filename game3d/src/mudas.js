@@ -43,20 +43,37 @@ function ramo(M, p, dir, L, W, sobe, cai, cor, cel = RAMO, segs = 3, onda = 0) {
   for (let i = 0; i < segs; i++) for (const j of [0, 1]) { const a = o + i * 3 + j; M.i.push(a, a + 1, a + 4, a, a + 4, a + 3); }
 }
 // folhas largas soltas (cacau, melastomatácea): uma folha do atlas por peça, pendendo da ponta
-const LARGA = [0.03, 0.475, 0.874, 0.1075];
 function leque(M, R, p, dir, L, W, cai, cor, n = 3) {
   for (let i = 0; i < n; i++) ramo(M, p, dir + (i - (n - 1) / 2) * 0.95 + (R() - 0.5) * 0.4, L * (0.75 + 0.45 * R()), W * (0.8 + 0.4 * R()), L * 0.12, L * cai * (0.6 + 0.8 * R()), tinta(R, cor), LARGA, 2);
+}
+const LARGA = [0.03, 0.475, 0.874, 0.1075]; // uma folha só
+// folha grande: sai do talo em pé (ang0) e verga aos poucos até ang1, em curva contínua; borda ondulada
+function lamina(M, p, dir, L, W, ang0, ang1, cor, segs = 10) {
+  const d = V(Math.cos(dir), 0, Math.sin(dir)), s = V(-d.z, 0, d.x), [u0, u1, vm, dv] = LARGA, o = M.p.length / 3, c = p.clone(), A = [1, 0.5, 0, -0.5, -1];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs, an = ang0 + (ang1 - ang0) * t ** 1.3, tg = d.clone().multiplyScalar(Math.cos(an)); tg.y = Math.sin(an);
+    if (i) c.addScaledVector(tg, L / segs);
+    const n = d.clone().multiplyScalar(-Math.sin(an)); n.y = Math.cos(an);
+    const k = 0.7 + 0.3 * Math.min(1, t * 2);
+    for (const l of A) {
+      const calha = 0.30 * Math.abs(l) - 0.16 * l * l + 0.09 * Math.abs(l) * Math.sin(i * 1.9 + l * 2 + dir * 7);
+      M.v(c.clone().addScaledVector(s, l * W * 0.97).addScaledVector(n, W * calha), n.clone().addScaledVector(s, -l * 0.42).normalize(), u0 + (u1 - u0) * t, vm + dv * l, cor.map((x) => x * k * (l ? 1 : 1.12)));
+    }
+  }
+  for (let i = 0; i < segs; i++) for (let j = 0; j < 4; j++) { const a = o + i * 5 + j; M.i.push(a, a + 1, a + 6, a, a + 6, a + 5); }
 }
 const tinta = (R, b, v = 0.16) => { const k = 1 + (R() * 2 - 1) * v, w = R() * 0.14 - 0.05; return [b[0] * k * (1 + w), b[1] * k, b[2] * k * (1 - w)]; };
 
 function jovem({ seed, H, larg, galhos, ini, cel, cor, inclina, raio, folha, cai = 0.45 }) {
   const R = sorteio(seed), T = new Malha(), F = new Malha(), casca = (t) => { const k = 0.5 + 0.5 * Math.min(1, t * 5); return [0.86 * k, 0.88 * k, 0.72 * k]; };
   const tronco = galho(T, V(0, -0.3, 0), V(inclina, H, inclina * 0.4), V(-inclina * 0.4, 0, 0.12), raio, raio * 0.16, 6, 6, casca);
+  const Rr = sorteio(seed + 5); // o pé alarga e segura o chão com raízes curtas
+  for (let k = 0; k < 5; k++) { const a = k * 1.257 + Rr() * 0.6, l = raio * (3.5 + 3.5 * Rr()); galho(T, V(Math.cos(a) * raio * 0.3, raio * (3.2 + 2 * Rr()), Math.sin(a) * raio * 0.3), V(Math.cos(a) * l, -raio * 1.1, Math.sin(a) * l), V(-Math.cos(a) * raio * 0.5, -raio * 0.5, -Math.sin(a) * raio * 0.5), raio * 0.62, raio * 0.22, 4, 3, () => [0.5, 0.5, 0.4]); }
   for (let i = 0; i < galhos; i++) {
     if (i > 1 && R() < 0.16) continue; // galho perdido: a copa não fica em andares certinhos
     const t = ini + (1 - ini) * ((i + 0.6) / galhos), a = 2.4 * i + (R() - 0.5) * 0.5, L = larg * (1.12 - 0.72 * ((t - ini) / (1 - ini)) ** 1.4) * (0.75 + 0.45 * R()), b = tronco(t);
     const e = b.clone().add(V(Math.cos(a) * L * 0.62, L * (0.10 + 0.25 * t), Math.sin(a) * L * 0.62));
-    galho(T, b, e, V(0, 0.06 * L, 0), raio * 0.24, raio * 0.08, 3, 2, () => [0.72, 0.7, 0.55]);
+    galho(T, b, e, V((R() - 0.5) * 0.10 * L, 0.10 * L, (R() - 0.5) * 0.10 * L), raio * 0.24, raio * 0.08, 3, 4, () => [0.72, 0.7, 0.55]);
     const luz = 0.62 + 0.45 * t, c = () => tinta(R, cor.map((x) => x * luz));
     if (folha) {
       leque(F, R, e, a, folha, folha * 0.3, cai, cor.map((x) => x * luz), 4);
@@ -116,7 +133,7 @@ function sororoca(seed, n, H) {
   for (let i = 0; i < n; i++) {
     const a = 2.4 * i + R() * 0.5, abre = 0.25 + 0.55 * (i / n) + 0.15 * R(), h = H * (1 - 0.45 * (i / n)) * (0.85 + 0.25 * R()), p = V(Math.cos(a) * abre * 0.8, h * 0.55, Math.sin(a) * abre * 0.8);
     galho(T, V(Math.cos(a) * 0.07, -0.08, Math.sin(a) * 0.07), p, V(0, 0.08, 0), 0.032, 0.014, 5, 3, () => [0.75, 1.15, 0.5]);
-    ramo(F, p, a, h * 0.62, h * 0.125, h * 0.34, h * (0.28 + 0.3 * R()), tinta(R, [0.86, 0.96, 0.62], 0.28), LARGA, 8, 0.32);
+    lamina(F, p, a, h * 0.66, h * 0.105, 1.25 - 0.5 * (i / n), 0.35 - 1.5 * (i / n) - 0.4 * R(), tinta(R, [0.80, 0.92, 0.58], 0.28));
   }
   return { T: T.geo(), F: F.geo() };
 }
@@ -126,7 +143,7 @@ function heliconia(seed, n, H) {
   for (let i = 0; i < n; i++) {
     const a = 2.4 * i + R() * 0.7, d = 0.12 + 0.30 * R(), h = H * (0.6 + 0.4 * R()), p = V(Math.cos(a) * (d + 0.14 * h), h * 0.52, Math.sin(a) * (d + 0.14 * h));
     galho(T, V(Math.cos(a) * d, -0.06, Math.sin(a) * d), p, V(0, 0.05, 0), 0.02, 0.010, 4, 2, () => [0.7, 1.1, 0.45]);
-    ramo(F, p, a + (R() - 0.5) * 0.8, h * 0.5, h * 0.085, h * 0.40, h * (0.18 + 0.32 * R()), tinta(R, [0.80, 0.94, 0.58], 0.3), LARGA, 7, 0.28);
+    lamina(F, p, a + (R() - 0.5) * 0.8, h * 0.56, h * 0.078, 1.35 - 0.3 * R(), 0.5 - 1.3 * R(), tinta(R, [0.76, 0.90, 0.54], 0.3), 9);
   }
   for (let i = 0; i < 2; i++) {
     const a = 6.283 * R(), h = H * (0.45 + 0.2 * R()), b = V(Math.cos(a) * 0.1, -0.05, Math.sin(a) * 0.1), t = V(Math.cos(a) * 0.32, h, Math.sin(a) * 0.32);
@@ -141,7 +158,7 @@ function filodendro(seed, n, L) {
   for (let i = 0; i < n; i++) {
     const a = 2.4 * i + R() * 0.6, t = i / n, p = V(Math.cos(a) * L * (0.25 + 0.5 * t), L * (1.05 - 0.6 * t) * (0.8 + 0.4 * R()), Math.sin(a) * L * (0.25 + 0.5 * t));
     galho(T, V(0, -0.05, 0), p, V(0, L * 0.12, 0), 0.012, 0.007, 3, 2, () => [0.7, 1.0, 0.45]);
-    ramo(F, p, a, L * (0.8 + 0.3 * R()), L * 0.30, L * 0.10, L * (0.35 + 0.3 * R()), tinta(R, [0.78, 0.95, 0.66], 0.25), LARGA, 4);
+    lamina(F, p, a, L * (0.8 + 0.3 * R()), L * 0.27, 0.45 - 0.3 * R(), -0.7 - 0.5 * R(), tinta(R, [0.72, 0.90, 0.60], 0.25), 5);
   }
   return { T: T.geo(), F: F.geo() };
 }
@@ -150,8 +167,8 @@ function cipos(seed, n, H) {
   const R = sorteio(seed), T = new Malha(), F = new Malha();
   for (let i = 0; i < n; i++) {
     const a = 6.283 * R(), d = 0.5 + 1.3 * R(), g = 0.012 + 0.022 * R(), solto = R() < 0.35, fase = R() * 6.283, amp = 0.05 + 0.16 * R();
-    const pt = (t) => { const y = solto ? H * (1 - 3.1 * t * (1 - t)) : H * (1 - t) - 0.1 * t; return V(Math.cos(a) * d + (solto ? (t - 0.5) * 3.0 : 0) + Math.sin(t * 9 + fase) * amp, y, Math.sin(a) * d + Math.cos(t * 7 + fase) * amp); };
-    const S = 9; for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), g, g, 4, 1, () => [0.62, 0.55, 0.42]);
+    const pt = (t) => { const y = solto ? H * (1 - 2.4 * t * (1 - t)) : H * (1 - t) - 0.1 * t; return V(Math.cos(a) * d + (solto ? (t - 0.5) * 4.6 : 0) + Math.sin(t * 5.3 + fase) * amp * 1.6 + Math.sin(t * 13 + fase * 2) * amp * 0.35, y, Math.sin(a) * d + Math.cos(t * 4.1 + fase) * amp * 1.6); };
+    const S = 20, gr = (k) => g * (0.85 + 0.35 * Math.sin(k * 1.7 + fase)), tomC = 0.75 + 0.5 * R(); for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), gr(k), gr(k + 1), 4, 1, () => [0.40 * tomC, 0.40 * tomC, 0.27 * tomC]);
     if (R() < 0.6) for (let k = 0; k < 7; k++) ramo(F, pt(0.1 + 0.8 * R()), R() * 6.283, 0.26, 0.075, 0.02, 0.16, tinta(R, [0.85, 0.98, 0.7], 0.25), LARGA, 2);
   }
   return { T: T.geo(), F: F.geo() };
