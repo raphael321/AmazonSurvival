@@ -417,7 +417,8 @@ function update(dt) {
   gameCam.follow(dt, player.angle, Math.hypot(player.vx || 0, player.vy || 0) > 20);
   // dentro da caverna: o terreno é o teto (não empurra a câmera) e a rocha limita a distância
   const inCave = cave.ready && cave.inside(player.x, player.y, player.z);
-  gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
+  const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
+  gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
   gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y));
   molha(CLIMA.molhado * (1 - caveLight));
   tempo.update(dt, player, camera, caveLight);
