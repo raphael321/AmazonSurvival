@@ -52,6 +52,7 @@ float curva = aB.w > 0.5 ? 1.0 : 1.0 - 0.8 * uMolhado;
 vec3 objectNormal = normalize(eY + (eZ * position.z * 0.9 + eX * (position.x - 0.5) * 0.7) * curva);
 vTT = aB.zw;`).replace('#include <begin_vertex>', /* glsl */ `
 float some = 1.0 - smoothstep(uRaio * 0.72, uRaio, distance(aA.xyz, uPe) * (0.85 + 0.3 * fract(aB.z * 7.7)));
+some *= smoothstep(45.0, 95.0, distance(aA.xyz, cameraPosition)); // câmera rente ao chão: broto e folha colados na lente cobriam o jogador
 float larg = aB.w > 1.5 ? 0.022 : aB.w > 0.5 ? 0.42 : 0.16 + 0.24 * fract(aB.z * 17.0);
 vec3 lp = vec3(position.x, position.y * (aB.w > 1.5 ? 0.12 * sin(aB.z * 40.0) : aB.w > 0.5 ? 1.0 : 1.0 - 0.75 * uMolhado), position.z * larg) * aB.x * some;
 vec3 transformed = aA.xyz + eX * lp.x + eY * lp.y + eZ * lp.z;

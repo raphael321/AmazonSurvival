@@ -77,6 +77,9 @@ export function buildProps(world, ci, cj, lod = 0) {
   const meio = (q) => (MEIO_COMP[q.sp] || 0) * (q.s || 1);
   // clareiras especiais (cachoeira, boca da caverna) e cabeceiras de ponte ficam livres
   const keep = list.filter((q) => !world.inClearZone(q.x, q.y, q) && (soDossel || world.bridges.distToDeck(q.x, q.y) > world.bridges.halfWidth + (q.collider || q.foot || meio(q)) + 8));
+  // cipó pende da árvore: sem ela (clareira, vista da cachoeira) ficaria pendurado no céu
+  const ficou = new Set(keep.map((q) => q.id));
+  for (let i = keep.length - 1; i >= 0; i--) if (keep[i].arv && !ficou.has(keep[i].arv)) keep.splice(i, 1);
   for (const q of keep) {
     q.z ??= q.zBase ?? field.H(q.x, q.y);
     q.picked = world.picked.has(q.id);
@@ -131,7 +134,7 @@ export class PropPool {
     if (p.kind === 'tree' || p.kind === 'planta') {
       const e = E && (E[p.forma] || E[p.sp] || E[p.sp.replace(/2$/, '')]);
       if (!e) { p.falta = true; p.parts = out; return; }
-      const m = compose(p.x, p.z, p.y, p.rot, M * p.s, M * p.s);
+      const m = compose(p.x, p.z, p.y, p.rot, M * p.s, M * (p.alto || p.s), p.inc);
       for (const n of e.pecas) out.push([n, m]);
       const f = foto(p.sp);
       if (f) {
@@ -290,8 +293,9 @@ export class PropPool {
 const _so = [];
 function comSombra() { this.count = this.userData.todas; }
 function semSombra() { this.count = this.userData.vistas; }
-const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _m4 = new THREE.Matrix4();
-function compose(x, y, z, rot, sc, sy) {
+const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _frente = new THREE.Vector3(0, 0, 1), _q2 = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
+function compose(x, y, z, rot, sc, sy, inc = 0) {
   _q.setFromAxisAngle(_up, rot);
+  if (inc) _q.multiply(_q2.setFromAxisAngle(_frente, inc)); // deitado na inclinação do chão
   return new THREE.Matrix4().compose(_v.set(x, y, z), _q, _s.set(sc, sy, sc));
 }

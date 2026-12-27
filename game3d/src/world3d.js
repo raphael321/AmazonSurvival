@@ -167,7 +167,7 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
     const c0 = this.pool.center;
     if (this.pool.dirty || !c0) {
       const all = [];
-      for (const c of this.streamer.chunks.values()) for (const p of c.props.list) if (!this.cut.has(p.id)) all.push(p);
+      for (const c of this.streamer.chunks.values()) for (const p of c.props.list) if (!this.cut.has(p.id) && !(p.arv && this.cut.has(p.arv))) all.push(p); // o cipó cai com a árvore
       all.push(...this.extras);
       // pontes dos chunks carregados
       for (const c of this.streamer.chunks.values()) {

@@ -173,6 +173,45 @@ function cipos(seed, n, H) {
   }
   return { T: T.geo(), F: F.geo() };
 }
+// barranco da margem: raízes lavadas pela cheia. Correm sobre a terra para +x (rio abaixo), e o objeto inteiro
+// se inclina com o barranco; samambaias novas saem entre elas
+function barranco(seed, n) {
+  const R = sorteio(seed), T = new Malha(), F = new Malha();
+  for (let i = 0; i < n; i++) {
+    const z0 = (R() - 0.5) * 2.6, L = 0.7 + 1.5 * R() * R(), g = 0.008 + 0.030 * R() ** 3, fase = R() * 6.283, vai = (R() - 0.5) * 0.9, S = 6, k0 = 0.55 + 0.5 * R();
+    const pt = (t) => V(-0.35 + L * t, -0.05 + 0.10 * Math.sin(Math.min(1, t * 1.6) * 3.1) + 0.03 * Math.sin(t * 9 + fase), z0 + vai * t * t + 0.07 * Math.sin(t * 7 + fase));
+    for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), g * (1 - 0.75 * k / S), g * (1 - 0.75 * (k + 1) / S), 4, 1, () => [0.62 * k0, 0.52 * k0, 0.40 * k0]);
+  }
+  for (let i = 0; i < 9; i++) ramo(F, V(-0.3 + 0.9 * R(), 0.02, (R() - 0.5) * 2.4), (R() - 0.5) * 2.2, 0.30 + 0.35 * R(), 0.07 + 0.04 * R(), 0.16, 0.22 + 0.2 * R(), tinta(R, [0.85, 1.0, 0.62], 0.25), PINADA, 3);
+  return { T: T.geo(), F: F.geo() };
+}
+// arbusto que se debruça sobre a água (+x): as varas sobem, vergam com o peso e a ponta quase toca o rio
+function debruca(seed, n, L, cel, cor) {
+  const R = sorteio(seed), T = new Malha(), F = new Malha();
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.5) / n - 0.5) * 2.5 + (R() - 0.5) * 0.4, l = L * (0.55 + 0.5 * R()) * (1 - 0.25 * Math.abs(a)), alto = 0.30 + 0.30 * R(), cai = 0.45 + 0.45 * R(), S = 7;
+    const pt = (t) => V(Math.cos(a) * l * t * (1 - 0.1 * t), -0.1 + l * (alto * Math.sin(t * 2.0) - cai * t * t * t) , Math.sin(a) * l * t);
+    for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), 0.032 * (1 - 0.85 * k / S), 0.032 * (1 - 0.85 * (k + 1) / S), 4, 1, () => [0.50, 0.46, 0.34]);
+    const N = 9; for (let j = 0; j < N; j++) {
+      const t = 0.22 + 0.78 * (j / (N - 1)), luz = 0.55 + 0.5 * t, lado = j === N - 1 ? 0 : (j % 2 ? 1 : -1) * (0.75 + 0.5 * R());
+      ramo(F, pt(t), a + lado, l * (0.20 + 0.12 * R()), 0.07 + 0.035 * l, 0.05, l * (0.10 + 0.14 * R()), tinta(R, cor.map((x) => x * luz), 0.22), cel, 3);
+    }
+  }
+  return { T: T.geo(), F: F.geo() };
+}
+// toco coberto de trepadeira: a cortina verde da beira do rio, com vãos escuros entre os panos de folha
+function cortina(seed, H) {
+  const R = sorteio(seed), T = new Malha(), F = new Malha(), inc = (R() - 0.5) * 0.9;
+  const tr = galho(T, V(0, -0.4, 0), V(inc, H, 0.3), V(0.15, 0, -0.1), 0.17, 0.09, 7, 6, () => [0.42, 0.40, 0.30]), pontas = [];
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(), l = 0.6 + 0.9 * R(), b = tr(0.66 + 0.33 * R()), e = b.clone().add(V(Math.cos(a) * l, 0.25 * l, Math.sin(a) * l)); galho(T, b, e, V(0, 0.08, 0), 0.05, 0.02, 4, 2, () => [0.42, 0.40, 0.30]); pontas.push([b, e, a]); }
+  for (let i = 0; i < 30; i++) {
+    const [b, e, a] = pontas[(R() * 6) | 0], p = b.clone().lerp(e, 0.15 + 0.85 * R()), cai = p.y * (0.25 + 0.68 * R()), fora = 0.15 + 0.35 * R(), an = a + (R() - 0.5) * 1.6, tomP = 0.65 + 0.55 * R(), n = 4 + Math.round(cai * 2.6);
+    const pt = (t) => V(p.x + Math.cos(an) * fora * Math.sin(t * 2.2), p.y - cai * t + 0.12 * Math.sin(t * 3.1), p.z + Math.sin(an) * fora * Math.sin(t * 2.2));
+    galho(T, pt(0), pt(1), V(Math.cos(an) * 0.08, 0, Math.sin(an) * 0.08), 0.010, 0.004, 3, 3, () => [0.45, 0.5, 0.3]);
+    for (let j = 0; j < n; j++) { const t = (j + R() * 0.8) / n; ramo(F, pt(t), an + (j % 2 ? 1 : -1) * (0.3 + 0.9 * R()), 0.16 + 0.15 * R(), 0.055 + 0.05 * R(), 0.03, 0.14 + 0.12 * R(), tinta(R, [0.86 * tomP, 1.0 * tomP, 0.62 * tomP], 0.2), LARGA, 2); }
+  }
+  return { T: T.geo(), F: F.geo() };
+}
 // raízes à flor da terra em volta do tronco
 function raizes(seed, n, L) {
   const R = sorteio(seed), T = new Malha();
@@ -205,6 +244,12 @@ export function mudas() {
   poe('filodendro2', filodendro(68, 8, 0.42), 'casca_palmeira');
   poe('cipo', cipos(31, 5, 9.5), 'casca_escura');
   poe('cipo2', cipos(77, 7, 7.5), 'casca_rugosa');
+  poe('barranco', barranco(19, 30), 'casca_escura');
+  poe('barranco2', barranco(64, 22), 'casca_rugosa');
+  poe('debruca', debruca(37, 8, 3.0, RAMO, [0.95, 1.02, 0.78]), 'casca_rugosa');
+  poe('debruca2', debruca(92, 7, 2.3, PINADA, [1.2, 1.2, 0.85]), 'casca_escura');
+  poe('cortina', cortina(25, 4.6), 'casca_escura');
+  poe('cortina2', cortina(73, 3.2), 'casca_rugosa');
   poe('raiz', raizes(41, 7, 2.1), 'casca_escura');
   poe('raiz2', raizes(90, 9, 1.6), 'casca_rugosa');
   out.capim__F = { geometry: capimAlto(13, 64, 1.05), matName: 'folhagem' };

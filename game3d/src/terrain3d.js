@@ -111,7 +111,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
       if (pM > 0.02) r += pM * relevo(1.0, P, dx, dy, 150.0);
       if (p.x > 0.02) r += p.x * relevo(2.0, P, dx, dy, 150.0);
       if (p.y > 0.02) r += p.y * (0.65 * relevo(3.0, P, dx, dy, 190.0) + 0.35 * relevo(3.0, P.yx, dx.yx, dy.yx, 71.0).yxz * vec3(-1.0, -1.0, 1.0));
-      if (p.z > 0.02) r += p.z * relevo(4.0, P, dx, dy, 330.0) * vec3(0.6, 0.6, 1.0);
+      if (p.z > 0.02) r += p.z * relevo(4.0, P, dx, dy, 330.0) * vec3(0.38, 0.38, 1.0);
       if (p.w > 0.02) r += p.w * relevo(5.0, P, dx, dy, 420.0) * vec3(1.3, 1.3, 1.0);
       wn += vec3(r.x, 0.0, -r.y) * chao * pertoN * 1.05;
       rel += r * chao;
@@ -133,10 +133,14 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   // relevo tirado da própria foto (lama, areia, barranco): o claro sobe, o escuro afunda
   {
     vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
-    float a = alturaSolo * mix(6.0, 18.0, lado) * (1.0 - gAgua) * exp(-dist / 380.0), ax = dFdx(a), ay = dFdy(a);
+    float a = alturaSolo * mix(6.0, 18.0, lado) * (1.0 - 0.7 * vSolo.z) * (1.0 - gAgua) * exp(-dist / 380.0), ax = dFdx(a), ay = dFdy(a);
     vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
     normal = normalize(abs(det) * normal - sign(det) * clamp(vec2(ax, ay), -abs(det), abs(det)).x * r1 - sign(det) * clamp(ay, -abs(det), abs(det)) * r2);
   }`)
+    // grão molhado não é espelho: o brilho do sol não passa de parte da luz que o chão recebe (a areia virava chuvisco branco)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  { float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
+    reflectedLight.directSpecular *= mix(min(1.0, 0.35 * dD / max(dS, 1e-5)), 1.0, gAgua); }`)
     // o céu só chega onde a copa deixa; na poça quem reflete é o bloco abaixo, com a mata de verdade
     .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.42, 0.20, vSombra) * (1.0 - gAgua)'))
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, 0.58, vSombra); // a copa fecha o céu').replace('#include <opaque_fragment>', `
