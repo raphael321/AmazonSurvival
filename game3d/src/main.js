@@ -9,7 +9,7 @@ import { World3D } from './world3d.js';
 import { DEFAULTS3D } from './field.js';
 import { CapybaraMesh } from './capivara3d.js';
 import { PersonMesh } from './pessoa3d.js';
-import { ambiente, molha } from './real.js';
+import { molha } from './real.js';
 import { Dinos } from './dinos.js';
 import { Waterfall } from './waterfall.js';
 import { Inventory, Combat } from './combat.js';
@@ -79,7 +79,6 @@ Object.assign(sun.shadow.camera, { left: -1100, right: 1100, top: 1100, bottom: 
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
-scene.environment = ambiente(renderer); // brilho dos materiais realistas (pessoas e animais)
 // luz de referência (a caverna escurece a partir destes valores)
 const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 2.6, sunBase: 4.0, fogBase: SKY.horizon.clone(), fogDensity: 0.00023 };
 
