@@ -312,7 +312,7 @@ export class Water {
       uEspelho: { value: null }, uEspelhoM: { value: new THREE.Matrix4() }, uTemEspelho: { value: 0 },
       uQueda: { value: new THREE.Vector4(0, 0, 1, 0) }, uQuedaDir: { value: new THREE.Vector2(1, 0) },
     };
-    const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, fog: true, lights: true, transparent: true, depthWrite: false });
+    const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, fog: true, lights: true, transparent: true, depthWrite: true }); // a superfície entra na profundidade: névoa, feixes e antisserrilhado param nela
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(17000, 17000, 1, 1).rotateX(-Math.PI / 2), mat);
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = -1; // primeira das transparentes: copia a tela só com os sólidos e o céu

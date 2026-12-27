@@ -1,27 +1,16 @@
 import * as THREE from 'three';
+import { afinaMaterial } from './real.js';
 
 // Materiais dos personagens e modelos pintados. Nasceu como estilo HQ (3 tons + contorno de
-// tinta); desde a versão realista a luz é natural e sem contorno.
+// tinta); hoje é material físico comum (docs/12-padrao-visual.md)
+// e o contorno fica desligado (INK_MATERIAL).
 
 export const INK = new THREE.Color('#1d1a12');
-
-// Luz natural: a rampa agora é contínua (igual a um material difuso comum) e o contorno de
-// tinta fica desligado. Voltar ao estilo desenhado é só trocar esta rampa e ligar INK_MATERIAL.
-let ramp = null;
-export function toonRamp() {
-  if (ramp) return ramp;
-  const N = 64, data = new Uint8Array(N * 4);
-  for (let i = 0; i < N; i++) { const v = Math.max(0, ((i + 0.5) / N) * 2 - 1) * 255; data.set([v, v, v, 255], i * 4); }
-  ramp = new THREE.DataTexture(data, N, 1, THREE.RGBAFormat);
-  ramp.minFilter = ramp.magFilter = THREE.LinearFilter;
-  ramp.needsUpdate = true;
-  return ramp;
-}
 
 const cache = new Map();
 export function toon(color, opts = {}) {
   const key = color + JSON.stringify(opts);
-  if (!cache.has(key)) cache.set(key, new THREE.MeshToonMaterial({ color, gradientMap: toonRamp(), ...opts }));
+  if (!cache.has(key)) cache.set(key, afinaMaterial(new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...opts })));
   return cache.get(key);
 }
 

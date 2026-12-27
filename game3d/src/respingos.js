@@ -55,6 +55,7 @@ void main() {
     this.mesh = new THREE.Points(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
+    this.mesh.layers.set(2); // rápidas: desenhadas depois do antisserrilhado temporal
     scene.add(this.mesh);
   }
 

@@ -358,6 +358,7 @@ export class Waterfall {
       o.position.set(pe[0], 0, pe[1]);
       o.frustumCulled = false;
       o.renderOrder = ordem;
+      if (o === this.gotas) o.layers.set(2); // rápidas: desenhadas depois do antisserrilhado temporal
       this.scene.add(o);
     }
 
