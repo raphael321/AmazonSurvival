@@ -117,6 +117,7 @@ export class RigBody {
     this.arms = ['Arm_Left_0', 'Arm_Right_0'].map((n) => this.bones[n]).filter(Boolean);
     this.fase = Math.random();
     this.galope = 0;
+    this.alca = 0; // quanto a passada pronta precisa do corpo mais alto
     this.costas = ['Spine_0', 'Spine_1', 'Spine_2', 'Spine_3'].map((n) => this.bones[n]).filter(Boolean);
     this.tail = ['Tail_0', 'Tail_1', 'Tail_2'].map((n) => this.bones[n]).filter(Boolean);
     this.neck = ['Head_0', 'Head_1', 'Head_2'].map((n) => this.bones[n]).filter(Boolean);
@@ -136,6 +137,7 @@ export class RigBody {
       this.walk.setEffectiveWeight(0);
       this.clipLen = clip.duration;
     }
+    this.sola = this.legs.length > 2 ? (gltf.userData.sola ||= this.medeSola(peles)) : null;
     this.group = new THREE.Group();
     this.group.rotation.order = 'YZX';
     // gira o modelo para a cabeça ficar em +X e a base no chão
@@ -157,6 +159,38 @@ export class RigBody {
   rot(b, axis, ang) {
     if (!b || !ang) return;
     b.quaternion.multiply(_q.setFromAxisAngle(b.userData[axis], ang));
+  }
+  // Altura da sola de cada pata, parada ('pe') e ao longo da passada pronta (uma vez por modelo). A
+  // escultura nem sempre tem as quatro patas na mesma altura, e a animação veio com
+  // as patas abaixo do chão, cada uma num tanto: 'corpo' é quanto subir o corpo inteiro e 'sobe' o
+  // que falta para cada pata ficar plantada no apoio e sair do chão na volta.
+  medeSola(peles) {
+    const N = 32, v = new THREE.Vector3(), rm = new THREE.Matrix4().copy(this.root.matrixWorld).invert(), solas = this.legs.map(() => []);
+    for (const o of peles) {
+      const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+      const ids = this.legs.map((l) => o.skeleton.bones.indexOf(l.chain[l.chain.length - 1]));
+      for (let i = 0; i < si.count; i++) for (let c = 0; c < 4; c++) { const p = ids.indexOf(si.getComponent(i, c)); if (p >= 0 && sw.getComponent(i, c) > 0.5) solas[p].push([o, i]); }
+    }
+    const mede = () => {
+      this.root.updateMatrixWorld(true);
+      for (const o of peles) o.skeleton.update();
+      return solas.map((L) => {
+        let m = Infinity;
+        for (const [o, i] of L) { v.fromBufferAttribute(o.geometry.attributes.position, i); o.applyBoneTransform(i, v); m = Math.min(m, v.applyMatrix4(o.matrixWorld).applyMatrix4(rm).y); }
+        return isFinite(m) ? m - this.baseY : 0;
+      });
+    };
+    const pe = mede(), h = this.legs.map(() => []), desce = pe.reduce((a, b) => a + b, 0) / pe.length; // corpo desce a média, a perna acerta o resto
+    pe.forEach((y, p) => { pe[p] = y - desce; });
+    if (!this.walk) return { corpo: 0, pe, desce };
+    this.walk.setEffectiveWeight(1);
+    for (let n = 0; n < N; n++) { this.walk.time = (n / N) * this.clipLen; this.mixer.update(0); mede().forEach((y, p) => h[p].push(y)); }
+    this.walk.time = 0; this.walk.setEffectiveWeight(0); this.mixer.update(0);
+    for (const b of Object.values(this.bones)) b.quaternion.copy(b.userData.rest);
+    this.root.updateMatrixWorld(true);
+    const apoio = h.map((a) => [...a].sort((x, y) => x - y)[N >> 1]), pico = h.map((a, p) => Math.max(...a) - apoio[p]), maior = Math.max(...pico);
+    const corpo = -apoio.reduce((a, b) => a + b, 0) / apoio.length;
+    return { corpo, pe, desce, sobe: h.map((a, p) => a.map((y) => Math.max(0, y - apoio[p]) * Math.min(3, maior / Math.max(pico[p], 1e-6)) - y - corpo)) };
   }
   // dobra coxa e canela até o tornozelo subir `sobe` e avançar `frente` (unidades do modelo), sem virar o pé
   dobra(l, sobe, frente) {
@@ -215,7 +249,7 @@ export class RigBody {
       const pe = l.chain[l.chain.length - 1];
       sobra = Math.min(sobra, _v.setFromMatrixPosition(pe.matrixWorld).applyMatrix4(_m).y - pe.userData.pos.y);
     }
-    this.root.position.y = -this.baseY - sobra * peso + gal * Math.max(0, Math.sin(Math.PI * 2 * (this.fase + 0.30))) * this.altPerna * 0.16;
+    this.root.position.y = -this.baseY + this.alca - (sobra + this.alca) * peso + gal * Math.max(0, Math.sin(Math.PI * 2 * (this.fase + 0.30))) * this.altPerna * 0.16;
   }
 
   update(d, world, visible, dt) {
@@ -255,23 +289,27 @@ export class RigBody {
       this.walk.setEffectiveWeight(moving * (1 - d.rest) * (1 - this.galope));
       this.walk.timeScale = clamp(v / sp.walk, 0.3, 2.8);
       this.mixer.update(dt);
-      if (this.galope > 0.01) this.passo(d, k, v, moving, run, dt, this.galope); else this.root.position.y = -this.baseY;
+      this.alca = this.sola ? this.sola.corpo * this.walk.getEffectiveWeight() : 0;
+      if (this.galope > 0.01) this.passo(d, k, v, moving, run, dt, this.galope); else this.root.position.y = -this.baseY + this.alca;
     } else {
       if (this.legs.length) this.passo(d, k, v, moving, run, dt);
     }
+    if (this.sola) this.root.position.y -= this.sola.desce * (1 - (this.walk ? this.walk.getEffectiveWeight() : 0));
     // deitado ou agachado: o corpo desceu e as patas ficam no chão, então quem dobra é a perna
     const desce = (restDrop + crouchDrop) / k;
     if (this.legs.length > 2 && !d.dead) {
       this.group.updateMatrixWorld(true);
       _inv.copy(this.root.matrixWorld).invert();
       const firme = d.proprioZ || d.jz > 0 ? 0 : 1 - d.swim, tg = Math.tan(this.pitch);
-      for (const l of this.legs) {
+      const w = this.walk ? this.walk.getEffectiveWeight() : 0, fase = w ? (this.walk.time / this.clipLen) * this.sola.sobe[0].length : 0;
+      for (const [n, l] of this.legs.entries()) {
         // cada pata procura o chão embaixo dela: o corpo segue um plano só, o terreno não
         l.chain[l.chain.length - 1].getWorldPosition(_v);
         const ao = (_v.x - d.x) * fx + (_v.z - d.y) * fy;
         const falta = firme ? clamp((G(_v.x, _v.z) - 0.4 - chao - ao * tg) / k, -l.alt * 0.25, l.alt * 0.35) * firme : 0;
         l.solo = l.solo === undefined ? falta : l.solo + (falta - l.solo) * (1 - Math.exp(-dt * 14));
-        const sobe = desce + l.solo;
+        let sobe = desce + l.solo - this.sola.pe[n] * (1 - w);
+        if (w) { const c = this.sola.sobe[n], i = Math.floor(fase); sobe += lerp(c[i % c.length], c[(i + 1) % c.length], fase - i) * w; }
         if (Math.abs(sobe) > 0.001) this.dobra(l, sobe, l.front ? d.rest * l.alt * 0.3 : 0);
       }
     }

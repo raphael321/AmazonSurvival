@@ -92,6 +92,7 @@ try {
       await p.evaluate((n) => __game.ponto(n), n); await p.waitForTimeout(+process.env.ESPERA || 2500); await foto('ponto-' + n);
       if (process.env.SERIE) for (const s of process.env.SERIE.split(' ')) { await p.waitForTimeout(s * 1000); await foto(`serie-${n}-mais${s}s`); }
       console.log(n, 'qualidade; peixes perto, leve, pirarucu =', JSON.stringify(await p.evaluate(() => { const f = __game.fish; return [__game.qualidade.n, f.small.count, f.leve?.count, f.big.count]; })));
+      if (process.env.FPS) console.log(n, JSON.stringify(await mede()));
     }
     if (c === 'bichos') {
       // no ponto fixo da onça, os outros bichos no mesmo lugar (o grande, mais ao fundo)
@@ -135,6 +136,31 @@ try {
         const g = __game, r = g.pos.rt, W = r.width, H = r.height, w = 700, b = new Uint16Array(w * w * 4), L = []; let tot = 0, quadros = 0;
         for (let i = 0; i < 40; i++) { await new Promise((ok) => requestAnimationFrame(ok)); g.renderer.readRenderTargetPixels(r, (W - w) >> 1, (H - w) >> 1, w, w, b); let n = 0; for (let k = 0; k < b.length; k++) if ((k & 3) < 3 && (b[k] & 0x7c00) === 0x7c00) n++; tot += n; if (n) quadros++; }
         return { tot, quadros, lido: b[4 * 700 * 350 + 1] };
+      })));
+    }
+    if (c === 'passada') {
+      // onça andando no lugar em chão liso: quanto a sola (vértices da pata) passa do chão, em unidades
+      await limpa();
+      console.log('passada', JSON.stringify(await p.evaluate(() => {
+        const g = __game, D = g.dinos, P = g.player, F = g.world.field, R = {};
+        const v = P.x !== undefined && g.camera.position.clone(); let lugar = [P.x + 200, P.y], menor = 9;
+        for (let i = 0; i < 300; i++) { const a = i * 2.4, r = 150 + i * 4, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, h = F.H(x, y); let s = 0; for (let b = 0; b < 6.2; b += 0.8) s = Math.max(s, Math.abs(g.world.groundZ(x + Math.cos(b) * 60, y + Math.sin(b) * 60) - g.world.groundZ(x, y))); if (h > 12 && s < menor) { menor = s; lugar = [x, y]; } }
+        const [x, y] = lugar;
+        for (const vel of [0, 40, 85, 120, 180, 250, 420]) {
+          const d = D.spawn('onca', x, y); d.scale = 1; d.a = 0.7; d.z = g.world.groundZ(x, y); d.think = () => { d.state = vel ? 'walk' : 'idle'; d.want = vel; d.speed = vel; d.x = x; d.y = y; };
+          for (let k = 0; k < 60; k++) { D.update(1 / 60, P, []); }
+          const B = d.body, malha = []; B.root.traverse((o) => { if (o.isSkinnedMesh && !o.userData.pelo && o.geometry.attributes.position.count > 500) malha.push(o); });
+          const pes = B.legs.map((l) => { const L = []; for (const o of malha) { const id = o.skeleton.bones.indexOf(l.chain[l.chain.length - 1]), si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight; for (let q = 0; q < si.count; q++) { let w = 0; for (let c = 0; c < 4; c++) if (si.getComponent(q, c) === id) w += sw.getComponent(q, c); if (w > 0.5) L.push([o, q]); } } return L.filter((_, i) => i % Math.ceil(L.length / 150) === 0); });
+          const fundo = pes.map(() => []);
+          for (let k = 0; k < 150; k++) {
+            D.update(1 / 60, P, []); B.group.updateMatrixWorld(true); for (const o of malha) o.skeleton.update();
+            pes.forEach((L, i) => { let m = 1e9; for (const [o, q] of L) { v.fromBufferAttribute(o.geometry.attributes.position, q); o.applyBoneTransform(q, v); v.applyMatrix4(o.matrixWorld); m = Math.min(m, v.y - g.world.groundZ(v.x, v.z)); } fundo[i].push(m); });
+          }
+          const q = (a, f) => +[...a].sort((s, t) => s - t)[Math.floor(a.length * f)].toFixed(1);
+          R[vel] = { mais_fundo: fundo.map((a) => q(a, 0)), apoio: fundo.map((a) => q(a, 0.25)), mais_alto: fundo.map((a) => q(a, 0.99)), pe_mais_baixo: (() => { const m = fundo[0].map((_, k) => Math.min(...fundo.map((a) => a[k]))); return [q(m, 0), q(m, 0.5), q(m, 0.99)]; })() };
+          d.dead = true; d.x = 1e6; d.deadT = 1e6;
+        }
+        return { desnivel: +menor.toFixed(1), frente: 0, ...R };
       })));
     }
     if (c === 'patas') {
