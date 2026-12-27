@@ -30,6 +30,9 @@ try {
   const t0 = Date.now();
   await p.goto(`http://127.0.0.1:${srv.address().port}/${process.env.BUSCA || ''}`, { timeout: 90000 });
   await p.waitForFunction(() => window.__game?.dinos.rigs && window.__game.capyMesh.body && window.__game.fish.big, null, { timeout: 60000 });
+  await p.waitForFunction(() => !document.body.innerText.includes('Preparando a mata'), null, { timeout: 40000 });
+  // a qualidade automática cai durante a abertura: resolução cheia e fixa, senão a foto sai borrada
+  await p.evaluate(() => { const q = __game.qualidade; q.auto = false; q.n = 4; q.aplica(); });
   console.log('abriu em', ((Date.now() - t0) / 1000).toFixed(1), 's');
   console.log('placa:', await p.evaluate(() => { const g = __game.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e.UNMASKED_RENDERER_WEBGL); }));
   await p.waitForTimeout(3500);
@@ -86,8 +89,9 @@ try {
       for (let i = 0; i < 4; i++) { await p.waitForTimeout(700); await foto('rio' + i); }
     }
     if (c === 'pontos') for (const n of (process.env.PONTOS || 'onca retrato rio').split(' ')) {
-      await p.evaluate((n) => __game.ponto(n), n); await p.waitForTimeout(2500); await foto('ponto-' + n);
-      console.log(n, 'peixes desenhados: perto, leve, pirarucu =', JSON.stringify(await p.evaluate(() => { const f = __game.fish; return [f.small.count, f.leve?.count, f.big.count]; })));
+      await p.evaluate((n) => __game.ponto(n), n); await p.waitForTimeout(+process.env.ESPERA || 2500); await foto('ponto-' + n);
+      if (process.env.SERIE) for (const s of process.env.SERIE.split(' ')) { await p.waitForTimeout(s * 1000); await foto(`serie-${n}-mais${s}s`); }
+      console.log(n, 'qualidade; peixes perto, leve, pirarucu =', JSON.stringify(await p.evaluate(() => { const f = __game.fish; return [__game.qualidade.n, f.small.count, f.leve?.count, f.big.count]; })));
     }
     if (c === 'bichos') {
       // no ponto fixo da onça, os outros bichos no mesmo lugar (o grande, mais ao fundo)
