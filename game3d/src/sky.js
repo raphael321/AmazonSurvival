@@ -255,6 +255,10 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+const RUIDO_N = 96, RT = 6371e3, BASE = 1300, _d = new THREE.Vector3();
+const lim = (x) => Math.min(1, Math.max(0, x));
+const sm = (x, a, b) => { const k = lim((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+
 export class Sky {
   constructor(scene) {
     this.a = alvo(LARG, ALT);
@@ -309,12 +313,17 @@ export class Sky {
   }
 
   fazRuido(renderer) {
-    const N = 96, rt = new THREE.WebGL3DRenderTarget(N, N, N, { depthBuffer: false });
+    const N = RUIDO_N, rt = new THREE.WebGL3DRenderTarget(N, N, N, { depthBuffer: false });
     const t = rt.texture;
     t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
     t.minFilter = t.magFilter = THREE.LinearFilter;
     const m = new THREE.ShaderMaterial({ vertexShader: TELA_VERT, fragmentShader: RUIDO_FRAG, uniforms: { uZ: { value: 0 } }, depthTest: false, depthWrite: false });
-    for (let k = 0; k < N; k++) { m.uniforms.uZ.value = (k + 0.5) / N; this.pinta(renderer, m, rt, k); }
+    this.grao = new Uint8Array(N * N * N * 4);
+    for (let k = 0; k < N; k++) {
+      m.uniforms.uZ.value = (k + 0.5) / N; this.pinta(renderer, m, rt, k);
+      // cópia no processador, uma vez só, ao abrir (a camada k ainda está presa no alvo)
+      renderer.readRenderTargetPixels(rt, 0, 0, N, N, this.grao.subarray(k * N * N * 4, (k + 1) * N * N * 4));
+    }
     m.dispose();
     this.nuvem.uniforms.uRuido.value = t;
   }
@@ -336,22 +345,57 @@ export class Sky {
     this.copia.uniforms.uT.value = this.b.texture;
     this.pinta(renderer, this.copia, reflexo);
     this.versao++;
-    this.medeSol(renderer);
+    this.medeSol();
   }
 
-  // lê um ponto do panorama no lugar do sol, sem esperar a placa: a luz do chão acompanha a nuvem
-  medeSol(renderer) {
+  // quanto a nuvem tapa o sol. Calculado no processador com o mesmo ruído: ler o panorama de volta
+  // da placa parava o jogo até ela esvaziar a fila
+  medeSol() {
     const s = this.nuvem.uniforms.uLuzDir.value;
-    if (this.lendo || s.y < 0.02) return;
-    const el = Math.asin(s.y) / (Math.PI / 2), u = Math.atan2(s.z, s.x) / (Math.PI * 2) + 0.5;
-    const px = Math.min(LARG - 8, Math.floor(u * LARG)), py = Math.min(ALT - 8, Math.floor(Math.pow(el, 2 / 3) * ALT));
-    const buf = new Uint16Array(8 * 8 * 4);
-    this.lendo = true;
-    renderer.readRenderTargetPixelsAsync(this.b, px, py, 8, 8, buf).then(() => {
-      let t = 0;
-      for (let i = 3; i < buf.length; i += 4) t += THREE.DataUtils.fromHalfFloat(buf[i]);
-      this.encoberto = t / 64;
-    }).catch(() => {}).finally(() => { this.lendo = false; });
+    if (s.y < 0.02) return;
+    let t = 0;
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) t += this.tapa(_d.set(s.x + x * 0.004, s.y, s.z + z * 0.004).normalize());
+    this.encoberto = t / 4;
+  }
+
+  /** Opacidade da nuvem numa direção: a mesma conta de nuvens() no shader, sem a luz. */
+  tapa(d) {
+    const u = this.nuvem.uniforms, esp = 1300 + 2900 * u.uEspessura.value, sigma = 0.026 + 0.014 * u.uEscuro.value;
+    const fim = (r) => { const b = RT * d.y; return -b + Math.sqrt(b * b - RT * RT + r * r); };
+    const a = fim(RT + BASE), N = 60, ds = (Math.min(fim(RT + BASE + esp), a + 14000) - a) / N;
+    if (a > 60000) return 0;
+    let od = 0;
+    for (let i = 0; i < N; i++) {
+      const l = a + ds * (i + 0.5), x = d.x * l, y = d.y * l, z = d.z * l;
+      od += this.densidade(x, y, z, (Math.hypot(x, y + RT, z) - RT - BASE) / esp) * sigma * ds;
+    }
+    return (1 - Math.exp(-od)) * Math.exp(-a / 26000);
+  }
+
+  // cópia de densidade() do shader: mudou lá, muda aqui
+  densidade(x, y, z, h) {
+    const u = this.nuvem.uniforms, C = u.uCobertura.value, o = u.uDesl.value;
+    x += o.x; y += o.y; z += o.z;
+    const cob = lim(C + (this.ruido(x * 0.000021, z * 0.000021, 0.37, 3) - 0.5) * 1.7 * (1 - C * 0.72));
+    const perfil = sm(h, 0, 0.10) * sm(h, 1, 0.25 + 0.47 * u.uEspessura.value);
+    const d = lim((this.ruido(x * 0.000135, y * 0.000190, z * 0.000135, 0) * perfil - (1 - cob) * 0.88) / Math.max(cob, 0.05)) * cob;
+    if (d <= 0) return 0;
+    let e = this.ruido(x * 0.00058, y * 0.00058, z * 0.00058, 2) * 0.62 + this.ruido(x * 0.0021, y * 0.0021, z * 0.0021, 2) * 0.38;
+    const k = lim(h * 6);
+    e = (1 - e) * (1 - k) + e * k;
+    return lim((d - e * 0.42 * (1 - d)) / (1 - e * 0.42));
+  }
+
+  // leitura do ruído com a mesma mistura entre vizinhos que a placa faz
+  ruido(x, y, z, canal) {
+    const N = RUIDO_N, R = this.grao;
+    x = (x - Math.floor(x)) * N - 0.5; y = (y - Math.floor(y)) * N - 0.5; z = (z - Math.floor(z)) * N - 0.5;
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), fx = x - i, fy = y - j, fz = z - k;
+    const x0 = (i + N) % N, x1 = (i + 1) % N, y0 = ((j + N) % N) * N, y1 = ((j + 1) % N) * N, z0 = ((k + N) % N) * N * N, z1 = ((k + 1) % N) * N * N;
+    const le = (a) => R[a * 4 + canal];
+    const p = (le(x0 + y0 + z0) * (1 - fx) + le(x1 + y0 + z0) * fx) * (1 - fy) + (le(x0 + y1 + z0) * (1 - fx) + le(x1 + y1 + z0) * fx) * fy;
+    const q = (le(x0 + y0 + z1) * (1 - fx) + le(x1 + y0 + z1) * fx) * (1 - fy) + (le(x0 + y1 + z1) * (1 - fx) + le(x1 + y1 + z1) * fx) * fy;
+    return (p * (1 - fz) + q * fz) / 255;
   }
 
   /** Refaz o céu inteiro de uma vez (ao abrir ou quando a hora pula). */
