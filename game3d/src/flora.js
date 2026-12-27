@@ -140,7 +140,7 @@ const NEAR_FADE = /* glsl */ `
     float corte = clamp((vCamD - 45.0) / 75.0, 0.0, 1.0);
     corte = min(corte, vVista);
     if (vCamD < uAlvo.w) corte = min(corte, smoothstep(0.55, 1.15, distance(gl_FragCoord.xy, uAlvo.xy) / uAlvo.z) + 0.06);
-    if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > corte) discard;
+    if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadro * 5.588238, vec2(0.06711056, 0.00583715)))) > corte) discard;
   }`;
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false } = {}) {
   m.onBeforeCompile = (sh) => {
