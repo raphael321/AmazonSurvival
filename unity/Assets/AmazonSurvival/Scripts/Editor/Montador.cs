@@ -509,10 +509,10 @@ namespace AmazonSurvival.EditorTools
             var nuv = Poe<VolumetricClouds>(); S(nuv.enable, true); nuv.cloudPreset = VolumetricClouds.CloudPresets.Cloudy;
             var neb = Poe<Fog>(); S(neb.enabled, true); S(neb.meanFreePath, 300f); S(neb.baseHeight, 2f); S(neb.maximumHeight, 55f); S(neb.enableVolumetricFog, true); S(neb.depthExtent, 110f); S(neb.anisotropy, 0.55f); S(neb.albedo, new Color(0.93f, 0.97f, 0.94f)); S(neb.maxFogDistance, 2500f);
             var exp = Poe<Exposure>(); S(exp.mode, ExposureMode.AutomaticHistogram); S(exp.limitMin, 1.2f); S(exp.limitMax, 13.5f); S(exp.compensation, 0.35f); S(exp.histogramPercentages, new Vector2(35, 88));
-            var som = Poe<HDShadowSettings>(); S(som.maxShadowDistance, 170f); S(som.cascadeShadowSplitCount, 4);
+            var som = Poe<HDShadowSettings>(); S(som.maxShadowDistance, 110f); S(som.cascadeShadowSplitCount, 4);
             var con = Poe<ContactShadows>(); S(con.enable, true); S(con.length, 0.12f); S(con.maxDistance, 45f);
             var oc = Poe<ScreenSpaceAmbientOcclusion>(); S(oc.intensity, 0.9f); S(oc.radius, 1.6f);
-            var gi = Poe<GlobalIllumination>(); S(gi.enable, true);
+            var gi = Poe<GlobalIllumination>(); S(gi.enable, true); S(gi.quality, (int)ScalableSettingLevelParameter.Level.Low); S(gi.fullResolutionSS, false);
             var ssr = Poe<ScreenSpaceReflection>(); S(ssr.enabled, true);
             var ag = Poe<WaterRendering>(); S(ag.enable, true);
             var tom = Poe<Tonemapping>(); S(tom.mode, TonemappingMode.ACES);
@@ -543,6 +543,8 @@ namespace AmazonSurvival.EditorTools
             hc.antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
             hc.TAAQuality = HDAdditionalCameraData.TAAQualityLevel.High;
             hc.dithering = true; hc.stopNaNs = true;
+            // DLSS nas placas RTX e STP nas outras: ver "Dynamic Resolution" nos arquivos de Settings/HDRP
+            hc.allowDynamicResolution = true;
             jogo.cam = cam;
 
             var ceu = new GameObject("Ceu").AddComponent<Ceu>();
