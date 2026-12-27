@@ -123,8 +123,10 @@ void main() {
   float perto = smoothstep(1900.0, 250.0, dist);
   vec2 n = mix(onda(a / 520.0) + onda(a.yx / 173.0).yx, onda(b / 520.0) + onda(b.yx / 173.0).yx, mk) * (0.35 + 0.65 * veloz);
   n += onda(xz / 1310.0 + dv * 0.008) * 0.55 + onda(xz / 340.0 - dv * 0.035) * 0.45 * uWindStr;
+  // ondinhas curtas que a correnteza e a brisa levantam: dão a textura da superfície a meia distância
+  n += mix(onda(a / 118.0), onda(b / 118.0), mk) * 0.60 + onda(xz.yx / 205.0 - dv.yx * 0.05).yx * 0.45;
   n += onda(xz.yx / 71.0 + dv.yx * 0.10).yx * 0.35 * perto;
-  float forca = 0.050 + 0.030 * veloz + 0.035 * uWindStr * uWindStr + 0.05 * uChuva;
+  float forca = 0.072 + 0.036 * veloz + 0.035 * uWindStr * uWindStr + 0.05 * uChuva;
   vec2 incl = n * forca + queda * 0.22 * (onda(a / 120.0) + onda(b / 67.0 + uTime * 0.21));
   float coroa = 0.0;
   if (uChuva > 0.01 && dist < 1500.0) {
@@ -158,7 +160,7 @@ void main() {
     if (z < vFogDepth) { des = vec2(0.0); z = zTela(suv); } // não puxa para dentro d'água o que está fora dela
     caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;
   }
-  vec3 turva = mix(vec3(0.150, 0.175, 0.235), vec3(0.078, 0.050, 0.086), clara);
+  vec3 turva = mix(vec3(0.230, 0.265, 0.350), vec3(0.078, 0.050, 0.086), clara);
   vec3 passa = exp(-turva * caminho);
   float sombra = getShadowMask();
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
@@ -199,7 +201,9 @@ void main() {
     float borda = 1.0 - smoothstep(0.20, 0.42, R.y);
     refl = mix(refl, naTela(vec3(0.035, 0.055, 0.03) * luz * 1.4), borda * 0.88 * smoothstep(6500.0, 1500.0, dist));
   }
-  vec3 col = mix(dentro, refl, min(fres, 0.94));
+  // as faces de onda viradas para longe somem de vista e as que sobram refletem mais: ganho sobre o plano liso
+  fres = min(0.94, fres * (1.0 + 0.9 * smoothstep(0.0, 0.35, fres) * (1.0 - fres)));
+  vec3 col = mix(dentro, refl, fres);
 
   // brilho do sol quebrado pelas ondas
   // GGX com a mesma rugosidade das ondas
@@ -306,7 +310,7 @@ export class Water {
       uCeu: { value: TEX.ceu }, uHorizonte: { value: SKY.horizonSrgb },
       uOndas: { value: mapaOndas() },
       uClara: { value: new THREE.Color('#1d3524') },
-      uBarro: { value: new THREE.Color('#4b4029') },
+      uBarro: { value: new THREE.Color('#5a4b30') },
       uFiel: { value: 1 },
       uTela: { value: null }, uTelaP: { value: null }, uTemProf: { value: 0 }, uNF: { value: new THREE.Vector2(5, 14000) }, uTelaT: { value: new THREE.Vector2(1, 1) }, uTemTela: { value: 0 },
       uEspelho: { value: null }, uEspelhoM: { value: new THREE.Matrix4() }, uTemEspelho: { value: 0 },
