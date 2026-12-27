@@ -3,6 +3,8 @@ import { CLIMA, publicaClima, avisaClima } from './clima.js';
 import { SKY, SUN_DIR } from './sky.js';
 import { LUZ } from './luz.js';
 import { windSettings, windUniforms } from './wind.js';
+import { AR } from './nevoa.js';
+import { Ambiente } from './ambiente.js';
 import { Raios } from './raios.js';
 import { Trovao } from './trovao.js';
 
@@ -30,9 +32,9 @@ export const tempoSettings = { automatico: true, relogio: true, diaMin: 30, noit
 const CHAVES = [
   [-14, '#8fa8d8', 0.0, '#7f9cbc', '#4a5752', 2.5, '#1e2c38'],
   [-6, '#ff9a5c', 0.0, '#5d6c96', '#41453f', 2.1, '#35435a'],
-  [-1, '#ff8442', 0.5, '#a58fb0', '#574738', 1.9, '#a18682'],
-  [4, '#ff9a55', 2.4, '#b9adc0', '#75603f', 2.1, '#cfa58c'],
-  [12, '#ffc489', 2.9, '#bccadd', '#80744c', 2.3, '#c4bfae'],
+  [-1, '#ff8442', 0.5, '#a89ab8', '#6b5646', 2.7, '#8f8893'],
+  [4, '#ff9a55', 2.4, '#bdb6c8', '#7d6846', 2.7, '#b8a8a0'],
+  [12, '#ffc489', 2.9, '#bccadd', '#80744c', 2.55, '#c4bfae'],
   [28, '#ffe2b8', 3.7, '#c6d8ea', '#8a8452', 2.45, '#bdcac6'],
   [48, '#ffedd0', 4.0, '#c9dcec', '#8f8a55', 2.60, '#c0ccc9'],
   [90, '#fff4e2', 4.2, '#cbdeee', '#8f8a55', 2.70, '#c1cfd0'],
@@ -51,7 +53,10 @@ export class Tempo {
     this.falta = 150;
     this.desl = new THREE.Vector3();
     this.solVis = 1;
-    this.brilho = 1; // para scene.environmentIntensity: o reflexo assado escurece junto
+    this.brilho = 1; // para scene.environmentIntensity: iguala a força do mapa do céu à da HemisphereLight
+    camera.layers.enable(2); // chuva, folhas soltas e fumaça: só a câmera do jogo desenha
+    refs.hemi.layers.enable(2); refs.sun.layers.enable(2);
+    this.scene = scene; this.ambiente = new Ambiente(renderer, sky); this.versao = -1;
     this.raios = new Raios(scene);
     this.trovao = new Trovao(camera);
     this.sol = new THREE.Vector3(); this.lua = new THREE.Vector3();
@@ -105,7 +110,7 @@ export class Tempo {
     CLIMA.molhado = Math.min(1, Math.max(0, CLIMA.molhado + (v.chuva > 0.03 ? (0.012 + 0.05 * v.chuva) * dt : -dt * (0.0035 + 0.007 * (1 - v.nuvens) * (1 - CLIMA.noite)))));
   }
 
-  aplica(dt, foco) {
+  aplica(dt, foco, caverna = 0) {
     const v = this.v, r = this.refs, b = this.base;
     // caminho do sol perto do equador: nasce a leste, passa quase a pino, se põe a oeste
     const an = ((CLIMA.hora - 6) / 12) * Math.PI;
@@ -141,7 +146,13 @@ export class Tempo {
     if (clarao > 0.003) { r.hemi.color.lerp(CLARAO, clarao * 0.7); ceu += clarao * 2.6; }
     r.hemiBase = r.hemi.intensity = ceu;
     r.sunBase = r.sun.intensity = solForca;
-    this.brilho = Math.min(1.3, ceu / 2.6);
+    // o mapa do céu tem escala própria: esc leva a luz da HemisphereLight para ela
+    const media = Math.max(0.0005, luma(this.ambiente.media)), esc = media / Math.max(0.01, luma(r.hemi.color));
+    this.brilho = (luma(r.hemi.color) * ceu) / Math.PI / media;
+    const a = this.ambiente.uniforms;
+    a.uChao.value.copy(r.hemi.groundColor).multiplyScalar(esc);
+    a.uMata.value.copy(r.hemi.color).add(_c.copy(r.sun.color).multiplyScalar(0.5 * solForca / ceu)).multiply(MATA).multiplyScalar(esc);
+    a.uSolDir.value.copy(SUN_DIR); a.uSolCor.value.copy(r.sun.color).multiplyScalar(solForca * 0.25);
 
     // horizonte e névoa: a mesma cor nos dois, senão a mata recorta contra o céu
     const h = SKY.horizonSrgb.copy(b.hor);
@@ -152,6 +163,12 @@ export class Tempo {
     r.fogBase.copy(SKY.horizon);
     r.fog.color.copy(SKY.horizon);
     r.fogDensity = r.fog.density = 0.00023 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva + 0.15 * CLIMA.noite);
+    // ar úmido entre as árvores: mais denso junto do chão, aceso na direção do sol
+    const cedo = 1 - sm(Math.abs(g), 4, 30);
+    Object.assign(AR.uArSol.value, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });
+    _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.05, 0.30, cedo) * (1 - caverna));
+    Object.assign(AR.uArCor.value, { x: _c.r, y: _c.g, z: _c.b });
+    Object.assign(AR.uArBruma.value, { x: 0.00010 * (1 + 1.6 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo + 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
 
     // vento: o clima soma ao ajuste do painel
     windSettings.clima = mix(0.75, 2.6, v.vento);
@@ -182,9 +199,11 @@ export class Tempo {
     this.passa(dt);
     this.raios.update(dt, this.v.raios, foco, camera);
     CLIMA.relampago = this.raios.clarao * (1 - caverna);
-    this.aplica(dt, foco);
+    this.aplica(dt, foco, caverna);
     if (this.refaz) { this.refaz = false; this.sky.tudo(this.renderer); }
     else if (caverna < 0.5) this.sky.passo(this.renderer);
+    if (this.versao !== this.sky.versao) { this.versao = this.sky.versao; this.scene.environment = this.ambiente.faz(); }
   }
 }
+const luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, MATA = new THREE.Color('#b9c49c');
 const _c = new THREE.Color(), _v = new THREE.Vector3();
