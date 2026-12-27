@@ -36,7 +36,7 @@ vec4 reflexoCena(vec3 P, vec3 R, float gr) {
   if (uTemCena < 0.5) return vec4(0.0);
   float t = 9.0 + 9.0 * gr, ta = 0.0, livre = 0.0;
   vec2 ul = vec2(0.0);
-  for (int i = 0; i < 22; i++) {
+  for (int i = 0; i < 30; i++) {
     vec4 c = uVPAnt * vec4(P + R * t, 1.0);
     if (c.w <= 1.0) break;
     vec2 u = c.xy / c.w * 0.5 + 0.5;
@@ -57,7 +57,7 @@ vec4 reflexoCena(vec3 P, vec3 R, float gr) {
       }
     }
     ta = t;
-    t *= 1.32;
+    t *= 1.23;
   }
   // não bateu em nada e saiu no céu: é o próprio céu da tela
   if (livre > 0.5) { vec2 e = smoothstep(vec2(0.0), vec2(0.10), ul) * smoothstep(vec2(0.0), vec2(0.10), 1.0 - ul); return vec4(min(textureLod(uCena, ul, 0.0).rgb, vec3(4.0)), e.x * e.y); }
@@ -67,9 +67,14 @@ vec4 reflexoCena(vec3 P, vec3 R, float gr) {
 vec3 reflexoMata(vec3 R) {
   vec3 ceu = ceuLinear(vec3(R.x, max(R.y, 0.05), R.z));
   float az = atan(R.z, R.x);
-  float copa = 0.50 + 0.13 * sin(az * 5.0 + 1.3) + 0.09 * sin(az * 13.0) + 0.05 * sin(az * 31.0 + R.y * 9.0) + 0.03 * sin(az * 67.0 + R.y * 41.0);
+  // folhas: ruído em três tamanhos recorta a borda das copas e abre frestas miúdas
+  vec2 f = vec2(az * 9.0, R.y * 11.0); float folha = 0.0, peso = 0.5;
+  for (int i = 0; i < 4; i++) { vec2 b = floor(f), r = f - b; r = r * r * (3.0 - 2.0 * r);
+    #define FH(o) fract(sin(dot(b + o, vec2(127.1, 311.7))) * 43758.5453)
+    folha += peso * mix(mix(FH(vec2(0.0)), FH(vec2(1.0, 0.0)), r.x), mix(FH(vec2(0.0, 1.0)), FH(vec2(1.0)), r.x), r.y); peso *= 0.62; f = f * 2.13 + 7.0; }
+  float copa = 0.50 + 0.13 * sin(az * 5.0 + 1.3) + 0.09 * sin(az * 13.0) + 0.05 * sin(az * 31.0 + R.y * 9.0) + 0.03 * sin(az * 67.0 + R.y * 41.0) + (folha - 0.53) * 0.75;
   float tronco = smoothstep(0.80, 0.97, sin(az * 23.0 + 2.0 * sin(az * 4.0))) * smoothstep(0.75, 0.35, R.y);
-  float fresta = smoothstep(0.55, 0.95, sin(az * 17.0 + 3.0 * sin(R.y * 11.0)) * sin(R.y * 23.0 + az * 9.0));
+  float fresta = smoothstep(0.55, 0.95, sin(az * 17.0 + 3.0 * sin(R.y * 11.0)) * sin(R.y * 23.0 + az * 9.0)) * smoothstep(0.45, 0.65, folha);
   float mata = max(smoothstep(copa + 0.05, copa - 0.05, R.y) * (1.0 - 0.45 * fresta), 0.8 * tronco);
   return mix(ceu, ceu * vec3(0.085, 0.115, 0.07), mata);
 }`;

@@ -47,7 +47,7 @@ export class PersonMesh {
     this.rastro = [];
     this.trailGeo = new THREE.BufferGeometry();
     this.trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 6 * 3), 3));
-    this.trail = new THREE.Mesh(this.trailGeo, new THREE.MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+    this.trail = new THREE.Mesh(this.trailGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.09, 0.085, 0.075), transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
     this.trail.frustumCulled = false;
     scene.add(this.trail);
   }

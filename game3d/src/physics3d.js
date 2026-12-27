@@ -122,6 +122,7 @@ export class Physics {
         e.y += moved.z;
       }
     }
+    if (this.world.cave) this.world.cave.segura(e);
   }
 
   // integra a altura: gravidade, pouso, sobe degraus suavemente, pulo
