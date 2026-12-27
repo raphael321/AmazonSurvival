@@ -16,16 +16,37 @@ const toThree = (x, y, z) => new THREE.Vector3(x, z, y);
 const FOLHAS = 90;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
+/** Folha com cabo, ponta fina, borda ondulada e dobra na nervura, enrolada como folha seca. */
+function formaFolha() {
+  const N = 9, pos = [], cor = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, x = u * 2.4 - 1.2, v = Math.max(0, (u - 0.14) / 0.86); // o começo é só o cabo
+    const larg = 0.025 + 0.46 * Math.pow(Math.sin(Math.PI * Math.pow(v, 0.72)), 0.9) * (v > 0 && v < 1 ? 1 : 0);
+    const curva = 0.26 * x * x, onda = 0.05 * Math.sin(i * 2.3);
+    pos.push(x, curva + larg * 0.35 + onda, larg, x, curva, 0, x, curva + larg * 0.35 - onda, -larg);
+    const seca = 0.72 + 0.28 * Math.sin(Math.PI * v); // ponta e cabo mais queimados
+    cor.push(seca, seca, seca * 0.9, 1.18, 1.15, 0.95, seca * 0.94, seca * 0.94, seca * 0.85);
+    if (i < N) { const a = i * 3, b = a + 3; idx.push(a, a + 1, b, a + 1, b + 1, b, a + 1, a + 2, b + 1, a + 2, b + 2, b + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 export class WindTrails {
   constructor(scene, world) {
     this.world = world;
     this.folhas = [];
-    // folha: losango dobrado na nervura
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, -0.1, 0.12, 0.42, 1, 0, 0, -0.1, 0.12, -0.42, -0.1, 0, 0], 3));
-    g.setIndex([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]);
-    g.computeVertexNormals();
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }), FOLHAS);
+    // perto demais da câmera a folha some: solta no ar, tapava a vista
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  transformed *= smoothstep(60.0, 110.0, distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, cameraPosition));`);
+    };
+    this.mesh = new THREE.InstancedMesh(formaFolha(), mat, FOLHAS);
     const tons = ['#5d6b2c', '#7c7a35', '#8a6a35', '#6b4a28', '#4c6230'].map((c) => new THREE.Color(c));
     for (let i = 0; i < FOLHAS; i++) this.mesh.setColorAt(i, tons[i % tons.length]);
     this.mesh.count = 0;

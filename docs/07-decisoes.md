@@ -249,3 +249,6 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Gotas e respingos vão na camada 2, depois do antisserrilhado temporal. A cortina da cachoeira fica na camada 0, para aparecer no espelho.
 - No ponto `rio`, a primeira versão perdeu para a antiga na comparação cega, por ser lisa e escura. Entraram ondinhas curtas da correnteza, mais reflexo e barro mais turvo.
 - **Custo** na RTX 4050 de notebook, 1080p, um navegador por vez: `rio` 0,97 ms, `cachoeira` 0,91 ms, nadando no sol 1,26 ms e nadando na tempestade 1,43 ms (acima do limite de 1,2). CPU: 0,9 a 1,1 ms. Jogo entre 66 e 101 quadros por segundo.
+
+- **Névoa só ao fundo** (27/12): começa a uns 9 m da câmera e a bruma a uns 15 m, para o primeiro plano não lavar.
+- **Quadro inteiro medido** com as quatro frentes juntas (9a8305b, RTX 4050 de notebook, 1080p, qualidade 4, sem outro teste aberto), mediana e pior 5%, em ms, antes desse ajuste da névoa. Placa: rio 6,7 e 8,2 · cachoeira 8,3 e 9,9 · campo 6,9 e 8,4 · retrato 9,4 e 10,8 · onça 8,6 e 10,1 · noite 8,0 e 9,5 · trilha na tempestade 9,0 e 10,2. Processador: 8,3 a 10,1 e 12,0 a 15,2. A trilha na chuva foi medida com o jogo ainda carregando (placa 9,3 e 13,6; processador 22 e 103) e não vale como regime.
