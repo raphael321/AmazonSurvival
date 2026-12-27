@@ -15,7 +15,7 @@ un = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 def grava(nome, cor, nx, ny, oc, asp):
     lado = lambda im, k=FIM: im.resize((k, k), Image.LANCZOS)
-    lin = (np.clip(cor, 0, 255) / 255) ** 2.2; lin = np.clip(np.sqrt(lin ** 2 + .036 ** 2) * np.where(lin.mean(-1, keepdims=True) < .1, (1.06, 1, .92), 1), .036, .6); cor = lin ** (1 / 2.2) * 255   # faixa de luz do docs/12-padrao-visual.md
+    lin = (np.clip(cor, 0, 255) / 255) ** 2.2; lin = np.clip(np.sqrt(lin ** 2 + .036 ** 2) * np.where(lin.mean(-1, keepdims=True) < .1, (1, 1, .98), 1), .036, .6); cor = lin ** (1 / 2.2) * 255   # faixa de luz do docs/12-padrao-visual.md
     lado(Image.fromarray(np.clip(cor, 0, 255).astype('u1'))).save(f'{SAI}/{nome}_cor.png')
     c = [np.asarray(Image.fromarray(x.astype('f4')).resize((FIM, FIM), Image.BOX)) for x in (nx, ny)]
     v = un(np.stack([c[0], c[1], np.ones_like(c[0])], -1)); Image.fromarray(np.round((v * .5 + .5) * 255).astype('u1')).save(f'{SAI}/{nome}_n.png')
@@ -73,7 +73,7 @@ for a in range(0, len(idx), 200000):
     j = np.where(dentro, u, -9).argmax(1); l = np.arange(len(I)); ok = dentro.any(1); u, v, s, perf, ue, sorte, fio = u[l, j], np.abs(v[l, j]), s[l, j], np.maximum(perf[l, j], .05), ue[l, j], sorte[l, j], fio[l, j]
     onda = np.cos(2 * np.pi * (fio - np.floor(fio) - .5)); falta = np.minimum(perf - v, (1 - ue) * 1.6)      # distância até a beirada da pena
     alto = s * (.018 + .042 * np.clip(u, 0, 1) - .030 * v ** 2) * suave(falta / .38 + .25) + .00013 * onda + .00016 * sorte
-    h[I] = np.where(ok, alto, 0); tom[I] = np.where(ok, 1 + .035 * tint[k[l, j]] + .07 * (sorte - .5) + .02 * onda, .9); borda[I] = np.where(ok, np.clip(1 - falta / .30, 0, 1) * (u > .35), 0)
+    h[I] = np.where(ok, alto, 0); tom[I] = np.where(ok, (.80 + .30 * suave(np.clip(u, 0, 1) * 1.1)) * (1 + .07 * tint[k[l, j]] + .08 * (sorte - .5) + .02 * onda), .82); borda[I] = np.where(ok, np.clip(1 - falta / .30, 0, 1) * (u > .35), 0)
 # patas: placas; bico e garras: lisos com estrias de crescimento; crista: barbas ao longo da pena
 Sp = semeia(pata); dd, _ = cKDTree(P[Sp]).query(P[pata], 2); h[pata] = .00055 * suave((dd[:, 1] - dd[:, 0]) / .0028) + .0001 * np.sin(P[pata] @ np.array([900, 1400, 1100.])); tom[pata] = .84 + .14 * suave((dd[:, 1] - dd[:, 0]) / .0024) + .05 * np.sin(P[pata] @ np.array([90, 60, 75.]))
 h[bico] = .00005 * np.sin(np.linalg.norm(P[bico] - bico_p, axis=1) * 2 * np.pi / .0045); h[garra] = .00005 * np.sin((P[garra] @ un(perna)) * 2 * np.pi / .004)
@@ -84,9 +84,9 @@ lum = np.zeros((N, N)); lum[M] = claro; peso_m = gaussian_filter(M.astype(float)
 H = np.zeros((N, N)); H[M] = h; ii = distance_transform_edt(~M, return_distances=False, return_indices=True); cheio = lambda a: a[tuple(ii)]
 H = cheio(H); gx, gy = np.gradient(H, axis=1), np.gradient(H, axis=0); G = np.zeros((N, N, 2)); G[M] = np.stack([-gx[M] / mu, gy[M] / mv], 1); G = np.clip(cheio(G), -1.3, 1.3)
 fundo = np.zeros((N, N)); fundo[M] = h / np.maximum(tam, .008); fundo = cheio(fundo); sulco = np.clip(gaussian_filter(fundo, 9) - fundo, 0, .05) / .05; eo = np.zeros((N, N)); eo[M] = olho; eo = cheio(eo) > .5; sulco[eo] = 0; oc = 1 - .6 * sulco
-A = np.zeros((N, N)); A[M] = np.select([olho, bico, garra, pata, crista], [.06, .34, .38, .55, .58], np.where(claro < 120, .60, .78)) + np.where(pena, .05 * (tom - 1) / .05 * .5, 0); A = cheio(A) + .12 * sulco * (cheio(A) > .4)
+A = np.zeros((N, N)); A[M] = np.select([olho, bico, garra, pata, crista], [.06, .34, .38, .55, .58], np.where(claro < 120, .76, .80)) + np.where(pena, .05 * (tom - 1) / .05 * .5, 0); A = cheio(A) + .12 * sulco * (cheio(A) > .4)
 G[eo] = 0
-tt = np.ones((N, N)); tt[M] = tom; bb = np.zeros((N, N)); bb[M] = borda * (claro < 120); K = cheio(cor) * (cheio(tt) * (1 - .15 * sulco) * np.where(eo, 1.35, 1))[..., None]; lz = K.mean(-1, keepdims=True); K = np.where((K[..., :1] - K[..., 2:] > 45), lz + (K - lz) * .95, K); K = K + (np.array([112, 114, 118.]) - K) * (.42 * cheio(bb))[..., None]
+tt = np.ones((N, N)); tt[M] = tom; bb = np.zeros((N, N)); bb[M] = borda * (claro < 120); K = cheio(cor) * (cheio(tt) * (1 - .22 * sulco) * np.where(eo, 1.35, 1))[..., None]; lz = K.mean(-1, keepdims=True); K = np.where((K[..., :1] - K[..., 2:] > 45), lz + (K - lz) * .95, K); K = K + (np.array([112, 114, 118.]) - K) * (.55 * cheio(bb))[..., None]
 grava('corpo', K, G[..., 0], G[..., 1], oc, A)
 
 # ---------- asas: uma pena por quadro (ver harpia_penas.py) ----------
@@ -105,6 +105,12 @@ for y, alt, comp, larg in ((0, 1024, .40, .074), (1024, 512, .10, .044), (1536, 
     for c in range(8):
         cc, ll = (.40, .072) if y == 1024 and c > 5 else (comp, larg); hh, b, haste, falha = pena_h(alt, cc, ll); s = np.s_[y:y + alt, c * 256:c * 256 + 256]
         g = np.stack([-np.gradient(hh, axis=1) / (ll / 256), np.gradient(hh, axis=0) / (cc / alt)], -1); Fd[s] = np.clip(g[..., 0], -1, 1); H[s] = np.clip(g[..., 1], -1, 1)
-        escuro = cor[s].mean(-1) < 120; A[s] = np.where(escuro, .50, .68) + .05 * b - .14 * haste + .1 * falha; esc[s] = (1 + .04 * b) * (1 - .3 * falha) * (1 + .25 * haste * escuro)
+        escuro = cor[s].mean(-1) < 120; A[s] = np.where(escuro, .84, .82) + .05 * b - .10 * haste + .1 * falha; esc[s] = (1 + .04 * b) * (1 - .3 * falha) * (1 + .25 * haste * escuro)
 for c in (0, 1): s = np.s_[1536:2048, c * 256:c * 256 + 256]; Fd[s] = H[s] = 0; A[s] = .72; esc[s] = 1   # pele entre as penas
+# contraste que se lê de longe: base da pena escura, ponta com borda clara, barras bem separadas do fundo
+t = np.zeros((N, N))
+for y, alt in ((0, 1024), (1024, 512), (1536, 512)): t[y:y + alt] = np.linspace(1, 0, alt)[:, None]
+a = np.abs(np.tile(np.linspace(-1, 1, 256), 8))[None] * np.ones((N, 1)); lum = cor.mean(-1); escuro = lum < 120; cob = np.zeros((N, N), bool); cob[1024:1536, :1536] = True
+esc *= np.where(cob, .62 + .40 * suave(t * 1.3), 1); esc *= np.where(escuro & ~cob, np.interp(lum, [30, 38, 48, 60], [.62, .68, .98, 1.05]), 1); fr = np.clip((np.maximum(a, (t - .8) / .2) - .80) / .2, 0, 1) * (cob & escuro)
+cor = cor + (np.array([128, 129, 131.]) - cor) * (.32 * fr)[..., None]
 grava('asas', cor * esc[..., None], Fd, H, np.clip(esc, .5, 1), A)

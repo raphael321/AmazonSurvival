@@ -8,7 +8,7 @@ o = bpy.data.objects['malha']; me = o.data; rig = bpy.data.objects['esqueleto']
 def material(nome, cor, normal=None, orm=None):
     m = bpy.data.materials.new(nome); m.use_nodes = True; nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Metallic'].default_value = 0; b.inputs['Roughness'].default_value = .75
     def imagem(f, dado): t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f); t.image.colorspace_settings.name = 'Non-Color' if dado else 'sRGB'; return t.outputs['Color']
-    nt.links.new(imagem(cor, False), b.inputs['Base Color']); m.use_backface_culling = False
+    nt.links.new(imagem(cor, False), b.inputs['Base Color']); m.use_backface_culling = not ANTES   # cada pena tem frente e verso próprios: sem isto o forro claro aparece por cima, entre as penas
     if normal:
         n = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(imagem(normal, True), n.inputs['Color']); nt.links.new(n.outputs[0], b.inputs['Normal'])
         s = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(imagem(orm, True), s.inputs[0]); nt.links.new(s.outputs[1], b.inputs['Roughness']); nt.links.new(s.outputs[2], b.inputs['Metallic'])
@@ -16,6 +16,12 @@ def material(nome, cor, normal=None, orm=None):
 for i, (nome, peca) in enumerate((('harpia', 'corpo'), ('harpia_asas', 'asas'))):
     k = [x.name for x in me.materials].index(nome); me.materials[k].name = 'velho_' + nome
     me.materials[k] = material(nome, ANTES[i]) if ANTES else material(nome, *(f'{MAPAS}/{peca}_{x}.png' for x in ('cor', 'n', 'orm')))
+# as penas saem do harpia_voo.py com a face virada para dentro; o miolo da asa (quadros 0 e 1 da fila de baixo) já está certo
+if not ANTES:
+    import bmesh
+    b = bmesh.new(); b.from_mesh(me); luv = b.loops.layers.uv.active; k = [x.name for x in me.materials].index('harpia_asas')
+    def miolo(f): u = [l[luv].uv for l in f.loops]; return all(p.x < .25 and p.y < .25 for p in u)
+    bmesh.ops.reverse_faces(b, faces=[f for f in b.faces if f.material_index == k and not miolo(f)]); b.to_mesh(me); b.free()
 # o corpo perde triângulos (as penas dele agora estão no relevo da textura); as asas ficam como estão
 g = o.vertex_groups.new(name='reduz'); g.add(list({v for p in me.polygons if me.materials[p.material_index].name == 'harpia' for v in p.vertices}), 1, 'REPLACE')
 if not ANTES:
