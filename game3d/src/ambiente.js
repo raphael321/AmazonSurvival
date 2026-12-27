@@ -6,18 +6,22 @@ import { TEX } from './texturas.js';
 // o chão embaixo, vira o mapa que ilumina e reflete em todo material realista do jogo.
 // É refeito quando o céu termina uma versão nova, sempre na mesma textura.
 
-// Material realista recebe o céu por este mapa; a HemisphereLight fica só para os outros (Lambert e
-// shaders próprios). Sem isto o céu iluminaria duas vezes.
-const HEMI = '#if ( NUM_HEMI_LIGHTS > 0 )';
-if (!THREE.ShaderChunk.lights_fragment_begin.includes(HEMI)) console.warn('ambiente: trecho da HemisphereLight mudou no three');
-THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(HEMI, `${HEMI} && !( defined( STANDARD ) && defined( USE_ENVMAP ) )`);
+// Onde a luz difusa vem deste mapa, sai a da HemisphereLight, senão o céu iluminaria duas vezes.
+// Shader que troca o trecho lights_fragment_maps pelo seu (a mata) continua com a HemisphereLight.
+const DIFUSA = 'iblIrradiance += getIBLIrradiance( geometryNormal );';
+if (!THREE.ShaderChunk.lights_fragment_maps.includes(DIFUSA)) console.warn('ambiente: trecho da luz por imagem mudou no three');
+THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replace(DIFUSA, `${DIFUSA}
+		#if ( NUM_HEMI_LIGHTS > 0 )
+			irradiance -= getHemisphereLightIrradiance( hemisphereLights[ 0 ], geometryNormal );
+		#endif`);
 
 const LARG = 512, ALT = 256;
 const CENA_GLSL = /* glsl */ `
 ${SKY_GLSL}
-uniform vec3 uChao, uMata, uSolDir, uSolCor;
+uniform vec3 uChao, uMata, uSolDir, uSolCor, uAcerto;
+vec3 ceuEm(vec3 d) { return pow(max(corDoCeu(vec3(d.x, max(d.y, 0.0), d.z)), vec3(0.0)), vec3(2.2)); }
 vec3 ambienteEm(vec3 d) {
-  vec3 c = pow(max(corDoCeu(vec3(d.x, max(d.y, 0.0), d.z)), vec3(0.0)), vec3(2.2));
+  vec3 c = ceuEm(d) * uAcerto;
   // claridade larga em volta do sol; o disco fica de fora, porque quem o faz é a luz direta
   float s = max(dot(d, uSolDir), 0.0);
   c += uSolCor * (0.10 * pow(s, 6.0) + 0.5 * pow(s, 60.0));
@@ -32,20 +36,20 @@ export class Ambiente {
   constructor(renderer, sky) {
     this.renderer = renderer; this.sky = sky;
     this.pm = new THREE.PMREMGenerator(renderer);
-    const u = this.uniforms = { uCeu: { value: TEX.ceu }, uHorizonte: { value: SKY.horizonSrgb }, uChao: { value: new THREE.Color() }, uMata: { value: new THREE.Color() }, uSolDir: { value: new THREE.Vector3(0, 1, 0) }, uSolCor: { value: new THREE.Color() } };
+    const u = this.uniforms = { uCeu: { value: TEX.ceu }, uHorizonte: { value: SKY.horizonSrgb }, uChao: { value: new THREE.Color() }, uMata: { value: new THREE.Color() }, uSolDir: { value: new THREE.Vector3(0, 1, 0) }, uSolCor: { value: new THREE.Color() }, uAcerto: { value: new THREE.Color(1, 1, 1) } };
     const passe = (frag) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: `varying vec2 vUv;\n${CENA_GLSL}\n${frag}`, uniforms: u, depthTest: false, depthWrite: false });
     this.mMapa = passe(/* glsl */ `
 void main() {
   float a = (vUv.x - 0.5) * 6.2831853, e = (vUv.y - 0.5) * 3.14159265;
   gl_FragColor = vec4(min(ambienteEm(vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e))), vec3(12.0)), 1.0);
 }`);
-    // média do que uma superfície virada para cima recebe
+    // média do céu puro que uma superfície virada para cima recebe
     this.mMedia = passe(/* glsl */ `
 void main() {
   vec3 t = vec3(0.0);
   for (int i = 0; i < 96; i++) {
     float r = (float(i) + 0.5) / 96.0, a = float(i) * 2.39996323;
-    t += ambienteEm(vec3(sqrt(r) * cos(a), sqrt(1.0 - r), sqrt(r) * sin(a)));
+    t += ceuEm(vec3(sqrt(r) * cos(a), sqrt(1.0 - r), sqrt(r) * sin(a)));
   }
   gl_FragColor = vec4(t / 96.0, 1.0);
 }`);
@@ -66,7 +70,11 @@ void main() {
     if (!this.lendo) {
       const b = new Uint16Array(4), h = THREE.DataUtils.fromHalfFloat;
       this.lendo = true;
-      R.readRenderTargetPixelsAsync(this.um, 0, 0, 1, 1, b).then(() => this.media.setRGB(h(b[0]), h(b[1]), h(b[2]))).catch(() => {}).finally(() => { this.lendo = false; });
+      R.readRenderTargetPixelsAsync(this.um, 0, 0, 1, 1, b).then(() => {
+        const antes = this.media.g;
+        this.media.setRGB(h(b[0]), h(b[1]), h(b[2]));
+        if (Math.abs(this.media.g - antes) > 0.1 * antes) this.velho = true; // o céu pulou: refazer já com a média certa
+      }).catch(() => {}).finally(() => { this.lendo = false; });
     }
     return this.alvo.texture;
   }
