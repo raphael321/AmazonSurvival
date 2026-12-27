@@ -204,7 +204,7 @@ export class Passo {
     const t = U.smootherstep(this.solta, 0, 1) * (est.agua ? 1 : 1 - 0.5 * this.anda * (1 - suave(0.2, 0.42, this.voa)));
     for (const n of PERNAS) e.local[n].copy(this.ultima[n]).slerp((est.agua ? this.clipe2 : this.clipe)[n], t);
     e.anda();
-    for (const p of this.pes) { // perto do chão (ou do fundo do rio) o pé não atravessa: a perna dobra
+    if (!est.agua) for (const p of this.pes) { // perto do chão o pé não atravessa (na água não vale: o chão do jogo ali não é o fundo do rio): a perna dobra
       const z = new V(0, 0, 1).applyQuaternion(e.D[p.L + 'Foot']), pos = this.paraMundo(e.P[p.L + 'Foot']), y = pos.y;
       p.dedo = -angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x; p.quina = false; p.u = 1;
       this.livra(est, p, pos, Math.asin(clamp(z.y, -1, 1)) / G, 0);
