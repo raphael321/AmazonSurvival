@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
 
-import { TEX } from './texturas.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
-import { SKY, SKY_GLSL } from './sky.js';
+import { CLIMA_GLSL, uniformesClima } from './clima.js';
 
 // Água realista dos dois tipos amazônicos: branca (barrenta, tipo Solimões) e clara/azulada
 // (tipo Tapajós). Um mapa em volta do jogador guarda por ponto: R = profundidade, G/B = correnteza,
@@ -31,7 +30,7 @@ const FRAG = /* glsl */ `
 #include <fog_pars_fragment>
 ${WIND_GLSL}
 ${LUZ_GLSL}
-${SKY_GLSL}
+${CLIMA_GLSL}
 uniform sampler2D uMap, uOndas;
 uniform vec3 uOrigin; // x, z do canto e tamanho
 uniform vec3 uClaraRaso, uClaraFundo, uBarroRaso, uBarroFundo;
@@ -53,8 +52,9 @@ void main() {
   vec2 a = xz - flow * 330.0 * ph0, b = xz - flow * 330.0 * ph1 + 71.0;
   vec2 n = mix(onda(a / 250.0) + onda(a / 97.0 - dv * 0.02), onda(b / 250.0) + onda(b / 97.0 - dv * 0.02), mk);
   n += onda(xz / 640.0 + dv * 0.012) * 0.9 + onda(xz / 41.0 - dv * 0.05) * 0.35 * smoothstep(1500.0, 200.0, dist);
+  vec2 pingo = (aneis(xz, 46.0, uTime * 1.4) + aneis(xz.yx + 9.0, 29.0, uTime * 1.8)) * uChuva * smoothstep(1300.0, 250.0, dist);
   float forca = mix(0.10, 0.055, clara) * (0.55 + 0.6 * length(flow)) / (1.0 + dist / 2600.0);
-  vec3 nn = normalize(vec3(n.x * forca, 1.0, n.y * forca));
+  vec3 nn = normalize(vec3(n.x * forca + pingo.x * 0.10, 1.0, n.y * forca + pingo.y * 0.10));
   vec3 V = normalize(cameraPosition - vP);
   float fres = 0.02 + 0.98 * pow(1.0 - max(0.0, dot(nn, V)), 4.0);
   // cor do corpo d'água: some a luz no fundo; o barro espalha a luz de volta
@@ -68,10 +68,12 @@ void main() {
   vec3 mata = vec3(0.035, 0.055, 0.03) * luzDifusa(vec3(0.0, 1.0, 0.0)) * 1.4;
   float borda = 1.0 - smoothstep(0.20, 0.42, R.y + n.x * 0.05);
   ceu = mix(ceu, mata, borda * 0.88 * smoothstep(6500.0, 1500.0, dist));
+  vec4 cena = reflexoCena(vP, normalize(R + vec3(0.0, 0.02, 0.0)), 0.3);
+  ceu = mix(ceu, cena.rgb, cena.a * 0.9);
   vec3 col = mix(corpo, ceu, clamp(fres, 0.0, 0.92));
   // sol: brilho quebrado pelas ondas
   float esp = pow(max(0.0, dot(normalize(V + uSunDir), normalize(vec3(n.x * forca * 2.2, 1.0, n.y * forca * 2.2)))), 420.0);
-  col += uSunCol * esp * 0.55;
+  col += uSunCol * esp * 0.55 * (1.0 - uChuva);
   // beira: água rasa transparente e um fio de espuma fina
   float raso = smoothstep(0.0, 0.10, depth);
   float fio = (1.0 - smoothstep(0.0, 0.07, abs(depth - 0.035 - 0.02 * n.x))) * 0.22 * (0.5 + 0.5 * length(flow));
@@ -116,8 +118,7 @@ export class Water {
       uMap: { value: this.tex },
       uOrigin: { value: new THREE.Vector3(-1e6, -1e6, SIZE) },
       ...LUZ,
-      uCeu: { value: TEX.ceu },
-      uHorizonte: { value: SKY.horizonSrgb },
+      ...uniformesClima,
       uOndas: { value: ondas() },
       uClaraRaso: { value: new THREE.Color('#4f8a86') },
       uClaraFundo: { value: new THREE.Color('#123f55') },

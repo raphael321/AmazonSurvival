@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TEX } from './texturas.js';
 import { Tapete } from './tapete.js';
 import { BRILHO } from './brilho.js';
-import { climaUniforms, CLIMA_GLSL } from './clima.js';
+import { CLIMA } from './clima.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { rng } from '../../game/src/engine/math.js';
 
@@ -33,7 +33,7 @@ export class Serrapilheira {
     this.u = { uPe: { value: new THREE.Vector3() }, uRaio: { value: folhasSettings.radius } };
     const mat = new THREE.MeshLambertMaterial({ map: TEX.folhagem, alphaTest: 0.4, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.u, climaUniforms, windUniforms);
+      Object.assign(sh.uniforms, this.u, { uMolhado: CLIMA.uMolhado }, windUniforms);
       // aB: comprimento, inclinação, tom, tipo (0 folha seca, 1 broto, 2 graveto)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 ${WIND_GLSL}
@@ -52,7 +52,7 @@ vec3 lp = vec3(position.x, position.y * (aB.w > 1.5 ? 0.12 * sin(aB.z * 40.0) : 
 vec3 transformed = aA.xyz + eX * lp.x + eY * lp.y + eZ * lp.z;
 if (aB.w > 0.5 && aB.w < 1.5) transformed.xz += windAt(aA.xz) * position.x * position.x * 1.6 * (1.0 + 0.5 * sin(uTime * 2.6 + aA.x));`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-${CLIMA_GLSL}
+uniform float uMolhado;
 varying vec2 vTT;`).replace('#include <map_fragment>', /* glsl */ `
 vec4 ft = texture2D(map, vMapUv);
 if (vTT.y > 1.5) ft = vec4(0.30, 0.30, 0.30, 1.0);
@@ -74,6 +74,8 @@ diffuseColor = vec4(cor * mix(1.0, 0.55, uMolhado), ft.a);`)
     const f = this.world.field, H = (x, y) => f.H(x, y);
     const r = rng(Math.imul(ci, 83492791) ^ Math.imul(cj, 29986577) ^ 0x3c6ef372);
     const um = (x, y, tam, inc, tipo, giro = r() * 6.283) => {
+      // no barro da trilha sobram poucas folhas, mais nas bordas
+      if (f.trilha !== null && f.trilha.peso(x, y) * 1.15 > r()) return;
       const h = H(x, y), k = Math.max(4, tam * 0.6);
       const sub = Math.atan2(H(x + Math.cos(giro) * k, y + Math.sin(giro) * k) - h, k); // deita na encosta
       poe(x, h + (tipo === 1 ? 0 : 0.7 + r() * 0.8), y, giro, tam, tipo === 1 ? inc : sub + inc, r(), tipo);

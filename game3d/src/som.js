@@ -1,0 +1,109 @@
+import { CLIMA } from './clima.js';
+
+// Som: chuva e trovão criados na hora (Web Audio), mais gravações de mata, cachoeira e passos.
+// O navegador só libera áudio depois do primeiro clique ou tecla.
+const NOMES = ['amb_fundo', 'amb_corredeira', ...[1, 2, 3, 4, 5].flatMap((i) => ['passo_lama_' + i, 'passo_agua_' + i]), ...[1, 2, 3, 4, 5, 6].map((i) => 'passo_folha_' + i)];
+
+export class Som {
+  constructor(base = '') {
+    this.base = base; this.buf = {}; this.volume = 0.8; this.meioPasso = 0;
+    const liga = () => { this.inicia(); removeEventListener('pointerdown', liga); removeEventListener('keydown', liga); };
+    addEventListener('pointerdown', liga);
+    addEventListener('keydown', liga);
+    document.addEventListener('visibilitychange', () => { if (this.ac) document.hidden ? this.ac.suspend() : this.ac.resume(); });
+  }
+
+  inicia() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (this.ac || !AC) return;
+    const ac = (this.ac = new AC());
+    this.geral = ac.createGain();
+    this.geral.gain.value = this.volume;
+    const lim = ac.createDynamicsCompressor();
+    this.geral.connect(lim).connect(ac.destination);
+    // chuva em três camadas: chiado da copa, corpo grave e pingos soltos nas folhas
+    const ruido = this.ruido = this.faz(6, 2, (d, sr) => { let a = 0, b = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a = 0.997 * a + w * 0.03; b = 0.96 * b + w * 0.12; c = 0.6 * c + w * 0.3; d[i] = (a * 1.4 + b + c * 0.55) * 0.5; } this.emenda(d, sr); });
+    this.chiado = this.laco(ruido, [['highpass', 900], ['lowpass', 7800]]);
+    this.corpo = this.laco(ruido, [['bandpass', 420, 0.5]], 0.71);
+    const pingos = this.faz(9, 2, (d, sr) => {
+      for (let n = 0; n < 420; n++) {
+        const i0 = (Math.random() * (d.length - sr * 0.08)) | 0, f = 700 + Math.random() ** 2 * 3600, q = 90 + Math.random() * 190, v = 0.05 + 0.35 * Math.random() ** 4;
+        for (let i = 0; i < sr * 0.05; i++) { const t = i / sr; d[i0 + i] += Math.sin(6.283 * f * t * (1 - t * 3)) * Math.exp(-t * q) * v; }
+      }
+    });
+    this.pingos = this.laco(pingos, [['lowpass', 5200]]);
+    for (const n of NOMES) this.busca(n);
+  }
+
+  async busca(n) {
+    try {
+      const f = `assets/som/${n}.ogg`, b64 = window.__EMBEDDED_ASSETS?.[f];
+      const dados = b64 ? Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer : await (await fetch(this.base + f)).arrayBuffer();
+      this.buf[n] = await this.ac.decodeAudioData(dados);
+      if (n === 'amb_fundo') this.mata = this.laco(this.buf[n], []);
+      if (n === 'amb_corredeira') this.queda = this.laco(this.buf[n], [], 1, true);
+    } catch (e) { console.warn('som não carregou:', n, e); }
+  }
+
+  faz(seg, canais, f) {
+    const b = this.ac.createBuffer(canais, seg * this.ac.sampleRate, this.ac.sampleRate);
+    for (let c = 0; c < canais; c++) f(b.getChannelData(c), this.ac.sampleRate);
+    return b;
+  }
+
+  // cruza o fim com o começo: o laço não estala
+  emenda(d, sr) { const n = sr * 0.5 | 0, L = d.length; for (let i = 0; i < n; i++) { const k = i / n; d[L - n + i] = d[L - n + i] * Math.sqrt(1 - k) + d[i] * Math.sqrt(k); } d.copyWithin(0, n); }
+
+  laco(b, filtros, vel = 1, pan = false) {
+    const ac = this.ac, s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = b; s.loop = true; s.playbackRate.value = vel; g.gain.value = 0;
+    if (b === this.ruido) s.loopEnd = b.duration - 0.5;
+    let n = s;
+    for (const [tipo, f, q] of filtros) { const x = ac.createBiquadFilter(); x.type = tipo; x.frequency.value = f; if (q) x.Q.value = q; n = n.connect(x); }
+    n = n.connect(g);
+    if (pan) { g.pan = ac.createStereoPanner(); n = n.connect(g.pan); }
+    n.connect(this.geral);
+    s.start(0, Math.random() * b.duration * 0.8);
+    return g;
+  }
+
+  toca(nome, vol, tom = 1) {
+    const b = this.buf[nome];
+    if (!b) return;
+    const s = this.ac.createBufferSource(), g = this.ac.createGain();
+    s.buffer = b; s.playbackRate.value = tom; g.gain.value = vol;
+    s.connect(g).connect(this.geral);
+    s.start();
+  }
+
+  trovao(longe) {
+    if (!this.ac) return;
+    const ac = this.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime, v = 1.5 - longe;
+    s.buffer = this.ruido; s.loop = true; s.playbackRate.value = 0.32;
+    f.type = 'lowpass'; f.frequency.setValueAtTime(420 - 260 * longe, t); f.frequency.exponentialRampToValueAtTime(60, t + 6);
+    g.gain.setValueAtTime(0.0001, t);
+    // ribombo: sobe, falha e volta mais baixo
+    [[0.15 + longe * 0.5, 1], [0.7, 0.35], [1.2, 0.8], [2.1, 0.25], [2.9, 0.45], [4.4, 0.12], [6.5, 0.0001]].forEach(([k, a]) => g.gain.exponentialRampToValueAtTime(a * v, t + 0.05 + k));
+    s.connect(f).connect(g).connect(this.geral);
+    s.start(); s.stop(t + 7);
+  }
+
+  /** o: { gruta 0..1, queda: [distância, lado -1..1], fase do passo, andando, correndo, piso } */
+  update(dt, o) {
+    if (!this.ac || this.ac.state !== 'running') return;
+    const c = CLIMA.uChuva.value * (1 - 0.88 * o.gruta), t = this.ac.currentTime, v = (g, x) => g && g.gain.setTargetAtTime(x, t, 0.3);
+    v(this.geral, this.volume);
+    v(this.chiado, 0.34 * c); v(this.corpo, 0.30 * c + 0.05 * o.gruta); v(this.pingos, 0.5 * Math.sqrt(c));
+    v(this.mata, (0.55 - 0.3 * c) * (1 - o.gruta));
+    const perto = Math.max(0, 1 - o.queda[0] / 2600);
+    v(this.queda, 0.75 * perto * perto * (1 - 0.8 * o.gruta));
+    if (this.queda) this.queda.pan.pan.setTargetAtTime(o.queda[1] * 0.7, t, 0.2);
+    // um pé a cada meia volta do ciclo da passada
+    const m = Math.floor(o.fase * 2 + 0.35) % 2;
+    if (o.andando && m !== this.meioPasso) {
+      const n = { lama: 5, agua: 5, folha: 6 }[o.piso];
+      this.toca(`passo_${o.piso}_${1 + ((Math.random() * n) | 0)}`, (o.correndo ? 0.6 : 0.36) * (0.85 + Math.random() * 0.3), 0.93 + Math.random() * 0.14);
+    }
+    this.meioPasso = m;
+  }
+}

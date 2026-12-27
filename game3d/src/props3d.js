@@ -122,7 +122,7 @@ export class PropPool {
     p.falta = false;
     const E = this.especies;
     if (p.kind === 'tree' || p.kind === 'planta') {
-      const e = E && (E[p.sp] || E[p.sp.replace(/2$/, '')]);
+      const e = E && (E[p.forma] || E[p.sp] || E[p.sp.replace(/2$/, '')]);
       if (!e) { p.falta = true; p.parts = out; return; }
       const m = compose(p.x, p.z, p.y, p.rot, M * p.s, M * p.s);
       for (const n of e.pecas) out.push([n, m]);

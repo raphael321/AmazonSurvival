@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
-import { climaUniforms, CLIMA_GLSL } from './clima.js';
+import { CLIMA } from './clima.js';
 import { BRILHO } from './brilho.js';
 import { Tapete } from './tapete.js';
 import { Serrapilheira } from './serrapilheira.js';
@@ -12,6 +12,9 @@ import { rng } from '../../game/src/engine/math.js';
 
 const CELL = 128;
 const TOUCEIRAS = 84, FOLHAS = 11; // por célula (densidade 1)
+
+// quanto o vento já andou; sem isso a onda dispara quando ele muda de direção depois de muito tempo
+const ANDOU = windUniforms.uWindDesl ? 'uWindDesl' : 'uWindDir * uTime';
 
 export const grassSettings = { radius: 820, density: 1, height: 1 };
 
@@ -29,7 +32,7 @@ export class Grass {
     this.uniforms = { uPlayer: { value: new THREE.Vector3() }, uRadius: { value: 1 }, uHeight: { value: 1 } };
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.uniforms, windUniforms, climaUniforms);
+      Object.assign(sh.uniforms, this.uniforms, windUniforms, { uMolhado: CLIMA.uMolhado });
       // aB: altura, largura, tom da folha, tom da touceira
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 ${WIND_GLSL}
@@ -48,15 +51,15 @@ float vive = step(fract(aB.z * 7.31), 1.0 - 0.55 * ralo);
 float gh = aB.x * uHeight * borda * vive;
 vec3 gp = vec3(position.x * gc, 0.0, position.x * gs) * aB.y * (1.0 + 0.9 * ralo) * step(0.01, gh);
 vec2 gw = windAt(aA.xz);
-float onda = wNoise(aA.xz * 0.0035 - uWindDir * uTime * 0.6), trem = wNoise(aA.xz * 0.02 + vec2(uTime * 0.9, uTime * 0.7)) * 0.12;
+float onda = wNoise(aA.xz * 0.0035 - ${ANDOU} * 0.6), trem = wNoise(aA.xz * 0.02 + vec2(uTime * 0.9, uTime * 0.7)) * 0.12;
 vec2 dobra = gw * (0.55 + 0.45 * onda + trem) * gh * 0.38 * gt * gt;
 vec2 longe = aA.xz - uPlayer.xz;
 dobra += normalize(longe + 0.001) * smoothstep(55.0, 0.0, length(longe)) * 22.0 * gt;
 dobra += vec2(-gs, gc) * gt * gt * gh * (0.30 + 0.55 * fract(aB.z * 13.7)) * (1.0 + 0.25 * uMolhado); // cada folha arqueia para fora
 vec3 transformed = aA.xyz + gp + vec3(dobra.x, gt * gh - length(dobra) * 0.42 * gt, dobra.y);`)
-        .replace('uniform vec3 uPlayer;', CLIMA_GLSL + 'uniform vec3 uPlayer;');
+        .replace('uniform vec3 uPlayer;', 'uniform float uMolhado;\nuniform vec3 uPlayer;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-${CLIMA_GLSL}
+uniform float uMolhado;
 varying vec3 vCap;`).replace('#include <map_fragment>', /* glsl */ `
 // base escura (sombra das vizinhas), ponta clara; touceiras de tons diferentes e folhas secas
 vec3 verde = mix(vec3(0.088, 0.134, 0.040), vec3(0.158, 0.176, 0.060), vCap.z);
@@ -89,6 +92,8 @@ ${BRILHO('(0.25 + 0.25 * uMolhado) * vCap.x', '0.3 + 0.4 * uMolhado')}`);
       const x = (ci + r()) * CELL, y = (cj + r()) * CELL, tom = r(), viço = r(), sorte = r(), sem = r() * 1e9;
       const h = f.H(x, y);
       if (h < 5 || h > rockH) continue; // nada de capim na água, na lama da margem nem na rocha
+      // trilha e poças: barro limpo no meio, capim ralo na borda
+      if (f.trilha !== null) { const b = f.trilha.peso(x, y); if (b > 0.02 && (b > 0.55 || b * 1.6 + 0.25 > sorte)) continue; }
       const hab = f.habitat(x, y);
       if (hab === 'praia' || hab === 'serra' || hab === 'varzea' || hab === 'igapo') continue;
       // sub-bosque tem só 2–15% da luz: o capim rareia e encolhe na borda da mata, sem corte seco
