@@ -1,5 +1,5 @@
 // Abre o jogo de verdade, põe bichos perto do jogador, fotografa e mede o FPS.
-// Uso: node tools/estudio/jogo.mjs <pasta de saída> [cena ...]   (cenas: onca capivara amazon caverna rio fps)
+// Uso: node tools/estudio/jogo.mjs <pasta de saída> [cena ...]   (cenas: onca capivara amazon caverna rio trovao fps)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const [saida, ...cenas] = process.argv.slice(2);
 const { chromium } = createRequire(path.join(process.env.PLAYWRIGHT || raiz, 'x.js'))('playwright-core');
-const js = (await build({ entryPoints: [path.join(raiz, 'src/main.js')], bundle: true, format: 'esm', write: false, logLevel: 'error' })).outputFiles[0].text;
+const js = (await build({ stdin: { contents: "import './main.js'; import { avisaClima } from './clima.js'; window.__game.avisa = avisaClima;", resolveDir: path.join(raiz, 'src') }, bundle: true, format: 'esm', write: false, logLevel: 'error' })).outputFiles[0].text;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript' };
 const srv = createServer(async (q, s) => {
   const u = q.url.split('?')[0];
@@ -64,16 +64,45 @@ try {
       await poe('morcego', 330, 90, { fixo: 1, state: 'walk', want: 0, a: 1.2 });
       await p.waitForTimeout(2500); await foto('caverna'); console.log('caverna', JSON.stringify(await mede()));
     }
+    if (c === 'rio') {
+      await limpa();
+      const ok = await p.evaluate(() => {
+        const g = __game, f = g.fish.fish.find((f) => f.big && f.alive); if (!f) return false;
+        // da margem mais próxima, olhando o peixe subir para respirar
+        let m = null;
+        for (let r = 60; r < 1500 && !m; r += 20) for (let k = 0; k < 24 && !m; k++) { const x = f.x + Math.cos(k * 0.262) * r, y = f.y + Math.sin(k * 0.262) * r; if (g.world.field.H(x, y) > 6) m = [x, y]; }
+        if (!m) return false;
+        g.player.x = m[0]; g.player.y = m[1]; g.player.z = g.world.groundZ(m[0], m[1]); g.gameCam.dist = 160;
+        const dx = f.x - m[0], dy = f.y - m[1], q = Math.hypot(dx, dy);
+        for (let i = 0; i < 24; i++) { const { fwd } = g.gameCam.basis(); if (fwd[0] * dx / q + fwd[1] * dy / q > 0.96) break; g.gameCam.yaw += 0.2618; g.gameCam.update?.length === 0 && g.gameCam.update(); }
+        f.x = m[0] + dx / q * 260; f.y = m[1] + dy / q * 260; f.ang = Math.atan2(dy, dx) + 1.4; f.ar = 1.5; f.puxou = false;
+        return { margem: m, H: g.world.field.H(f.x, f.y) };
+      });
+      console.log('rio', JSON.stringify(ok));
+      for (let i = 0; i < 4; i++) { await p.waitForTimeout(700); await foto('rio' + i); }
+    }
+    if (c === 'trovao') {
+      await limpa(); await perto(200);
+      await poe('amazon', 500, 0, {}); await poe('onca', 350, 250, {});
+      const est = () => p.evaluate(() => __game.dinos.todos.map((d) => [d.kind, d.state, Math.round(d.speed)]).concat([['capivara', __game.capy.state]]));
+      await p.waitForTimeout(500); console.log('antes do trovão', JSON.stringify(await est()));
+      await p.evaluate(() => __game.avisa?.('trovao', { dist: 300, forca: 0.9 }));
+      await p.waitForTimeout(700); console.log('depois do trovão', JSON.stringify(await est())); await foto('trovao');
+    }
     if (c === 'fps') {
-      for (const n of [0, 14]) {
-        await limpa(); await perto(260);
-        for (const [k, f, l] of [['onca', 200, 60], ['onca', 240, -90], ['amazon', 600, 100], ['amazon', 700, -260]]) await poe(k, f, l, { fixo: 1, state: 'idle', want: 0 });
-        await p.evaluate((n) => { __game.qualidade.auto = false; __game.qualidade.n = 4; __game.qualidade.aplica(); }, n);
+      // alterna as três situações: se outro programa disputa a placa, ele pesa igual em todas
+      await limpa(); await perto(260);
+      await p.evaluate(() => { __game.qualidade.auto = false; __game.qualidade.n = 4; __game.qualidade.aplica(); });
+      const bando = [['onca', 200, 60], ['onca', 240, -90], ['amazon', 600, 100], ['amazon', 700, -260]];
+      const casos = { 'sem animais': [0, 0], 'com 4, sem pelo': [1, 0], 'com 4, com pelo': [1, 14] }, ms = {};
+      for (let v = 0; v < 4; v++) for (const [nome, [tem, n]] of Object.entries(casos)) {
+        await limpa();
+        if (tem) for (const [k, f, l] of bando) await poe(k, f, l, { fixo: 1, state: 'idle', want: 0 });
         await p.evaluate((n) => { window.__pelagem.camadas = n; }, n);
-        await p.waitForTimeout(1500);
-        console.log(n ? '2 onças + 2 Amazonssauros, com pelo:' : '2 onças + 2 Amazonssauros, sem pelo:', JSON.stringify(await mede()));
+        await p.waitForTimeout(900);
+        (ms[nome] ||= []).push(...await p.evaluate(async () => { const t = []; let a = performance.now(); const fim = a + 2000; while (a < fim) { const b = await new Promise((r) => requestAnimationFrame(() => r(performance.now()))); t.push(b - a); a = b; } return t; }));
       }
-      await limpa(); await p.waitForTimeout(800); console.log('sem animais por perto:', JSON.stringify(await mede()));
+      for (const [nome, t] of Object.entries(ms)) { t.sort((x, y) => x - y); const q = (f) => +t[Math.floor(t.length * f)].toFixed(1); console.log(nome, JSON.stringify({ mediana_ms: q(0.5), p95_ms: q(0.95), p99_ms: q(0.99), fps_mediano: Math.round(1000 / q(0.5)) })); }
     }
   }
 } finally { await b.close(); srv.close(); }

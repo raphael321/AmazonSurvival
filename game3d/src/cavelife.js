@@ -201,7 +201,7 @@ class BatBody extends Boneco {
     this.gira(n('Umero'), Y, s * 0.95 * f);
     this.gira(n('Antebraco'), Y, -s * 1.85 * f);
     this.gira(n('Antebraco'), X, s * mao * 0.35);
-    for (const [dd, a, c] of [['D3', 2.23, -0.37], ['D4', 1.67, -0.35], ['D5', 1.09, -0.23]]) {
+    for (const [dd, a, c] of [['D3', 2.23, -2.75], ['D4', 1.67, -2.3], ['D5', 1.09, -0.9]]) {
       this.gira(n(dd + 'a'), Y, s * a * f);
       this.gira(n(dd + 'a'), X, s * mao * 0.45);
       this.gira(n(dd + 'b'), Y, s * c * f);

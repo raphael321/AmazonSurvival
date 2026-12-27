@@ -28,6 +28,7 @@ export async function loadRigs(base = '') {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const _inv = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
@@ -148,6 +149,24 @@ export class RigBody {
     if (!b || !ang) return;
     b.quaternion.multiply(_q.setFromAxisAngle(b.userData[axis], ang));
   }
+  // dobra coxa e canela até o tornozelo subir `sobe` e avançar `frente` (unidades do modelo), sem virar o pé
+  dobra(l, sobe, frente) {
+    const [q, j, t] = l.chain;
+    if (!t) return;
+    const pl = (b) => { b.getWorldPosition(_v).applyMatrix4(_inv); return [_v.dot(this.fwd), _v.y]; };
+    const [qx, qy] = pl(q), [jx, jy] = pl(j), [tx, ty] = pl(t);
+    const l1 = Math.hypot(jx - qx, jy - qy), l2 = Math.hypot(tx - jx, ty - jy);
+    const ax = tx + frente - qx, ay = ty + sobe - qy;
+    const D = clamp(Math.hypot(ax, ay), Math.abs(l1 - l2) * 1.05 + 0.001, (l1 + l2) * 0.999);
+    const lado = Math.sign((tx - qx) * (jy - qy) - (ty - qy) * (jx - qx)) || (l.front ? -1 : 1);
+    const fi = Math.atan2(ay, ax), A = lado * Math.acos(clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1));
+    const n0 = fi + A, nx = l1 * Math.cos(n0), ny = l1 * Math.sin(n0);
+    const n1 = Math.atan2(D * Math.sin(fi) - ny, D * Math.cos(fi) - nx);
+    const g0 = angDiff(Math.atan2(jy - qy, jx - qx), n0), g1 = angDiff(Math.atan2(ty - jy, tx - jx), n1);
+    this.rot(q, 'sideAxis', g0);
+    this.rot(j, 'sideAxis', g1 - g0);
+    this.rot(t, 'sideAxis', -g1);
+  }
 
   // Passo por código. O pé de apoio recua na mesma velocidade em que o corpo avança (não escorrega)
   // e fica no chão; na volta o joelho dobra e o pé sai do ar. O ritmo sai do tamanho da perna.
@@ -231,10 +250,12 @@ export class RigBody {
     } else {
       if (this.legs.length) this.passo(d, k, v, moving, run, dt);
     }
-    // deitado: patas dobradas para baixo do corpo
-    if (d.rest > 0.01 && !this.bipede) for (const l of this.legs) {
-      this.rot(l.chain[0], 'sideAxis', (l.front ? -0.9 : 0.9) * d.rest);
-      this.rot(l.chain[1], 'sideAxis', (l.front ? 1.5 : -1.5) * d.rest);
+    // deitado ou agachado: o corpo desceu e as patas ficam no chão, então quem dobra é a perna
+    const desce = (restDrop + crouchDrop) / k;
+    if (desce > 0.001 && !this.bipede && !d.dead) {
+      this.root.updateMatrixWorld(true);
+      _inv.copy(this.root.matrixWorld).invert();
+      for (const l of this.legs) this.dobra(l, desce, l.front ? d.rest * l.alt * 0.3 : 0);
     }
     // serpente: onda lateral que corre da cabeça para a cauda; avança com a distância percorrida
     if (this.spine) {
