@@ -54,8 +54,8 @@ const JOVEM = {
   serra: [0.12, { arvoreta2: 1 }],
 };
 const MEIO = {
-  terra: [0.62, { muda: 4, ubim: 3.2, sororoca: 2.4, cipo: 2.9, mamorana: 0.9, heliconia: 0.5 }],
-  varzea: [0.58, { muda: 2.4, heliconia: 3, sororoca: 2.6, cipo: 2.4, mamorana: 1.6, ubim: 1 }],
+  terra: [0.62, { muda: 3.2, ubim: 3.6, sororoca: 2.4, cipo: 2.9, mamorana: 0.9, heliconia: 0.5 }],
+  varzea: [0.58, { muda: 1.7, heliconia: 3, sororoca: 2.6, cipo: 2.4, mamorana: 1.6, ubim: 1.8 }],
   igapo: [0.12, { mamorana: 3, muda: 1 }],
   buritizal: [0.36, { heliconia: 3, mamorana: 1.4, muda: 1 }],
   clareira: [0.24, { heliconia: 3, muda: 2, mamorana: 1 }],
@@ -133,7 +133,7 @@ export function planta(world, ci, cj, soDossel, out) {
     const h = f.H(x, y);
     if (sp === 'cipo' && naTrilha(f, x, y, 110)) return; // cipó não pende no meio do caminho
     if (ALTAS.has(sp) && vaoDoRio(f, x, y)) return;
-    if (h > (sp === 'mamorana' ? -8 : 3) && f.slope(x, y) < 0.9) out.push({ id: 'm' + id, kind: 'planta', sp: sp === 'mamorana' && r1 > 0.5 ? 'mamorana2' : sp, forma: COM_FORMA.has(sp) && r1 > 0.5 ? sp + '2' : null, x, y, z: h - 2, s: 0.75 + r1 * 0.55, rot: r2 * 6.283, luz: LUZ_HAB[hab] });
+    if (h > (sp === 'mamorana' ? -8 : 3) && f.slope(x, y) < 0.9) out.push({ id: 'm' + id, kind: 'planta', sp: sp === 'mamorana' && r1 > 0.5 ? 'mamorana2' : sp, forma: COM_FORMA.has(sp) && r1 > 0.5 ? sp + '2' : null, x, y, z: h - 2, s: sp === 'muda' ? 0.5 + 1.05 * hash2(x | 0, y | 0, seed + 1207) : 0.75 + r1 * 0.55, rot: r2 * 6.283, luz: LUZ_HAB[hab] }); // a muda, a mais comum, varia mais: do arbusto baixo à arvorezinha
   });
   camada(20, CHAO, 1301, p.bush, 1, (sp, x, y, r1, r2, id, hab) => {
     const h = f.H(x, y);
@@ -176,7 +176,41 @@ const NEAR_FADE = /* glsl */ `
     if (uAlvo.w > 0.0 && vCamD < uAlvo.w + 33.0) corte = min(corte, smoothstep(0.90, 1.0, distance(gl_FragCoord.xy, uAlvo.xy) / uAlvo.z));
     if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadro * 5.588238, vec2(0.06711056, 0.00583715)))) > corte) discard;
   }`;
-function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false } = {}) {
+// Folha larga (só a célula dela no atlas): furos e mordidas de inseto com borda queimada, ponta seca,
+// manchas e nervuras. A semente vem da cor da folha e do tom da planta: cada folha envelhece de um jeito.
+const FOLHA_LARGA = /* glsl */ `
+float gVeia = 0.0, gSeca = 0.0, gPassa = 1.0;
+float flH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float flN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(flH(i), flH(i + vec2(1.0, 0.0)), f.x), mix(flH(i + vec2(0.0, 1.0)), flH(i + vec2(1.0)), f.x), f.y); }
+void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
+  float cr = cor.r / max(cor.b, 0.001);
+  if (uv.x > 0.488 || uv.y < 0.765 || cr > 2.5) return; // fora da célula, ou pétala vermelha
+  vec2 l = vec2((uv.x - 0.03) / 0.445, (uv.y - 0.874) / 0.1075);
+  float sem = cr * 31.0 + tom * 53.0, y = abs(l.y), velha = 0.5 + 0.5 * sin(sem * 2.3), dano = 0.5 + 0.5 * sin(sem * 3.7 + 1.0);
+  vec2 q = vec2(l.x * 9.0, l.y * 3.2) + vec2(sem, sem * 0.61), fw = fwidth(q);
+  float perto = 1.0 - smoothstep(0.35, 1.1, max(fw.x, fw.y));
+  // nervuras laterais, em arco para a ponta
+  float fase = (l.x - y * y * 0.16 - y * 0.10) * 88.0, veia = smoothstep(0.55, 1.0, cos(fase)) * smoothstep(0.03, 0.10, y);
+  gVeia = -sin(fase) * 0.30 * perto * smoothstep(0.03, 0.10, y);
+  c.rgb *= mix(1.0, 1.22, veia * perto);
+  // tom desigual: placas claras e escuras, pintas e amarelado nas folhas velhas
+  float n1 = flN(q * 0.55), n2 = flN(q * 2.7 + 9.0);
+  c.rgb *= 0.74 + 0.52 * n1;
+  c.rgb = mix(c.rgb, c.rgb * vec3(1.75, 1.25, 0.55), smoothstep(0.45, 0.85, n1 * 0.6 + velha * 0.55) * 0.75);
+  float lum = dot(c.rgb, vec3(0.3, 0.6, 0.1));
+  c.rgb = mix(c.rgb, vec3(0.95, 0.62, 0.30) * lum * 0.55, smoothstep(0.80, 0.88, n2) * (0.35 + 0.5 * velha));
+  // ponta e borda secas
+  gSeca = smoothstep(0.0, 0.10, l.x + 0.10 * n1 + 0.05 * n2 + 0.10 * y - (1.12 - 0.34 * velha * velha));
+  gSeca = max(gSeca, smoothstep(0.0, 0.16, y - 0.80 + 0.45 * n1 - 0.30 * (1.0 - velha)) * velha);
+  // furos: longe da nervura central, com a borda queimada
+  float f = flN(q * 1.35 + 31.0) + 0.16 * n2 - (0.98 - 0.22 * dano), livre = smoothstep(0.08, 0.16, y);
+  float furo = smoothstep(0.0, 0.015, f) * livre;
+  gSeca = max(gSeca, smoothstep(-0.09, -0.01, f) * livre);
+  c.rgb = mix(c.rgb, vec3(1.25, 0.72, 0.34) * (0.35 * lum + 0.030) * (0.7 + 0.6 * n2), gSeca * 0.88);
+  c.a *= 1.0 - furo * perto;
+  gPassa = 1.7 * (1.0 - 0.45 * veia) * (1.0 - 0.6 * gSeca);
+}\n`;
+function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, windUniforms, VISTA, uniformesReflexo, { tNR: { value: CHAO_NR } });
@@ -208,10 +242,11 @@ vVista = uAlvo.w > 0.0 && ct < 0.93 ? smoothstep(107.0, 110.0, distance(worg.xz,
 float t1 = fract(sin(dot(floor(worg.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
 vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
 `);
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + (folha ? '' : 'uniform float uTime;\n' + BEIRA_GLSL) + 'float gMolha, gMusgo = 0.0;\nuniform highp sampler2DArray tNR;\nuniform vec4 uAlvo;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vVista, vPe;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + (larga ? FOLHA_LARGA : '') + (folha ? '' : 'uniform float uTime;\n' + BEIRA_GLSL) + 'float gMolha, gMusgo = 0.0;\nuniform highp sampler2DArray tNR;\nuniform vec4 uAlvo;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vVista, vPe;');
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
   gMolha = ${folha ? 'uMolhado' : 'max(uMolhado, molhaBeira(vPW, uTime))'}; // chuva, ou a margem que a água lava
   diffuseColor.rgb *= vTom;
+  ${larga ? 'folhaLarga(vMapUv, vColor.rgb, vTom.r / vTom.b, diffuseColor);' : ''}
   ${rigido ? `// limo por cima de pedras e troncos caídos: o topo é verde, o lado mostra a pedra
   float lm = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   float limo = smoothstep(0.35, 0.85, vNW.y + 0.35 * sin(vPW.x * 0.061 + 2.0 * sin(vPW.z * 0.047)) + (lm - 0.12) * 1.6);
@@ -236,12 +271,12 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
     // e o brilho não passa da luz que a folha recebe: rasante, a borda ficava branca (visível de noite, ao luar)
     float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
     reflectedLight.directSpecular *= min(1.0, 0.8 * dD / max(dS, 1e-5));
-    reflectedLight.directDiffuse += passa * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (0.22 * contra + 0.30 * olho) * RECIPROCAL_PI * 2.0;
+    reflectedLight.directDiffuse += passa * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (0.30 * contra + 0.42 * olho)${larga ? ' * gPassa' : ''} * RECIPROCAL_PI * 2.0;
   #endif`);
     }
     // aspereza e relevo do mapa; molhado alisa, mais ainda no que está virado para cima
     const liso = `mix(1.0, mix(${folha ? '0.55, 0.26' : '0.50, 0.28'}, smoothstep(0.1, 0.8, vNW.y)), gMolha)`;
-    fs = fs.replace('#include <roughnessmap_fragment>', NR_LE(liso) + (solta ? /* glsl */ `
+    fs = fs.replace('#include <roughnessmap_fragment>', NR_LE(liso) + (larga ? '\n  nrN.x += gVeia; roughnessFactor = mix(roughnessFactor, 0.92, gSeca);' : '') + (solta ? /* glsl */ `
   vec3 pN = pow(abs(normalize(vNW)), vec3(4.0)); pN /= pN.x + pN.y + pN.z;
   vec3 rX = texture(tNR, vec3(vPW.zy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rY = texture(tNR, vec3(vPW.xz / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rZ = texture(tNR, vec3(vPW.xy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz;
   roughnessFactor = clamp(dot(vec3(rX.z, rY.z, rZ.z), pN) * (${liso}), 0.06, 1.0);` : '') + (musgo ? '\n  roughnessFactor = mix(roughnessFactor, 0.95, gMusgo * 0.8);' : ''))
@@ -261,7 +296,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora9', folha, cor3, fade, rigido, solta, musgo].join();
+  m.customProgramCacheKey = () => ['flora10', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -273,7 +308,7 @@ const mats = {};
 function material(nome) {
   if (mats[nome]) return mats[nome];
   let m;
-  if (nome === 'folhagem') m = vento(new THREE.MeshStandardMaterial({ map: TEX.folhagem, ...nr(nome, 0.8), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }), { folha: true, cor3: true, fade: true });
+  if (nome === 'folhagem') m = vento(new THREE.MeshStandardMaterial({ map: TEX.folhagem, ...nr(nome, 0.8), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }), { folha: true, cor3: true, fade: true, larga: true });
   else if (nome === 'fruta') m = vento(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }), { cor3: true, fade: true });
   else if (nome.startsWith('casca')) m = vento(new THREE.MeshStandardMaterial({ map: TEX[nome], ...nr(nome, 1.3), vertexColors: true }), { cor3: true, fade: true, musgo: true });
   else if (nome.endsWith('_S')) m = vento(new THREE.MeshStandardMaterial({ map: TEX[nome], ...nr(nome, 1.0), alphaTest: 0.42, side: THREE.DoubleSide, color: TOM[nome] || '#ffffff' }), { folha: true, fade: true });
@@ -302,7 +337,7 @@ void main() {
   float t1 = fract(sin(dot(floor(org.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
   vTom = vec3(1.02 + 0.44 * t1) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
   // cada espécie com o seu verde (escuro, azulado, amarelado) e altura própria; perto da troca pelo modelo, nada muda
-  float lg = smoothstep(1500.0, 2300.0, distance(cameraPosition.xz, org.xz)), t3 = fract(t1 * 91.7);
+  float dL = distance(cameraPosition.xz, org.xz), lg = h < 430.0 ? 0.8 * smoothstep(680.0, 1100.0, dL) : smoothstep(1500.0, 2300.0, dL), t3 = fract(t1 * 91.7);
   vec3 esp = t3 < 0.30 ? vec3(0.52, 0.62, 0.50) : t3 < 0.55 ? vec3(0.78, 1.02, 0.96) : t3 < 0.80 ? vec3(1.02, 1.05, 0.82) : t3 < 0.94 ? vec3(1.42, 1.32, 0.70) : vec3(1.55, 1.05, 0.72);
   vTom *= mix(vec3(1.0), esp, lg);
   vSem = vec2(t1 * 17.0, t2 * 23.0);

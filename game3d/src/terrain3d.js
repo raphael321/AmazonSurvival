@@ -145,7 +145,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     RW = normalize(vec3(RW.x, max(RW.y, 0.03), RW.z));
     float fr = mix(0.04, 0.13, gAgua) + 0.85 * pow(1.0 - max(0.0, dot(wn, VW)), mix(4.6, 2.8, gAgua));
     vec3 rf = reflexoMata(RW);
-    if (dist < 1300.0 && gAgua > 0.12) { vec4 ce = reflexoCena(vW + wn * 2.0, RW, 0.0); rf = mix(rf, ce.rgb, ce.a * smoothstep(0.12, 0.45, gAgua)); }
+    if (dist < 1300.0 && gAgua > 0.12) { vec4 ce = reflexoCena(vW + wn * 2.0, RW, granulado(gl_FragCoord.xy + 5.588238 * mod(uQuadro, 64.0))); rf = mix(rf, ce.rgb, ce.a * smoothstep(0.12, 0.45, gAgua)); }
     outgoingLight = mix(outgoingLight, rf, clamp(fr * smoothstep(0.0, 0.6, gAgua) * smoothstep(3200.0, 900.0, dist), 0.0, 0.9));
   }
   #include <opaque_fragment>`);
