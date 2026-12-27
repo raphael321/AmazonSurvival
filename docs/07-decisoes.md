@@ -210,3 +210,14 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Chuva, folhas soltas, chama e fumaça na camada 2:** ficam fora dos espelhos da água e do antisserrilhado temporal.
 - **Trovão e raio por código**, sem gravação; o som chega depois do clarão conforme a distância.
 - **Medido** (RTX 4050 de notebook, 1080p, tempestade, com outras frentes usando a placa): pedaço do céu 0,19 ms, luz de ambiente 0,13 ms uma vez a cada 48 quadros; domo, chuva e névoa abaixo da variação da medida. Cena 3,1 ms antes e depois.
+
+## 2026-12-27 — Terreno e mata refeitos (frente do terreno)
+
+- **Chão:** encostas usam a foto projetada de lado (duas projeções misturadas), sem esticar; terra com relevo, torrões e manchas secas e úmidas. Microrrelevo e sulcos só acima da altura 8: a margem da água não muda.
+- **Serrapilheira** (`serrapilheira.js`): folhas secas, gravetos e brotos em 3D em volta do personagem. O capim (`grass.js`) virou touceiras que recebem sombra. Os dois usam `tapete.js`, que preenche por células.
+- **Plantas por código** (`mudas.js`): quatro árvores jovens, duas mudas, camu-camu e capim alto no lugar das copas em bola. `forma` troca a malha sem mudar a espécie (`sp`), porque as regras de outros arquivos olham `sp`.
+- **Recorte da câmera:** a planta colada no personagem também some na frente dele.
+- **Molhado:** a folha reflete o céu com a normal da própria face; na encosta o brilho é menor, senão parece plástico.
+- **Crítica de arte independente** (antes da junção com a chuva): de 4,5 para 6,5. Os defeitos apontados foram corrigidos; a nota não foi refeita.
+- **Tempo por quadro** (RTX 4050, 1080p, ponto inicial, chuva, com outros programas usando a placa): base 5,5 ms, com esta frente 8,2 ms (mediana). O alvo de 60 FPS é 16,7 ms. As medições variaram muito entre rodadas (até 17 ms na mata).
+- **Testado no jogo:** andar, colher camu-camu e cortar três árvores jovens. Não testado: caverna e pontes.

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { deckHeight } from './physics3d.js';
 import { swaying } from './wind.js';
-import { planta, M, RIGIDOS, foto } from './flora.js';
+import { planta, M, RIGIDOS, foto, pedraLimosa } from './flora.js';
 
 // Objetos do mundo. Um InstancedMesh por peça para o mundo inteiro (PropPool); a cada
 // movimento da câmera só as instâncias visíveis, na distância certa, vão para a GPU.
@@ -9,8 +9,6 @@ import { planta, M, RIGIDOS, foto } from './flora.js';
 
 // Modelos do Raphael (Tripo) por categoria. Altura alvo em unidades do jogo (jogador ≈ 85).
 const MODEL_SETS = {
-  camu: ['moita_folhas'],
-  colhido: ['moita'],
   build: ['bancada', 'ponte', 'portao', 'sela'],
   deco: ['toco_raizes', 'ouricos_castanha', 'tronco_musgo', 'arco_raiz', 'cogumelos', 'galho_cogumelo', 'toco_a'],
   // kit de relevo: fica nas encostas íngremes e no alto dos morros
@@ -105,6 +103,7 @@ export class PropPool {
       m.scale = (TARGET_H[name] || 60) / Math.max(0.001, m.size.y);
       // pedras, troncos, tocos e construções ficam firmes; moitas balançam
       const sway = !MESH_PHYS.has(name) && name !== 'ponte' && name !== 'ouricos_castanha', far = FAR[SIZE(name)];
+      if (MODEL_SETS.cliff.includes(name)) for (const k of [m, m.lod]) if (k && k.material.map) k.material = pedraLimosa(k.material.map);
       const cast = SIZE(name) !== 'small' && !name.startsWith('moita') && !name.startsWith('samambaia');
       this.define('m:' + name, { geo: m.geometry, mat: sway ? swaying(m.material) : m.material, cast, far: m.lod ? LOD_NEAR : far });
       if (m.lod) this.define('m:' + name + '@lod', { geo: m.lod.geometry, mat: sway ? swaying(m.lod.material) : m.lod.material, near: LOD_NEAR, far });
@@ -123,7 +122,7 @@ export class PropPool {
     p.falta = false;
     const E = this.especies;
     if (p.kind === 'tree' || p.kind === 'planta') {
-      const e = E && (E[p.sp] || E[p.sp.replace(/2$/, '')]);
+      const e = E && (E[p.forma] || E[p.sp] || E[p.sp.replace(/2$/, '')]);
       if (!e) { p.falta = true; p.parts = out; return; }
       const m = compose(p.x, p.z, p.y, p.rot, M * p.s, M * p.s);
       for (const n of e.pecas) out.push([n, m]);
@@ -131,6 +130,7 @@ export class PropPool {
       if (f) {
         const [w, h, t, n] = f, k = new THREE.Matrix4();
         k.elements[0] = w * M * p.s; k.elements[1] = h * M * p.s; k.elements[2] = t + (n > 1 && p.rot * 10 % 2 > 1 ? 1 : 0);
+        k.elements[4] = (p.luz ?? 1) * (p.sp.startsWith('taja') ? 0.7 : 1);
         k.elements[12] = p.x; k.elements[13] = p.z; k.elements[14] = p.y;
         out.push(['longe', k, (h * M * p.s) / 2, Math.max(w, h) * M * p.s * 0.6, p.kind === 'tree' ? 'tree' : 'planta']);
       }
@@ -155,8 +155,16 @@ export class PropPool {
       p.phys = { name: 'ponte', m: mat.clone(), reach: b.length / 2 };
       return;
     }
-    // camu-camu com fruto usa o modelo com frutinhas; colhido, vira moita lisa até rebrotar
-    const names = MODEL_SETS[p.kind === 'bush' ? (p.picked ? 'colhido' : 'camu') : p.kind];
+    // camu-camu com fruto; colhido, fica só a folhagem até rebrotar
+    if (p.kind === 'bush') {
+      const e = E && E[p.picked ? 'colhido' : 'camu'];
+      p.parts = out;
+      if (!e) { p.falta = true; return; }
+      const m = compose(p.x, p.z - 2, p.y, rot, M * (0.9 + h * 0.35), M * (0.9 + h * 0.35));
+      for (const n of e.pecas) out.push([n, m]);
+      return;
+    }
+    const names = MODEL_SETS[p.kind];
     const name = names[p.variant % names.length], m = this.models && this.models[name];
     const v = (0.85 + h * 0.3) * (p.kind === 'cliff' ? p.size : 1);
     if (m) {
@@ -201,9 +209,9 @@ export class PropPool {
         e.src.set(m, o * 16);
         // esfera de recorte + faixa de distância
         let r, near = e.near;
-        if (q[0] === 'longe') { v.set(m[12], m[13] + q[2], m[14]); r = q[3]; near = q[4] === 'tree' ? 1500 : 560; }
+        if (q[0] === 'longe') { v.set(m[12], m[13] + q[2], m[14]); r = q[3]; near = q[4] === 'tree' ? 1500 : 760; }
         else { v.copy(e.sphere.center).applyMatrix4(q[1]); r = e.sphere.radius * Math.hypot(m[0], m[1], m[2]); }
-        e.pos.set([v.x, v.y, v.z, r + 40, near, q[0] === 'longe' && near === 560 ? 1700 : e.far], o * 6);
+        e.pos.set([v.x, v.y, v.z, r + 40, near, q[0] === 'longe' && near === 760 ? 1700 : e.far], o * 6);
       }
     }
     this.dirty = false;
