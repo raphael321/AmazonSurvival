@@ -426,7 +426,7 @@ function update(dt) {
     VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' ? prof - 45 : 0);
   }
   updateWind(world.time);
-  water.update(player.x, player.y);
+  water.update(player.x, player.y, 2, player);
   waterfall.update(dt);
   grass.update(player.x, player.y, player.z);
   trails.update(dt, world.time, player.x, player.y);
