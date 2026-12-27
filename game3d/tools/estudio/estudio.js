@@ -1,11 +1,29 @@
 import * as THREE from 'three';
-import { ambiente, molha, afinaMaterial } from '../../src/real.js';
+import { molha, afinaMaterial } from '../../src/real.js';
+import { SKY } from '../../src/sky.js';
 import { uMolhadoBicho } from '../../src/tempo-bicho.js';
 import { SPECIES } from '../../src/dinos.js';
 import '../../src/cavelife.js';
 import { loadRigs, RigBody } from '../../src/rigs.js';
 import { SP as CAPI } from '../../src/capivara3d.js';
 import { loadGlb } from '../../src/assets.js';
+
+/** Céu, horizonte e chão da mata num mapa de reflexo pequeno. */
+function ambiente(renderer) {
+  const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 24, 16), p = g.attributes.position, c = [];
+  const alto = new THREE.Color('#8fb4dd'), chao = new THREE.Color('#4a4a2c'), cor = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) / 10;
+    if (y > 0) cor.copy(SKY.horizon).lerp(alto, Math.sqrt(y)); else cor.copy(SKY.horizon).lerp(chao, Math.min(1, -y * 5));
+    c.push(cor.r, cor.g, cor.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+  s.add(new THREE.Mesh(g, m));
+  const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, 0.03).texture;
+  pm.dispose(); g.dispose(); m.dispose();
+  return t;
+}
 
 // Estúdio dos bichos: a mesma luz e o mesmo código do jogo, sem o mundo em volta. Serve para olhar
 // forma e movimento de perto. Quem comanda é foto.mjs, pelo window.estudio.
