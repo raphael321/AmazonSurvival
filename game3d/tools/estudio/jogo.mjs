@@ -115,6 +115,81 @@ try {
       await p.evaluate(() => __game.avisa?.('trovao', { dist: 300, forca: 0.9 }));
       await p.waitForTimeout(700); console.log('depois do trovão', JSON.stringify(await est())); await foto('trovao');
     }
+    if (c === 'morcego') {
+      // morcego voando reto no salão, de perto: rastro (com e sem temporal/desfoque) e pixel inválido
+      await limpa();
+      await p.evaluate(() => {
+        const g = __game, h = g.cave.hall; g.player.x = h.x - h.r * 0.45; g.player.y = h.y; g.player.z = h.floor + 5;
+        const d = g.dinos.spawn('morcego', h.x, h.y); window.__m = d; d.z = h.floor; d.home = [h.x, h.y]; d.a = 0; d.scale = 1; d.speed = 160;
+        d.think = (dt) => { d.state = 'walk'; d.want = 160; d.a += dt * 2; }; // volta de 80 de raio, inteira no quadro
+        g.gameCam.corpo = () => {};
+        g.gameCam.update = () => { g.camera.position.set(h.x, h.floor + 200, h.y - 130); g.camera.lookAt(h.x, h.floor + 150, h.y + 80); g.gameCam.target.set(g.player.x, g.player.z + 72, g.player.y); };
+      });
+      await p.waitForTimeout(3000);
+      for (const [nome, im] of [['tudo', {}], ['sem-desfoque', { desfoque: 0 }], ['sem-temporal', { desfoque: 0, temporal: false }]]) {
+        await p.evaluate((im) => { Object.assign(__game.imagem, { temporal: true, desfoque: 0.5 }, im); }, im);
+        await p.waitForTimeout(900); await foto('morcego-' + nome);
+      }
+      await p.evaluate(() => { Object.assign(__game.imagem, { temporal: true, desfoque: 0.5 }); });
+      console.log('pixels inválidos em 40 quadros', JSON.stringify(await p.evaluate(async () => {
+        const g = __game, r = g.pos.rt, W = r.width, H = r.height, w = 700, b = new Uint16Array(w * w * 4), L = []; let tot = 0, quadros = 0;
+        for (let i = 0; i < 40; i++) { await new Promise((ok) => requestAnimationFrame(ok)); g.renderer.readRenderTargetPixels(r, (W - w) >> 1, (H - w) >> 1, w, w, b); let n = 0; for (let k = 0; k < b.length; k++) if ((k & 3) < 3 && (b[k] & 0x7c00) === 0x7c00) n++; tot += n; if (n) quadros++; }
+        return { tot, quadros, lido: b[4 * 700 * 350 + 1] };
+      })));
+    }
+    if (c === 'patas') {
+      // onças paradas em 40 lugares da mata, sempre os mesmos: altura do pé sobre o chão embaixo dele
+      await limpa();
+      console.log('patas', JSON.stringify(await p.evaluate(() => {
+        const g = __game, D = g.dinos, P = g.player, F = g.world.field, H = [], incl = []; let n = 0;
+        for (let i = 0; i < 400 && n < 40; i++) {
+          const a = i * 2.4, r = 150 + i * 6, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, h = F.H(x, y), s = F.slope(x, y);
+          if (h < 12 || s > 0.6) continue;
+          const d = D.spawn('onca', x, y); d.scale = 1; d.a = i; d.z = g.world.groundZ(x, y); d.think = () => { d.state = 'idle'; d.want = 0; d.x = x; d.y = y; };
+          for (let k = 0; k < 90; k++) D.update(1 / 30, P, []);
+          if (d.body) { n++; incl.push(s); d.body.group.updateMatrixWorld(true);
+            for (const l of d.body.legs) { const e = l.chain[l.chain.length - 1].matrixWorld.elements; H.push([l.front ? 1 : 0, e[13] - g.world.groundZ(e[12], e[14])]); } }
+          d.dead = true; d.x = 1e6; d.deadT = 1e6;
+        }
+        // cada par (frente, trás) tem a sua altura de repouso do osso: o erro é o que foge dela
+        const E = []; for (const f of [0, 1]) { const v = H.filter((q) => q[0] === f).map((q) => q[1]).sort((p, q) => p - q), m = v[v.length >> 1]; E.push(...v.map((q) => Math.abs(q - m))); }
+        E.sort((p, q) => p - q); const cm = (q) => +(E[Math.floor(E.length * q)] / 0.48).toFixed(1);
+        return { oncas: n, mediana_cm: cm(0.5), p90_cm: cm(0.9), max_cm: cm(0.999), inclinacao: +(incl.reduce((p, q) => p + q, 0) / n).toFixed(2) };
+      })));
+    }
+    if (c === 'fuga') {
+      // dois minutos de caverna cheia em segundos: ninguém pode sair do salão nem passar do teto
+      console.log('fuga', JSON.stringify(await p.evaluate(() => {
+        const g = __game, D = g.dinos, h = g.cave.hall, F = g.world.field, P = g.player, fora = [], ini = D.todos.filter((d) => d.sp.cave).map((d) => [d.kind, Math.round(d.x), Math.round(d.y), Math.round(d.z)]);
+        let alto = -1e9, folga = 1e9;
+        // primeiro com o jogador do lado de fora: bicho escondido também não pode sair do lugar
+        let longe = 0; const m = g.cave.mouth; P.x = m.x + (m.x - h.x); P.y = m.y + (m.y - h.y); P.z = F.H(P.x, P.y);
+        for (let i = 0; i < 3600; i++) { P.dead = false; D.update(1 / 30, P, []); for (const d of D.todos) if (d.sp.cave) longe = Math.max(longe, Math.hypot(d.x - h.x, d.y - h.y) / h.r); }
+        P.x = h.x; P.y = h.y; P.z = h.floor + 5;
+        for (let i = 0; i < 3600; i++) {
+          const a = i / 200; P.x = h.x + Math.cos(a) * h.r * 0.4; P.y = h.y + Math.sin(a) * h.r * 0.4; P.dead = false;
+          D.update(1 / 30, P, []);
+          for (const d of D.todos) if (d.sp.cave && d.body) {
+            const c = d.chest || [d.x, d.y, d.z], r = Math.hypot(d.x - h.x, d.y - h.y) / h.r, H = F.H(c[0], c[1]); folga = Math.min(folga, H - c[2]); alto = Math.max(alto, c[2] - h.floor);
+            if ((r > 0.75 || c[2] > H - 20) && fora.length < 12 && !fora.some((o) => o[0] === d.kind + d.id)) fora.push([d.kind + d.id, d.state, i, Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), 'chao ' + Math.round(H), 'r ' + r.toFixed(2), 'teto ' + Math.round(d.body.th || 0), 'z ' + Math.round(d.z)]);
+          }
+        }
+        // sai de novo: agora cada bicho tem a última pose guardada
+        let depois = 0, quem = null; P.x = m.x + (m.x - h.x); P.y = m.y + (m.y - h.y); P.z = F.H(P.x, P.y);
+        for (let i = 0; i < 9000; i++) { P.dead = false; D.update(1 / 30, P, []); for (const d of D.todos) if (d.sp.cave) { const r = Math.hypot(d.x - h.x, d.y - h.y) / h.r; if (r > depois) { depois = r; quem = [d.kind, Math.round(d.x), Math.round(d.y), Math.round(d.z)]; } } }
+        return { saiuDepois: +depois.toFixed(2), quem, longeEscondido: +longe.toFixed(2), salao: [h.x, h.y, h.r, h.floor].map(Math.round), H: Math.round(F.H(h.x, h.y)), boca: [g.cave.mouth.x, g.cave.mouth.y].map(Math.round), ini, folga: Math.round(folga), alto: Math.round(alto), fora };
+      })));
+    }
+    if (c === 'exposicao') {
+      await p.evaluate(() => __game.ponto('campo')); await p.waitForTimeout(3000);
+      console.log('exposicao', JSON.stringify(await p.evaluate(() => {
+        const g = __game, R = g.renderer, meia = (h) => { const e = (h >> 10) & 31, m = h & 1023, s = h >> 15 ? -1 : 1; return s * (e ? (e === 31 ? NaN : 2 ** (e - 15) * (1 + m / 1024)) : 2 ** -14 * (m / 1024)); };
+        const le = (t) => { const b = new Uint16Array(t.width * t.height * 4); R.readRenderTargetPixels(t, 0, 0, t.width, t.height, b); return b; };
+        const q = (t) => { const b = le(t), L = []; for (let k = 0; k < b.length; k += 4 * Math.max(1, Math.floor(t.width * t.height / 40000))) L.push(0.2126 * meia(b[k]) + 0.7152 * meia(b[k + 1]) + 0.0722 * meia(b[k + 2])); L.sort((a, b) => a - b); return [0.05, 0.5, 0.95].map((f) => +L[Math.floor(L.length * f)].toFixed(4)); };
+        const e = meia(le(g.pos.exp[0])[0]);
+        return { log_media: +e.toFixed(3), media: +Math.exp(e).toFixed(4), cena: q(g.pos.rt), comNevoa: q(g.pos.luz), temporal: q(g.pos.hist[0]), curva: R.toneMapping, exp: R.toneMappingExposure, espaco: R.outputColorSpace, amostras: g.pos.rt.samples, meio: R.capabilities.isWebGL2 };
+      })));
+    }
     if (c === 'fps') {
       // alterna as três situações: se outro programa disputa a placa, ele pesa igual em todas
       await limpa(); await perto(260);

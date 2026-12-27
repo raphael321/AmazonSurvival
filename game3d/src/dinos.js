@@ -15,7 +15,8 @@ const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 // [x, y, z, raio, aspereza] em comprimentos: olhos molhados e nariz úmido
 const LISO_ONCA = [[-0.049, 0.35, 0.441, 0.02, 0.05], [0.044, 0.348, 0.441, 0.02, 0.05], [0, 0.305, 0.5, 0.022, 0.3]];
 const OLHO_AMAZON = [[-0.008, 0.569, 0.454, 1], [0.056, 0.57, 0.455, -1]]; // x, y, z, lado (1 = direito)
-const NU_ONCA = [[-0.039, 0.354, 0.448, 0.026], [0.039, 0.354, 0.448, 0.026], [0, 0.302, 0.485, 0.03]];
+const NU_ONCA = [[-0.039, 0.354, 0.448, 0.026], [0.039, 0.354, 0.448, 0.026], [0, 0.302, 0.485, 0.03],
+  [0, 0.315, 0.465, 0.11, 0.3]]; // no focinho o pelo é curto: comprido, ele engole o olho e o nariz
 export const SPECIES = {
   // onça-pintada: só existe com o modelo rigado (bicho-onca.glb); ~2,4 m com a cauda
   onca: {
@@ -399,11 +400,13 @@ export class Dinos {
     const L = this.list, w = this.world;
     const pts = (d) => {
       const r = (d.bodyR || 30) * 1.15;
-      return d.pelvis && d.chest ? [[d.pelvis[0], d.pelvis[1], r], [d.chest[0], d.chest[1], r]] : [[d.x, d.y, r]];
+      // longe ou escondido o corpo não se mexe e estes pontos ficam velhos: empurrariam sem parar
+      return d.pelvis && d.chest && d.body && d.body.group.visible ? [[d.pelvis[0], d.pelvis[1], r], [d.chest[0], d.chest[1], r]] : [[d.x, d.y, r]];
     };
     for (let i = 0; i < L.length; i++)
       for (let j = i + 1; j < L.length; j++) {
         const a = L[i], b = L[j];
+        if (!a.sp.cave !== !b.sp.cave) continue; // um está debaixo da terra e o outro em cima
         if (Math.abs(a.x - b.x) > 900 || Math.abs(a.y - b.y) > 900 || Math.abs((a.z || 0) - (b.z || 0)) > 250) continue;
         for (const [ax, ay, ar] of pts(a)) for (const [bx, by, br] of pts(b)) {
           const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy), m = ar + br;
@@ -415,7 +418,11 @@ export class Dinos {
         }
       }
     for (const d of L) {
-      if (d.sp.cave) continue; // lá embaixo não há árvores
+      if (d.sp.cave) { // lá embaixo não há árvores; ninguém é empurrado para fora do salão
+        const h = w.cave && w.cave.hall, r = h ? Math.hypot(d.x - h.x, d.y - h.y) : 0, m = h ? h.r * 0.69 : 0;
+        if (r > m) { d.x = h.x + ((d.x - h.x) / r) * m; d.y = h.y + ((d.y - h.y) / r) * m; }
+        continue;
+      }
       const r0 = (d.bodyR || 30);
       for (const p of w.streamer.propsNear(d.x, d.y, r0 + 400)) {
         const cr = p.kind === 'cliff' ? p.foot * 0.8 : p.collider;

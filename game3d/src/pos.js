@@ -163,7 +163,7 @@ void main() {
   if (mv.a > 0.5) v = mv.xy;
   else { vec4 w = uInvVP * vec4(vec3(up, perto) * 2.0 - 1.0, 1.0); vec4 a = uVPAnt * vec4(w.xyz / w.w, 1.0); v = up - (a.xy / a.w * 0.5 + 0.5); }
   vec2 h = vUv - v; float anda = length(v / uP);
-  m1 /= 9.0; vec3 des = sqrt(max(vec3(0.0), m2 / 9.0 - m1 * m1)) * mix(1.25, 0.9, clamp(anda / 12.0, 0.0, 1.0)) + 0.0001 + 0.02 * m1.x; // folga proporcional: fixa, vira rastro onde é escuro
+  m1 /= 9.0; vec3 des = sqrt(max(vec3(0.0), m2 / 9.0 - m1 * m1)) * mix(1.25, 0.9, clamp(anda / 12.0, 0.0, 1.0)) + 0.0001 + 0.008 * m1.x; // folga proporcional: fixa, no escuro ela deixava rastro
   vec3 ant = ida(historia(h)), dif = ant - m1, r = abs(dif / des); float k = max(r.x, max(r.y, r.z));
   if (k > 1.0) ant = m1 + dif / k;
   float a = mix(0.07, 0.16, clamp(anda / 20.0, 0.0, 1.0));

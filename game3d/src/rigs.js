@@ -261,10 +261,19 @@ export class RigBody {
     }
     // deitado ou agachado: o corpo desceu e as patas ficam no chão, então quem dobra é a perna
     const desce = (restDrop + crouchDrop) / k;
-    if (desce > 0.001 && !this.bipede && !d.dead) {
-      this.root.updateMatrixWorld(true);
+    if (this.legs.length > 2 && !d.dead) {
+      this.group.updateMatrixWorld(true);
       _inv.copy(this.root.matrixWorld).invert();
-      for (const l of this.legs) this.dobra(l, desce, l.front ? d.rest * l.alt * 0.3 : 0);
+      const firme = d.proprioZ || d.jz > 0 ? 0 : 1 - d.swim, tg = Math.tan(this.pitch);
+      for (const l of this.legs) {
+        // cada pata procura o chão embaixo dela: o corpo segue um plano só, o terreno não
+        l.chain[l.chain.length - 1].getWorldPosition(_v);
+        const ao = (_v.x - d.x) * fx + (_v.z - d.y) * fy;
+        const falta = firme ? clamp((G(_v.x, _v.z) - 0.4 - chao - ao * tg) / k, -l.alt * 0.25, l.alt * 0.35) * firme : 0;
+        l.solo = l.solo === undefined ? falta : l.solo + (falta - l.solo) * (1 - Math.exp(-dt * 14));
+        const sobe = desce + l.solo;
+        if (Math.abs(sobe) > 0.001) this.dobra(l, sobe, l.front ? d.rest * l.alt * 0.3 : 0);
+      }
     }
     // serpente: onda lateral que corre da cabeça para a cauda; avança com a distância percorrida
     if (this.spine) {
