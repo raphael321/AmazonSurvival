@@ -75,8 +75,10 @@ export function buildProps(world, ci, cj, lod = 0) {
     }
   // tronco e pedra ocupam bem mais que o centro: sem isto um tronco caído atravessava a ponte
   const meio = (q) => (MEIO_COMP[q.sp] || 0) * (q.s || 1);
+  // e a chegada da ponte: árvore, pedra ou tronco logo na saída empurrava o jogador para fora dela
+  const naChegada = (q) => { const r = q.collider || q.foot || meio(q); return r > 0 && world.bridges.near(q.x, q.y).some((b) => { const dx = q.x - b.x, dy = q.y - b.y; return Math.abs(dx * b.dx + dy * b.dy) < b.length / 2 + 120 + r && Math.abs(-dx * b.dy + dy * b.dx) < 24 + r; }); };
   // clareiras especiais (cachoeira, boca da caverna) e cabeceiras de ponte ficam livres
-  const keep = list.filter((q) => !world.inClearZone(q.x, q.y, q) && (soDossel || world.bridges.distToDeck(q.x, q.y) > world.bridges.halfWidth + (q.collider || q.foot || meio(q)) + 8));
+  const keep = list.filter((q) => !world.inClearZone(q.x, q.y, q) && (soDossel || world.bridges.distToDeck(q.x, q.y) > world.bridges.halfWidth + (q.collider || q.foot || meio(q)) + 8) && !naChegada(q));
   // cipó pende da árvore: sem ela (clareira, vista da cachoeira) ficaria pendurado no céu
   const ficou = new Set(keep.map((q) => q.id));
   for (let i = keep.length - 1; i >= 0; i--) if (keep[i].arv && !ficou.has(keep[i].arv)) keep.splice(i, 1);

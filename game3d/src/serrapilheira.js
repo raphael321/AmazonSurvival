@@ -93,7 +93,7 @@ diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMol
       const mx = (ci + r()) * CEL, my = (cj + r()) * CEL, q = r();
       const h = H(mx, my);
       if (h < 7 || h > f.rockH || f.slope(mx, my) > 0.9) continue;
-      const hab = f.habitat(mx, my), k = hab === 'terra' ? 1 : hab === 'varzea' ? 0.95 : hab === 'buritizal' ? 0.7 : hab === 'praia' ? 0.22 : hab === 'clareira' ? 0.3 : 0;
+      const hab = f.habitat(mx, my), k = hab === 'terra' ? 1 : hab === 'varzea' ? 0.95 : hab === 'buritizal' ? 0.7 : hab === 'praia' ? 0.5 : hab === 'clareira' ? 0.3 : 0;
       const n = Math.round(64 * k * folhasSettings.density * (0.35 + q));
       for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (0.15 + r()) * 58; um(mx + Math.cos(a) * d, my + Math.sin(a) * d, 2.6 + r() ** 3 * 15, (r() - 0.4) * 0.32, 0); }
       if (k && r() < 0.5) um(mx, my, 22 + r() * 40, 0.02, 2);

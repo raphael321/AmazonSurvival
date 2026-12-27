@@ -73,7 +73,11 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   terraNua = mix(terraNua, folhas, 0.55 * smoothstep(0.10, 0.24, torrao));
   folhas = mix(folhas, terraNua, smoothstep(0.74, 0.54, an.y));
   vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lamaT = texture2D(tLama, P / 190.0).rgb, lama = mix(lamaT, texture2D(tLama, P.yx / 71.0).rgb, 0.4) * vec3(1.34, 1.08, 0.80);
-  vec3 areia = texture2D(tAreia, P / 330.0).rgb * vec3(0.98, 0.86, 0.66);
+  // praia de rio barrento: areia fina e escura, com lodo e folhiço que a cheia deixou em manchas
+  vec3 areia = texture2D(tAreia, P / 330.0).rgb * vec3(0.66, 0.56, 0.42);
+  float lodo = texture2D(tMusgo, P / 520.0 + 0.47).g + 0.6 * texture2D(tFolhas, P / 190.0).g;
+  areia = mix(areia, lama * 0.9, 0.80 * smoothstep(0.10, 0.24, lodo));
+  areia = mix(areia, folhas, 0.75 * smoothstep(0.20, 0.30, lodo + 0.05 * an.y));
   vec3 rocha = texture2D(tRocha, an.y > 0.62 ? P / 420.0 : PL / 420.0).rgb;
   // mistura pela "altura" da textura (o claro fica por cima): transição recortada, não esfumada
   float w0 = max(0.0, 1.0 - vSolo.x - vSolo.y - vSolo.z - vSolo.w);
