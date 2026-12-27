@@ -34,7 +34,7 @@ export const SPECIES = {
   },
   amazon: {
     nome: 'Amazonssauro', biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
-    walk: 55, run: 130, marcha: 'amazon', aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 1.5, forca: 0.7, estica: 1, vinco: 0.3, roseta: { passo: 4.2, quantos: 0.5, lama: 34 } }, pele: { tam: 30, forca: 0.7, rugas: 0.5 },
+    walk: 55, run: 130, marcha: 'amazon', aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 1.5, forca: 0.7, estica: 1, vinco: 0.3, roseta: { passo: 4.2, quantos: 0.5, lama: 34 }, cabeca: [26, 2] }, unhas: true, pele: { tam: 30, forca: 0.7, rugas: 0.5 },
     olhos: { raio: 0.0068, fundo: 0.62, cor: '#4a2f12', em: OLHO_AMAZON },
   },
 };

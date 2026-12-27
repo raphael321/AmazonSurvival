@@ -2,6 +2,7 @@
 // Nada aqui vem de clipe. A pata no apoio fica parada num ponto do mundo; na volta ela sai de onde estava
 // e pousa onde o quadril vai estar. Fontes e números em docs/14-marcha-dos-bichos.md.
 import * as THREE from 'three';
+import { unha } from './pele.js';
 
 const { PI, sin, cos, max, min, abs, hypot, atan2, sqrt, acos } = Math;
 const lerp = (a, b, t) => a + (b - a) * t, cl = (v, a, b) => max(a, min(b, v)), mod1 = (v) => v - Math.floor(v);
@@ -76,6 +77,7 @@ export class Quadrupede {
     // giro que assenta a sola: primeiro inclina (eixo do lado), depois rola (eixo da frente)
     P.chata = new THREE.Quaternion().setFromAxisAngle(B.fwd, bom.r * G).multiply(q1.setFromAxisAngle(B.side, bom.g * G)).multiply(P.descanso);
     P.assenta = [bom.g, bom.r];
+    for (const u of bom.unhas || []) unha(P.pata, u.p, u.fora, u.r);
     P.ponta = [lerp(bom.x0, bom.x1, 0.86), bom.y]; P.calca = [bom.x0, bom.y]; P.meio = (P.ponta[0] + P.calca[0]) / 2;
   }
   procuraSola(P, peles, inv) {
@@ -93,6 +95,17 @@ export class Quadrupede {
       for (const p of B0) { x0 = min(x0, p[0]); x1 = max(x1, p[0]); z0 = min(z0, p[2]); z1 = max(z1, p[2]); }
       const nota = (x1 - x0) * (z1 - z0) * (1 - (abs(g) + abs(r)) * 0.002);
       if (!bom || nota > bom.nota) bom = { nota, g, r, y: mi + faixa * 0.25, x0, x1 };
+    }
+    // onde nascem as unhas: a beira da frente do pé, já assentado, em três direções
+    if (B.sp.unhas && !P.l.front) {
+      const cg = cos(bom.g * G), sg = sin(bom.g * G), cr = cos(bom.r * G), sr = sin(bom.r * G), L = pts.map(([x, y, z]) => { const y1 = x * sg + y * cg; return [x * cg - y * sg, y1 * cr - z * sr, y1 * sr + z * cr]; });
+      const comp = bom.x1 - bom.x0, chao = bom.y, cx = (bom.x0 + bom.x1) / 2, baixo = L.filter((p) => p[1] < chao + comp * 0.3), cz = baixo.reduce((s, p) => s + p[2], 0) / baixo.length;
+      const volta = (x, y, z) => { const y1 = y * cr + z * sr, z0 = -y * sr + z * cr; return new THREE.Vector3().addScaledVector(B.fwd, x * cg + y1 * sg).addScaledVector(Y, -x * sg + y1 * cg).addScaledVector(B.side, z0); };
+      bom.unhas = [-38, 0, 38].map((g) => {
+        const c1 = cos(g * G), s1 = sin(g * G), r = comp * (g ? 0.085 : 0.1);
+        let ate = 0; for (const p of baixo) if (abs((p[2] - cz) * c1 - (p[0] - cx) * s1) < r) ate = max(ate, (p[0] - cx) * c1 + (p[2] - cz) * s1);
+        return { p: volta(cx + (ate - r * 0.42) * c1, chao + r * 0.62, cz + (ate - r * 0.42) * s1).add(O), fora: volta(c1, 0.25, s1), r };
+      });
     }
     return bom;
   }

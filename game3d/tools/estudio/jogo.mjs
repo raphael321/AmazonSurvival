@@ -22,7 +22,7 @@ const srv = createServer(async (q, s) => {
 }).listen(0, '127.0.0.1');
 await new Promise((ok) => srv.once('listening', ok));
 // sem trava de 60: o número mostra a folga que sobra na placa
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--force_high_performance_gpu', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--force_high_performance_gpu', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.LIMITE ? [] : ['--disable-frame-rate-limit']), ...(process.env.LIMITE ? [] : ['--disable-gpu-vsync'])] });
 try {
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   p.on('console', (m) => m.type() === 'error' && console.log('página:', m.text()));
@@ -225,16 +225,18 @@ try {
         const g = __game, W = g.world, U = W.pool, S = W.streamer, B = (window.__S = { q: [], liga: false }), u = W.update.bind(W);
         W.update = (dt, x, y) => {
           u(dt, x, y); if (!B.liga) return;
+          // leva o jogador em linha reta, no passo de quem corre: aqui interessa o mapa, não o caminho
+          if (B.anda) { g.player.x += Math.cos(0.75) * 230 * dt; g.player.y += Math.sin(0.75) * 230 * dt; }
           let n = 0, v = 0, falta = 0; for (const e of U.entries.values()) { n += e.n; if (e.mesh && e.name !== 'longe') v += e.mesh.userData.vistas || 0; }
           const ci = Math.floor(x / 1024), cj = Math.floor(y / 1024); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!S.chunks.has((ci + i) + ',' + (cj + j))) falta++;
           B.q.push({ n, v, falta, yaw: g.gameCam.yaw, x: Math.round(x), y: Math.round(y), pes: g.player.z - W.groundAt(x, y, g.player.z + 40) });
         };
-        g.player.x = 555; g.player.y = 1600; g.gameCam.yaw = 0.9;
+        g.player.x = -352; g.player.y = 608; g.gameCam.yaw = 0.75; g.player.noclip = true; // atravessa os troncos: aqui interessa o mapa, não o caminho
       });
-      await p.waitForTimeout(6000); await p.evaluate(() => { __S.liga = true; });
-      await p.keyboard.down('Shift'); await p.keyboard.down('w');
-      for (let i = 0; i < 24; i++) { await p.screenshot({ path: `${saida}/some-${String(i).padStart(2, '0')}.jpg`, quality: 80, type: 'jpeg' }); await p.waitForTimeout(400); if (i === 12) await p.evaluate(() => { window.__g = setInterval(() => { __game.gameCam.yaw += 0.05; }, 16); }); }
-      await p.evaluate(() => clearInterval(window.__g)); await p.keyboard.up('w'); await p.keyboard.up('Shift');
+      await p.waitForTimeout(6000); await p.evaluate(() => { __S.liga = __S.anda = true; });
+      for (let i = 0; i < 36; i++) { await p.screenshot({ path: `${saida}/some-${String(i).padStart(2, '0')}.jpg`, quality: 80, type: 'jpeg' }); await p.waitForTimeout(400); if (i === 24) await p.evaluate(() => { window.__g = setInterval(() => { __game.gameCam.yaw += 0.05; }, 16); }); }
+      await p.evaluate(() => clearInterval(window.__g));
+      await p.evaluate(() => { __S.liga = false; });
       console.log('## some', JSON.stringify(await p.evaluate(() => {
         const q = __S.q, r = { quadros: q.length, faltaPerto: q.filter((a) => a.falta).length, quedaCarregadas: 0, quedaVistas: 0, onde: null, andou: Math.round(Math.hypot(q.at(-1).x - q[0].x, q.at(-1).y - q[0].y) / 48), pesNoAr: Math.max(...q.map((a) => a.pes)).toFixed(1), pesAfundam: Math.min(...q.map((a) => a.pes)).toFixed(1) };
         for (let i = 1; i < q.length; i++) { r.quedaCarregadas = Math.max(r.quedaCarregadas, 1 - q[i].n / q[i - 1].n); if (Math.abs(q[i].yaw - q[i - 1].yaw) < 0.002) { const d = 1 - q[i].v / q[i - 1].v; if (d > r.quedaVistas) { r.quedaVistas = d; r.onde = [i, q[i].x, q[i].y, q[i - 1].v, q[i].v]; } } }

@@ -37,6 +37,7 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 export class RigBody {
   constructor(scene, gltf, sp) {
     this.scene = scene;
+    this.sp = sp;
     this.root = SkeletonUtils.clone(gltf.scene);
     this.root.updateMatrixWorld(true);
     this.root.traverse((o) => {
@@ -78,7 +79,7 @@ export class RigBody {
       envolve(o);
       if (o.material.name === 'olho') continue;
       if (sp.pelo) pelagem(o, this.scale, this.fwd, { len: this.len, ...sp.pelo });
-      if (sp.escamas) escamas(o, this.scale, this.fwd, sp.escamas);
+      if (sp.escamas) escamas(o, this.scale, this.fwd, { ...sp.escamas, cabeca: sp.escamas.cabeca && head ? [head, ...sp.escamas.cabeca] : null });
       if (sp.pele) pele(o, { ...preparo(o, this.scale, this.fwd), len: this.len }, sp.pele);
     }
     // olhos de verdade, onde a escultura só tem o olho pintado

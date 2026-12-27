@@ -93,11 +93,14 @@ const MANCHA = ({ lama = 34 }) => /* glsl */ `
   }`;
 
 /** Escamas (ou couro enrugado) em relevo, na pose de descanso. tam = tamanho da escama em unidades. */
-export function escamas(mesh, escala, frente, { tam = 1.6, forca = 0.5, estica = 1.5, vinco = 0.3, roseta = null } = {}) {
+export function escamas(mesh, escala, frente, { tam = 1.6, forca = 0.5, estica = 1.5, vinco = 0.3, roseta = null, cabeca = null } = {}) {
   const m = mesh.material;
   if (m.userData.escamas) return m;
   m.userData.escamas = true;
   const { k, tras, baixo } = preparo(mesh, escala, frente);
+  // cabeca = [centro no modelo, raio em unidades do jogo, quantas vezes menores]
+  const uCab = { value: new THREE.Vector4() };
+  if (cabeca) { const c = cabeca[0].clone().applyMatrix4(preparo(mesh, escala, frente).D.invert()); uCab.value.set(c.x, c.y, c.z, cabeca[1] / k); }
   const uEsc = { value: k / tam }, uEixo = { value: tras };
   // altura do chão na pose de descanso, para a lama das patas
   const uChao = { value: new THREE.Vector4(-baixo.x * k, -baixo.y * k, -baixo.z * k, 0) };
@@ -109,12 +112,13 @@ export function escamas(mesh, escala, frente, { tam = 1.6, forca = 0.5, estica =
   const antes = m.onBeforeCompile, chave = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     antes.call(m, sh, r);
-    Object.assign(sh.uniforms, { uEsc, uEixo, uChao });
+    Object.assign(sh.uniforms, { uEsc, uEixo, uChao, uCab });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uEsc;\nuniform vec3 uEixo;\nuniform vec4 uChao;\nvarying vec3 vEsc;\nvarying float vAlto;')
+      .replace('#include <common>', '#include <common>\nuniform float uEsc;\nuniform vec3 uEixo;\nuniform vec4 uChao, uCab;\nvarying vec3 vEsc;\nvarying float vAlto;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
   vEsc = (position - uEixo * dot(position, uEixo) * ${(1 - 1 / estica).toFixed(3)}) * uEsc;
-  vAlto = dot(position, uChao.xyz) + uChao.w;`);
+  vAlto = dot(position, uChao.xyz) + uChao.w;${cabeca ? `
+  { vec3 q = position - uCab.xyz; float d = max(length(q), 1e-6); vEsc += q * ${(cabeca[2] - 1).toFixed(2)} * min(1.0, uCab.w / d) * uEsc; }` : ''}`);
     sh.fragmentShader = 'varying vec3 vEsc;\nvarying float vAlto;\n' + sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + CELULA + (roseta ? ROSETA(roseta) : /* glsl */ `
 // xyz = inclinação, w = altura da escama (0 no vinco, 1 no meio)
@@ -152,7 +156,7 @@ vec4 escama(vec3 p) {
     normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
   }`);
   };
-  m.customProgramCacheKey = () => chave() + '|escamas' + [tam, forca, estica, vinco] + JSON.stringify(roseta || '');
+  m.customProgramCacheKey = () => chave() + '|escamas' + [tam, forca, estica, vinco] + JSON.stringify(roseta || '') + (cabeca ? cabeca[2] : '');
   return m;
 }
 
