@@ -1,0 +1,34 @@
+# 14. Marcha dos bichos de quatro patas
+
+Vale para onça, capivara e Amazonssauro. Código: `game3d/src/marcha4.js`. Prova sem navegador:
+`node tools/estudio/marcha-bicho.mjs [onca|capivara|amazon]`, dentro de `game3d`.
+
+## O que saiu das pesquisas
+
+| Bicho | O que está medido | Fonte |
+|---|---|---|
+| Felinos | Passo lateral de 0,21 a 0,72 m/s; a pata da frente pisa de 17 a 25% do ciclo depois da de trás do mesmo lado; as duas de trás se alternam em 51%; ciclos por segundo = 1,898 · v^0,628; tempo de apoio = 0,347 · v^-0,72 s | Gálvez-López e outros, 2011 |
+| Grandes saurópodes | Frente de 31, 35 e 44% depois da de trás (três trilhas de pegadas): apoio em diagonal, nunca o passo de elefante; passadas de 2,3 a 3,4 m | Lallensack e Falkingham, 2022 |
+| Pele de titanossauro | Escamas que não se sobrepõem; rosetas com um tubérculo grande cercado de pequenos | Coria e Chiappe, 2007 |
+| Pele de Diplodocus | Escamas retangulares, ovais, poligonais e redondas, até cerca de 10 mm | PeerJ 11202 |
+
+## O que é estimativa nossa
+
+- Ângulos da canela, do punho e dos dedos. O estudo que mede as juntas dos felinos (Day e Jayne) não abriu.
+- Toda a ficha da capivara: não achamos medida publicada, partimos do felino e encurtamos o passo.
+- Balanço do tronco, giro do quadril contra o ombro e atraso da cauda.
+- Velocidades de troca para trote e galope.
+- No jogo as escamas são maiores que as dos fósseis, para aparecerem a poucos metros.
+
+## Como funciona
+
+1. A ficha guarda, por velocidade (medida contra o tamanho da perna), a passada, o tempo de apoio, o atraso da frente e a altura da pata.
+2. No apoio a pata fica presa a um ponto do mundo. O corpo anda por cima dela.
+3. No ar ela segue uma curva até o próximo ponto de pisada, parada no primeiro e no último trecho, para não raspar.
+4. A perna sai da pata para cima: canela, joelho por conta de triângulo, escápula. Se não alcança, o corpo cede.
+5. Quadril e ombro giram em sentidos contrários, a cabeça compensa o balanço e a cauda vem atrasada.
+
+## Limites que a prova confere
+
+Escorregão da pata no apoio, pata que não alcança o ponto, ordem das pisadas, tempo no chão e tranco das juntas.
+Além do passo reto: arrancar e parar, curva andando e correndo, virar parado, subir, descer, chão ondulado e atravessado.

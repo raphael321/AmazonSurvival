@@ -140,7 +140,7 @@ export class Quadrupede {
     if (S[0]) { B.rot(S[0], 'upAxis', giro); B.rot(S[0], 'frenteAxis', rola); }
     for (let i = 1; i < n; i++) { B.rot(S[i], 'upAxis', (-giro * 1.9) / (n - 1) + (cl(this.giroV, -2, 2) * -0.05 * M.curva * peso) / (n * 2)); B.rot(S[i], 'frenteAxis', (-rola * 1.8) / (n - 1)); }
     const dobra = cos(tau * (fase - 0.88)) * galope * peso; // positivo = encolhido, com as quatro patas embaixo do corpo
-    if (galope > 0.01) S.forEach((o, i) => B.rot(o, 'sideAxis', (i < n / 2 ? -1 : 1) * (dobra * 0.13 + 0.015)));
+    if (galope > 0.01) S.forEach((o, i) => B.rot(o, 'sideAxis', (i < n / 2 ? 1 : -1) * (dobra * 0.11 - 0.01)));
     const balanco = 1.6 * G * cos(2 * tau * (fase - this.f.par - 0.1)) * w;
     B.neck.forEach((o, i) => { B.rot(o, 'upAxis', (giro * 0.9 * M.cabeca) / B.neck.length); B.rot(o, 'sideAxis', (i === 0 ? 1 : -0.5 * M.cabeca) * balanco - (dobra * 0.05) / B.neck.length); });
     // cauda: a mesma onda da bacia, chegando mais tarde em cada osso

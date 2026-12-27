@@ -58,15 +58,15 @@ for (const [nome, [arq, sp, vels]] of Object.entries(BICHOS)) {
   for (const [cena, c] of Object.entries(cenas)) {
     const B = new RigBody(new THREE.Scene(), gltf, sp), chao = c.chao || (() => 0);
     const d = { sp, x: 0, y: 0, z: chao(0, 0), a: 0, id: 1, t: 0, speed: 0, scale: 1, rest: 0, swim: 0, state: 'walk', timer: 1, olha: null };
-    const quadros = [], erro = B.legs.map(() => 0); let bacia = 0, ant = null, tremor = 0;
+    const quadros = [], erro = B.legs.map(() => 0), tempo = B.legs.map(() => 0), quando = B.legs.map(() => 0); let bacia = 0, ant = null, tremor = 0;
     for (let k = 0; k < 8 * HZ; k++) {
       d.t += 1 / HZ; d.speed += (c.v(d.t) - d.speed) * (1 - Math.exp(-3 / HZ)); d.a += (c.giro?.(d.t) || 0) / HZ; d.x += (Math.cos(d.a) * d.speed) / HZ; d.y += (Math.sin(d.a) * d.speed) / HZ; d.z = chao(d.x, d.y);
       B.update(d, { floorAt: chao }, true, 1 / HZ);
       const juntas = {}; for (const [n, b] of Object.entries(B.bones)) juntas[n] = b.quaternion.toArray();
-      quadros.push({ juntas }); B.quatro.pernas.forEach((p, i) => { if (!p.pe.ar) erro[i] = Math.max(erro[i], (p.erro / METRO) * 100); });
+      quadros.push({ juntas }); B.quatro.pernas.forEach((p, i) => { if (p.pe.ar) return; const cm = (p.erro / METRO) * 100; if (cm > 5) tempo[i] += 1 / HZ; if (cm > erro[i]) { erro[i] = cm; quando[i] = d.t; } });
       const y = B.group.position.y - chao(d.x, d.y); if (ant !== null) tremor = Math.max(tremor, Math.abs(y - ant)); ant = y;
     }
     const tr = Object.entries(tranco(quadros, 1 / HZ)).sort((a, b) => b[1].muda - a[1].muda).slice(0, 2);
-    console.log(`  ${nome} ${cena}: não alcança ${erro.map(f1).join('/')} cm | tranco ${tr.map(([n, o]) => `${n} ${f1(o.muda)}° em ${(o.onde / HZ).toFixed(2)} s`).join(', ')}`);
+    console.log(`  ${nome} ${cena}: não alcança ${erro.map(f1).join('/')} cm (acima de 5 cm por ${tempo.map((x) => x.toFixed(2)).join('/')} s, pior em ${quando.map(f1).join('/')} s) | tranco ${tr.map(([n, o]) => `${n} ${f1(o.muda)}° em ${(o.onde / HZ).toFixed(2)} s`).join(', ')}`);
   }
 }

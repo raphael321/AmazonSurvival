@@ -195,14 +195,15 @@ try {
         const raf = window.requestAnimationFrame.bind(window); let ant = 0;
         window.requestAnimationFrame = (cb) => raf((n) => {
           const t = performance.now(), a = E.a; if (ant && E.liga) { a.dt = t - ant; a.x = g.player.x; a.y = g.player.y; a.heap = performance.memory?.usedJSHeapSize; a.t = t; E.q.push(a); }
-          ant = t; E.a = novo(); cb(n); E.a.js = performance.now() - t;
+          ant = t; E.a = novo(); const eu = E.a, P0 = new Set(g.renderer.info.programs.map((x) => x.id)); cb(n); eu.js = performance.now() - t;
+          const nv = g.renderer.info.programs.filter((x) => !P0.has(x.id)); if (nv.length) eu.novos = nv.map((x) => x.name + ' ' + x.cacheKey.slice(-260).replace(/[\s,]+/g, ' ').slice(-160));
         });
         new PerformanceObserver((l) => { for (const e of l.getEntries()) (E.longo ||= []).push([e.startTime, e.duration, e.blockingDuration]); }).observe({ type: 'long-animation-frame', buffered: false });
       });
       const conta = async (nome) => {
         const r = await p.evaluate(() => {
           const E = __E; E.liga = false; const q = E.q; E.q = []; const L = q.map((a) => a.dt).sort((x, y) => x - y), med = L[L.length >> 1], lim = Math.max(25, med * 2);
-          const f1 = (v) => +v.toFixed(1), txt = (a, i) => ({ s: f1((a.t - q[0].t) / 1000), dt: f1(a.dt), js: f1(a.js), partes: Object.fromEntries(Object.entries(a.partes).filter(([, v]) => v > 1.5).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, v]) => [k, f1(v)])), gl: Object.fromEntries(Object.entries(a.gl).filter(([k, v]) => v[1] > 1 || /compile|link|texImage|texStorage/.test(k)).map(([k, v]) => [k, v[0] + 'x ' + f1(v[1])])), MB: f1(a.bytes / 1e6), heap: i ? f1((a.heap - q[i - 1].heap) / 1e6) : 0, xy: [Math.round(a.x), Math.round(a.y)] });
+          const f1 = (v) => +v.toFixed(1), txt = (a, i) => ({ s: f1((a.t - q[0].t) / 1000), dt: f1(a.dt), js: f1(a.js), partes: Object.fromEntries(Object.entries(a.partes).filter(([, v]) => v > 1.5).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, v]) => [k, f1(v)])), gl: Object.fromEntries(Object.entries(a.gl).filter(([k, v]) => v[1] > 1 || /compile|link|texImage|texStorage/.test(k)).map(([k, v]) => [k, v[0] + 'x ' + f1(v[1])])), MB: f1(a.bytes / 1e6), heap: i ? f1((a.heap - q[i - 1].heap) / 1e6) : 0, novos: a.novos, xy: [Math.round(a.x), Math.round(a.y)] });
           return { quadros: q.length, mediana: f1(med), p99: f1(L[Math.floor(L.length * 0.99)]), max: f1(L.at(-1)), lentos: q.map((a, i) => [a, i]).filter(([a]) => a.dt > lim).map(([a, i]) => txt(a, i)), normal: txt(q[q.length >> 1], q.length >> 1) };
         });
         const { lentos, ...res } = r; console.log('##', nome, JSON.stringify(res)); for (const l of lentos.slice(0, 40)) console.log('  ', JSON.stringify(l));
@@ -211,6 +212,10 @@ try {
       await p.keyboard.down('w');
       for (let i = 0; i < 12; i++) { await p.waitForTimeout(3000); await p.evaluate((i) => { __game.gameCam.yaw += [0.5, -0.9, 0.6, 0.8, -0.4, 1.2][i % 6]; }, i); }
       await p.keyboard.up('w'); await conta('andando 36 s sem saltar');
+      // rio acima até a queda, a nado: o trecho em que a frente de águas viu os piores quadros
+      await p.evaluate(() => { const g = __game; g.player.x = 555; g.player.y = 1010; g.gameCam.yaw = Math.atan2(1401 - 1010, 1112 - 555); });
+      await p.waitForTimeout(4000); await p.evaluate(() => { __E.liga = true; }); await p.keyboard.down('w'); await p.waitForTimeout(9000);
+      await p.keyboard.up('w'); await conta('nadando até a cachoeira');
       await p.evaluate(() => { __game.ponto('cachoeira'); __E.liga = true; }); await p.waitForTimeout(3500); await conta('cachoeira, primeiros 3,5 s');
       await p.evaluate(() => { __E.liga = true; }); await p.waitForTimeout(8000); await conta('cachoeira, 8 s seguintes');
     }
@@ -222,7 +227,7 @@ try {
         await p.evaluate(([k, vel, dist]) => {
           const g = __game, D = g.dinos, W = g.world; for (const d of D.todos) d.body?.dispose(); D.todos = [];
           // reta mais plana e seca por perto
-          let bom = null; for (let i = 0; i < 1500; i++) { const a = i * 2.4, r = 100 + i * 1.6, x = g.player.x + Math.cos(a) * r, y = g.player.y + Math.sin(a) * r, b = i * 0.7; let mi = 1e9, ma = -1e9, sujo = 0; for (let s = 0; s <= 700; s += 50) { const X = x + Math.cos(b) * s, Y = y + Math.sin(b) * s, h = W.groundZ(X, Y); mi = Math.min(mi, h); ma = Math.max(ma, h); sujo += W.streamer.propsNear(X, Y, 60).length; } if (mi < 8) continue; const nota = ma - mi + sujo * 25; if (!bom || nota < bom[0]) bom = [nota, x, y, b]; }
+          let bom = null; for (let i = 0; i < 4000; i++) { const a = i * 2.4, r = 100 + i * 1.2, x = g.player.x + Math.cos(a) * r, y = g.player.y + Math.sin(a) * r, b = i * 0.7; let mi = 1e9, ma = -1e9, sujo = 0; for (let s = 0; s <= 700; s += 50) { const X = x + Math.cos(b) * s, Y = y + Math.sin(b) * s, h = W.groundZ(X, Y); mi = Math.min(mi, h); ma = Math.max(ma, h); for (const lado of [0, 110, 220]) sujo += W.streamer.propsNear(X - Math.sin(b) * lado, Y + Math.cos(b) * lado, 110).length; } if (mi < 8) continue; const nota = ma - mi + sujo * 60; if (!bom || nota < bom[0]) bom = [nota, x, y, b]; }
           const [, x, y, b] = bom, d = D.spawn(k, x, y); d.scale = 1; d.a = b; d.z = W.groundZ(x, y); let s = 0; window.__d = d;
           d.think = (dt) => { d.state = 'walk'; d.want = d.speed = vel; d.a = b; s += vel * dt; if (s > 700) { s = 0; d.x = x; d.y = y; } };
           d.okGround = () => true;

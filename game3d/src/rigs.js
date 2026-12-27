@@ -196,8 +196,9 @@ export class RigBody {
     const G = (x, y) => { const g = world.floorAt(x, y, d.z + 40); return isFinite(g) ? g : d.z; };
     const gB = G(d.x - fx * L * 0.3, d.y - fy * L * 0.3), gF = G(d.x + fx * L * 0.3, d.y + fy * L * 0.3);
     const gC = G(d.x, d.y);
-    const slopeT = clamp(Math.atan2(gF - gB, L * 0.6), -0.3, 0.3) * (1 - d.swim);
-    this.pitch += (slopeT - this.pitch) * 0.1;
+    const slopeT = clamp(Math.atan2(gF - gB, L * 0.6), ...(this.quatro ? [-0.5, 0.5] : [-0.3, 0.3])) * (1 - d.swim);
+    if (!this.visto) { this.visto = true; this.pitch = slopeT; } // nasceu na ladeira: já nasce inclinado
+    this.pitch += (slopeT - this.pitch) * (1 - Math.exp(-dt * 6));
     const restDrop = this.bipede ? 0 : d.rest * (this.legs.length ? this.altPerna * 0.52 : this.height * 0.05) * k;
     // agachada ao rodear (corpo baixo, pronta para o bote) e altura do pulo
     const crouchDrop = (d.crouch || 0) * this.height * k * 0.18;

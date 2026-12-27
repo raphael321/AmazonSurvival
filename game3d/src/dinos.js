@@ -34,7 +34,7 @@ export const SPECIES = {
   },
   amazon: {
     nome: 'Amazonssauro', biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
-    walk: 55, run: 130, marcha: 'amazon', aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 2.2, forca: 0.55, estica: 1, vinco: 0.4 }, pele: { tam: 26, forca: 0.5, rugas: 0.45 },
+    walk: 55, run: 130, marcha: 'amazon', aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 1.5, forca: 0.7, estica: 1, vinco: 0.3, roseta: { passo: 4.2, quantos: 0.5, lama: 34 } }, pele: { tam: 30, forca: 0.7, rugas: 0.5 },
     olhos: { raio: 0.0068, fundo: 0.62, cor: '#4a2f12', em: OLHO_AMAZON },
   },
 };
@@ -365,7 +365,29 @@ export class Dinos {
     return out;
   }
 
+  // Um corpo de cada espécie, que nunca é descartado: segura os shaders na placa. Sem ele, o primeiro bicho a
+  // aparecer (e todo o que voltava depois de o último sumir) parava o jogo por 0,2 a 0,3 s compilando.
+  // Nos primeiros quadros, ainda atrás da tela de abertura, os moldes são desenhados minúsculos junto do jogador.
+  aquece(player) {
+    if (!this.moldes) {
+      this.moldes = { n: 0, corpos: [] };
+      for (const [kind, sp] of Object.entries(SPECIES)) {
+        const rig = this.rigs[sp.rig]; if (!rig) continue;
+        const d = new Dino(kind, player.x, player.y, this.world), b = sp.makeBody ? sp.makeBody(this.scene, rig, d) : new RigBody(this.scene, rig, sp);
+        this.moldes.corpos.push([d, b]);
+      }
+    }
+    const M = this.moldes; if (M.n > 12) return;
+    M.n++;
+    for (const [d, b] of M.corpos) {
+      d.x = player.x; d.y = player.y; d.z = player.z || 0; d.scale = 0.004; d.t += 0.016;
+      b.update(d, this.world, true, 0.016);
+      if (M.n > 12) { b.group.visible = false; b.group.updateMatrixWorld(true); b.group.matrixWorldAutoUpdate = false; }
+    }
+  }
+
   update(dt, player, events) {
+    if (this.rigs) this.aquece(player);
     for (const d of this.todos) if (d.body && !this.enabled) d.body.update(d, this.world, false, dt);
     if (!this.enabled) return;
     // longe demais: some; população repõe longe da vista
