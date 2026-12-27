@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { INK_MATERIAL } from './toon.js';
+import { bocaPedra, rochaViva } from './pedras.js';
+import { material } from './flora.js';
 import { TEX, CHAO_NR, CAMADAS } from './texturas.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainHole, terrainHoleB } from './terrain3d.js';
-import { inflate } from './assets.js';
 
 // Caverna "híbrida": a boca (modelo da Tripo) fica no chão; o terreno ganha um buraco embaixo
 // dela e um túnel gerado por código desce por baixo do morro até um salão. Sem tela de
@@ -248,22 +248,18 @@ export class Cave {
   }
 
   setModels(models) {
-    const m = models.boca_caverna;
-    if (!m || this.mouthMesh || !this.mouth) return;
-    const k = this.size / m.size.x;
-    const g = new THREE.Group();
-    const mesh = new THREE.Mesh(m.geometry, m.material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    g.add(mesh, new THREE.Mesh(inflate(m.geometry, 1.6 / k), INK_MATERIAL));
+    if (this.mouthMesh || !this.mouth) return;
+    const { rocha, caule, folha } = bocaPedra(), g = new THREE.Group();
+    const mesh = new THREE.Mesh(rocha, rochaViva()); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+    for (const [geo, nome] of [[caule, 'casca_rugosa'], [folha, 'folhagem']]) { const v = new THREE.Mesh(geo, material(nome)); v.scale.setScalar(48); v.receiveShadow = true; g.add(v); }
     g.position.set(this.mouth.x, this.mouth.z, this.mouth.y);
     g.rotation.y = this.mouth.rot;
-    g.scale.setScalar(k);
     g.updateMatrixWorld(true);
     this.scene.add(g);
     this.mouthMesh = g;
     // paredes da boca também colidem (forma real)
     const mm = g.matrixWorld.clone();
-    this.mouthBody = { model: m, bvh: new MeshBVH(m.geometry), m: mm, inv: mm.clone().invert(), s: k };
+    this.mouthBody = { model: { geometry: rocha }, bvh: new MeshBVH(rocha), m: mm, inv: mm.clone().invert(), s: 1 };
   }
 
   decorate() {

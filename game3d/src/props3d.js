@@ -1,7 +1,8 @@
+import { kitPedras } from './pedras.js';
 import * as THREE from 'three';
 import { deckHeight } from './physics3d.js';
 import { swaying } from './wind.js';
-import { planta, M, RIGIDOS, foto, pedraLimosa, ateOnde } from './flora.js';
+import { planta, M, RIGIDOS, foto, ateOnde } from './flora.js';
 import { trocavel } from './vista.js';
 
 // Objetos do mundo. Um InstancedMesh por peça para o mundo inteiro (PropPool); a cada
@@ -109,13 +110,13 @@ export class PropPool {
   }
 
   setModels(models) {
+    Object.assign(models, kitPedras()); // penhascos, falésias e blocos feitos por código no lugar do kit de desenho
     this.models = models;
     for (const [name, m] of Object.entries(models)) {
       if (name.startsWith('boca_')) continue; // boca da caverna (cave.js)
       m.scale = (TARGET_H[name] || 60) / Math.max(0.001, m.size.y);
       // pedras, troncos, tocos e construções ficam firmes; moitas balançam
       const sway = !MESH_PHYS.has(name) && name !== 'ponte' && name !== 'ouricos_castanha', far = FAR[SIZE(name)];
-      if (MODEL_SETS.cliff.includes(name)) for (const k of [m, m.lod]) if (k && k.material.map) k.material = pedraLimosa(k.material.map);
       const cast = SIZE(name) !== 'small' && !name.startsWith('moita') && !name.startsWith('samambaia');
       this.define('m:' + name, { geo: m.geometry, mat: sway ? swaying(m.material) : m.material, cast, far: m.lod ? LOD_NEAR : far });
       if (m.lod) this.define('m:' + name + '@lod', { geo: m.lod.geometry, mat: sway ? swaying(m.lod.material) : m.lod.material, near: LOD_NEAR, far });

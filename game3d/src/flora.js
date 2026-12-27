@@ -375,11 +375,9 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
 const TOM = { scan_potted_plant_02_S: '#8fb07a', scan_calathea_orbifolia_01_S: '#c4d2b4' };
-// pedra dos penhascos (modelos da Tripo): foto + limo, no lugar do tom de desenho
-export const pedraLimosa = (map) => vento(new THREE.MeshStandardMaterial({ map, color: '#b9b4a6', roughness: 0.78 }), { rigido: true });
 const nr = (nome, k) => ({ normalMap: TEX[nome + '_nr'], normalScale: new THREE.Vector2(k, -k), metalness: 0 });
 const mats = {};
-function material(nome) {
+export function material(nome) {
   if (mats[nome]) return mats[nome];
   let m;
   if (nome === 'folhagem') m = vento(new THREE.MeshStandardMaterial({ map: TEX.folhagem, ...nr(nome, 0.8), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }), { folha: true, cor3: true, fade: true, larga: true });
