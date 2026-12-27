@@ -16,7 +16,7 @@ const TOUCEIRAS = 84, FOLHAS = 11; // por célula (densidade 1)
 // quanto o vento já andou; sem isso a onda dispara quando ele muda de direção depois de muito tempo
 const ANDOU = windUniforms.uWindDesl ? 'uWindDesl' : 'uWindDir * uTime';
 
-export const grassSettings = { radius: 820, density: 1, height: 1 };
+export const grassSettings = { radius: 1050, density: 1, height: 1 };
 
 // lâmina afinando em 3 segmentos (7 vértices, 5 triângulos); y vai de 0 a 1
 function lamina() {

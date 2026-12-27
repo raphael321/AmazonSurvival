@@ -363,6 +363,21 @@ const wrapInput = {
   },
 };
 
+// Tronco grosso ou penhasco entre a câmera e o personagem: a câmera chega mais perto. Nada some.
+function troncoNaFrente(alvo, dir, d) {
+  const h = Math.hypot(dir.x, dir.z) || 1, ux = dir.x / h, uy = dir.z / h, L = d * h;
+  let livre = L;
+  for (const p of world.streamer.propsNear(alvo.x + (ux * L) / 2, alvo.z + (uy * L) / 2, L / 2 + 120)) {
+    const raio = p.kind === 'cliff' ? p.foot * 0.8 : p.kind === 'tree' ? p.collider : 0;
+    if (raio < 15 || world.cut.has(p.id)) continue; // árvore fina não tapa
+    const dx = p.x - alvo.x, dy = p.y - alvo.z, t = dx * ux + dy * uy, lado = Math.abs(dx * uy - dy * ux);
+    if (t < 0 || lado > raio) continue;
+    const bate = t - Math.sqrt(raio * raio - lado * lado) - 14;
+    if (bate > 0) livre = Math.min(livre, bate);
+  }
+  return Math.max(110, livre / h);
+}
+
 function update(dt) {
   player.noclip = view.fly;
   player.speedMul = view.fly ? 4 : player.swimming ? 0.55 : 1;
@@ -422,7 +437,8 @@ function update(dt) {
   // dentro da caverna: o terreno é o teto (não empurra a câmera) e a rocha limita a distância
   const inCave = cave.ready && cave.inside(player.x, player.y, player.z);
   const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
-  gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
+  gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : troncoNaFrente;
+  gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
   gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y));
   molha(CLIMA.molhado * (1 - caveLight));
   tempo.update(dt, player, camera, caveLight);
@@ -435,20 +451,6 @@ function update(dt) {
   // na gruta o fundo é escuro
   scene.background = caveLight < 0.5 ? SKY.horizon : FUNDO_GRUTA;
   renderer.toneMappingExposure = 2.3; // a adaptação à luz é medida na imagem (pos.js)
-  // árvore entre a câmera e o personagem some (a colisão física continua valendo)
-  if (gameCam.mode === 'terceira') {
-    const ax = camera.position.x, ay = camera.position.z, bx = player.x, by = player.y;
-    const len = Math.hypot(bx - ax, by - ay) || 1;
-    const hide = new Set();
-    for (const p of world.streamer.propsNear((ax + bx) / 2, (ay + by) / 2, len / 2 + 120)) {
-      if (p.kind !== 'cliff') continue; // a flora se recorta sozinha (VISTA)
-      const u = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / (len * len)));
-      if (u > 0.92) continue; // atrás do personagem não atrapalha
-      const dd = Math.hypot(p.x - (ax + (bx - ax) * u), p.y - (ay + (by - ay) * u));
-      if (dd < (p.foot * 0.8)) hide.add(p.id);
-    }
-    world.pool.setHidden(hide);
-  } else world.pool.setHidden(new Set());
   target.copy(gameCam.target);
   sky.update(world.time, camera);
   // sombra: a cada 2 quadros, com o centro preso na grade de texels (sombra não treme ao andar)
@@ -462,12 +464,12 @@ function update(dt) {
     renderer.shadowMap.needsUpdate = true;
   }
   atualizaLuz(hemi, sun);
-  world.pool.detalhe = qualidade.detalhe;
+  // a qualidade automática muda o detalhe aos poucos: de uma vez, um anel inteiro da mata trocaria junto
+  world.pool.detalhe += Math.max(-0.04 * dt, Math.min(0.04 * dt, qualidade.detalhe - world.pool.detalhe));
   world.pool.cull(camera);
   // círculo livre em volta do personagem na tela (em pixels do buffer)
   {
     const pr = renderer.getPixelRatio(), v = _sx.set(player.x, player.z + 50, player.y), prof = v.distanceTo(camera.position);
-    VISTA.uAlvoW.value.copy(v);
     v.project(camera);
     VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' && !view.semRecorte && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? prof - 45 : 0);
   }

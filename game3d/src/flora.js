@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { TEX } from './texturas.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
-import { VISTA } from './vista.js';
 import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
@@ -171,9 +170,7 @@ export function planta(world, ci, cj, soDossel, out) {
 // ---------- materiais ----------
 const NEAR_FADE = /* glsl */ `
   {
-    float corte = clamp((vCamD - 82.0) / 4.0, 0.0, 1.0);
-    corte = min(corte, vVista);
-    if (uAlvo.w > 0.0 && vCamD < uAlvo.w + 33.0) corte = min(corte, smoothstep(0.90, 1.0, distance(gl_FragCoord.xy, uAlvo.xy) / uAlvo.z));
+    float corte = smoothstep(26.0, 78.0, vCamD); // só a folha colada na lente se desfaz
     if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadro * 5.588238, vec2(0.06711056, 0.00583715)))) > corte) discard;
   }`;
 // Folha larga (só a célula dela no atlas): furos e mordidas de inseto com borda queimada, ponta seca,
@@ -213,9 +210,9 @@ void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, VISTA, uniformesReflexo, { tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, windUniforms, uniformesReflexo, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform float uChuva;\nuniform vec4 uAlvo;\nuniform vec3 uAlvoW;\nvarying vec3 vTom;\nvarying float vCamD, vVista, vPe;\nvarying vec3 vNW, vPW;')
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform float uChuva;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -235,14 +232,10 @@ ${folha ? 'wpos.y += (sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindS
 vec4 mvPosition = viewMatrix * wpos;
 gl_Position = projectionMatrix * mvPosition;
 vCamD = -mvPosition.z;
-// planta enraizada no corredor câmera → personagem some inteira
-vec2 cr = uAlvoW.xz - cameraPosition.xz;
-float ct = dot(worg.xz - cameraPosition.xz, cr) / max(dot(cr, cr), 1.0);
-vVista = uAlvo.w > 0.0 && ct < 0.93 ? smoothstep(107.0, 110.0, distance(worg.xz, cameraPosition.xz + cr * max(ct, 0.0))) : 1.0;
 float t1 = fract(sin(dot(floor(worg.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
 vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
 `);
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + (larga ? FOLHA_LARGA : '') + (folha ? '' : 'uniform float uTime;\n' + BEIRA_GLSL) + 'float gMolha, gMusgo = 0.0;\nuniform highp sampler2DArray tNR;\nuniform vec4 uAlvo;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vVista, vPe;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + (larga ? FOLHA_LARGA : '') + (folha ? '' : 'uniform float uTime;\n' + BEIRA_GLSL) + 'float gMolha, gMusgo = 0.0;\nuniform highp sampler2DArray tNR;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vPe;');
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
   gMolha = ${folha ? 'uMolhado' : 'max(uMolhado, molhaBeira(vPW, uTime))'}; // chuva, ou a margem que a água lava
   diffuseColor.rgb *= vTom;
@@ -296,7 +289,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora10', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora11', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -402,7 +395,9 @@ function vitoria() {
 
 // registra tudo no pool de instâncias. `partes`: { 'sumauma__T': { geometry, matName } }
 const copaFurada = {}; // um por textura: o three troca o mapa do material de sombra a cada desenho
-const PERTO = { tree: 1500, planta: 640 };
+// até onde vai o modelo inteiro; dali em diante é a foto (quando há), com troca suave no PropPool
+const PERTO = { tree: 1500, planta: 820 };
+export const ateOnde = (sp) => ARVORES[sp] ? PERTO.tree : RIGIDOS.has(sp) ? 2600 : /^(cipo|raiz)/.test(sp) ? 1700 : /^(capim|sororoca)/.test(sp) ? 1150 : PERTO.planta;
 export function registra(pool, partes) {
   const q = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   pool.define('longe', { geo: q, mat: cartao, cast: false, far: 7600, receive: false });
@@ -424,7 +419,7 @@ export function registra(pool, partes) {
     e.r = Math.max(e.r, bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
     e.pecas.push('f:' + nome);
     const rig = RIGIDOS.has(sp);
-    pool.define('f:' + nome, { geo: geometry, mat: material(matName), sombra: arv && !sp.startsWith('arvoreta') && (matName === 'folhagem' || matName.endsWith('_S')) ? (copaFurada[matName] ||= sombraFurada()) : null, cast: arv || rig || sp === 'mamorana' || sp.startsWith('muda') || sp.startsWith('sororoca') || sp.startsWith('cipo'), far: arv ? PERTO.tree : rig ? 1700 : /^(capim|sororoca|cipo|raiz)/.test(sp) ? 1150 : PERTO.planta });
+    pool.define('f:' + nome, { geo: geometry, mat: material(matName), sombra: arv && !sp.startsWith('arvoreta') && (matName === 'folhagem' || matName.endsWith('_S')) ? (copaFurada[matName] ||= sombraFurada()) : null, cast: arv || rig || sp === 'mamorana' || sp.startsWith('muda') || sp.startsWith('sororoca') || sp.startsWith('cipo'), far: ateOnde(sp) });
     if (rig) pool.flora[sp] = { geometry, size: bb.getSize(new THREE.Vector3()) };
   }
   pool.define('f:vitoria', { geo: vitoria(), mat: vento(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rigido: true }), cast: false, far: 3600 });

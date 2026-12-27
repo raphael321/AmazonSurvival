@@ -300,3 +300,15 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Abertura:** a tela "Preparando a mata" espera modelos, texturas e materiais, para o jogo não engasgar nos primeiros segundos.
 - **Pessoa** (`veste.js`): barro na barra, manchas e tecido molhado, poros, barba por fazer e fios de cabelo, tudo por código sobre os modelos existentes.
 - **Caverna:** foto de rocha projetada de três lados, estalactites escorridas, cristais em prisma e um arco de pedras na emenda entre túnel e salão.
+
+## 27/12: nada some na frente do jogador
+
+O raphael viu coisas sumindo enquanto andava. Eram duas causas, as duas de propósito no código:
+
+- **Recorte da vista:** toda planta com raiz no corredor entre a câmera e o personagem era apagada inteira. Saiu. Agora a câmera fica mais perto (7 m, antes 10 m) e se aproxima quando um tronco grosso ou penhasco tapa a vista. Só a folha a menos de 1,6 m da lente se desfaz. O recorte continua valendo para bichos.
+- **Troca de detalhe seca:** planta do chão virava foto a 13 m e sumia a 35 m, de um quadro para o outro. Agora cada instância traz `aTroca` (`vista.js`, `props3d.js`), e uma versão entra pixel a pixel enquanto a outra sai, nos últimos 15% da distância. O modelo inteiro vai até 17 m e a foto até 46 m.
+- **Qualidade automática** muda a distância do detalhe aos poucos (4% por segundo) e encurta menos.
+
+## 27/12: pessoas andam por biomecânica
+
+Andar, trotar e correr não vêm mais de clipe. Saem de uma ficha com fontes, com pé preso no chão e limites nas juntas. Ver `docs/13-locomocao.md`. A prova `tools/estudio/anda.mjs` roda sem navegador e falha se o pé deslizar, a junta saltar ou o ciclo não emendar.

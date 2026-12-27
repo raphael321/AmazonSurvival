@@ -13,7 +13,7 @@ export class GameCamera {
     this.mode = 'terceira';
     this.yaw = -Math.PI * 0.75; // olhando para noroeste (mesmo lado da visão tática)
     this.pitch = 0.3; // radianos acima do horizonte
-    this.dist = 470;
+    this.dist = 340;
     this.tactical = { dist: 1150, pitch: 38 };
     this.target = new THREE.Vector3();
     this.locked = false;
@@ -105,6 +105,10 @@ export class GameCamera {
       }
       // caverna: a câmera encosta na parede em vez de atravessar a rocha
       if (this.collide) d = this.collide(this.target, new THREE.Vector3(-f[0] * ch, sh, -f[1] * ch), d);
+      // encosta depressa quando algo tapa a vista e volta devagar: sem isso a câmera pula a cada tronco
+      this.dAgora = Math.min(this.dAgora ?? d, this.dist * 1.2);
+      this.dAgora += (d - this.dAgora) * (1 - Math.exp(-dt * (d < this.dAgora ? (this.duro ? 1e3 : 12) : 2.2)));
+      d = this.dAgora;
       pos = new THREE.Vector3(this.target.x - f[0] * ch * d, this.target.y + sh * d, this.target.z - f[1] * ch * d);
       const g = ground(pos.x, pos.z) + 22;
       if (pos.y < g) pos.y = g;

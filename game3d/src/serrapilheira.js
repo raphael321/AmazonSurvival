@@ -9,7 +9,7 @@ import { rng } from '../../game/src/engine/math.js';
 // Serrapilheira: folhas secas curvadas, gravetos e brotos no chão da mata, em volta do personagem.
 // É o que tira o chão do "papel de parede": tem volume, pega luz e sombra.
 const CEL = 128, POR_CEL = 820;
-export const folhasSettings = { radius: 640, density: 1 };
+export const folhasSettings = { radius: 820, density: 1 };
 
 // folha dobrada na nervura e arqueada; UV na folha única do atlas (folhagem.webp)
 function folha() {

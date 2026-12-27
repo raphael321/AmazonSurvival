@@ -42,12 +42,17 @@ const plano = () => 0, perto = (t, a) => Math.abs(t - a) < 1 / 121;
 const golpes = (P, p, t) => { const s = (t - 0.5) % 1.2, n = Math.floor((t - 0.5) / 1.2); if (t > 0.5) { p.weapon = ['facao', 'machado', 'espada'][n % 3]; p.attack = s < 0.6 ? { t: s } : null; } };
 // 'teto' da cena: virando parado, o pé gira no lugar sobre a sola, e isso conta como deslize
 // cenas: v(t) em m/s, giro(t) em rad, chão em unidades do jogo; 'desde' ignora o começo
+// morro de 31 graus: mais que o tornozelo dobra. O calcanhar ou a ponta entra alguns centímetros no barro
+const morro = { meio: 2, pior: 13, fundo: 9, muda: 42 };
 const cenas = {
   'andar 0,8': { v: () => 0.8, desde: 2 }, 'andar 1,3': { v: () => 1.3, desde: 2 }, 'andar 1,8': { v: () => 1.8, desde: 2 },
   'trote 2,4 (velocidade normal do jogo)': { v: () => 2.4, desde: 2 }, 'corrida 3,5': { v: () => 3.5, desde: 2 }, 'corrida 4,8 (Shift)': { v: () => 4.8, desde: 2, teto: { muda: 14, pior: 3 } },
   'arranca, corre e para': { v: (t) => (t < 0.7 ? 0 : t < 2.2 ? 2.4 : t < 4 ? 4.8 : 0), solto: true }, 'curvas trotando': { v: () => 2.4, giro: (t) => Math.sin(t * 1.3) * 1.2, desde: 1, solto: true },
   'meia-volta': { v: () => 2.4, giro: (t) => (t < 2 ? 0 : 2.8), solto: true }, 'vira parado': { v: () => 0, giro: (t) => (t < 1 ? 0 : 1.7), solto: true, teto: { meio: 8 } },
   'ladeira': { v: () => 2.4, chao: (x, y) => 0.22 * x, desde: 1.5, solto: true }, 'degraus': { v: () => 1.3, chao: (x) => 9 * Math.floor(x / 70), desde: 1.5, solto: true, teto: { muda: 22 } }, // degraus de 19 cm
+  'desce morro': { v: () => 2.4, chao: (x) => -0.6 * x, desde: 1.5, solto: true, teto: morro }, 'desce morro correndo': { v: () => 4.8, chao: (x) => -0.6 * x, desde: 1.5, solto: true, teto: morro },
+  'sobe morro': { v: () => 2.4, chao: (x) => 0.6 * x, desde: 1.5, solto: true, teto: morro }, 'terreno ondulado': { v: () => 3.5, chao: (x, y) => 9 * Math.sin(x / 55) + 5 * Math.sin(y / 31), desde: 1, solto: true, teto: { muda: 20 } },
+  'vai e volta': { v: () => 4.8, giro: (t) => (Math.floor(t / 0.4) % 2 ? 3.1 : 0), solto: true, teto: { muda: 42, fundo: 10 } }, 'pulo parado': { v: () => 0, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } },
   'golpes parado': { v: () => 0, solto: true, faz: golpes, teto: { muda: 30 } }, 'golpes trotando': { v: () => 2.4, solto: true, faz: golpes, teto: { muda: 30 } },
   'arco e coleta': { v: () => 0, solto: true, faz: (P, p, t) => { p.weapon = 'arco'; if (perto(t, 1)) P.faz('tiro'); if (perto(t, 2.5)) P.faz('coletar'); }, teto: { muda: 32 } },
   'pulo correndo': { v: () => 4.8, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } }, // o pulo do jogo cai a 7 m/s: as pernas dobram depressa

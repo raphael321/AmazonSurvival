@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { deckHeight } from './physics3d.js';
 import { swaying } from './wind.js';
-import { planta, M, RIGIDOS, foto, pedraLimosa } from './flora.js';
+import { planta, M, RIGIDOS, foto, pedraLimosa, ateOnde } from './flora.js';
+import { trocavel } from './vista.js';
 
 // Objetos do mundo. Um InstancedMesh por peça para o mundo inteiro (PropPool); a cada
 // movimento da câmera só as instâncias visíveis, na distância certa, vão para a GPU.
@@ -26,6 +27,8 @@ const TARGET_H = {
   penhasco_raizes: 300, falesia: 340, blocos_musgo: 120,
 };
 const FAR = { big: 3400, mid: 2000, small: 1100 };
+const FOTO_LONGE = 2200; // até onde se vê a foto das plantas do chão (as árvores vão até o fim do mapa carregado)
+const FAIXA = 0.85; // a troca de detalhe ocupa os últimos 15% da distância
 const LOD_NEAR = 700; // além disso usa a versão de baixo detalhe
 const SIZE = (name) => (TARGET_H[name] || 0) >= 130 ? 'big' : (TARGET_H[name] || 0) >= 58 ? 'mid' : 'small';
 // objetos que colidem pela forma real da malha (física), e não por um círculo
@@ -96,6 +99,7 @@ export class PropPool {
 
   define(name, { geo, mat, cast = false, far = FAR.big, receive = true, near = 0, sombra = null }) {
     if (!geo.boundingSphere) geo.computeBoundingSphere();
+    trocavel(mat);
     this.entries.set(name, { name, geo, mat, sombra, cast, far, near, receive, mesh: null, cap: 0, n: 0, src: new Float32Array(0), pos: new Float32Array(0), sphere: geo.boundingSphere });
   }
 
@@ -135,7 +139,7 @@ export class PropPool {
         k.elements[0] = w * M * p.s; k.elements[1] = h * M * p.s; k.elements[2] = t + (n > 1 && p.rot * 10 % 2 > 1 ? 1 : 0);
         k.elements[4] = (p.luz ?? 1) * (p.sp.startsWith('taja') ? 0.7 : 1);
         k.elements[12] = p.x; k.elements[13] = p.z; k.elements[14] = p.y;
-        out.push(['longe', k, (h * M * p.s) / 2, Math.max(w, h) * M * p.s * 0.6, p.kind === 'tree' ? 'tree' : 'planta']);
+        out.push(['longe', k, (h * M * p.s) / 2, Math.max(w, h) * M * p.s * 0.6, ateOnde(p.forma || p.sp), p.kind === 'tree']);
       }
       if (RIGIDOS.has(p.sp) && this.flora[p.sp]) p.phys = { name: 'f:' + p.sp, model: this.flora[p.sp], m, reach: Math.max(this.flora[p.sp].size.x, this.flora[p.sp].size.z) * M * p.s };
       p.parts = out;
@@ -183,21 +187,12 @@ export class PropPool {
     p.parts = out;
   }
 
-  // objetos escondidos (ex.: árvore entre a câmera e o personagem)
-  setHidden(ids) {
-    const old = this.hidden || new Set();
-    if (ids.size === old.size && [...ids].every((i) => old.has(i))) return;
-    this.hidden = ids;
-    this.dirty = true;
-  }
-
   // junta as matrizes de tudo o que está carregado (só quando algo muda)
   rebuild(allProps, cx, cy) {
-    const hidden = this.hidden || new Set(), v = new THREE.Vector3();
+    const v = new THREE.Vector3();
     this.center = [cx, cy];
     for (const e of this.entries.values()) e.n = 0;
     for (const p of allProps) {
-      if (hidden.has(p.id)) continue;
       if (!p.parts || p.falta || p.eraColhido !== p.picked) { p.eraColhido = p.picked; this.compoe(p); }
       for (const q of p.parts) {
         const e = this.entries.get(q[0]);
@@ -212,9 +207,9 @@ export class PropPool {
         e.src.set(m, o * 16);
         // esfera de recorte + faixa de distância
         let r, near = e.near;
-        if (q[0] === 'longe') { v.set(m[12], m[13] + q[2], m[14]); r = q[3]; near = q[4] === 'tree' ? 1500 : 640; }
+        if (q[0] === 'longe') { v.set(m[12], m[13] + q[2], m[14]); r = q[3]; near = q[4]; }
         else { v.copy(e.sphere.center).applyMatrix4(q[1]); r = e.sphere.radius * Math.hypot(m[0], m[1], m[2]); }
-        e.pos.set([v.x, v.y, v.z, r + 40, near, q[0] === 'longe' && near === 640 ? 1700 : e.far], o * 6);
+        e.pos.set([v.x, v.y, v.z, r + 40, near, q[0] === 'longe' && !q[5] ? FOTO_LONGE : e.far], o * 6);
       }
     }
     this.dirty = false;
@@ -224,21 +219,22 @@ export class PropPool {
   // recorte pela câmera: copia para a GPU só o que aparece (e o que faz sombra por perto)
   cull(camera) {
     const V = this.view, c = camera.position, q = camera.quaternion;
-    if (Math.abs(c.x - V.x) + Math.abs(c.y - V.y) + Math.abs(c.z - V.z) < 6 && Math.abs(q.x * V.qx + q.y * V.qy + q.z * V.qz + q.w * V.qw) > 0.99996) return;
-    Object.assign(V, { x: c.x, y: c.y, z: c.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w });
+    if (Math.abs(c.x - V.x) + Math.abs(c.y - V.y) + Math.abs(c.z - V.z) < 6 && Math.abs(q.x * V.qx + q.y * V.qy + q.z * V.qz + q.w * V.qw) > 0.99996 && V.k === this.detalhe) return;
+    Object.assign(V, { x: c.x, y: c.y, z: c.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w, k: this.detalhe });
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(_m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const pl = this.frustum.planes, k = this.detalhe;
     for (const e of this.entries.values()) {
       if (!e.n && !e.mesh) continue;
       if (e.n > e.cap) this.grow(e, Math.max(32, Math.ceil(e.n * 1.4)));
-      const P = e.pos, S = e.src, D = e.mesh.instanceMatrix.array;
+      const P = e.pos, S = e.src, D = e.mesh.instanceMatrix.array, A = e.troca.array;
       let out = 0;
       _so.length = 0;
       for (let i = 0, o = 0; i < e.n; i++, o += 6) {
-        const dx = P[o] - c.x, dz = P[o + 2] - c.z, d2 = dx * dx + dz * dz;
+        const dx = S[i * 16 + 12] - c.x, dz = S[i * 16 + 14] - c.z, d2 = dx * dx + dz * dz;
+        // as duas versões medem a distância do mesmo ponto (o pé): o que uma perde, a outra ganha
         const near = P[o + 4] * k, far = P[o + 5] * (P[o + 5] > 1800 ? 1 : k);
-        if (d2 >= far * far || d2 < near * near) continue;
+        if (d2 >= far * far || d2 < near * near * FAIXA * FAIXA) continue;
         {
           const x = P[o], y = P[o + 1], z = P[o + 2], r = -P[o + 3];
           let dentro = true;
@@ -247,11 +243,14 @@ export class PropPool {
         }
         const a = i * 16, b = out * 16;
         for (let j = 0; j < 16; j++) D[b + j] = S[a + j];
+        A[out] = 0;
+        if (d2 > far * far * FAIXA * FAIXA) A[out] = (Math.sqrt(d2) / far - FAIXA) / (1 - FAIXA);
+        else if (d2 < near * near) A[out] = -Math.max(0.001, (Math.sqrt(d2) / near - FAIXA) / (1 - FAIXA));
         out++;
       }
       // fora da vista mas perto: vai no fim da lista, e só o mapa de sombra desenha
       const vistas = out;
-      for (const i of _so) { D.set(S.subarray(i * 16, i * 16 + 16), out * 16); out++; }
+      for (const i of _so) { A[out] = 0; D.set(S.subarray(i * 16, i * 16 + 16), out * 16); out++; }
       e.mesh.count = e.mesh.userData.vistas = vistas;
       e.mesh.userData.todas = out;
       e.mesh.visible = out > 0;
@@ -259,13 +258,23 @@ export class PropPool {
         e.mesh.instanceMatrix.clearUpdateRanges();
         e.mesh.instanceMatrix.addUpdateRange(0, out * 16);
         e.mesh.instanceMatrix.needsUpdate = true;
+        e.troca.clearUpdateRanges();
+        e.troca.addUpdateRange(0, out);
+        e.troca.needsUpdate = true;
       }
     }
   }
 
   grow(e, cap) {
     if (e.mesh) { this.scene.remove(e.mesh); e.mesh.dispose(); }
-    e.mesh = new THREE.InstancedMesh(e.geo, e.mat, cap);
+    // geometria própria desta peça, com os mesmos vértices: a troca de detalhe é por instância
+    const g = new THREE.BufferGeometry();
+    for (const k in e.geo.attributes) g.setAttribute(k, e.geo.attributes[k]);
+    g.setIndex(e.geo.index);
+    g.boundingSphere = e.geo.boundingSphere;
+    e.troca = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aTroca', e.troca);
+    e.mesh = new THREE.InstancedMesh(g, e.mat, cap);
     e.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     e.mesh.frustumCulled = false; // o recorte é por instância (cull)
     e.mesh.castShadow = e.cast;

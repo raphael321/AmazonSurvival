@@ -51,10 +51,12 @@ export class Passo {
       this.u.set(Math.sin(this.rumo), 0, Math.cos(this.rumo));
     }
     // degrau: o corpo do jogo sobe de uma vez; aqui a bacia sobe devagar e as pernas dobram para acompanhar
-    const subiu = this.yAntes === undefined || salto || !est.solo ? 0 : pos.y - this.yAntes, cabe = 0.6 * d.length() + 0.002;
-    this.yAntes = pos.y;
+    const subiu = this.yAntes === undefined || salto || !est.solo || !this.eraSolo ? 0 : /* a queda do pulo não é degrau */ pos.y - this.yAntes, cabe = 0.6 * d.length() + 0.002;
+    this.yAntes = pos.y; this.eraSolo = est.solo;
     this.degrau = clamp((this.degrau - subiu + clamp(subiu, -cabe, cabe)) * Math.exp(-dt * 9), -0.22, 0.22);
     const f = (this.f = ficha(this.v, this.corre, e.pernaToda));
+    const curto = 1 - 0.3 * suave(12, 34, this.morro || 0); // em morro forte o passo encurta e fica mais ligeiro
+    f.passada *= curto; f.pisa *= curto;
     f.quadril += Math.min(0, rolamento(f.toque, this.pe).y - rolamento(f.toque, PE).y) * 2; // calcanhar mais baixo que o da ficha: o quadril baixa junto
 
     e.le();
@@ -118,7 +120,7 @@ export class Passo {
   assento(est, w, giro) {
     const k = this.k, g = giro, em = (s) => this.altura(est, new V(w.x + Math.sin(g) * s, 0, w.z + Math.cos(g) * s));
     const a = this.pe.calcanhar * k, b = this.pe.bola * k, tras = em(-a), frente = em(b), meio = em(0), sobe = Math.atan2(frente - tras, a + b) / G;
-    if (Math.abs(sobe) > 30 || Math.abs(meio - (tras + ((frente - tras) * a) / (a + b))) > 0.03) return { y: Math.max(tras, meio, frente), rampa: 0 };
+    if (Math.abs(sobe) > 42 || Math.abs(meio - (tras + ((frente - tras) * a) / (a + b))) > 0.03) return { y: Math.max(tras, meio, frente), rampa: 0 };
     return { y: tras + ((frente - tras) * a) / (a + b), rampa: sobe };
   }
   /** Deslocamento do tornozelo ao rolar o pé 'graus' num chão com a subida 'rampa'. */
@@ -128,7 +130,10 @@ export class Passo {
   }
 
   /** Altura do chão num ponto do mundo (metros). */
-  altura(est, w) { return est.chao ? est.chao(w.x * this.METRO, w.z * this.METRO, est.z) / this.METRO : this.pos.y; }
+  altura(est, w) {
+    const y = est.chao ? est.chao(w.x * this.METRO, w.z * this.METRO, est.z) / this.METRO : this.pos.y;
+    return Math.abs(y - this.pos.y) < 40 ? y : this.pos.y; // dentro da parede da caverna não há chão nenhum (-Infinito)
+  }
 
   pernas(est, f, clipe, dt) {
     const e = this.e, k = this.k, pes = this.pes, c0 = { meia: e.meia / k, l1: e.coxa / k, l2: e.canela / k, pe: this.pe };
@@ -155,7 +160,9 @@ export class Passo {
       const a = this.paraCorpo(alvo[i].pos), h = e.P[p.L + 'UpLeg'], dx = a.x - h.x, dz = a.z - h.z, plano = Math.min(alcance * 0.98, Math.hypot(dx, dz));
       falta = Math.max(falta, h.y - (a.y + Math.sqrt(alcance * alcance - plano * plano)) - (p.noChao || p.solto ? 0 : 0.05 * (p.voo || 0)));
     });
-    falta = clamp(falta, 0, 0.32);
+    // morro forte: anda mais agachado, com os joelhos prontos para a subida ou a descida
+    this.morro = lerp(this.morro || 0, this.anda * Math.max(...pes.map((p) => Math.abs(p.rampa))), aprox(dt, 6));
+    falta = clamp(Math.max(falta, 0.075 * suave(14, 36, this.morro)), 0, 0.32);
     this.baixa = lerp(this.baixa, falta, aprox(dt, falta > this.baixa ? 28 : 9));
     // agachado: a bacia não desce além do que o joelho dobra
     const minimo = Math.sqrt(e.coxa ** 2 + e.canela ** 2 + 2 * e.coxa * e.canela * Math.cos((LIMITES.Leg.x[1] - 9) * G));
@@ -272,13 +279,14 @@ export class Passo {
       p.sobra = p.sobra && (p.solto > 0 || Math.abs(p.inclina - r.pe) > 0.5 || Math.abs(p.dedo - dedo) > 1);
       p.corIncl = p.inclina - r.pe; p.giroSai = p.giro; p.noChao = !p.solto; p.voo = p.solto ? 1 : 0;
       const pos = p.ancora.clone().add(this.rola(p.inclina, p.giro, p.lado, p.rampa)); pos.y += sobe;
+      if (p.solto) { p.quina = false; p.u = 1; this.livra(est, p, pos, p.inclina + p.rampa, 0); }
       p.cor.copy(pos).sub(cru);
       return { pos, giro: p.giro, inclina: p.inclina + p.rampa, dedo: p.dedo, ergue: this.ergue(p, sobe) };
     }
     // no ar: caminho da perna puxada pelo quadril + o que faltava corrigir na saída, que se apaga até o toque
     if (p.modo !== 'ar') {
       if (p.modo === 'passo' || this.arranca(p) || p.erguido > 0.05) { p.cor.copy(p.onde).sub(cru); p.corIncl = p.inclina - (p.erguido || 0) - r.pe; p.giroSai = p.giro; p.dedo += p.erguido || 0; }
-      p.modo = 'ar'; p.u0 = r.u; p.quina = false; p.cor0 = p.cor.clone(); p.incl0 = p.corIncl || 0; p.dedo0 = p.dedo; p.rampaDe = p.rampa; p.y0 = this.pos.y + p.cor.y;
+      p.modo = 'ar'; p.escada = undefined; p.u0 = r.u; p.quina = false; p.cor0 = p.cor.clone(); p.incl0 = p.corIncl || 0; p.dedo0 = p.dedo; p.rampaDe = p.rampa; p.y0 = this.pos.y + p.cor.y;
     }
     const x = clamp((r.u - p.u0) / Math.max(0.15, 0.85 - p.u0), 0, 1), some = 1 - U.smootherstep(x, 0, 1);
     // chão onde o pé vai pisar, para subir e descer degrau sem tropeçar
@@ -288,8 +296,16 @@ export class Passo {
     const desde = clamp((r.u - p.u0) / Math.max(0.1, 1 - p.u0), 0, 1);
     const chega = sobeOuDesce > 0.06 ? U.smootherstep(desde, 0, 0.55) : sobeOuDesce < -0.06 ? U.smootherstep(desde, 0.45, 1) : U.smootherstep(desde, 0.1, 0.9), torce = this.rola(r.pe, giroPe, p.lado, solo1.rampa).sub(this.rola(r.pe, giroPe, p.lado, 0));
     p.cor.set(p.cor0.x * some, lerp(p.y0, solo1.y, chega) - this.pos.y, p.cor0.z * some);
-    const pos = cru.add(p.cor).addScaledVector(torce, chega);
-    p.rampa = lerp(p.rampaDe, solo1.rampa, chega);
+    if (desde === 0 || p.escada === undefined) p.escada = this.temQuina(est, p.ancora, pisa);
+    const plano = r.y * k + p.cor.y, pos = cru.add(p.cor).addScaledVector(torce, chega);
+    if (!p.escada) { // ladeira: o pé acompanha o chão que passa embaixo dele, em vez de esperar a quina de um degrau
+      const solo = this.altura(est, pos), alto = Math.max(0, solo - this.pos.y);
+      if (desde === 0) p.solo0 = p.y0 - solo;
+      // descendo, o chão atrás do corpo está mais alto: a perna recolhe menos, senão o calcanhar bateria no quadril
+      const sobra = r.y * k - this.pe.alto * k;
+      pos.y += solo + p.solo0 * some + r.y * k - Math.max(0, Math.min(alto, sobra)) * 0.7 * Math.sin(Math.PI * desde) - (this.pos.y + plano);
+    }
+    p.rampa = lerp(p.rampaDe, Math.min(solo1.rampa, 25), chega); // no ar o tornozelo não sobe mais que isso; no chão quem cede é o calcanhar
     p.cor.y = 0;
     p.giro = giroPe + clamp(angulo(p.giroSai - giroPe) * some, -0.75, 0.75);
     p.inclina = r.pe + p.incl0 * some; p.sobra = false; p.noChao = false;
@@ -299,6 +315,19 @@ export class Passo {
     const resta = ((1 - r.u) * (1 - f.apoio) * f.passada) / Math.max(0.3, f.v); // segundos até tocar
     this.livra(est, p, pos, incl, k * Math.min(0.024 * suave(0, 0.1, r.u - Math.min(p.u0, 0.8)), 0.8 * f.desce * resta));
     return { pos, giro: p.giro, inclina: incl, dedo: p.dedo };
+  }
+  /** Há quina (degrau, tábua, borda) entre os dois pontos? Subida contínua, mesmo forte, não é quina. */
+  temQuina(est, a, b) {
+    const L = Math.hypot(b.x - a.x, b.z - a.z) || 1, f = 0.2 / L; // com folga para o comprimento do pé
+    a = { x: a.x - (b.x - a.x) * f, z: a.z - (b.z - a.z) * f }; b = { x: b.x + (b.x - a.x) * f, z: b.z + (b.z - a.z) * f };
+    const n = Math.min(50, Math.ceil((L + 0.4) / 0.06)), passo = (L + 0.4) / n;
+    let antes = this.altura(est, a);
+    for (let i = 1; i <= n; i++) {
+      const y = this.altura(est, { x: lerp(a.x, b.x, i / n), z: lerp(a.z, b.z, i / n) });
+      if (Math.abs(y - antes) > 1.3 * passo + 0.02) return true;
+      antes = y;
+    }
+    return false;
   }
   /** Devolve a função que sobe o calcanhar mais 'graus' sem tirar os dedos do lugar. */
   ergue(p, sobe) {
@@ -323,7 +352,7 @@ export class Passo {
     let alto1 = 0;
     const vale = 1 - suave(0.45, 0.75, p.u);
     if (vale > 0) {
-      const a = p.giro + p.lado * PARA_FORA, x = Math.sin(a), z = Math.cos(a), sobe = Math.tan(clamp(p.rampa, -25, 25) * G);
+      const a = p.giro + p.lado * PARA_FORA, x = Math.sin(a), z = Math.cos(a), sobe = Math.tan(clamp(p.rampa, -42, 42) * G);
       const em = (s) => this.altura(est, { x: pos.x + x * s * k, z: pos.z + z * s * k }) - solo - s * sobe * k;
       if (Math.max(em(0.2), em(0.4)) > 0.06) for (let s = 0.04; s < 0.42; s += 0.03) alto1 = Math.max(alto1, em(s) * (1 - suave(0.14, 0.42, s)));
     }

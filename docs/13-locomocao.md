@@ -8,7 +8,7 @@ Como o personagem anda, trota, corre, para, pula, nada e golpeia no `game3d/`, d
 | `game3d/src/esqueleto.js` | Eixos do corpo, limites das juntas e a conta da perna (IK) |
 | `game3d/src/passo.js` | Junta a ficha com o chão de verdade: pé plantado, degrau, ladeira, pulo, água |
 | `game3d/tools/estudio/verifica.mjs` | As três medidas automáticas. Servem para gente e para bicho |
-| `game3d/tools/estudio/anda.mjs` | A prova das pessoas: 17 situações em dois corpos |
+| `game3d/tools/estudio/anda.mjs` | A prova das pessoas: 23 situações em dois corpos |
 
 Andar, trotar e correr **não vêm mais de clipe**. Os clipes seguem valendo para golpe, arco, coleta e braços do nado, com os limites das juntas por cima.
 
@@ -69,7 +69,8 @@ Alguns valores passam da tabela do DVA de propósito. O quadril vai a 122°, por
 4. **Virou ou freou de repente:** o pé que ficou longe se levanta e volta para baixo do corpo.
 5. **Parado:** o pé só sai do lugar dando um passo. Agachado, fica plantado pelos dedos.
 6. **Pulo:** a passada da corrida continua no ar e as pernas partem de onde estavam ao tocar o chão.
-7. **Nado:** batida de pernas alternada que nasce no quadril. O clipe deixava as pernas paradas.
+7. **Morro:** o pé no ar acompanha o chão que passa embaixo. Em morro forte o passo encurta até 30% e a bacia desce um pouco.
+8. **Nado:** batida de pernas alternada que nasce no quadril. O clipe deixava as pernas paradas.
 
 ## Prova automática
 
@@ -91,6 +92,11 @@ Sai com erro se algo passar do teto. Tetos nas marchas constantes:
 | Junta fora do limite | 0,5° |
 
 Situações com partida, freada, golpe, degrau, pulo ou nado têm tetos mais largos, escritos em `anda.mjs`. O mais largo é o pulo (45°), que cai a 7 m/s. Virando parado, o pé gira sobre a sola, e isso conta como até 8 cm.
+
+### O que ainda não está bom
+
+- **Morro de 31°:** o calcanhar ou a ponta entra até 7 cm no barro, e o joelho ainda dá um tranco de até 40° ao tocar o chão. Antes da correção eram 40 cm e 290°.
+- **Inverter a corrida a cada 0,4 s:** o pé entra até 10 cm no chão por alguns quadros.
 
 ### Usar com bichos
 

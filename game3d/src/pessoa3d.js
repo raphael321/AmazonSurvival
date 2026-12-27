@@ -185,7 +185,7 @@ export class PersonMesh {
     const fc = forca * (1 - nada), fb = fc * (1 - anda) * (1 - ar);
     const w = (x) => [x * (1 - fc), x * (1 - fb)];
     this.poe('parado', (this.t / a.parado.dura) % 1, ...w(chao)); // andando, passo.js põe a marcha por cima
-    this.poe('nadar', (this.t * (0.5 + v * 0.35) / a.nadar.dura) % 1, ...w(nada));
+    this.poe('nadar', (this.bracada = ((this.bracada || 0) + dt * (0.5 + v * 0.35) / a.nadar.dura) % 1), ...w(nada));
     this.poe('pular', lerp(0.42, 0.72, clamp(0.5 - (p.vz || 0) / 720, 0, 1)), ...w(ar * (1 - nada)));
     for (const n of ['machado', 'espada', 'arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
     this.passo.devolve();

@@ -2,7 +2,7 @@
 // a distância do detalhe máximo. Sobe de volta quando há folga; se a subida derrubar o FPS,
 // demora cada vez mais para tentar de novo (não fica oscilando).
 const NIVEIS = [
-  { res: 0.6, detalhe: 0.5 }, { res: 0.7, detalhe: 0.6 }, { res: 0.8, detalhe: 0.75 }, { res: 0.9, detalhe: 0.9 },
+  { res: 0.6, detalhe: 0.65 }, { res: 0.7, detalhe: 0.75 }, { res: 0.8, detalhe: 0.85 }, { res: 0.9, detalhe: 1 },
   { res: 1, detalhe: 1 }, { res: 1.25, detalhe: 1 }, { res: 1.5, detalhe: 1 },
 ];
 export class Qualidade {
