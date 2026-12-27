@@ -43,7 +43,7 @@ const CHAVES = [
 function srgb(hex) { const n = parseInt(hex.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); }
 
 const sm = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp;
-const FECHADO = { ceu: new THREE.Color('#aebbc0'), chao: new THREE.Color('#6f7159'), hor: srgb('#98a5a6'), horT: srgb('#566266') };
+const FECHADO = { ceu: new THREE.Color('#aebbc0'), chao: new THREE.Color('#6f7159'), hor: srgb('#9ca3a0'), horT: srgb('#5e6462') };
 const LUAR = new THREE.Color('#b6c0d2'), CLARAO = new THREE.Color('#cfdcff'), INCL = 0.176;
 
 export class Tempo {

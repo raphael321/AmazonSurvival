@@ -124,15 +124,15 @@ void main() {
   float an = atan(vP.z, vP.x), y = vP.y, soma = 0.0;
   float cai = dot(vec2(-sin(an), cos(an)), uWindDir) * uWindStr * 0.24; // inclinação vista daqui
   for (int k = 0; k < 2; k++) {
-    float fk = float(k), larg = (1.7 + 1.1 * fk) * (1.0 + 0.6 * vR.y), voltas = floor(6.2831853 * vR.x / larg);
+    float fk = float(k), larg = (2.3 + 1.6 * fk) * (1.0 + 0.7 * vR.y), voltas = floor(6.2831853 * vR.x / larg);
     float u = (an / 6.2831853 + 0.5) * voltas + (y * cai) / larg + fk * 0.37, id = mod(floor(u), voltas), f = fract(u) - 0.5;
     float per = 95.0 + 90.0 * h1(id + 3.7 + 71.0 * fk), v = y / per + mod(uTime * (520.0 + 130.0 * h1(id + 9.1)), per * 64.0) / per + h1(id + 1.3) * 7.0;
     float g = fract(v), sorte = h1(id * 1.7 + mod(floor(v), 64.0) * 13.0 + 5.0 + fk);
-    soma += step(sorte, uChuva * 0.85) * smoothstep(0.42, 0.0, abs(f)) * smoothstep(0.0, 0.30, g) * smoothstep(0.42, 0.34, g) * (0.4 + 0.6 * h1(sorte * 91.0));
+    soma += step(sorte, uChuva * 0.85) * smoothstep(0.24, 0.0, abs(f)) * smoothstep(0.0, 0.16, g) * smoothstep(0.26, 0.18, g) * (0.4 + 0.6 * h1(sorte * 91.0));
   }
   // cortinas largas que passam com o vento
   float cortina = 0.55 + 0.45 * sin(an * 3.0 + uTime * 0.35 + 1.7 * sin(an * 2.0 - uTime * 0.21));
-  float a = (soma * 0.13 + 0.030 * uChuva) * mix(0.8, 1.35 * cortina, smoothstep(0.6, 1.0, uChuva)) * smoothstep(0.12, 0.55, uChuva) * smoothstep(700.0, 380.0, abs(vP.y));
+  float a = (soma * 0.085 + 0.034 * uChuva) * mix(0.8, 1.35 * cortina, smoothstep(0.6, 1.0, uChuva)) * smoothstep(0.12, 0.55, uChuva) * smoothstep(700.0, 380.0, abs(vP.y));
   gl_FragColor = vec4(max(uSkyCol * 0.34, uHor * 0.95) + vec3(0.75, 0.85, 1.0) * uRelampago * 1.1, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

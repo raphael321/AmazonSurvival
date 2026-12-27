@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windAt, windUniforms } from './wind.js';
 import { CLIMA, climaUniforms } from './clima.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
@@ -40,32 +40,35 @@ function fazGrao() {
 }
 
 // ---------- pedras, lenha e cinza ----------
-// aL: ponto no espaço do desenho (a veia da madeira corre em y) · aT: tipo (0 pedra, 1 lenha, 2 chão), queimado, sorte
-function poeAtributos(g, tipo, queima, sorte, desenho) {
+// aL: ponto no espaço do desenho (a veia da madeira corre em y)
+// aT: tipo (0 pedra, 1 lenha, 2 chão), queimado, sorte (na lenha: volta em torno da tora, em quadros de carvão)
+function poeAtributos(g, tipo, queima, sorte, desenho, volta) {
   const p = g.attributes.position, L = new Float32Array(p.count * 3), T = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const v = [p.getX(i), p.getY(i), p.getZ(i)];
-    L.set(desenho ? desenho(v) : v, i * 3); T.set([tipo, queima(v), sorte], i * 3);
+    L.set(desenho ? desenho(v) : v, i * 3); T.set([tipo, queima(v), volta ? g.attributes.uv.getX(i) * volta : sorte], i * 3);
   }
   g.setAttribute('aL', new THREE.BufferAttribute(L, 3)); g.setAttribute('aT', new THREE.BufferAttribute(T, 3));
-  g.deleteAttribute('uv');
+  if (g.attributes.uv) g.deleteAttribute('uv');
   return g;
 }
 const lim = (v) => Math.min(1, Math.max(0, v)), sm = (x, a, b) => { const k = lim((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 
 function pedra(k, n) {
-  let g = new THREE.IcosahedronGeometry(1, 4);
+  let g = new THREE.IcosahedronGeometry(1, 5);
+  g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4); // vértices comuns: a pedra não fica facetada
   const p = g.attributes.position, v = new THREE.Vector3(), cortes = [];
-  for (let c = 0; c < 9; c++) cortes.push([new THREE.Vector3(noise.noise(k * 7.1 + c, 1.5), noise.noise(k * 3.3 + c, 5.5) * 0.8, noise.noise(k * 5.7 + c, 9.5)).normalize(), 0.70 + 0.2 * Math.abs(noise.noise(k + c * 1.7, 3.1))]);
+  for (let c = 0; c < 13; c++) cortes.push([new THREE.Vector3(noise.noise(k * 7.1 + c, 1.5), noise.noise(k * 3.3 + c, 5.5) * 0.8, noise.noise(k * 5.7 + c, 9.5)).normalize(), 0.56 + 0.42 * Math.abs(noise.noise(k + c * 1.7, 3.1))]);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    for (const [d, r] of cortes) { const a = v.dot(d); if (a > r) v.addScaledVector(d, (r - a) * 0.86); } // lascas: faces quase planas de quina gasta
-    v.multiplyScalar(1 + 0.05 * noise.noise(v.x * 3 + k * 9, v.y * 3 + v.z * 2));
+    for (const [d, r] of cortes) { const a = v.dot(d); if (a > r) v.addScaledVector(d, (r - a) * 0.93); } // lascas: faces quase planas de quina gasta
+    v.multiplyScalar(1.12 + 0.07 * noise.noise(v.x * 2.6 + k * 9, v.y * 2.6 + v.z * 2) + 0.03 * noise.noise(v.x * 7 + k, v.y * 7 - v.z * 6));
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
-  const a = ((k + 0.28 * noise.noise(k * 1.9, 0.4)) / n) * Math.PI * 2, R = 24.5 + 2.5 * noise.noise(k * 2.7, 8.8), t = 7.4 + 2.4 * noise.noise(k * 4.1, 2.2);
-  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * R, t * 0.36, Math.sin(a) * R), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3 * noise.noise(k, 7), k * 2.4, 0.3 * noise.noise(k, 17))), new THREE.Vector3(t * 1.15, t * 0.78, t)));
+  const a = ((k + 0.28 * noise.noise(k * 1.9, 0.4)) / n) * Math.PI * 2, R = 24.5 + 2.5 * noise.noise(k * 2.7, 8.8), t = 7.2 + 4.2 * noise.noise(k * 4.1, 2.2);
+  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * R, t * 0.26, Math.sin(a) * R), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3 * noise.noise(k, 7), k * 2.4, 0.3 * noise.noise(k, 17))), new THREE.Vector3(t * (1.15 + 0.3 * noise.noise(k * 6.3, 4.4)), t * (0.78 + 0.25 * noise.noise(k * 5.1, 6.6)), t)));
+  if (g.attributes.normal) g.computeVertexNormals();
   return poeAtributos(g, 0, ([x, y, z]) => sm(-(x * Math.cos(a) + z * Math.sin(a)) + R, -t * 0.6, t * 0.9), k / n);
 }
 
@@ -79,25 +82,25 @@ function tora(k, a, b, r) {
   }
   g.computeVertexNormals();
   const desenho = ([x, y, z]) => [x + k * 31, y, z + k * 17];
-  poeAtributos(g, 1, ([, y]) => sm(y / L + 0.5, 0.18, 0.66), k * 0.137 % 1, desenho);
+  poeAtributos(g, 1, ([, y]) => sm(y / L + 0.5, 0.18, 0.66), 0, desenho, 6);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
   return g.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
 }
 
 const RCHAO = 46; // cinza no meio, terra queimada em volta
 function chao(altura) {
-  const g = new THREE.CircleGeometry(RCHAO, 40, 0, Math.PI * 2).toNonIndexed(), pos = [], A = 9, S = 44;
+  let g = new THREE.BufferGeometry(); const pos = [], A = 9, S = 44;
   for (let i = 0; i < A; i++) for (let j = 0; j < S; j++) {
     const P = (u, w) => { const r = (u / A) * RCHAO, a = (w / S) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; return [x, altura(x, z) + 0.7 + 2.2 * sm(r, 21, 4), z]; };
     pos.push(...P(i, j), ...P(i + 1, j + 1), ...P(i + 1, j), ...P(i, j), ...P(i, j + 1), ...P(i + 1, j + 1));
   }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
+  g = mergeVertices(g, 1e-3); g.computeVertexNormals();
   return poeAtributos(g, 2, ([x, , z]) => Math.hypot(x, z) / RCHAO, 0);
 }
 
-function materialBase(u) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.92, envMapIntensity: 0.3 });
+function materialBase(u, opcoes) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.92, envMapIntensity: 0.3, ...opcoes });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u, { uMolhado: climaUniforms.uMolhado, uNoite: climaUniforms.uNoite });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aL, aT; varying vec3 vL, vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aL; vT = aT;');
@@ -117,28 +120,34 @@ float alto = 0.0, aspero = 0.92, brasa = 0.0, seco = 1.0;
   float fino = b.a;
   vec3 c;
   if (vT.x < 0.5) {
-    c = mix(vec3(0.085, 0.078, 0.066), vec3(0.23, 0.215, 0.185), smoothstep(0.30, 0.72, a.a)) * (0.72 + 0.56 * vT.z) * (0.75 + 0.5 * fino);
-    c = mix(c, vec3(0.055, 0.075, 0.030), smoothstep(0.56, 0.70, a.g) * 0.7 * (1.0 - vT.y)); // limo do lado de fora
-    c = mix(c, vec3(0.013, 0.012, 0.011), smoothstep(0.25, 0.95, vT.y + (a.a - 0.5) * 0.9) * 0.93); // fuligem do lado do fogo
-    alto = a.a * 1.1 + fino * 0.5; aspero = 0.86;
+    float poro = texture(uGrao, vL * 0.47).a; fino = mix(fino, poro, 0.5);
+    vec3 tom = mix(vec3(1.0, 0.93, 0.80), vec3(0.90, 0.96, 1.0), fract(vT.z * 5.3));
+    c = tom * mix(vec3(0.080, 0.072, 0.060), vec3(0.185, 0.172, 0.148), smoothstep(0.25, 0.78, a.a)) * (0.72 + 0.56 * vT.z) * (0.35 + 1.3 * fino);
+    c = mix(c, vec3(0.085, 0.052, 0.032), smoothstep(2.6, 0.2, vL.y + (a.a - 0.5) * 7.0) * 0.85); // terra grudada embaixo
+    c = mix(c, vec3(0.055, 0.075, 0.030), smoothstep(0.50, 0.78, a.g + (fino - 0.5) * 0.4) * 0.55 * (1.0 - vT.y)); // limo do lado de fora
+    c = mix(c, vec3(0.013, 0.012, 0.011), smoothstep(0.15, 1.0, vT.y + (a.a - 0.5) * 0.5) * 0.88); // fuligem do lado do fogo
+    alto = a.a * 0.9 + fino * 0.35; aspero = 0.86;
   } else if (vT.x < 1.5) {
     float q = clamp(vT.y + (a.a - 0.5) * 0.8, 0.0, 1.0);
     c = mix(vec3(0.050, 0.032, 0.020), vec3(0.150, 0.102, 0.064), smoothstep(0.34, 0.68, a.a)) * (0.7 + 0.6 * fino);
     // carvão racha em quadrinhos atravessados na veia
     vec4 r = texture(uGrao, vL * vec3(0.060, 0.090, 0.060) + 0.7);
-    float racha = 1.0 - smoothstep(0.0, 0.055, min(abs(r.r - 0.5), abs(r.g - 0.5)));
+    vec2 cel = vec2(vT.z + (r.r - 0.5) * 0.5, 0.0); float col = mod(floor(cel.x), 6.0);
+    cel.y = vL.y * 0.27 + fract(col * 0.618) + (r.g - 0.5) * 0.9;
+    vec2 e2 = 0.5 - abs(fract(cel) - 0.5); float e = min(e2.x * 2.8, e2.y * 3.7);
+    float larga = 0.05 + 0.42 * smoothstep(0.40, 0.72, r.b), racha = 1.0 - smoothstep(larga * 0.25, larga, e), face = fract(sin(dot(floor(cel), vec2(12.99, 78.23))) * 437.5);
     c = mix(c, vec3(0.012, 0.011, 0.011) + 0.05 * vec3(0.9, 0.95, 1.0) * smoothstep(0.62, 0.8, fino), smoothstep(0.25, 0.6, q));
     c = mix(c, vec3(0.30, 0.29, 0.275), smoothstep(0.80, 1.0, q) * smoothstep(0.50, 0.64, b.b) * 0.75); // casca de cinza na ponta
     float pulsa = texture(uGrao, vec3(vL.xz * 0.02, uTime * 0.045)).b;
-    brasa = smoothstep(0.55, 0.95, q) * (racha * 1.0 + 0.16 * smoothstep(0.45, 0.7, r.b)) * smoothstep(0.30, 0.68, pulsa);
+    brasa = smoothstep(0.45, 0.9, q) * (racha * smoothstep(0.30, 0.60, r.b + (fino - 0.5) * 0.5) + (1.0 - racha) * 0.5 * smoothstep(0.55, 1.0, face + (fino - 0.5) * 0.8)) * smoothstep(0.32, 0.62, pulsa);
     alto = a.a * 1.5 + fino * 0.4 - racha * 0.7 * smoothstep(0.3, 0.7, q);
   } else {
     float borda = vT.y + (a.a - 0.5) * 0.85 + (fino - 0.5) * 0.3;
-    if (borda > 0.86) discard;
-    c = mix(vec3(0.020, 0.017, 0.014), vec3(0.055, 0.040, 0.027), smoothstep(0.45, 0.85, borda));
-    float cinza = smoothstep(0.52, 0.22, borda) * (0.35 + 0.65 * smoothstep(0.36, 0.60, a.g));
-    c = mix(c, vec3(0.29, 0.28, 0.265) * (0.65 + 0.7 * fino), cinza);
-    c = mix(c, vec3(0.010), smoothstep(0.62, 0.68, b.r) * 0.85); // pedaços de carvão
+    diffuseColor.a = smoothstep(1.0, 0.45, borda) * smoothstep(1.0, 0.8, vT.y);
+    c = mix(vec3(0.036, 0.030, 0.025), vec3(0.075, 0.052, 0.035), smoothstep(0.45, 0.85, borda));
+    float cinza = smoothstep(0.70, 0.25, borda) * (0.45 + 0.55 * smoothstep(0.32, 0.62, a.g));
+    c = mix(c, vec3(0.27, 0.26, 0.245) * (0.45 + 1.1 * fino), cinza);
+    c = mix(c, vec3(0.012), smoothstep(0.64, 0.70, b.r) * 0.85 * smoothstep(0.8, 0.5, borda)); // pedaços de carvão
     float pulsa = texture(uGrao, vec3(vL.xz * 0.03, uTime * 0.05)).g;
     brasa = smoothstep(0.42, 0.12, borda) * smoothstep(0.56, 0.72, b.g) * smoothstep(0.34, 0.66, pulsa) * 1.2;
     alto = a.a + fino * 0.9; seco = 1.0 - smoothstep(0.55, 0.3, borda);
@@ -146,10 +155,10 @@ float alto = 0.0, aspero = 0.92, brasa = 0.0, seco = 1.0;
   diffuseColor.rgb = c * mix(1.0, 0.6, uMolhado * seco * (1.0 - 0.7 * vT.y * step(vT.x, 1.5)));
   aspero = mix(aspero, 0.45, uMolhado * seco * 0.6);
 }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = aspero;')
-      .replace('#include <normal_fragment_maps>', 'normal = relevo(normal, alto, 1.9);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += mix(vec3(0.95, 0.075, 0.006), vec3(1.0, 0.30, 0.045), smoothstep(0.35, 1.0, brasa)) * brasa * uVivo * mix(2.6, 1.5, uNoite);')
+      .replace('#include <normal_fragment_maps>', 'normal = relevo(normal, alto, vT.x > 1.5 ? 0.9 : 1.0);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += mix(vec3(0.95, 0.075, 0.006), vec3(1.0, 0.30, 0.045), smoothstep(0.35, 1.0, brasa)) * brasa * uVivo * mix(1.4, 0.85, uNoite);\n  if (vT.x < 1.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.36, 0.11) * 0.38 * uNoite * uVivo; // o chão aceso devolve luz no lado escuro das pedras')
       // o fogo não é um ponto: encostada nele a luz não passa do brilho da própria chama
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float l = max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b); reflectedLight.directDiffuse /= 1.0 + 1.6 * l; reflectedLight.directSpecular /= 1.0 + 3.0 * l; }');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float l = max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b); reflectedLight.directDiffuse /= 1.0 + (vT.x > 1.5 ? 0.3 : vT.x > 0.5 ? 2.4 : 0.9) * l; reflectedLight.directSpecular /= 1.0 + 3.0 * l; }');
   };
   m.customProgramCacheKey = () => 'fogueira';
   return m;
@@ -170,47 +179,54 @@ const CHAMA_FRAG = /* glsl */ `
 precision highp sampler3D;
 uniform sampler3D uGrao;
 uniform mat4 modelViewMatrix, projectionMatrix;
-uniform float uT, uVivo; uniform vec2 uDeita;
+uniform float uT, uVivo, uNoite; uniform vec2 uDeita;
 varying vec3 vP, vCam;
-const int N = 34;
+const int N = 42;
 void main() {
   vec3 rd = normalize(vP - vCam), k = 1.0 / rd;
   vec3 a = (vec3(-${CX}.0, 0.0, -${CX}.0) - vCam) * k, b = (vec3(${CX}.0, ${CY}.0, ${CX}.0) - vCam) * k, lo = min(a, b), hi = max(a, b);
   float t0 = max(max(lo.x, lo.y), max(lo.z, 0.0)), t1 = min(hi.x, min(hi.y, hi.z));
+  // cilindro justo: os passos ficam curtos e as camadas não aparecem
+  float A = dot(rd.xz, rd.xz), B = dot(vCam.xz, rd.xz), D = B * B - A * (dot(vCam.xz, vCam.xz) - 1100.0);
+  if (D <= 0.0) discard;
+  D = sqrt(D); t0 = max(t0, (-B - D) / A); t1 = min(t1, (-B + D) / A);
   if (t1 <= t0) discard;
+  float gr = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   float ds = (t1 - t0) / float(N), tr = 1.0, viva = mix(0.45, 1.0, uVivo);
   vec3 cor = vec3(0.0);
   for (int i = 0; i < N; i++) {
-    vec3 p = vCam + rd * (t0 + ds * (float(i) + 0.5));
+    vec3 p = vCam + rd * (t0 + ds * (float(i) + 0.5 + gr * 0.4));
     float h = p.y / ${CY}.0, s = sqrt(h + 0.015);
     p.xz -= uDeita * h * h * 34.0;
-    float r = length(p.xz); if (r > 34.0) continue;
+    float r = length(p.xz); if (r > 40.0) continue;
     float v = s * 0.92 - uT * 0.80;
     vec3 g = texture(uGrao, vec3(p.x * 0.0125, v, p.z * 0.0125)).rgb - 0.5;
     vec2 q = p.xz + g.xy * 46.0 * smoothstep(0.02, 0.55, h);
-    vec3 m = texture(uGrao, vec3(q.x * 0.031, v * 2.1 + 0.3, q.y * 0.031)).rgb - 0.5;
-    q += m.xy * 15.0 * smoothstep(0.0, 0.4, h);
+    vec3 m = texture(uGrao, vec3(q.x * 0.034, v * 1.5 + 0.3, q.y * 0.034)).rgb - 0.5;
+    q += m.xy * 19.0 * smoothstep(0.0, 0.4, h);
+    vec3 fi = texture(uGrao, vec3(q.x * 0.085, v * 2.5 + 0.7, q.y * 0.085)).rgb - 0.5; // fios compridos que lambem para cima
+    q += fi.xy * 6.0 * smoothstep(0.0, 0.25, h);
     float bojo = 1.0 + 0.20 * sin(6.2831853 * (1.75 * uT - s * 2.1)) * smoothstep(0.05, 0.3, h);
     // três pés de fogo entre as toras, que se juntam e se separam
     float pe = min(length(q - vec2(6.5, 2.0)), min(length(q - vec2(-5.0, 6.0)), length(q + vec2(2.0, 7.5))));
     float junto = mix(pe + 5.5, length(q), smoothstep(0.0, 0.30, h));
-    float raio = 19.0 * bojo * smoothstep(-0.10, 0.10, h) * pow(max(1.0 - h / viva, 0.0), 0.62);
-    float z = 1.0 - junto / max(raio, 0.01) + (m.b * 1.25 + g.b * 0.8) * (0.22 + 0.95 * h);
+    float raio = 18.5 * bojo * smoothstep(-0.12, 0.13, h) * pow(max(1.0 - h / viva, 0.0), 0.82);
+    float z = 1.0 - junto / max(raio, 0.01) + (m.b * 1.5 + g.b * 0.8 + fi.b * 0.9) * (0.34 + 0.95 * h);
     if (z <= 0.0) continue;
-    float casca = smoothstep(0.0, 0.10, z) * (1.0 - 0.72 * smoothstep(0.12, 0.55, z));
+    float casca = smoothstep(0.0, 0.13, z) * (1.0 - 0.86 * smoothstep(0.13, 0.50, z)) * (0.55 + 1.3 * smoothstep(-0.15, 0.25, fi.r + 0.6 * m.r));
     casca *= 1.0 - smoothstep(0.55, 0.98, h / viva + 0.35 * m.r);
     // quente embaixo e por dentro; a ponta esfria e avermelha
     float q2 = clamp(1.12 - 0.95 * h + 0.45 * z + 0.5 * m.g, 0.0, 1.0);
-    vec3 c = mix(vec3(0.42, 0.030, 0.002), vec3(1.0, 0.200, 0.014), smoothstep(0.05, 0.42, q2));
-    c = mix(c, vec3(1.0, 0.440, 0.075), smoothstep(0.45, 0.95, q2));
-    float ab = 1.0 - exp(-casca * ds * 0.115);
-    cor += tr * ab * c * (0.35 + 1.9 * q2 * q2); tr *= 1.0 - ab;
+    vec3 c = mix(vec3(0.36, 0.018, 0.001), vec3(1.0, 0.135, 0.006), smoothstep(0.05, 0.45, q2));
+    c = mix(c, vec3(1.0, 0.330, 0.030), smoothstep(0.50, 1.0, q2));
+    float ab = 1.0 - exp(-casca * ds * 0.085);
+    cor += tr * ab * c * (0.22 + 1.9 * q2 * q2 * q2); tr *= 1.0 - ab;
   }
   // profundidade do eixo: tora na frente recorta a chama, tora atrás fica encoberta
   float te = clamp(-dot(vCam.xz, rd.xz) / max(dot(rd.xz, rd.xz), 1e-4), t0, t1);
   vec4 c = projectionMatrix * modelViewMatrix * vec4(vCam + rd * te, 1.0);
   gl_FragDepth = clamp(c.z / c.w * 0.5 + 0.5, 0.0, 1.0);
-  gl_FragColor = vec4(cor * 1.7, (1.0 - tr) * 0.55);
+  gl_FragColor = vec4(cor * mix(1.25, 0.62, uNoite), (1.0 - tr) * mix(0.28, 0.6, uNoite));
 }`;
 const SOMA = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }; // cor já multiplicada; alfa 0 = só soma luz
 
@@ -223,16 +239,18 @@ export class Campfire {
     const z = (this.z = world.groundZ(x, y));
     this.group = new THREE.Group();
     this.group.position.set(x, z, y);
-    this.fogo = { uTime: windUniforms.uTime, uGrao: { value: fazGrao() }, uVivo: { value: 1 }, uT: { value: 0 }, uDeita: { value: new THREE.Vector2() } };
+    this.fogo = { uNoite: climaUniforms.uNoite, uTime: windUniforms.uTime, uGrao: { value: fazGrao() }, uVivo: { value: 1 }, uT: { value: 0 }, uDeita: { value: new THREE.Vector2() } };
 
-    const V = (a, r, h) => new THREE.Vector3(Math.cos(a) * r, h, Math.sin(a) * r), partes = [chao((dx, dz) => world.groundZ(x + dx, y + dz) - z)];
+    const V = (a, r, h) => new THREE.Vector3(Math.cos(a) * r, h, Math.sin(a) * r), partes = [];
     for (let k = 0; k < 11; k++) partes.push(pedra(k, 11));
     // lenha armada em cone frouxo, com duas toras deitadas por baixo
     for (const [k, [a, r, aa, rr, h, g]] of [[0.35, 19, 3.3, 3, 25, 2.9], [1.75, 20, 4.9, 4, 23, 2.4], [2.9, 18, 5.9, 2, 27, 3.1], [4.15, 21, 1.1, 5, 22, 2.5], [5.35, 19, 2.3, 3, 24, 2.7]].entries()) partes.push(tora(k + 1, V(a, r, 2.5), V(aa, rr, h), g));
     partes.push(tora(8, V(0.9, 17, 3.2), V(3.9, 13, 4.4), 3.3), tora(9, V(2.4, 16, 3.4), V(5.7, 14, 3.9), 2.9));
-    const base = (this.base = new THREE.Mesh(mergeGeometries(partes.map((g) => (g.index ? g.toNonIndexed() : g))), materialBase(this.fogo)));
+    const base = (this.base = new THREE.Mesh(mergeGeometries(partes.map((g) => (g.index ? g : mergeVertices(g)))), materialBase(this.fogo)));
     base.castShadow = base.receiveShadow = true;
-    this.group.add(base);
+    const cinza = (this.cinza = new THREE.Mesh(chao((dx, dz) => world.groundZ(x + dx, y + dz) - z), materialBase(this.fogo, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+    cinza.receiveShadow = true; cinza.renderOrder = -1;
+    this.group.add(base, cinza);
 
     // chama
     this.chama = new THREE.Mesh(new THREE.BoxGeometry(CX * 2, CY, CX * 2).translate(0, CY / 2, 0), new THREE.ShaderMaterial({ ...SOMA, uniforms: this.fogo, vertexShader: CHAMA_VERT, fragmentShader: CHAMA_FRAG.replace('uniform mat4 modelViewMatrix, projectionMatrix;', 'uniform mat4 uMV, uPJ;').replaceAll('projectionMatrix * modelViewMatrix', 'uPJ * uMV'), side: THREE.BackSide }));
@@ -243,8 +261,8 @@ export class Campfire {
 
     // clarão no ar úmido em volta
     this.halo = new THREE.Mesh(quad(), new THREE.ShaderMaterial({
-      ...SOMA, uniforms: { ...this.fogo, uForca: { value: 0 } },
-      vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; vec4 mv = modelViewMatrix * vec4(0.0, 34.0, 0.0, 1.0); mv.xy += position.xy * 300.0; gl_Position = projectionMatrix * mv; }',
+      ...SOMA, depthTest: false, uniforms: { ...this.fogo, uForca: { value: 0 } }, // sem corte no chão: o ar da frente também acende
+      vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; vec4 mv = modelViewMatrix * vec4(0.0, 34.0, 0.0, 1.0); mv.xy += position.xy * 230.0; gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying vec2 vQ; uniform float uForca; void main() { float r = length(vQ * vec2(1.0, 0.9)); float g = max(0.0, 1.0 - r); g *= g; gl_FragColor = vec4(vec3(1.0, 0.27, 0.045) * uForca * (0.16 * g + 0.75 * g * g * g * g), 0.0); }',
     }));
     this.halo.geometry.instanceCount = 1; this.halo.frustumCulled = false; this.halo.renderOrder = 1;
@@ -255,7 +273,7 @@ export class Campfire {
     for (let i = 0; i < semente.length; i++) semente[i] = Math.random();
     fg.setAttribute('aS', new THREE.InstancedBufferAttribute(semente, 4)); fg.instanceCount = FAG;
     this.fagulhas = new THREE.Mesh(fg, new THREE.ShaderMaterial({
-      ...SOMA, side: THREE.DoubleSide, uniforms: { ...windUniforms, uGrao: this.fogo.uGrao, uVivo: this.fogo.uVivo, uPx: { value: 0.001 } },
+      ...SOMA, side: THREE.DoubleSide, uniforms: { ...windUniforms, uNoite: climaUniforms.uNoite, uGrao: this.fogo.uGrao, uVivo: this.fogo.uVivo, uPx: { value: 0.001 } },
       vertexShader: /* glsl */ `
 precision highp sampler3D;
 attribute vec4 aS; uniform sampler3D uGrao; uniform float uTime, uVivo, uPx, uWindStr; uniform vec2 uWindDir; varying float vB, vK; varying vec2 vQ;
@@ -268,19 +286,19 @@ vec3 onde(float k, float c) {
 }
 void main() {
   float vida = uTime * (0.30 + 0.32 * aS.y) + aS.x * 7.0, k = fract(vida), c = floor(vida), passa = step(fract(aS.w * 3.1 + c * 0.41), 0.62 * uVivo);
-  vec4 A = modelViewMatrix * vec4(onde(k, c), 1.0), B = modelViewMatrix * vec4(onde(max(0.0, k - 0.011), c), 1.0);
+  vec4 A = modelViewMatrix * vec4(onde(k, c), 1.0), B = modelViewMatrix * vec4(onde(max(0.0, k - 0.006), c), 1.0);
   vec2 d = A.xy - B.xy; float l = length(d); d = l > 1e-3 ? d / l : vec2(0.0, 1.0);
-  float gr = 0.22 + 0.30 * aS.w, w = max(gr, -A.z * uPx * 0.55);
+  float gr = 0.10 + 0.14 * aS.w, w = max(gr, -A.z * uPx * 0.6);
   vec4 mv = mix(B, A, position.y * 0.5 + 0.5); mv.xy += vec2(-d.y, d.x) * position.x * w + d * position.y * w;
   vK = k; vQ = position.xy; vB = passa * smoothstep(0.0, 0.05, k) * (1.0 - k) * (gr / w) * (0.65 + 0.35 * sin(uTime * 23.0 + aS.x * 40.0));
   gl_Position = projectionMatrix * mv;
 }`,
-      fragmentShader: 'varying float vB, vK; varying vec2 vQ; void main() { float m = max(0.0, 1.0 - vQ.x * vQ.x) * max(0.0, 1.0 - vQ.y * vQ.y * 0.8); gl_FragColor = vec4(mix(vec3(1.0, 0.42, 0.08), vec3(0.9, 0.09, 0.008), vK) * vB * m * 3.4, 0.0); }',
+      fragmentShader: 'varying float vB, vK; varying vec2 vQ; uniform float uNoite; void main() { float m = max(0.0, 1.0 - vQ.x * vQ.x) * max(0.0, 1.0 - vQ.y * vQ.y * 0.8); gl_FragColor = vec4(mix(vec3(1.0, 0.42, 0.08), vec3(0.9, 0.09, 0.008), vK) * vB * m * mix(2.6, 0.9, uNoite), 0.0); }',
     }));
     this.fagulhas.frustumCulled = false; this.fagulhas.renderOrder = 4;
     this.group.add(this.fagulhas);
 
-    this.light = new THREE.PointLight('#ff8338', 100, 1000, 1.25);
+    this.light = new THREE.PointLight('#ff9647', 100, 1000, 1.25);
     this.group.add(this.light);
     scene.add(this.group);
 
@@ -299,9 +317,9 @@ uniform sampler3D uGrao; uniform vec4 uFogo; uniform float uNoite; varying vec2 
 // aV: idade 0..1, alfa, sorte, giro
 float denso(vec2 q, float r2) {
   float c = cos(vV.w), s = sin(vV.w); q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
-  vec3 a = texture(uGrao, vec3(q * 0.115 + vV.z, vV.z * 3.0 + vV.x * 0.42)).rgb - 0.5;
-  float n = texture(uGrao, vec3(q * 0.21 + a.xy * 0.16 + vV.z * 1.7, vV.x * 0.55 + vV.z)).a;
-  return smoothstep(0.0, 0.85, (1.0 - r2) * 1.15 + (n - 0.5) * 2.1 - 0.30 - 0.30 * vV.x);
+  vec3 a = texture(uGrao, vec3(q * 0.16 + vV.z, vV.z * 3.0 + vV.x * 0.42)).rgb - 0.5;
+  float n = texture(uGrao, vec3(q * 0.33 + a.xy * 0.20 + vV.z * 1.7, vV.x * 0.55 + vV.z)).a;
+  return smoothstep(0.0, 0.95, (1.0 - r2) * 1.05 + (n - 0.5) * 3.6 - 0.28 - 0.35 * vV.x);
 }
 void main() {
   float r2 = dot(vQ, vQ); if (r2 > 1.0) discard;
@@ -328,7 +346,7 @@ void main() {
   fumo(dt, t) {
     for (this.acc += dt; this.acc > 0.125; this.acc -= 0.125) if (this.puffs.length < PUFFS) {
       const a = Math.random() * 6.283, r = Math.random() * 6;
-      this.puffs.push({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, z: this.z + 44 + Math.random() * 8, age: 0, life: 6.2 + Math.random() * 2.6, s: Math.random() * 10, g: (Math.random() - 0.5) * 0.5, f: 0.75 + Math.random() * 0.5 });
+      this.puffs.push({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, z: this.z + 18 + 26 * (this.vivo ?? 1) + Math.random() * 8, age: 0, life: 6.2 + Math.random() * 2.6, s: Math.random() * 10, g: (Math.random() - 0.5) * 0.5, f: 0.75 + Math.random() * 0.5 });
     }
     for (let k = this.puffs.length - 1; k >= 0; k--) {
       const p = this.puffs[k];
@@ -354,7 +372,7 @@ void main() {
     const treme = 1 + 0.10 * Math.sin(6.2832 * 1.75 * u.uT.value) * (0.6 + 0.4 * noise.noise(t * 0.9, 3.3)) + 0.16 * noise.noise(t * 5.5, 4.2) + 0.07 * noise.noise(t * 13, 9.1);
     this.light.intensity = (30 + 760 * CLIMA.noite) * treme * vivo;
     this.light.position.set(noise.noise(t * 2.3, 1.1) * 5 + wx * 5, 44 + noise.noise(t * 2.9, 6.1) * 6, noise.noise(t * 2.3, 11.1) * 5 + wy * 5);
-    this.halo.material.uniforms.uForca.value = 0.20 * CLIMA.noite * (1 + 0.5 * CLIMA.nevoa) * treme * vivo;
+    this.halo.material.uniforms.uForca.value = 0.045 * CLIMA.noite * (1 + 0.5 * CLIMA.nevoa) * treme * vivo;
     this.smoke.material.uniforms.uFogo.value.set(this.x, this.z + 40, this.y, (0.02 + 0.30 * CLIMA.noite) * treme * vivo);
     this.fumo(passo, t);
     // de trás para a frente, para um novelo tapar o outro direito

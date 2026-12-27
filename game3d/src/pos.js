@@ -243,8 +243,9 @@ void main() {
   e = pow(e, vec3(uCS.x)); // a curva AgX entrega o preto levantado: aqui ele volta ao lugar, sem cortar detalhe
   e = max(vec3(0.0), e - 0.018) / 0.982;
   float l = dot(e, vec3(0.3, 0.59, 0.11)), sat = max(e.r, max(e.g, e.b)) - min(e.r, min(e.g, e.b));
+  // de noite o olho perde a cor do que está na sombra fria; a luz do fogo continua laranja
   float verde = smoothstep(0.02, 0.2, e.g - max(e.r, e.b));
-  e = mix(vec3(l), e, uCS.y * (1.0 - 0.28 * verde) * (1.0 - 0.45 * uNoite) * (1.0 - 0.10 * uChuva));
+  e = mix(vec3(l), e, uCS.y * (1.0 - 0.28 * verde) * (1.0 - 0.45 * uNoite * (1.0 - 0.7 * smoothstep(0.04, 0.20, e.r - e.b))) * (1.0 - 0.10 * uChuva));
   e *= mix(vec3(0.95, 1.0, 1.03), vec3(1.025, 1.0, 0.955), smoothstep(0.08, 0.6, l));
   e.r += 0.012 * verde * l;
   e += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022 * (1.0 - l);
