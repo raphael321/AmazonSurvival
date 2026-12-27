@@ -200,6 +200,28 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Pirarucu:** ainda é o corpo do tucunaré alongado e escurecido; falta modelo próprio. Aranha e morcego seguem feitos por código.
 - **FPS:** não medido em placa de vídeo.
 
+## 2026-12-27 — Céu, clima e luz de ambiente no navegador
+
+- **Uma fonte só para o tempo:** `clima.js` (`CLIMA`, `climaUniforms`, `ouveClima`). Só `tempo3d.js` escreve; terreno, água, animais e som leem. Estados: sol, nublado, chuva, tempestade, abrindo. Nada muda de um quadro para o outro.
+- **Céu calculado, sem foto:** atmosfera e nuvens com volume numa textura panorâmica, um pedaço de 48 por quadro. A foto do Poly Haven saiu do `game3d/`.
+- **Luz de ambiente por imagem** (`ambiente.js`): o mapa HDR sai desse céu, com a mata em volta e o chão embaixo, e é refeito a cada céu novo. Onde a luz difusa vem do mapa, a da `HemisphereLight` é descontada; shader que troca `lights_fragment_maps` pelo seu (a mata) continua com a `HemisphereLight`. O mapa é acertado para ter a mesma força e quase a mesma cor dela, em `uAcerto`. Não somar luz fixa.
+- **Névoa de distância e altura** (`nevoa.js`): trocada nos trechos `fog_*` do three, vale para todo material com névoa. Os valores são objetos partilhados: mudar os campos, nunca o objeto.
+- **Vento somado no tempo** (`uWindDesl`, `uWindDeslF`): direção × tempo dava um salto a cada rajada.
+- **Chuva, folhas soltas, chama e fumaça na camada 2:** ficam fora dos espelhos da água e do antisserrilhado temporal.
+- **Trovão e raio por código**, sem gravação; o som chega depois do clarão conforme a distância.
+- **Medido** (RTX 4050 de notebook, 1080p, tempestade, com outras frentes usando a placa): pedaço do céu 0,19 ms, luz de ambiente 0,13 ms uma vez a cada 48 quadros; domo, chuva e névoa abaixo da variação da medida. Cena 3,1 ms antes e depois.
+
+## 2026-12-27 — Terreno e mata refeitos (frente do terreno)
+
+- **Chão:** encostas usam a foto projetada de lado (duas projeções misturadas), sem esticar; terra com relevo, torrões e manchas secas e úmidas. Microrrelevo e sulcos só acima da altura 8: a margem da água não muda.
+- **Serrapilheira** (`serrapilheira.js`): folhas secas, gravetos e brotos em 3D em volta do personagem. O capim (`grass.js`) virou touceiras que recebem sombra. Os dois usam `tapete.js`, que preenche por células.
+- **Plantas por código** (`mudas.js`): quatro árvores jovens, duas mudas, camu-camu e capim alto no lugar das copas em bola. `forma` troca a malha sem mudar a espécie (`sp`), porque as regras de outros arquivos olham `sp`.
+- **Recorte da câmera:** a planta colada no personagem também some na frente dele.
+- **Molhado:** a folha reflete o céu com a normal da própria face; na encosta o brilho é menor, senão parece plástico.
+- **Crítica de arte independente** (antes da junção com a chuva): de 4,5 para 6,5. Os defeitos apontados foram corrigidos; a nota não foi refeita.
+- **Tempo por quadro** (RTX 4050, 1080p, ponto inicial, chuva, com outros programas usando a placa): base 5,5 ms, com esta frente 8,2 ms (mediana). O alvo de 60 FPS é 16,7 ms. As medições variaram muito entre rodadas (até 17 ms na mata).
+- **Testado no jogo:** andar, colher camu-camu e cortar três árvores jovens. Não testado: caverna e pontes.
+
 ## 2026-12-27 — Águas no navegador (rios e cachoeira)
 
 - **Referência:** Green Hell, só para comparar. O azul de piscina saiu; rio claro é verde turvo e rio barrento é marrom-oliva, com o fundo aparecendo só no raso.
@@ -210,3 +232,13 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Cachoeira:** paredão de arenito com musgo feito por código, com colisão; a água cai no tempo real de queda. Continua uma só no mapa.
 - **Custo medido** na RTX 4050 de notebook, 1080p, relógio da placa: 0,9 ms por quadro no ponto `rio` e 0,6 ms no `cachoeira` (limite: 1,2); na CPU, 1,3 a 1,6 ms. Outras frentes estavam abertas no mesmo computador, e o valor chegou a 2,6 ms quando elas usavam a placa.
 - Nada externo foi baixado: só código e texturas livres que já estavam no projeto.
+
+## 2026-12-27 — Animais: forma, pele e movimento
+
+- **Modelos novos por código** (`game3d/tools/bichos/`, só Python): capivara, aranha-caranguejeira, morcego e pirarucu. Substituem a capivara de `tools/blender/capivara.py`, a aranha e o morcego de cilindros e o tucunaré esticado.
+- **Pelo em camadas** (`src/pelagem.js`): a malha é desenhada até 20 vezes, um pouco mais para fora a cada vez. De longe os fios se juntam em mechas, para não virar granulado. `PELAGEM.camadas = 0` desliga.
+- **Material físico** (`src/pele.js`): relevo fino e aspereza na pose de descanso, regiões molhadas (olho, nariz), brilho ao longo do fio, luz que atravessa a asa e olho com córnea. A sucuri e o Amazonssauro não tinham olho visível.
+- **Movimento:** galope, cabeça que segue o jogador, patas plantadas ao agachar e deitar, aranha com passo de verdade, morcego que bate, dobra a asa e dorme pendurado, pirarucu que sobe para respirar.
+- **Comportamento:** trovão assusta (herbívoro foge em manada, caçador recua), chuva e noite mudam o quanto percebem, onça ferida foge.
+- **Custo medido** (RTX 4050 de notebook, 1080p, qualidade máxima, placa livre no começo da medição): 2 onças e 2 Amazonssauros na tela somam cerca de 1,0 ms (6,8 para 7,8 ms de mediana), dos quais 0,4 ms são lógica e ossos no processador. O limite de 1,2 ms vale para pessoas e animais juntos. Bicho fora da vista não é desenhado, e os da caverna só aparecem com o jogador lá dentro. Peixe: só os que estão à vista, modelo leve a partir de 380 unidades, e submerso a mais de 750 não é desenhado. Essa medição é de antes do pós-processamento.
+- **Falta:** Oxalaia e Pycnonemosaurus esperam a decisão do Raphael e não receberam pele nova.

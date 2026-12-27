@@ -237,14 +237,12 @@ def ferramentas():
 
 
 TRATO = {'onca': tom('onca'), 'pycnonemosaurus': tom('pycnonemosaurus'), 'oxalaia': terroso}
-for item in ITENS or ['pessoa_m', 'pessoa_f', *ANIMAIS, 'capivara', 'ferramentas']:
+for item in ITENS or ['pessoa_m', 'pessoa_f', *ANIMAIS, 'ferramentas']:
     if item.startswith('pessoa_'):
         pessoa(item[-1])
     elif item == 'ferramentas':
         ferramentas()
     elif item == 'capivara':
-        import capivara  # modelada por código, não vem do Unity
-        capivara.faz(TMP, material)
-        salva('bicho-capivara')
+        raise SystemExit('a capivara agora sai de tools/bichos/faz.py (a de capivara.py é a antiga)')
     else:
         animal(item)

@@ -45,3 +45,12 @@ Precisa de `bpy` (pip) e das fontes CC0 baixadas (ver `10-creditos.md`), fora do
 3. `texturas.py`: empacota tudo em webp em `www/assets/tex/`.
 
 Cor de vértice vai dividida por 3 (o GLB limita a 1) e o jogo multiplica de volta. As medidas das fotos ficam em `src/flora-meta.js`.
+
+## Bichos feitos por código (2026-12-27)
+
+`python tools/bichos/faz.py www/assets [capivara aranha morcego pirarucu]`, a partir de `game3d/`. Precisa de numpy, scipy, scikit-image, Pillow e do gltf-transform (no PATH ou em `GLTF_TRANSFORM`). Não usa o Blender.
+
+- `malha.py` junta formas simples numa superfície só, calcula os pesos dos ossos e grava o .glb. O alfa da cor do vértice é o comprimento do pelo.
+- Fotos no estúdio: `node tools/estudio/foto.mjs saida.png tools/estudio/materiais.json 3 640 480`.
+- Fotos e medição no jogo: `node tools/estudio/jogo.mjs pasta onca capivara amazon caverna rio trovao pontos bichos fps`. `RAIZ` aponta para outra versão do `game3d`, para o "antes".
+- Os dois usam o playwright-core e o Chrome instalado; `PLAYWRIGHT` é a pasta que tem o `node_modules` dele.

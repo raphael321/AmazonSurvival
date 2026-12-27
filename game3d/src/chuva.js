@@ -118,7 +118,6 @@ void main() {
     const f = CLIMA.chuva, on = visivel && f > 0.02;
     this.riscos.visible = this.resp.visible = on;
     if (!on) return;
-    camera.layers.enable(CAMADA);
     this.riscos.geometry.instanceCount = Math.ceil(RISCOS * detalhe * Math.min(1, f + 0.02));
     this.uniforms.uDet.value = detalhe;
     this.uniforms.uHor.value.copy(SKY.horizon);

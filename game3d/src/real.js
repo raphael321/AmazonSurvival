@@ -1,25 +1,7 @@
 import * as THREE from 'three';
-import { SKY } from './sky.js';
 
-// Material realista (PBR) de pessoas e animais: relevo, aspereza e oclusão vêm das texturas; o
-// reflexo do ambiente vem de um céu simples, assado uma vez ao abrir o jogo.
-
-/** Céu, horizonte e chão da mata num mapa de reflexo pequeno. */
-export function ambiente(renderer) {
-  const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 24, 16), p = g.attributes.position, c = [];
-  const alto = new THREE.Color('#8fb4dd'), chao = new THREE.Color('#4a4a2c'), cor = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i) / 10;
-    if (y > 0) cor.copy(SKY.horizon).lerp(alto, Math.sqrt(y)); else cor.copy(SKY.horizon).lerp(chao, Math.min(1, -y * 5));
-    c.push(cor.r, cor.g, cor.b);
-  }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
-  s.add(new THREE.Mesh(g, m));
-  const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, 0.03).texture;
-  pm.dispose(); g.dispose(); m.dispose();
-  return t;
-}
+// Material realista (PBR) de pessoas e animais: relevo, aspereza e oclusão vêm das texturas; a
+// luz e o reflexo do ambiente vêm do céu do momento (ambiente.js).
 
 const pele = [];
 /** Roupa, couro e pelo encharcados: mais escuros e mais lisos. */

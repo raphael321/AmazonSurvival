@@ -4,7 +4,7 @@ Salvo indicação, tudo abaixo é **CC0** (domínio público): uso comercial lib
 
 - **Poly Haven** (polyhaven.com), texturas: leaves_forest_ground, forest_leaves_03, brown_mud, aerial_beach_01, mossy_rock, grass_ground, palm_tree_bark, palm_bark, tree_bark_03, jolcham_oak_bark_01.
 - **Poly Haven**, modelos escaneados: anthurium_botany_01, calathea_orbifolia_01, fern_02, potted_plant_02, pachira_aquatica_01, rock_moss_set_02, dead_tree_trunk, dead_tree_trunk_02, boulder_01.
-- **Poly Haven**, céu: kloofendal_48d_partly_cloudy_puresky.
+- **Poly Haven**, céu: kloofendal_48d_partly_cloudy_puresky (só no Unity; no navegador o céu é calculado).
 - **ambientCG** (ambientcg.com), folhas do atlas: séries Foliage e LeafSet (lista em `game3d/tools/blender/atlas.py`).
 
 Os modelos do Raphael feitos na Tripo seguem a licença daquela conta: conferir o uso comercial antes de vender.
@@ -35,4 +35,6 @@ Lista completa, com item, arquivo e licença de cada gravação, em `unity/tools
 
 - Pessoas, roupas e movimentos: MakeHuman (CC0) e CMU Motion Capture, os mesmos listados acima, convertidos por `game3d/tools/blender/exporta.py`.
 - Animais: modelos do Raphael (Tripo) e tucunaré por script, também convertidos do projeto Unity.
+- Capivara, aranha, morcego, pirarucu (`game3d/tools/bichos/`) e espada: feitos por script neste projeto.
 - Capivara e espada: feitas por script neste projeto.
+- Relevo e aspereza do terreno e da mata (`www/assets/tex/*_nr.webp`): **Poly Haven**, CC0, mapas de normal e de aspereza de leaves_forest_ground, forest_leaves_03, brown_mud, aerial_beach_01, mossy_rock, grass_ground, palm_tree_bark, tree_bark_03, jolcham_oak_bark_01, palm_bark, anthurium_botany_01, calathea_orbifolia_01, fern_02, potted_plant_02, pachira_aquatica_01, rock_moss_set_02, dead_tree_trunk, dead_tree_trunk_02 e boulder_01, compactados por `game3d/tools/blender/texturas_nr.py`. O de `folhagem` é calculado da nossa própria montagem de folhas.

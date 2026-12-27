@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TEX } from './texturas.js';
+import { AR, AR_GLSL } from './nevoa.js';
 
 // Céu calculado: atmosfera (Rayleigh + Mie) e nuvens com volume, iluminadas pelo sol do momento.
 // A conta pesada não roda na tela: é feita aos pedaços numa textura panorâmica (uma faixa por
@@ -206,6 +207,8 @@ void main() {
   gl_Position = p.xyww; // sempre no fundo
 }`;
 const FRAG = /* glsl */ `
+uniform vec3 uArSol, uArCor;
+${AR_GLSL}
 #include <common>
 uniform sampler2D uA, uB;
 uniform float uMistura, uEstrelas, uClarao, uSolCara, uLuaCara;
@@ -243,7 +246,8 @@ void main() {
   float perto = max(dot(d, uRaioDir), 0.0);
   c += vec3(0.72, 0.80, 1.0) * uClarao * t.a * (0.18 + 0.72 * pow(perto, 12.0)) * (0.45 + dot(t.rgb, vec3(0.7)));
   // a névoa do horizonte acende em volta do sol baixo
-  vec3 hz = uHorizonte + uSolTom * uSolTom * vec3(0.30, 0.13, 0.02) * pow(s, 10.0) * uSolCara * smoothstep(0.35, 0.02, uSol.y);
+  // (mesma conta da névoa que cobre a mata ao longe)
+  vec3 hz = pow(pow(uHorizonte, vec3(2.2)) + uArCor * arFase(dot(d, uArSol)), vec3(1.0 / 2.2));
   c = mix(hz, c, smoothstep(0.012, 0.17, d.y));
   // a cena sai em HDR: o disco do sol passa de 1 para o brilho do pós-processamento
   gl_FragColor = vec4(pow(max(c, vec3(0.0)), vec3(2.2)), 1.0);
@@ -275,8 +279,9 @@ export class Sky {
       vertexShader: TELA_VERT, depthTest: false, depthWrite: false, uniforms: { uT: { value: null } },
       fragmentShader: 'varying vec2 vUv; uniform sampler2D uT; void main() { gl_FragColor = textureLod(uT, vUv, 0.0); }',
     });
+    this.versao = 0; // sobe a cada céu novo pronto
     this.uniforms = {
-      uA: { value: this.a.texture }, uB: { value: this.b.texture }, uMistura: { value: 1 }, uHorizonte: { value: SKY.horizonSrgb },
+      ...AR, uA: { value: this.a.texture }, uB: { value: this.b.texture }, uMistura: { value: 1 }, uHorizonte: { value: SKY.horizonSrgb },
       uSol: { value: new THREE.Vector3(0, 1, 0) }, uSolTom: { value: new THREE.Color(1, 0.93, 0.78) }, uSolCara: { value: 1 },
       uLua: { value: new THREE.Vector3(0, -1, 0) }, uLuaCara: { value: 0 }, uEstrelas: { value: 0 }, uClarao: { value: 0 }, uRaioDir: { value: new THREE.Vector3(1, 0, 0) },
     };
@@ -330,6 +335,7 @@ export class Sky {
     this.uniforms.uB.value = this.b.texture;
     this.copia.uniforms.uT.value = this.b.texture;
     this.pinta(renderer, this.copia, reflexo);
+    this.versao++;
     this.medeSol(renderer);
   }
 

@@ -30,6 +30,7 @@ export class WindTrails {
     for (let i = 0; i < FOLHAS; i++) this.mesh.setColorAt(i, tons[i % tons.length]);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
+    this.mesh.layers.set(2); // se move depressa: desenhada depois do antisserrilhado temporal
     scene.add(this.mesh);
   }
 
@@ -107,7 +108,8 @@ export class Campfire {
     // chama: um painel que gira para a câmera, com línguas de fogo feitas de ruído
     this.fogo = { ...windUniforms, uVivo: { value: 1 }, uDeita: { value: 0 } };
     this.chama = new THREE.Mesh(new THREE.PlaneGeometry(46, 74).translate(0, 37, 0), new THREE.ShaderMaterial({
-      uniforms: this.fogo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: this.fogo, transparent: true, depthWrite: false, // soma a luz sem mexer no alfa: a camada 2 é composta depois sobre a imagem
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide,
       vertexShader: `varying vec2 vUv; uniform float uDeita; void main(){ vUv = uv; vec3 p = position; p.x += uDeita * uv.y * uv.y * 26.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `varying vec2 vUv; uniform float uVivo; ${WIND_GLSL}
         void main() {
@@ -158,6 +160,7 @@ export class Campfire {
     });
     this.smoke = new THREE.Points(g, mat);
     this.smoke.frustumCulled = false;
+    this.smoke.layers.set(2); this.chama.layers.set(2); this.light.layers.enable(2);
     this.smoke.renderOrder = 2;
     scene.add(this.smoke);
     this.acc = 0;

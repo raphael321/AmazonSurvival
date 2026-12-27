@@ -184,6 +184,12 @@ export class Amazonia {
       ht = (12 + micro) * (1 - k) + ht * k;
       if (p.terrace > 0) ht += (Math.round(ht / 54) * 54 - ht) * p.terrace;
       h = hv + (ht - hv) * terra;
+      // relevo miúdo (raízes, montes, enxurrada) e sulcos de erosão no barranco; some perto da água
+      const seco = smooth(8, 34, h);
+      if (seco > 0) {
+        const bar4 = 4 * terra * (1 - terra), sulco = 1 - Math.abs(n1.noise(x / 74 + 51, y / 74 - 17)) * 2.6;
+        h += seco * (n1.noise(x / 96 - 7, y / 96 + 3) * 9 + n2.noise(x / 37, y / 37 + 21) * 3 - Math.max(0, sulco) * 17 * bar4 * bar4);
+      }
     }
     // ---- leitos ----
     const ai = 40 + 130 * inner, bi2 = 34 + 135 * inner;
