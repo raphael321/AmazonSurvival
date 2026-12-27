@@ -30,7 +30,7 @@ class Boneco {
     });
     for (const o of peles) {
       if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
-      o.castShadow = o.receiveShadow = true;
+      o.castShadow = o.receiveShadow = o.userData.move = true;
       o.frustumCulled = false;
       if (pelo && o.material.name === pelo.malha) pelagem(o, 1, X, pelo);
       if (o.material.name === 'asa') { o.castShadow = false; pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 13, forca: 0.45, rugas: 0.35, luz: 'membrana' }); }

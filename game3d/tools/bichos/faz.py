@@ -489,7 +489,7 @@ def pirarucu():
     fy = (v / 0.75 / fila) % 1 - 0.5
     r = np.hypot((fx - 0.42) * 0.95, fy * 1.0)  # cada escama é um leque com a borda para trás
     borda = suave(0.52, 0.66, r) * suave(1.0, 0.86, r)
-    corpo_c = np.stack([np.interp(h, [-1, -0.3, 0.3, 1], c) for c in ((0.62, 0.42, 0.24, 0.11), (0.52, 0.38, 0.25, 0.13), (0.42, 0.29, 0.19, 0.10))], -1)
+    corpo_c = np.stack([np.interp(h, [-1, -0.3, 0.3, 1], c) for c in ((0.62, 0.42, 0.24, 0.105), (0.52, 0.38, 0.24, 0.105), (0.42, 0.29, 0.17, 0.075))], -1)
     corpo_c *= (1 + 0.07 * ruido)[..., None]
     corpo_c *= (1 - 0.35 * borda)[..., None]
     verm = (suave(0.55, -0.75, x) * 0.95 * borda * suave(-1.05, -0.5, h))[..., None]
@@ -524,7 +524,7 @@ def pirarucu():
     n3 = np.stack((-dx * 4.0, dy * 4.0, np.ones_like(alt)), -1)  # +Y do glTF aponta para cima na imagem
     n3 /= np.linalg.norm(n3, axis=-1, keepdims=True)
     Image.fromarray(((n3 * 0.5 + 0.5) * 255).astype('uint8')).save(f'{TMP}/pirarucu-n.png')
-    asp = np.where(v > 0.765, 0.45, (0.42 - 0.16 * esc) * (1 - cab) + (0.30 + 0.05 * grosso) * cab) + 0.03 * fino
+    asp = np.where(v > 0.765, 0.45, (0.68 - 0.12 * esc) * (1 - cab) + (0.56 + 0.05 * grosso) * cab) + 0.03 * fino
     asp = np.where(olho, 0.05, asp)
     ocl = np.clip(0.45 + 0.55 * suave(0.0, 0.55, alt), 0, 1)
     Image.fromarray((np.clip(np.stack((ocl, asp, np.zeros_like(asp)), -1), 0, 1) * 255).astype('uint8')).save(f'{TMP}/pirarucu-r.png')

@@ -35,4 +35,4 @@ Lista completa, com item, arquivo e licença de cada gravação, em `unity/tools
 
 - Pessoas, roupas e movimentos: MakeHuman (CC0) e CMU Motion Capture, os mesmos listados acima, convertidos por `game3d/tools/blender/exporta.py`.
 - Animais: modelos do Raphael (Tripo) e tucunaré por script, também convertidos do projeto Unity.
-- Capivara e espada: feitas por script neste projeto.
+- Capivara, aranha, morcego, pirarucu (`game3d/tools/bichos/`) e espada: feitos por script neste projeto.

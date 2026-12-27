@@ -1,5 +1,5 @@
 // Abre o jogo de verdade, põe bichos perto do jogador, fotografa e mede o FPS.
-// Uso: node tools/estudio/jogo.mjs <pasta de saída> [cena ...]   (cenas: onca capivara amazon caverna rio trovao fps)
+// Uso: node tools/estudio/jogo.mjs <pasta de saída> [cena ...]   (cenas: onca capivara amazon caverna rio trovao pontos bichos fps)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -7,10 +7,11 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { build } from 'esbuild';
 
-const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const aqui = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const raiz = process.env.RAIZ ? path.resolve(process.env.RAIZ) : aqui; // RAIZ = outra versão do game3d, para o "antes"
 const [saida, ...cenas] = process.argv.slice(2);
-const { chromium } = createRequire(path.join(process.env.PLAYWRIGHT || raiz, 'x.js'))('playwright-core');
-const js = (await build({ stdin: { contents: "import './main.js'; import { avisaClima } from './clima.js'; window.__game.avisa = avisaClima;", resolveDir: path.join(raiz, 'src') }, bundle: true, format: 'esm', write: false, logLevel: 'error' })).outputFiles[0].text;
+const { chromium } = createRequire(path.join(process.env.PLAYWRIGHT || aqui, 'x.js'))('playwright-core');
+const js = (await build({ nodePaths: [path.join(aqui, 'node_modules')], stdin: { contents: "import './main.js'; import { avisaClima } from './clima.js'; window.__game.avisa = avisaClima;", resolveDir: path.join(raiz, 'src') }, bundle: true, format: 'esm', write: false, logLevel: 'error' })).outputFiles[0].text;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript' };
 const srv = createServer(async (q, s) => {
   const u = q.url.split('?')[0];
@@ -75,11 +76,28 @@ try {
         g.player.x = m[0]; g.player.y = m[1]; g.player.z = g.world.groundZ(m[0], m[1]); g.gameCam.dist = 160;
         const dx = f.x - m[0], dy = f.y - m[1], q = Math.hypot(dx, dy);
         for (let i = 0; i < 24; i++) { const { fwd } = g.gameCam.basis(); if (fwd[0] * dx / q + fwd[1] * dy / q > 0.96) break; g.gameCam.yaw += 0.2618; g.gameCam.update?.length === 0 && g.gameCam.update(); }
-        f.x = m[0] + dx / q * 260; f.y = m[1] + dy / q * 260; f.ang = Math.atan2(dy, dx) + 1.4; f.ar = 1.5; f.puxou = false;
+        f.x = m[0] + dx / q * 210 - dy / q * 90; f.y = m[1] + dy / q * 210 + dx / q * 90; f.ang = Math.atan2(dy, dx) + 1.4; f.ar = 4.6; f.puxou = false;
         return { margem: m, H: g.world.field.H(f.x, f.y) };
       });
       console.log('rio', JSON.stringify(ok));
       for (let i = 0; i < 4; i++) { await p.waitForTimeout(700); await foto('rio' + i); }
+    }
+    if (c === 'pontos') for (const n of (process.env.PONTOS || 'onca retrato rio').split(' ')) {
+      await p.evaluate((n) => __game.ponto(n), n); await p.waitForTimeout(2500); await foto('ponto-' + n);
+    }
+    if (c === 'bichos') {
+      // no ponto fixo da onça, os outros bichos no mesmo lugar (o grande, mais ao fundo)
+      await p.evaluate(() => __game.ponto('onca')); await p.waitForTimeout(1500);
+      for (const [k, x, y, a] of [['capivara', 505, 236, 2.6], ['amazon', 860, 480, 2.9]]) {
+        await p.evaluate(([k, x, y, a]) => {
+          const g = __game;
+          for (const d of g.dinos.list) if (!d.sp.cave) d.x = 1e5;
+          if (k === 'capivara') { Object.assign(g.capy, { x, y, angle: a, state: 'idle', timer: 99, vx: 0, vy: 0 }); return; }
+          g.capy.x += 1e4;
+          const d = g.dinos.spawn(k, x, y); d.a = a; d.want = 0; d.state = 'idle'; d.think = () => {};
+        }, [k, x, y, a]);
+        await p.waitForTimeout(1800); await foto('bicho-' + k);
+      }
     }
     if (c === 'trovao') {
       await limpa(); await perto(200);

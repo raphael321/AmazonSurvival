@@ -199,3 +199,13 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Oxalaia e Pycnonemosaurus:** só a cor mudou (tons de terra no lugar do preto e branco). A troca dos modelos segue em aberto com o Raphael.
 - **Pirarucu:** ainda é o corpo do tucunaré alongado e escurecido; falta modelo próprio. Aranha e morcego seguem feitos por código.
 - **FPS:** não medido em placa de vídeo.
+
+## 2026-12-27 — Animais: forma, pele e movimento
+
+- **Modelos novos por código** (`game3d/tools/bichos/`, só Python): capivara, aranha-caranguejeira, morcego e pirarucu. Substituem a capivara de `tools/blender/capivara.py`, a aranha e o morcego de cilindros e o tucunaré esticado.
+- **Pelo em camadas** (`src/pelagem.js`): a malha é desenhada até 20 vezes, um pouco mais para fora a cada vez. De longe os fios se juntam em mechas, para não virar granulado. `PELAGEM.camadas = 0` desliga.
+- **Material físico** (`src/pele.js`): relevo fino e aspereza na pose de descanso, regiões molhadas (olho, nariz), brilho ao longo do fio, luz que atravessa a asa e olho com córnea. A sucuri e o Amazonssauro não tinham olho visível.
+- **Movimento:** galope, cabeça que segue o jogador, patas plantadas ao agachar e deitar, aranha com passo de verdade, morcego que bate, dobra a asa e dorme pendurado, pirarucu que sobe para respirar.
+- **Comportamento:** trovão assusta (herbívoro foge em manada, caçador recua), chuva e noite mudam o quanto percebem, onça ferida foge.
+- **Custo medido** (RTX 4050 de notebook, 1080p, qualidade máxima, outras frentes usando a placa ao mesmo tempo): 2 onças e 2 Amazonssauros na tela somam cerca de 1,3 ms (8,6 para 9,9 ms de mediana). O pelo não pesou de forma mensurável. O limite de pessoas e animais é 1,2 ms: medir de novo com a máquina livre.
+- **Falta:** Oxalaia e Pycnonemosaurus esperam a decisão do Raphael e não receberam pele nova.

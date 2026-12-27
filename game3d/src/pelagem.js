@@ -163,13 +163,15 @@ vec2 fioEm(vec3 p, float h, float px) {
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (vTem < 0.04) discard;
   // média das duas direções: na silhueta uma delas dispara e apagaria os fios; o ruído quebra os degraus do MSAA
-  float px = 0.7 * sqrt(length(dFdx(vFio)) * length(dFdy(vFio))), grao = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.6 * floor(vAlt * 40.0), vec2(0.06711056, 0.00583715)))) - 0.5, longe = smoothstep(0.35, 1.0, px);
-  vec2 a = fioEm(vFio, vAlt, px), b = fioEm(vFio * 1.31 + 17.7, vAlt, px);
-  vec2 f = a.x > b.x ? a : b;
+  float px = 0.7 * sqrt(length(dFdx(vFio)) * length(dFdy(vFio))), grao = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.6 * floor(vAlt * 40.0), vec2(0.06711056, 0.00583715)))) - 0.5;
+  // de longe os fios se juntam em mechas: a célula dobra de tamanho para nunca ficar menor que uns 2 pixels
+  float grau = max(0.0, log2(px / 0.36)), g0 = floor(grau), e0 = exp2(-g0), longe = smoothstep(1.0, 2.4, grau), macio = smoothstep(0.15, 0.5, px);
+  vec2 a = fioEm(vFio * e0 + g0 * 17.7, vAlt, min(px * e0, 0.45)), b = fioEm(vFio * e0 * 0.5 + (g0 + 1.0) * 17.7, vAlt, min(px * e0 * 0.5, 0.45));
+  vec2 f = mix(a, b, smoothstep(0.3, 0.7, grau - g0));
   f.x = mix(f.x, min(1.0, f.x * 1.6), uMolhado); // fio molhado gruda no vizinho
   float cobre = mix(f.x, 0.75 * (1.0 - vAlt) * (1.0 - vAlt), longe) + grao * 0.25 * longe;
   if (cobre < 0.08) discard;
-  float tom = mix(0.42, 1.22, vAlt) * mix(0.72 + 0.56 * f.y, 1.0, longe);
+  float tom = mix(mix(0.42, 0.7, macio), mix(1.22, 1.08, macio), vAlt) * mix(0.72 + 0.56 * f.y, 1.0, max(longe, macio * 0.6));
   diffuseColor.rgb *= mix(1.0, tom, min(1.0, vTem * 2.0)) * (1.0 - 0.38 * uMolhado);
   diffuseColor.a = cobre;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.52, uMolhado);')

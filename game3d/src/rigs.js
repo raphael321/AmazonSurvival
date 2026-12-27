@@ -42,6 +42,7 @@ export class RigBody {
       if (!o.isSkinnedMesh) return;
       if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
       o.castShadow = true;
+      o.userData.move = true; // velocidade para o antisserrilhado temporal (movimento.js)
       o.receiveShadow = true;
       o.frustumCulled = false;
     });

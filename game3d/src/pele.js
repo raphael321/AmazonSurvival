@@ -154,6 +154,7 @@ export function globo(osso, p, fora, raio, { cor = '#b98a2e', fenda = false } = 
   o.position.copy(p).applyMatrix4(osso.matrixWorld.clone().invert());
   o.quaternion.copy(q.invert()).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)));
   o.scale.setScalar(raio / e.x);
+  o.userData.move = true;
   osso.add(o);
   return o;
 }
