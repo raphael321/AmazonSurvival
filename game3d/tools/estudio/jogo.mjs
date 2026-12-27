@@ -163,6 +163,76 @@ try {
         return { desnivel: +menor.toFixed(1), frente: 0, ...R };
       })));
     }
+    if (c === 'ronda') {
+      // cada lugar parado (câmera de foto) e depois andando de verdade, com a câmera do jogo e o teclado
+      await p.evaluate(() => { const G = __game.gameCam; window.__cam = [G.update, G.corpo]; });
+      const onde = () => p.evaluate(() => [__game.player.x, __game.player.y]);
+      for (const n of (process.env.PONTOS || 'inicio trilha campo cachoeira noite caverna').split(' ')) {
+        if (n === 'caverna') await p.evaluate(() => { const g = __game, h = g.cave.hall; g.ponto(); Object.assign(g.player, { x: h.x - h.r * 0.4, y: h.y, z: h.floor + 5, vx: 0, vy: 0 }); });
+        else if (n !== 'inicio') await p.evaluate((n) => { __game.ponto(n); }, n);
+        await p.waitForTimeout(n === 'inicio' ? 1000 : 3500); await foto('ronda-' + n);
+        const parado = await mede(4);
+        await p.evaluate(() => { [__game.gameCam.update, __game.gameCam.corpo] = window.__cam; });
+        const a = await onde(); await p.keyboard.down('w'); await p.waitForTimeout(600);
+        const andando = await mede(5); await foto('ronda-' + n + '-andando'); await p.keyboard.up('w');
+        const b = await onde();
+        console.log(n, JSON.stringify({ parado, andando, andou_m: +(Math.hypot(b[0] - a[0], b[1] - a[1]) / 48).toFixed(1) }));
+      }
+    }
+    if (c === 'engasgo') {
+      // de onde vêm os quadros lentos: em cada quadro, o tempo de cada parte do código e o que subiu para a placa
+      await p.evaluate(() => {
+        const g = __game, gl = g.renderer.getContext(), E = (window.__E = { q: [], a: null, liga: false }), novo = () => ({ js: 0, partes: {}, gl: {}, bytes: 0, heap: 0 });
+        E.a = novo();
+        const cron = (o, m, nome) => { const f = o?.[m]; if (typeof f !== 'function') return; o[m] = function (...x) { const t = performance.now(), r = f.apply(this, x), d = performance.now() - t; E.a.partes[nome] = (E.a.partes[nome] || 0) + d; return r; }; };
+        for (const [n, o] of Object.entries(g)) if (o && typeof o === 'object') { cron(o, 'update', n); if (n === 'pos' || n === 'renderer') cron(o, 'render', n + '.render'); }
+        if (g.world?.streamer) for (const m of Object.getOwnPropertyNames(Object.getPrototypeOf(g.world.streamer))) if (m !== 'constructor' && !/Near|At$/.test(m)) cron(g.world.streamer, m, 'streamer.' + m);
+        const tam = (x) => x.reduce((s, v) => s + (v?.byteLength || 0), 0);
+        for (const m of ['compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter', 'texImage2D', 'texImage3D', 'texSubImage2D', 'texSubImage3D', 'compressedTexSubImage2D', 'compressedTexSubImage3D', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'bufferData', 'bufferSubData', 'readPixels', 'finish', 'getError', 'getQueryParameter', 'clientWaitSync', 'getBufferSubData', 'checkFramebufferStatus', 'getUniformLocation', 'getActiveUniform']) {
+          const f = gl[m]; if (!f) continue;
+          gl[m] = function (...x) { const t = performance.now(), r = f.apply(gl, x), d = performance.now() - t, e = (E.a.gl[m] ||= [0, 0]); e[0]++; e[1] += d; E.a.bytes += tam(x); return r; };
+        }
+        const raf = window.requestAnimationFrame.bind(window); let ant = 0;
+        window.requestAnimationFrame = (cb) => raf((n) => {
+          const t = performance.now(), a = E.a; if (ant && E.liga) { a.dt = t - ant; a.x = g.player.x; a.y = g.player.y; a.heap = performance.memory?.usedJSHeapSize; a.t = t; E.q.push(a); }
+          ant = t; E.a = novo(); cb(n); E.a.js = performance.now() - t;
+        });
+        new PerformanceObserver((l) => { for (const e of l.getEntries()) (E.longo ||= []).push([e.startTime, e.duration, e.blockingDuration]); }).observe({ type: 'long-animation-frame', buffered: false });
+      });
+      const conta = async (nome) => {
+        const r = await p.evaluate(() => {
+          const E = __E; E.liga = false; const q = E.q; E.q = []; const L = q.map((a) => a.dt).sort((x, y) => x - y), med = L[L.length >> 1], lim = Math.max(25, med * 2);
+          const f1 = (v) => +v.toFixed(1), txt = (a, i) => ({ s: f1((a.t - q[0].t) / 1000), dt: f1(a.dt), js: f1(a.js), partes: Object.fromEntries(Object.entries(a.partes).filter(([, v]) => v > 1.5).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, v]) => [k, f1(v)])), gl: Object.fromEntries(Object.entries(a.gl).filter(([k, v]) => v[1] > 1 || /compile|link|texImage|texStorage/.test(k)).map(([k, v]) => [k, v[0] + 'x ' + f1(v[1])])), MB: f1(a.bytes / 1e6), heap: i ? f1((a.heap - q[i - 1].heap) / 1e6) : 0, xy: [Math.round(a.x), Math.round(a.y)] });
+          return { quadros: q.length, mediana: f1(med), p99: f1(L[Math.floor(L.length * 0.99)]), max: f1(L.at(-1)), lentos: q.map((a, i) => [a, i]).filter(([a]) => a.dt > lim).map(([a, i]) => txt(a, i)), normal: txt(q[q.length >> 1], q.length >> 1) };
+        });
+        const { lentos, ...res } = r; console.log('##', nome, JSON.stringify(res)); for (const l of lentos.slice(0, 40)) console.log('  ', JSON.stringify(l));
+      };
+      await p.evaluate(() => { __E.liga = true; });
+      await p.keyboard.down('w');
+      for (let i = 0; i < 12; i++) { await p.waitForTimeout(3000); await p.evaluate((i) => { __game.gameCam.yaw += [0.5, -0.9, 0.6, 0.8, -0.4, 1.2][i % 6]; }, i); }
+      await p.keyboard.up('w'); await conta('andando 36 s sem saltar');
+      await p.evaluate(() => { __game.ponto('cachoeira'); __E.liga = true; }); await p.waitForTimeout(3500); await conta('cachoeira, primeiros 3,5 s');
+      await p.evaluate(() => { __E.liga = true; }); await p.waitForTimeout(8000); await conta('cachoeira, 8 s seguintes');
+    }
+    if (c === 'tira') {
+      // tira de quadros: o bicho anda em terreno limpo e a câmera vai ao lado, na altura das patas
+      await p.evaluate(() => { const g = __game; g.ponto('campo'); g.view.semRecorte = true; });
+      await p.waitForTimeout(2500); await limpa();
+      for (const [k, vel, dist] of [['onca', 85, 150], ['onca', 180, 150], ['onca', 420, 190], ['amazon', 55, 620]]) {
+        await p.evaluate(([k, vel, dist]) => {
+          const g = __game, D = g.dinos, W = g.world; for (const d of D.todos) d.body?.dispose(); D.todos = [];
+          // reta mais plana e seca por perto
+          let bom = null; for (let i = 0; i < 1500; i++) { const a = i * 2.4, r = 100 + i * 1.6, x = g.player.x + Math.cos(a) * r, y = g.player.y + Math.sin(a) * r, b = i * 0.7; let mi = 1e9, ma = -1e9, sujo = 0; for (let s = 0; s <= 700; s += 50) { const X = x + Math.cos(b) * s, Y = y + Math.sin(b) * s, h = W.groundZ(X, Y); mi = Math.min(mi, h); ma = Math.max(ma, h); sujo += W.streamer.propsNear(X, Y, 60).length; } if (mi < 8) continue; const nota = ma - mi + sujo * 25; if (!bom || nota < bom[0]) bom = [nota, x, y, b]; }
+          const [, x, y, b] = bom, d = D.spawn(k, x, y); d.scale = 1; d.a = b; d.z = W.groundZ(x, y); let s = 0; window.__d = d;
+          d.think = (dt) => { d.state = 'walk'; d.want = d.speed = vel; d.a = b; s += vel * dt; if (s > 700) { s = 0; d.x = x; d.y = y; } };
+          d.okGround = () => true;
+          g.grass && (g.grass.visible = false); if (g.grass?.mesh) g.grass.mesh.visible = false;
+          g.gameCam.update = () => { const lx = -Math.sin(b), ly = Math.cos(b), h = W.groundZ(d.x, d.y), alto = k === 'amazon' ? 90 : 30; g.camera.position.set(d.x + lx * dist, Math.max(h + alto, W.groundZ(d.x + lx * dist, d.y + ly * dist) + 14), d.y + ly * dist); g.camera.lookAt(d.x, h + (k === 'amazon' ? 95 : 22), d.y); g.gameCam.target.set(d.x, h, d.y); };
+        }, [k, vel, dist]);
+        await p.waitForTimeout(1800);
+        for (let i = 0; i < 6; i++) { await p.waitForTimeout(60); await foto(`tira-${k}-${vel}-${i}`); }
+      }
+    }
     if (c === 'patas') {
       // onças paradas em 40 lugares da mata, sempre os mesmos: altura do pé sobre o chão embaixo dele
       await limpa();
