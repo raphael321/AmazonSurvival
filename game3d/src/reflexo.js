@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { SKY, SKY_GLSL } from './sky.js';
+import { VISTA } from './vista.js';
 import { TEX } from './texturas.js';
 import { CLIMA_GLSL, climaUniforms } from './clima.js';
 
 // Reflexo do molhado: poças, barro e rio mostram a imagem do quadro anterior (escrita por pos.js,
 // cor linear e a distância no alfa); fora dela, a silhueta da mata contra o céu.
-export const cenaAnterior = { uCena: { value: null }, uVPAnt: { value: new THREE.Matrix4() }, uTemCena: { value: 0 } };
+export const cenaAnterior = { uCena: { value: null }, uVPAnt: { value: new THREE.Matrix4() }, uTemCena: { value: 0 }, uQuadro: VISTA.uQuadro };
 export const uniformesReflexo = { ...climaUniforms, ...cenaAnterior, uCeu: { value: TEX.ceu }, uHorizonte: { value: SKY.horizonSrgb } };
 
 export const REFLEXO_GLSL = /* glsl */ `
 ${CLIMA_GLSL}
 ${SKY_GLSL}
-uniform float uTemCena;
+uniform float uTemCena, uQuadro;
 uniform sampler2D uCena;
 uniform mat4 uVPAnt;
 vec3 ceuLinear(vec3 d) { return pow(corDoCeu(d), vec3(2.2)); }
