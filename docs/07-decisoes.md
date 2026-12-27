@@ -232,7 +232,8 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Comparação cega em 390 px** (crítico sem saber qual era a nova): diferença óbvia nos quatro pontos; a nova ganhou em trilha, campo e retrato e perdeu no rio.
 - **2ª comparação cega** (antes de os últimos ajustes entrarem): diferença óbvia e versão nova preferida nos quatro pontos. Notas da nova de 5 a 6,5; ainda longe de Green Hell.
 - **3ª comparação cega:** nova preferida nos quatro pontos, com notas de 5 a 7 contra 3 a 4,5 da antiga. As folhas caídas mudaram de tom e tamanho depois dela.
-- **Última medida** (1080p, quadro inteiro, mediana e p95; milhões de triângulos): trilha 8,3 e 12,7 ms (1,24); rio 7,6 e 10,5 (1,16); campo 7,0 e 17,5 (1,06); retrato 7,5 e 15,5 (1,20); cachoeira 7,3 e 16,3 (1,11). Limite de triângulos: 1,3. Sol no chão: 23,2% em 20 m.
+- **Última medida** (1080p, quadro inteiro, qualidade fixada no nível 4, depois da tela de abertura; mediana e p95; milhões de triângulos): trilha 9,1 e 12,7 ms (1,24); rio 7,2 e 9,9 (1,13); campo 8,7 e 12,5 (1,10); retrato 7,9 e 12,7 (1,20); cachoeira 7,3 e 10,5 (1,09). Limite de triângulos: 1,3. As medidas anteriores não conferiam o nível de qualidade.
+- **Brilho da folha:** o reflexo direto não passa de 0,8 da luz difusa que a folha recebe. Sem isso o luar rasante deixava a borda branca.
 - **Capim e folhas caídas:** bloco afastado usa a peça com menos triângulos (`niveis` em `tapete.js`), e o tapete fica fora do espelho d'água (`semReflexo`).
 - **Margem:** `vaoDoRio` (`flora.js`) tira planta alta a 1,5 m de água funda, menos em moitas espaçadas; vale também para as plantas da trilha.
 - **Falta:** folha grande sem espessura, folhas caídas ainda parecidas entre si, pedra da margem com aresta dura, galhos claros e nus nas árvores do fundo.

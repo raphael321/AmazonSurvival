@@ -233,6 +233,9 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
     float contra = max(0.0, -dot(normal, directionalLights[0].direction));
     float olho = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 4.0);
     reflectedLight.directSpecular *= 0.30; // folhas vizinhas tapam boa parte do sol rasante
+    // e o brilho não passa da luz que a folha recebe: rasante, a borda ficava branca (visível de noite, ao luar)
+    float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
+    reflectedLight.directSpecular *= min(1.0, 0.8 * dD / max(dS, 1e-5));
     reflectedLight.directDiffuse += passa * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (0.22 * contra + 0.30 * olho) * RECIPROCAL_PI * 2.0;
   #endif`);
     }
@@ -252,7 +255,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora4', folha, cor3, fade, rigido, solta, musgo].join();
+  m.customProgramCacheKey = () => ['flora5', folha, cor3, fade, rigido, solta, musgo].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
