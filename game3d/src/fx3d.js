@@ -125,7 +125,7 @@ export class Campfire {
     }));
     this.chama.position.y = 4;
     this.group.add(this.chama);
-    this.light = new THREE.PointLight('#ffb070', 2.2, 420, 1.6);
+    this.light = new THREE.PointLight('#ff8f45', 700, 620, 1.6);
     this.light.position.set(0, 40, 0);
     this.group.add(this.light);
     scene.add(this.group);
@@ -136,15 +136,22 @@ export class Campfire {
     this.palpha = new Float32Array(PUFFS);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.ppos, 3).setUsage(THREE.DynamicDrawUsage));
+    this.pgiro = new Float32Array(PUFFS * 2);
+    g.setAttribute('aGiro', new THREE.BufferAttribute(this.pgiro, 2).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aSize', new THREE.BufferAttribute(this.psize, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aAlpha', new THREE.BufferAttribute(this.palpha, 1).setUsage(THREE.DynamicDrawUsage));
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { ...LUZ, uTex: { value: puffTexture() }, uScale: { value: 600 } },
-      vertexShader: 'attribute float aSize; attribute float aAlpha; uniform float uScale; varying float vA; void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `uniform sampler2D uTex; varying float vA; ${LUZ_GLSL}
-        void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vec3(0.40, 0.385, 0.36) * luzDifusa(vec3(0.0, 1.0, 0.0)), t.a * vA * 0.8);
+      uniforms: { ...LUZ, ...windUniforms, uPe: { value: z + 30 }, uBrasa: this.fogo.uVivo, uTex: { value: puffTexture() }, uScale: { value: 600 } },
+      vertexShader: 'attribute float aSize; attribute float aAlpha; attribute vec2 aGiro; uniform float uScale; varying float vA; varying vec4 vG; void main(){ vA = aAlpha; vG = vec4(cos(aGiro.x), sin(aGiro.x), aGiro.y, position.y); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `uniform sampler2D uTex; uniform float uPe, uBrasa; varying float vA; varying vec4 vG; ${LUZ_GLSL} ${WIND_GLSL}
+        void main(){
+        vec2 q = gl_PointCoord - 0.5; q = vec2(q.x * vG.x - q.y * vG.y, q.x * vG.y + q.y * vG.x);
+        float r = length(q) * 2.0, n = wNoise(q * 3.2 + vG.z) * 0.6 + wNoise(q * 7.5 + vG.z * 1.7) * 0.4; // volutas e buracos
+        float a = smoothstep(1.0, 0.15, r + n * 0.55) * smoothstep(-0.55, 0.45, n + 0.25);
+        vec3 c = vec3(0.27, 0.262, 0.245) * luzDifusa(vec3(0.0, 1.0, 0.0)) + vec3(0.30, 0.10, 0.025) * uBrasa * exp(-max(0.0, vG.w - uPe) / 45.0);
+        gl_FragColor = vec4(c, a * vA);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`,
@@ -163,7 +170,7 @@ export class Campfire {
     this.chama.rotation.y = Math.atan2(camera.position.x - this.x, camera.position.z - this.y);
     const [wx, wy] = windAt(this.x, this.y, t), c = Math.cos(this.chama.rotation.y), s = Math.sin(this.chama.rotation.y);
     this.fogo.uDeita.value = wx * c - wy * s;
-    this.light.intensity = (2.4 + 3 * CLIMA.noite + noise.noise(t * 9, 4.2) * 0.8) * this.vivo;
+    this.light.intensity = (700 + 2300 * CLIMA.noite) * (1 + noise.noise(t * 7, 4.2) * 0.22) * this.vivo;
     this.smoke.material.uniforms.uScale.value = sh / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     // emite e move a fumaça: sobe, cresce, esmaece e é levada pelo vento
     this.acc += dt;
@@ -178,7 +185,7 @@ export class Campfire {
       if (p.age > p.life) { this.puffs.splice(k, 1); continue; }
       const [wx, wy] = windAt(p.x, p.y, t);
       const turb = noise.noise(p.s + p.age * 0.8, t * 0.3);
-      const push = Math.min(1, p.age / 1.2); // perto da chama sobe reto, depois o vento leva
+      const push = THREE.MathUtils.smoothstep(p.age, 0.5, 3.2); // perto da chama sobe reto, depois o vento leva
       p.x += (wx * 110 * push + turb * 18) * dt;
       p.y += (wy * 110 * push + noise.noise(p.s + 5, p.age) * 18) * dt;
       p.z += (55 - 18 * push) * dt;
@@ -188,12 +195,14 @@ export class Campfire {
       this.ppos[n * 3] = p.x;
       this.ppos[n * 3 + 1] = p.z;
       this.ppos[n * 3 + 2] = p.y;
-      this.psize[n] = 18 + k * 90;
-      this.palpha[n] = Math.min(1, p.age / 0.4) * (1 - k) * 0.3;
+      this.pgiro[n * 2] = p.s * 3 + p.age * (p.s > 5 ? 0.35 : -0.35);
+      this.pgiro[n * 2 + 1] = p.s * 7;
+      this.psize[n] = 20 + k * 105;
+      this.palpha[n] = Math.min(1, p.age / 0.4) * (1 - k) * 0.34;
       n++;
     }
     const g = this.smoke.geometry;
     g.setDrawRange(0, n);
-    for (const a of ['position', 'aSize', 'aAlpha']) g.attributes[a].needsUpdate = true;
+    for (const a of ['position', 'aSize', 'aAlpha', 'aGiro']) g.attributes[a].needsUpdate = true;
   }
 }

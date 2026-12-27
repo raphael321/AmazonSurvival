@@ -21,23 +21,25 @@ export class Raios {
     g.setAttribute('position', new THREE.BufferAttribute(this.p, 3));
     g.setAttribute('aOutro', new THREE.BufferAttribute(this.q, 3));
     g.setAttribute('aLado', new THREE.BufferAttribute(this.l, 2)); // lado (-1/1) e grossura
-    this.uniforms = { uForca: { value: 0 } };
+    this.uniforms = { uForca: { value: 0 }, uTopo: { value: new THREE.Vector2(0, 1) }, uPx: { value: 0.001 } };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
-        attribute vec3 aOutro; attribute vec2 aLado; varying float vL; varying float vG;
+        attribute vec3 aOutro; attribute vec2 aLado; uniform vec2 uTopo; uniform float uPx; varying float vL; varying float vG;
         void main() {
           vec4 a = modelViewMatrix * vec4(position, 1.0), b = modelViewMatrix * vec4(aOutro, 1.0);
           vec3 n = normalize(cross(b.xyz - a.xyz, a.xyz));
-          a.xyz += n * aLado.x * aLado.y; // o miolo é fino; a fita larga é o brilho em volta
-          vL = aLado.x; vG = abs(aLado.y);
+          // o miolo é fino; a fita larga é o brilho em volta. Galho longe nunca fica mais fino que o pixel: apaga
+          float w = max(abs(aLado.y), -a.z * uPx * 9.0);
+          a.xyz += n * aLado.x * w * sign(aLado.y);
+          vL = aLado.x; vG = smoothstep(2.0, 26.0, abs(aLado.y)) * smoothstep(1.0, 0.72, (position.y - uTopo.x) / uTopo.y); // some dentro da nuvem
           gl_Position = projectionMatrix * a;
         }`,
       fragmentShader: /* glsl */ `
         uniform float uForca; varying float vL; varying float vG;
         void main() {
           float r = abs(vL), miolo = smoothstep(0.16, 0.05, r), aura = pow(1.0 - r, 3.0) * 0.38;
-          gl_FragColor = vec4((vec3(1.0) * miolo * 5.0 + vec3(0.42, 0.56, 1.0) * aura) * uForca * smoothstep(8.0, 60.0, vG + 14.0), 1.0);
+          gl_FragColor = vec4((vec3(1.0) * miolo * 5.0 + vec3(0.42, 0.56, 1.0) * aura) * uForca * vG, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -69,7 +71,8 @@ export class Raios {
         this.l.set([s, k < 2 ? w : -w], (o + k) * 2); // na ponta final o 'outro' fica atrás: inverte o lado
       }
       this.n++;
-      if (nivel < 2 && Math.random() < (nivel ? 0.02 : 0.055) && u > 0.08 && u < 0.85) {
+      if (nivel < 2 && u > 0.12 && u < 0.85 && (nivel ? Math.random() < 0.02 : i >= this.prox)) {
+        this.prox = i + pts.length * (0.07 + Math.random() * 0.17);
         const c = a.distanceTo(b) * (0.14 + Math.random() * 0.26), t = Math.random() * Math.PI * 2;
         this.risca(pts[i], pts[i].clone().add(new THREE.Vector3(Math.cos(t) * c * 0.7, -c * (0.5 + Math.random() * 0.5), Math.sin(t) * c * 0.7)), w * 0.5, nivel + 1);
       }
@@ -83,12 +86,14 @@ export class Raios {
     const forca = THREE.MathUtils.clamp(1.15 - dist / 4200, 0.3, 1);
     this.dir.set(Math.cos(a), visivel ? 0.32 : 0.5, Math.sin(a)).normalize();
     // o desenho fica sempre dentro do alcance da câmera; mais longe = menor e mais baixo
-    const R = 9500, alto = R * THREE.MathUtils.clamp(0.75 - dist / 7000, 0.28, 0.7), c = camera.position;
+    const R = 9500, alto = R * THREE.MathUtils.clamp(0.95 - dist / 7000, 0.45, 0.9), c = camera.position;
     if (visivel) {
-      this.n = 0;
+      this.n = 0; this.prox = 0;
       const pe = new THREE.Vector3(c.x + Math.cos(a) * R, -150, c.z + Math.sin(a) * R);
       const topo = pe.clone().add(new THREE.Vector3((Math.random() - 0.5) * alto * 0.8, alto, (Math.random() - 0.5) * alto * 0.8));
       this.risca(topo, pe, 30 + 34 * forca, 0);
+      this.uniforms.uTopo.value.set(-150, alto);
+      this.uniforms.uPx.value = Math.tan((camera.fov * Math.PI) / 360) / innerHeight;
       this.geo.setDrawRange(0, this.n * 6);
       for (const k of ['position', 'aOutro', 'aLado']) this.geo.attributes[k].needsUpdate = true;
     }

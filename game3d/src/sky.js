@@ -102,7 +102,7 @@ vec3 atmosfera(vec3 d, vec3 s) {
   float pR = 0.0596831 * (1.0 + mu * mu);
   float pM = 0.1193662 * ((1.0 - g * g) * (1.0 + mu * mu)) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
   vec3 bR = vec3(5.5e-6, 13.0e-6, 22.4e-6), tR = vec3(0.0), tM = vec3(0.0);
-  float bM = 21e-6 * uTurvo, oR = 0.0, oM = 0.0;
+  float bM = 11e-6 * uTurvo, oR = 0.0, oM = 0.0;
   for (int i = 0; i < 14; i++) {
     vec3 p = o + d * ds * (float(i) + 0.5);
     float h = length(p) - RT, hr = exp(-h / 8000.0) * ds, hm = exp(-h / 1200.0) * ds;
@@ -168,7 +168,8 @@ vec4 nuvens(vec3 d) {
     float luz = exp(-od) * fase + exp(-od * 0.28) * 0.055 + exp(-od * 0.07) * 0.022;
     luz *= 1.0 - 0.55 * exp(-den * 9.0);
     // base do temporal: bojos escuros e claros, para o teto fechado não virar uma chapa cinza
-    float bojo = mix(1.0, 0.45 + 1.15 * smoothstep(0.30, 0.75, texture(uRuido, vec3(q.xz * 0.00011, 0.13)).a), uEscuro * 0.9 + 0.1);
+    float rel = texture(uRuido, vec3(q.xz * 0.000075, 0.13)).a * 0.6 + texture(uRuido, vec3(q.xz * 0.00026, 0.71)).r * 0.4;
+    float bojo = mix(1.0, 0.30 + 1.9 * smoothstep(0.34, 0.72, rel), uEscuro * 0.85 + 0.15);
     vec3 amb = mix(uAmbBaixo * bojo, uAmbAlto, clamp(h * 1.25, 0.0, 1.0)) * mix(0.55, 1.0, h);
     vec3 s = uLuzCor * luz * 12.0 + amb;
     float ab = exp(-den * sigma * ds);
@@ -183,12 +184,12 @@ vec4 nuvens(vec3 d) {
 void main() {
   float az = (vUv.x - 0.5) * 6.2831853, el = pow(vUv.y, 1.5) * 1.5707963;
   vec3 d = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
-  vec3 c = atmosfera(d, uSol) + vec3(0.004, 0.0075, 0.017) * uNoiteCeu * (1.0 - 0.45 * d.y);
-  c *= 1.0 - 0.6 * uEscuro;
+  vec3 c = atmosfera(d, uSol) + vec3(0.007, 0.0125, 0.024) * uNoiteCeu * (1.5 - d.y);
+  c *= mix(vec3(0.86, 1.02, 1.30), vec3(1.0), smoothstep(0.30, 0.05, uSol.y)) * (1.0 - 0.6 * uEscuro); // azul fundo do trópico com sol alto
   // cirros altos e ralos
   vec2 cz = d.xz / (d.y + 0.12) * 0.16 + uDesl.xz * 0.000004;
-  float ci = texture(uRuido, vec3(cz * vec2(1.0, 0.32), 0.61)).a * texture(uRuido, vec3(cz * vec2(3.1, 0.9), 0.23)).r;
-  ci = smoothstep(0.30, 0.62, ci) * 0.38 * smoothstep(0.03, 0.3, d.y);
+  float ci = texture(uRuido, vec3(cz * vec2(1.0, 0.32), 0.61)).a * texture(uRuido, vec3(cz * vec2(6.3, 1.1), 0.23)).r;
+  ci = smoothstep(0.30, 0.66, ci) * 0.17 * smoothstep(0.03, 0.3, d.y) * smoothstep(0.75, 0.55, uCobertura);
   c = mix(c, uLuzCor * 0.75 + uAmbAlto * 0.5, ci);
   vec4 n = nuvens(d);
   c = c * (1.0 - n.a) + n.rgb;
@@ -230,7 +231,7 @@ void main() {
     c += vec3(0.85, 0.92, 1.0) * step(0.985, s) * smoothstep(0.24, 0.02, r) * fract(s * 517.0) * uEstrelas * livre * smoothstep(0.05, 0.3, d.y);
   }
   float s = max(dot(d, uSol), 0.0);
-  c += uSolTom * (smoothstep(0.99988, 0.99996, s) * 2.2 + pow(s, 1400.0) * 0.55) * livre * uSolCara + uSolTom * pow(s, 24.0) * 0.08 * uSolCara * (1.0 - 0.6 * t.a);
+  c += uSolTom * (smoothstep(0.99988, 0.99996, s) * 2.2 + pow(s, 1800.0) * 0.7) * livre * uSolCara + uSolTom * uSolTom * pow(s, 18.0) * mix(0.34, 0.07, smoothstep(0.0, 0.35, uSol.y)) * uSolCara * (1.0 - 0.6 * t.a);
   // lua: disco com manchas e uma auréola fraca
   float m = dot(d, uLua);
   if (m > 0.99 && uLuaCara > 0.01) {
@@ -240,8 +241,10 @@ void main() {
   }
   // clarão: acende a nuvem por dentro em volta do raio
   float perto = max(dot(d, uRaioDir), 0.0);
-  c += vec3(0.72, 0.80, 1.0) * uClarao * t.a * (0.16 + 0.75 * pow(perto, 7.0)) * (0.35 + dot(t.rgb, vec3(0.7)));
-  c = mix(uHorizonte, c, smoothstep(0.012, 0.17, d.y));
+  c += vec3(0.72, 0.80, 1.0) * uClarao * t.a * (0.18 + 0.72 * pow(perto, 12.0)) * (0.45 + dot(t.rgb, vec3(0.7)));
+  // a névoa do horizonte acende em volta do sol baixo
+  vec3 hz = uHorizonte + uSolTom * uSolTom * vec3(0.30, 0.13, 0.02) * pow(s, 10.0) * uSolCara * smoothstep(0.35, 0.02, uSol.y);
+  c = mix(hz, c, smoothstep(0.012, 0.17, d.y));
   // a cena sai em HDR: o disco do sol passa de 1 para o brilho do pós-processamento
   gl_FragColor = vec4(pow(max(c, vec3(0.0)), vec3(2.2)), 1.0);
   #include <tonemapping_fragment>

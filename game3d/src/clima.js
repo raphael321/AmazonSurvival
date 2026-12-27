@@ -22,6 +22,7 @@ export const climaUniforms = {
   uNuvens: { value: 0.35 },
   uRelampago: { value: 0 },
   uNoite: { value: 0 },
+  uNevoa: { value: 0 },
 };
 export const CLIMA_GLSL = /* glsl */ `
 uniform float uChuva, uMolhado, uNuvens, uRelampago, uNoite;
@@ -46,4 +47,5 @@ export function publicaClima() {
   climaUniforms.uNuvens.value = CLIMA.nuvens;
   climaUniforms.uRelampago.value = CLIMA.relampago;
   climaUniforms.uNoite.value = CLIMA.noite;
+  climaUniforms.uNevoa.value = CLIMA.nevoa;
 }

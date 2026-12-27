@@ -14,8 +14,8 @@ export const TEMPOS = {
   sol: { nuvens: 0.46, espessura: 0.22, escuro: 0, chuva: 0, vento: 0.28, nevoa: 0, raios: 0 },
   nublado: { nuvens: 0.74, espessura: 0.4, escuro: 0.3, chuva: 0, vento: 0.4, nevoa: 0.2, raios: 0 },
   chuva: { nuvens: 0.92, espessura: 0.6, escuro: 0.6, chuva: 0.6, vento: 0.5, nevoa: 0.7, raios: 0.12 },
-  tempestade: { nuvens: 1, espessura: 1, escuro: 1, chuva: 1, vento: 1, nevoa: 0.6, raios: 1 },
-  abrindo: { nuvens: 0.55, espessura: 0.4, escuro: 0.1, chuva: 0, vento: 0.22, nevoa: 1, raios: 0 },
+  tempestade: { nuvens: 0.96, espessura: 0.8, escuro: 1, chuva: 1, vento: 1, nevoa: 0.6, raios: 1 },
+  abrindo: { nuvens: 0.55, espessura: 0.4, escuro: 0.1, chuva: 0, vento: 0.22, nevoa: 0.8, raios: 0 },
 };
 // para onde o tempo pode ir (peso) e quanto dura cada um, em segundos
 const SEGUE = {
@@ -28,19 +28,19 @@ export const tempoSettings = { automatico: true, relogio: true, diaMin: 30, noit
 
 // luz por altura do sol (graus): cor e força do sol, céu, chão, horizonte (sRGB)
 const CHAVES = [
-  [-14, '#8fa8d8', 0.0, '#6f8ac0', '#3a463f', 1.5, '#1a2633'],
-  [-6, '#ff9a5c', 0.0, '#5d6c96', '#33342f', 1.4, '#35435a'],
-  [-1, '#ff8442', 0.5, '#a58fb0', '#574738', 1.35, '#a5847c'],
-  [4, '#ff9a55', 2.4, '#b9adc0', '#75603f', 1.75, '#dba882'],
-  [12, '#ffc489', 2.9, '#bccadd', '#80744c', 2.15, '#cbbda8'],
-  [28, '#ffe2b8', 3.7, '#c6d8ea', '#8a8452', 2.45, '#c3cac2'],
+  [-14, '#8fa8d8', 0.0, '#7f9cbc', '#4a5752', 2.5, '#1e2c38'],
+  [-6, '#ff9a5c', 0.0, '#5d6c96', '#41453f', 2.1, '#35435a'],
+  [-1, '#ff8442', 0.5, '#a58fb0', '#574738', 1.9, '#a18682'],
+  [4, '#ff9a55', 2.4, '#b9adc0', '#75603f', 2.1, '#cfa58c'],
+  [12, '#ffc489', 2.9, '#bccadd', '#80744c', 2.3, '#c4bfae'],
+  [28, '#ffe2b8', 3.7, '#c6d8ea', '#8a8452', 2.45, '#bdcac6'],
   [48, '#ffedd0', 4.0, '#c9dcec', '#8f8a55', 2.60, '#c0ccc9'],
   [90, '#fff4e2', 4.2, '#cbdeee', '#8f8a55', 2.70, '#c1cfd0'],
 ].map(([g, s, si, c, t, ci, h]) => ({ g, sol: new THREE.Color(s), si, ceu: new THREE.Color(c), chao: new THREE.Color(t), ci, hor: srgb(h) }));
 function srgb(hex) { const n = parseInt(hex.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); }
 
 const sm = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp;
-const FECHADO = { ceu: new THREE.Color('#aebbc0'), chao: new THREE.Color('#6f7159'), hor: srgb('#98a5a6'), horT: srgb('#5f6d70') };
+const FECHADO = { ceu: new THREE.Color('#aebbc0'), chao: new THREE.Color('#6f7159'), hor: srgb('#98a5a6'), horT: srgb('#566266') };
 const LUAR = new THREE.Color('#9db4e6'), CLARAO = new THREE.Color('#cfdcff'), INCL = 0.176;
 
 export class Tempo {
@@ -147,11 +147,11 @@ export class Tempo {
     const h = SKY.horizonSrgb.copy(b.hor);
     _v.lerpVectors(FECHADO.hor, FECHADO.horT, v.escuro).multiplyScalar(mix(1, 0.2, CLIMA.noite)).multiplyScalar(mix(1, 0.72, sm(g, 14, 0) * (1 - CLIMA.noite)));
     h.lerp(_v, fech * 0.9);
-    h.lerp(_v.set(0.80, 0.85, 0.94), clarao * 0.38);
+    h.lerp(_v.set(0.80, 0.85, 0.94), clarao * 0.2);
     SKY.horizon.setRGB(h.x, h.y, h.z, THREE.SRGBColorSpace);
     r.fogBase.copy(SKY.horizon);
     r.fog.color.copy(SKY.horizon);
-    r.fogDensity = r.fog.density = 0.00023 * (1 + 0.55 * v.nevoa + 0.75 * v.chuva + 0.35 * CLIMA.noite);
+    r.fogDensity = r.fog.density = 0.00023 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva + 0.15 * CLIMA.noite);
 
     // vento: o clima soma ao ajuste do painel
     windSettings.clima = mix(0.75, 2.6, v.vento);
@@ -163,11 +163,11 @@ export class Tempo {
     n.uSol.value.copy(this.sol);
     n.uLuzDir.value.copy(lua ? this.lua : this.sol);
     if (n.uLuzDir.value.y < 0.02) { n.uLuzDir.value.y = 0.02; n.uLuzDir.value.normalize(); }
-    n.uLuzCor.value.copy(lua ? LUAR : b.sol).multiplyScalar(lua ? 0.05 * luar : 1.15 * sm(g, -4, 14) + 0.04);
+    n.uLuzCor.value.copy(lua ? LUAR : b.sol).multiplyScalar(lua ? 0.05 * luar : 1.5 * sm(g, -4, 14) + 0.04).lerp(_c.setScalar(1.5), 0.4 * sm(g, 15, 45));
     n.uAmbAlto.value.copy(b.ceu).multiplyScalar(0.30 * (ceuForca / 2.6) * mix(1, 0.10, CLIMA.noite) * (1 - 0.45 * v.escuro));
-    n.uAmbBaixo.value.copy(b.ceu).lerp(b.sol, 0.25 * (1 - fech)).multiplyScalar(0.20 * (ceuForca / 2.6) * mix(1, 0.09, CLIMA.noite) * (1 - 0.62 * v.escuro));
+    n.uAmbBaixo.value.copy(b.ceu).lerp(b.sol, 0.25 * (1 - fech)).multiplyScalar(0.20 * (ceuForca / 2.6) * mix(1, 0.09, CLIMA.noite) * (1 - 0.42 * v.escuro));
     n.uCobertura.value = v.nuvens; n.uEspessura.value = v.espessura; n.uEscuro.value = v.escuro; n.uNoiteCeu.value = CLIMA.noite;
-    n.uTurvo.value = 1 + 1.6 * v.nevoa;
+    n.uTurvo.value = 1 + 0.6 * v.nevoa;
     const w = windUniforms.uWindDir.value, km = (6 + 22 * v.vento) * dt;
     this.desl.x -= w.x * km; this.desl.z -= w.y * km; this.desl.y -= dt * 0.8; // sobe fervendo devagar
     n.uDesl.value.copy(this.desl);
