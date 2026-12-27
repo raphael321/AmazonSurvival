@@ -209,8 +209,8 @@ export class Cave {
     const { x, y, floor, r, h } = this.hall;
     const cone = new THREE.ConeGeometry(1, 1, 7);
     const stoneMat = new THREE.MeshToonMaterial({ color: '#6a6052', gradientMap: toonRamp() });
-    const crystalMat = new THREE.MeshBasicMaterial({ color: '#7fe3ff' });
-    const crystal2 = new THREE.MeshBasicMaterial({ color: '#c79bff' });
+    const crystalMat = new THREE.MeshBasicMaterial({ color: '#2f7f96' });
+    const crystal2 = new THREE.MeshBasicMaterial({ color: '#6a4a9c' });
     const g = new THREE.Group();
     const ceilAt = (px, py) => floor + 0.55 * h + h * 0.85 * Math.sqrt(Math.max(0, 1 - ((px - x) ** 2 + (py - y) ** 2) / (r * r * 0.7)));
     for (let i = 0; i < 46; i++) {
@@ -301,7 +301,17 @@ export class Cave {
   // câmera não atravessa a rocha: distância livre de "from" na direção "dir" (three)
   rayFree(from, dir, maxD) {
     const hit = this.bvh.raycastFirst(new THREE.Ray(from, dir), THREE.DoubleSide);
-    return hit && hit.distance < maxD ? Math.max(40, hit.distance - 18) : maxD;
+    return this.livreDaBoca(from, dir, hit && hit.distance < maxD ? Math.max(40, hit.distance - 18) : maxD);
+  }
+
+  // o arco de pedra da entrada também para a câmera (vale dos dois lados da boca)
+  livreDaBoca(from, dir, maxD) {
+    const b = this.mouthBody;
+    if (!b) return maxD;
+    const hit = b.bvh.raycastFirst(new THREE.Ray(from.clone(), dir.clone()).applyMatrix4(b.inv), THREE.DoubleSide);
+    if (!hit) return maxD;
+    const d = hit.point.applyMatrix4(b.m).distanceTo(from);
+    return d < maxD ? Math.max(40, d - 18) : maxD;
   }
 
   // luz e clima: escurece conforme entra, tocha acende
@@ -312,13 +322,13 @@ export class Cave {
     const target = inside ? Math.min(1, 0.35 + depth / 220) : 0;
     this.f = (this.f || 0) + (target - (this.f || 0)) * (1 - Math.exp(-dt * 2.5));
     const f = this.f;
-    this.torch.intensity = f * 16;
+    this.torch.intensity = f * (78 + 7 * Math.sin(performance.now() * 0.011) * Math.sin(performance.now() * 0.0047));
     this.torch.position.set(player.x + 20, player.z + 95, player.y + 10);
-    light.hemi.intensity = light.hemiBase * (1 - f * 0.72); // um pouco de luz difusa: dá para ver as formas
+    light.hemi.intensity = light.hemiBase * (1 - f * 0.62); // um pouco de luz difusa: dá para ver as formas
     light.sun.intensity = light.sunBase * (1 - f * 0.97);
     light.fog.color.copy(light.fogBase).lerp(new THREE.Color('#231d17'), f);
     light.fog.density = light.fogDensity + f * 0.00025;
-    for (const L of this.crystals) L.intensity = 7 * (0.85 + Math.sin(performance.now() * 0.002 + L.id) * 0.15);
+    for (const L of this.crystals) L.intensity = 26 * (0.85 + Math.sin(performance.now() * 0.002 + L.id) * 0.15);
     return f;
   }
 }
