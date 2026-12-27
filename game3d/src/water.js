@@ -158,7 +158,7 @@ void main() {
     if (z < vFogDepth) { des = vec2(0.0); z = zTela(suv); } // não puxa para dentro d'água o que está fora dela
     caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;
   }
-  vec3 turva = mix(vec3(0.105, 0.125, 0.175), vec3(0.074, 0.041, 0.047), clara);
+  vec3 turva = mix(vec3(0.105, 0.125, 0.175), vec3(0.078, 0.050, 0.086), clara);
   vec3 passa = exp(-turva * caminho);
   float sombra = getShadowMask();
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
@@ -179,7 +179,11 @@ void main() {
 
   // ---- reflexo ----
   float cosv = max(0.0, dot(nn, V));
-  float fres = 0.045 + 0.955 * pow(1.0 - cosv, 3.3);
+  // rugosidade = inclinação das ondinhas menores que o pixel; alarga o brilho e segura o Fresnel (Bruneton 2010)
+  vec2 dix = dFdx(incl), diy = dFdy(incl);
+  float var = 0.0012 + 0.0016 * uWindStr + 0.0030 * uChuva + min(0.03, 0.25 * (dot(dix, dix) + dot(diy, diy))) + 0.012 * (1.0 - alisa);
+  float sig = sqrt(var);
+  float fres = 0.0204 + 0.9796 * pow(1.0 - cosv, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5));
   vec3 R = reflect(-V, nn);
   R.y = abs(R.y);
   vec3 cc = corDoCeu(R);
@@ -189,7 +193,7 @@ void main() {
     vec4 pe = uEspelhoM * vec4(vP, 1.0);
     // inclinar a onda no sentido da vista estica o reflexo na vertical; de lado quase não mexe
     vec2 off = vec2(dot(incl, vec2(-vh.y, vh.x)) * V.y, abs(dot(incl, vh))) * 1.15;
-    vec4 e = textureLod(uEspelho, clamp(pe.xy / pe.w + off, 0.002, 0.998), clamp(0.2 + 12.0 * length(incl), 0.0, 3.0));
+    vec4 e = textureLod(uEspelho, clamp(pe.xy / pe.w + off, 0.002, 0.998), clamp(0.2 + 6.0 * length(incl) + 14.0 * sig, 0.0, 3.5));
     refl = mix(refl, naTela(e.rgb / max(e.a, 0.02)), smoothstep(0.02, 0.98, e.a));
   } else {
     float borda = 1.0 - smoothstep(0.20, 0.42, R.y);
@@ -198,9 +202,13 @@ void main() {
   vec3 col = mix(dentro, refl, min(fres, 0.94));
 
   // brilho do sol quebrado pelas ondas
-  vec3 nb = normalize(vec3(-incl.x * 1.8, 1.0, -incl.y * 1.8));
-  float esp = pow(max(0.0, dot(normalize(V + uSunDir), nb)), 520.0);
-  col += naTela(uSunCol * esp * 0.8 * sombra) * step(0.0005, esp);
+  // GGX com a mesma rugosidade das ondas
+  vec3 Hs = normalize(V + uSunDir);
+  float nh = max(0.0, dot(nn, Hs)), nl = max(0.0, dot(nn, uSunDir)), a2 = 2.0 * var;
+  float dd = nh * nh * (a2 - 1.0) + 1.0;
+  float vis = 0.5 / max(1e-4, nl * sqrt(cosv * cosv * (1.0 - a2) + a2) + cosv * sqrt(nl * nl * (1.0 - a2) + a2));
+  float esp = min(14.0, a2 / (3.14159265 * dd * dd) * vis * (0.0204 + 0.9796 * pow(1.0 - max(0.0, dot(V, Hs)), 5.0)) * nl);
+  col += naTela(uSunCol * esp * sombra) * step(0.0005, esp);
 
   // ---- espuma ----
   vec2 ea = a / 210.0, eb = b / 210.0;
@@ -297,8 +305,8 @@ export class Water {
       uContato: { value: null }, uContatoO: { value: this.contato.origem },
       uCeu: { value: TEX.ceu }, uHorizonte: { value: SKY.horizonSrgb },
       uOndas: { value: mapaOndas() },
-      uClara: { value: new THREE.Color('#123a3b') },
-      uBarro: { value: new THREE.Color('#5b472c') },
+      uClara: { value: new THREE.Color('#1d3524') },
+      uBarro: { value: new THREE.Color('#4b4029') },
       uFiel: { value: 1 },
       uTela: { value: null }, uTelaP: { value: null }, uTemProf: { value: 0 }, uNF: { value: new THREE.Vector2(5, 14000) }, uTelaT: { value: new THREE.Vector2(1, 1) }, uTemTela: { value: 0 },
       uEspelho: { value: null }, uEspelhoM: { value: new THREE.Matrix4() }, uTemEspelho: { value: 0 },

@@ -3,6 +3,7 @@ import { TEX } from './texturas.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
 import { windUniforms } from './wind.js';
 import { climaUniforms } from './clima.js';
+import { BEIRA_GLSL } from './beira.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
 
 // Cachoeira: procura no relevo um barranco alto colado na água e ergue ali um paredão de arenito
@@ -84,9 +85,9 @@ void main() {
   float vida = 3.6 + aSemente.w * 3.0, k = fract(uTime / vida + aSemente.x), t = k * vida;
   vec2 lado = vec2(-uFrente.y, uFrente.x);
   vec3 c = position * 0.0 + (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  c.xz += lado * (aSemente.y * 2.0 - 1.0) * (125.0 + 34.0 * t) + uFrente * ((aSemente.z - 0.35) * 70.0 + 22.0 * t);
+  c.xz += lado * (aSemente.y * 2.0 - 1.0) * (104.0 + 26.0 * t) + uFrente * ((aSemente.z - 0.35) * 70.0 + 22.0 * t);
   c.xz += uWindDir * uWindStr * 16.0 * t * t * 0.5;
-  c.y += 6.0 + 34.0 * sqrt(t) * (0.5 + aSemente.w);
+  c.y += 6.0 + 46.0 * sqrt(t) * (0.5 + aSemente.w);
   float r = 46.0 + 44.0 * t, g = aSemente.x * 40.0 + t * 0.12;
   vec4 mvPosition = viewMatrix * vec4(c, 1.0);
   mvPosition.xy += mat2(cos(g), -sin(g), sin(g), cos(g)) * position.xy * r;
@@ -104,7 +105,7 @@ ${RUIDO_GLSL}
 varying vec2 vUv; varying float vA, vG;
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
-  float a = smoothstep(1.0, 0.1, length(q)) * (0.35 + 0.65 * n(q * 2.2 + vG * 50.0)) * vA * 0.115;
+  float a = smoothstep(1.0, 0.1, length(q)) * (0.35 + 0.65 * n(q * 2.2 + vG * 50.0)) * vA * 0.15;
   if (a < 0.004) discard;
   gl_FragColor = vec4(vec3(0.58, 0.62, 0.61) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
   #include <tonemapping_fragment>
@@ -149,15 +150,17 @@ void main() {
 
 // arenito em camadas: molhado e escorrendo perto da queda, com musgo onde não bate água
 function materialPedra(u) {
-  const m = new THREE.MeshLambertMaterial();
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tMusgo: { value: TEX.chao_musgo }, uTime: windUniforms.uTime, uMolhado: climaUniforms.uMolhado, uVao: u.uVao });
+    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tMusgo: { value: TEX.chao_musgo }, uTime: windUniforms.uTime, uMolhado: climaUniforms.uMolhado, uVao: u.uVao, uSkyCol: LUZ.uSkyCol });
     sh.vertexShader = 'attribute float aLado;\nvarying float vLado;\nvarying vec3 vW, vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vLado = aLado;');
     sh.fragmentShader = `uniform sampler2D tRocha, tMusgo;
 uniform float uTime, uMolhado, uVao;
+uniform vec3 uSkyCol;
 varying float vLado;
 varying vec3 vW, vWN;
 ${RUIDO_GLSL}
+${BEIRA_GLSL}
 ` + sh.fragmentShader.replace('#include <map_fragment>', `
   vec3 an = abs(normalize(vWN)); an = pow(an, vec3(4.0)); an /= an.x + an.y + an.z;
   vec3 r = texture2D(tRocha, vW.zy / 190.0).rgb * an.x + texture2D(tRocha, vW.xz / 190.0).rgb * an.y + texture2D(tRocha, vW.xy / 190.0).rgb * an.z;
@@ -165,25 +168,30 @@ ${RUIDO_GLSL}
   r = mix(r, r2, 0.4);
   // camadas do arenito: faixas finas mais claras e mais ferruginosas
   float faixa = n(vec2(vW.y * 0.085, vLado * 0.006)) * 0.6 + n(vec2(vW.y * 0.31, vLado * 0.011)) * 0.4;
-  r *= mix(vec3(0.62, 0.55, 0.47), vec3(1.18, 1.02, 0.82), faixa);
-  vec3 mu = texture2D(tMusgo, (an.y > 0.5 ? vW.xz : vec2(vLado, vW.y)) / 120.0).rgb * vec3(0.72, 1.02, 0.46);
+  r *= mix(vec3(0.40, 0.34, 0.27), vec3(0.86, 0.72, 0.55), faixa);
+  vec3 mu = texture2D(tMusgo, (an.y > 0.5 ? vW.xz : vec2(vLado, vW.y)) / 120.0).rgb * vec3(0.60, 0.92, 0.36);
   float perto = smoothstep(uVao * 1.75, uVao * 0.85, abs(vLado) + (n(vec2(vLado * 0.04, vW.y * 0.03)) - 0.5) * 60.0);
-  float verde = smoothstep(0.42, 0.72, n(vec2(vLado, vW.y * 1.6) * 0.022) * 0.7 + 0.45 * normalize(vWN).y) * (1.0 - perto * 0.75);
+  float verde = smoothstep(0.32, 0.62, n(vec2(vLado, vW.y * 1.6) * 0.022) * 0.7 + 0.45 * normalize(vWN).y) * (1.0 - perto * 0.75);
   r = mix(r, mu, verde * 0.9);
-  float molh = max(max(perto, smoothstep(26.0, 2.0, vW.y)), uMolhado * 0.7);
+  float molh = max(max(perto, molhaBeira(vW, uTime)), uMolhado * 0.8);
   r *= mix(1.0, 0.42, molh);
   // filetes que escorrem pela pedra, por trás e ao lado da cortina
   float fil = smoothstep(0.60, 0.86, n(vec2(vLado * 0.16, vW.y * 0.012 + uTime * 1.3)) * 0.55 + n(vec2(vLado * 0.55, vW.y * 0.03 + uTime * 2.6)) * 0.45);
-  r = mix(r, vec3(0.62, 0.64, 0.61), fil * perto * 0.38 * smoothstep(0.9, 0.5, normalize(vWN).y));
+  r = mix(r, vec3(0.62, 0.64, 0.61), fil * perto * 0.22 * smoothstep(0.9, 0.5, normalize(vWN).y));
   diffuseColor.rgb *= r;
-  float relevo = dot(r, vec3(0.33)) / mix(1.0, 0.42, molh);`).replace('#include <normal_fragment_maps>', `
+  float relevo = dot(r, vec3(0.33)) / mix(1.0, 0.42, molh);`).replace('#include <roughnessmap_fragment>', `
+  float roughnessFactor = mix(0.92, mix(0.30, 0.55, verde), molh);`).replace('#include <normal_fragment_maps>', `
   { // relevo tirado do claro e escuro da própria pedra
     vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
     float det = dot(dx, r1), amp = 7.0 * smoothstep(1500.0, 300.0, length(vViewPosition));
+    amp *= mix(1.0, 0.55, molh); // a película d'água arredonda o grão
     normal = normalize(abs(det) * normal - sign(det) * (dFdx(relevo) * r1 + dFdy(relevo) * r2) * amp);
+    // relevo menor que o pixel vira rugosidade: sem isso a pedra molhada cintila
+    vec3 nx = dFdx(normal), ny = dFdy(normal);
+    roughnessFactor = sqrt(min(1.0, roughnessFactor * roughnessFactor + min(0.45, dot(nx, nx) + dot(ny, ny))));
   }`).replace('#include <opaque_fragment>', `
   // brilho de pedra molhada contra o céu
-  { float fr = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 4.0); outgoingLight += vec3(0.30, 0.34, 0.35) * fr * molh * 0.35; }
+  { float fr = 0.02 + 0.98 * pow(1.0 - max(0.12, abs(dot(normalize(normal), normalize(vViewPosition)))), 5.0) * (1.0 - roughnessFactor) * (1.0 - roughnessFactor); outgoingLight += uSkyCol * 0.10 * fr * molh * smoothstep(-0.2, 0.7, (vec4(normal, 0.0) * viewMatrix).y); }
   #include <opaque_fragment>`);
   };
   return m;
@@ -336,8 +344,8 @@ export class Waterfall {
 
     const placa = new THREE.PlaneGeometry(2, 2), ng = new THREE.InstancedBufferGeometry();
     ng.index = placa.index; ng.setAttribute('position', placa.attributes.position); ng.setAttribute('uv', placa.attributes.uv);
-    ng.setAttribute('aSemente', new THREE.InstancedBufferAttribute(sementes(46), 4));
-    ng.instanceCount = 46;
+    ng.setAttribute('aSemente', new THREE.InstancedBufferAttribute(sementes(64), 4));
+    ng.instanceCount = 64;
     const vento = { uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr };
     this.nevoa = new THREE.Mesh(ng, new THREE.ShaderMaterial({ vertexShader: NEVOA_VERT, fragmentShader: NEVOA_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { ...vento, uFrente: frente, ...LUZ, ...fog } }));
     const gg = new THREE.BufferGeometry();
