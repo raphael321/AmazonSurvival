@@ -3,7 +3,7 @@ import { RigBody } from './rigs.js';
 import { ouveTrovao } from './tempo-bicho.js';
 
 // Corpo da capivara: o modelo com ossos segue a lógica da Capybara (game/src/entities/capybara.js).
-export const SP = { length: 60, walk: 38, run: 200, galopa: true, onda: 20, pasta: 1.1, pelo: { compr: 1.9, fio: 0.24, cai: 1.0 }, pele: { tam: 3.2, forca: 0.45, rugas: 0.45 } };
+export const SP = { length: 60, tinta: [0.42, 0.4, 0.37], walk: 38, run: 200, galopa: true, onda: 20, pasta: 1.1, pelo: { compr: 1.9, fio: 0.24, cai: 1.0 }, pele: { tam: 3.2, forca: 0.45, rugas: 0.45 } };
 
 export class CapybaraMesh {
   constructor(scene, base = '') {

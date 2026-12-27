@@ -21,7 +21,7 @@ export const SPECIES = {
   onca: {
     nome: 'Onça-pintada', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15,
     bodyW: 16, bodyH: 20, galopa: true, onda: 25,
-    pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
+    tinta: [0.8, 0.74, 0.7], pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
   },
   pycno: {
     nome: 'Pycnonemosaurus', biped: true, rig: 'pycno', length: 430, bodyW: 40, bodyH: 52,
