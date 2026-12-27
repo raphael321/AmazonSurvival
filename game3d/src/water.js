@@ -227,10 +227,14 @@ void main() {
   float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
   float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.12 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
+  float ferve = clamp(queda * 1.6 + uQueda.w * exp(-dq * 0.45) * 1.1, 0.0, 1.0);
+  float miudo = mix(texture2D(uOndas, a.yx / 61.0).b, texture2D(uOndas, b.yx / 61.0).b, mk) * 0.6 + texture2D(uOndas, xz / 23.0 + dv * 0.03).b * 0.4;
+  miudo = mix(miudo, texture2D(uOndas, xz / 47.0 + uTime * vec2(0.031, -0.023)).b * 0.55 + texture2D(uOndas, xz.yx / 29.0 - uTime * vec2(0.027, 0.036)).b * 0.45, exp(-dq * dq * 3.0));
+  renda = mix(renda, 0.25 + 0.95 * miudo, ferve * 0.85);
   float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45 + 0.42 * uQueda.w * exp(-dq * 0.75) * smoothstep(0.35, 0.65, grumo), 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   espuma = max(espuma, coroa * 0.55);
-  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), mix(vec3(0.66, 0.69, 0.67), vec3(0.46, 0.48, 0.46), min(1.0, queda * 1.5)), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
+  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
 
   // a água acaba em nada na linha da margem
   float raso = smoothstep(0.0, 1.6, prof);
