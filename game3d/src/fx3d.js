@@ -118,7 +118,9 @@ export class Campfire {
           float f = smoothstep(0.0, 0.55, corpo) * smoothstep(0.0, 0.07, vUv.y);
           vec3 c = mix(vec3(0.75, 0.10, 0.01), vec3(1.0, 0.45, 0.06), smoothstep(0.05, 0.45, f));
           c = mix(c, vec3(1.0, 0.86, 0.48), smoothstep(0.5, 1.0, f));
-          gl_FragColor = vec4(c * f * 1.25, 1.0);
+          gl_FragColor = vec4(c * c * f * 3.0, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
     }));
     this.chama.position.y = 4;

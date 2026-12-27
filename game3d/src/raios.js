@@ -37,7 +37,9 @@ export class Raios {
         uniform float uForca; varying float vL; varying float vG;
         void main() {
           float r = abs(vL), miolo = smoothstep(0.16, 0.05, r), aura = pow(1.0 - r, 3.0) * 0.38;
-          gl_FragColor = vec4((vec3(1.0) * miolo + vec3(0.50, 0.62, 1.0) * aura) * uForca * smoothstep(8.0, 60.0, vG + 14.0), 1.0);
+          gl_FragColor = vec4((vec3(1.0) * miolo * 5.0 + vec3(0.42, 0.56, 1.0) * aura) * uForca * smoothstep(8.0, 60.0, vG + 14.0), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
     }));
     this.mesh.frustumCulled = false;

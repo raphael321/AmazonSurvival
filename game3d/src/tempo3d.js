@@ -137,7 +137,7 @@ export class Tempo {
     const clarao = CLIMA.relampago;
     r.hemi.color.copy(b.ceu).lerp(_c.copy(FECHADO.ceu).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.75);
     r.hemi.groundColor.copy(b.chao).lerp(_c.copy(FECHADO.chao).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.6);
-    let ceu = ceuForca * mix(1, 0.95, fech) * (1 - 0.42 * v.escuro);
+    let ceu = ceuForca * mix(1, 0.95, fech) * (1 - 0.22 * v.escuro);
     if (clarao > 0.003) { r.hemi.color.lerp(CLARAO, clarao * 0.7); ceu += clarao * 2.6; }
     r.hemiBase = r.hemi.intensity = ceu;
     r.sunBase = r.sun.intensity = solForca;

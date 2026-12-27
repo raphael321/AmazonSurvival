@@ -230,7 +230,7 @@ void main() {
     c += vec3(0.85, 0.92, 1.0) * step(0.985, s) * smoothstep(0.24, 0.02, r) * fract(s * 517.0) * uEstrelas * livre * smoothstep(0.05, 0.3, d.y);
   }
   float s = max(dot(d, uSol), 0.0);
-  c += uSolTom * (smoothstep(0.99988, 0.99996, s) * 1.2 + pow(s, 1400.0) * 0.55) * livre * uSolCara + uSolTom * pow(s, 24.0) * 0.08 * uSolCara * (1.0 - 0.6 * t.a);
+  c += uSolTom * (smoothstep(0.99988, 0.99996, s) * 2.2 + pow(s, 1400.0) * 0.55) * livre * uSolCara + uSolTom * pow(s, 24.0) * 0.08 * uSolCara * (1.0 - 0.6 * t.a);
   // lua: disco com manchas e uma auréola fraca
   float m = dot(d, uLua);
   if (m > 0.99 && uLuaCara > 0.01) {
@@ -242,8 +242,10 @@ void main() {
   float perto = max(dot(d, uRaioDir), 0.0);
   c += vec3(0.72, 0.80, 1.0) * uClarao * t.a * (0.16 + 0.75 * pow(perto, 7.0)) * (0.35 + dot(t.rgb, vec3(0.7)));
   c = mix(uHorizonte, c, smoothstep(0.012, 0.17, d.y));
-  c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; // sem degraus na noite
-  gl_FragColor = vec4(c, 1.0);
+  // a cena sai em HDR: o disco do sol passa de 1 para o brilho do pós-processamento
+  gl_FragColor = vec4(pow(max(c, vec3(0.0)), vec3(2.2)), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
 export class Sky {
