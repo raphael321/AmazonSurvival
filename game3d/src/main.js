@@ -35,6 +35,7 @@ import { Qualidade } from './qualidade.js';
 import { Chuva } from './chuva.js';
 import { Pos } from './pos.js';
 import { Som } from './som.js';
+import { criaPonto } from './pontos.js';
 import { materialPoca } from './poca.js';
 import { Tempo, TEMPOS, tempoSettings } from './tempo3d.js';
 import { CLIMA } from './clima.js';
@@ -417,7 +418,8 @@ function update(dt) {
   gameCam.follow(dt, player.angle, Math.hypot(player.vx || 0, player.vy || 0) > 20);
   // dentro da caverna: o terreno é o teto (não empurra a câmera) e a rocha limita a distância
   const inCave = cave.ready && cave.inside(player.x, player.y, player.z);
-  gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
+  const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
+  gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
   gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y));
   molha(CLIMA.molhado * (1 - caveLight));
   tempo.update(dt, player, camera, caveLight);
@@ -523,3 +525,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 window.__game = { chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
