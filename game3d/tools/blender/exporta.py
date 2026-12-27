@@ -20,7 +20,7 @@ ANIMAIS = {'onca': 1024, 'sucuri': 1024, 'peixe': 512, 'amazonssauro': 1024, 'ox
 # roupa de cada corpo; as outras peças do guarda-roupa ficam de fora para o arquivo ser leve
 ROUPA = {
     'm': ['jaqueta_campo', 'calca_cargo', 'bota_cano', 'cabelo_curto'],
-    'f': ['camisa_social', 'jeans', 'bota_couro', 'cabelo_tranca'],
+    'f': ['camisa_social', 'jeans', 'bota_cano', 'cabelo_rabo'],
 }
 # acerto de cor (saturação, multiplicador RGB): tecido cáqui e pele queimada de sol, para o tom da mata
 COR = {
@@ -29,7 +29,8 @@ COR = {
     'onca': (0.82, (0.98, 0.98, 0.98)),
     'pycnonemosaurus': (0.9, (0.80, 0.68, 0.55)),
     'pele_m2': (1.0, (0.80, 0.70, 0.62)),
-    'pele_f2': (1.0, (0.84, 0.74, 0.66)),
+    'pele_f2': (1.0, (0.78, 0.66, 0.57)),
+    'camisa_social': (0.45, (1.5, 1.45, 1.2)),
 }
 FIXAS = ['olhos', 'sobrancelha', 'cilios']
 CLIPES = ['parado', 'andar', 'correr', 'pular', 'nadar', 'machado', 'espada', 'arco', 'coletar']
