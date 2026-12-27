@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TEX } from './texturas.js';
 import { Tapete } from './tapete.js';
 import { BRILHO } from './brilho.js';
-import { CLIMA } from './clima.js';
+import { climaUniforms } from './clima.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { rng } from '../../game/src/engine/math.js';
 
@@ -33,7 +33,7 @@ export class Serrapilheira {
     this.u = { uPe: { value: new THREE.Vector3() }, uRaio: { value: folhasSettings.radius } };
     const mat = new THREE.MeshLambertMaterial({ map: TEX.folhagem, alphaTest: 0.4, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.u, { uMolhado: CLIMA.uMolhado }, windUniforms);
+      Object.assign(sh.uniforms, this.u, { uMolhado: climaUniforms.uMolhado }, windUniforms);
       // aB: comprimento, inclinação, tom, tipo (0 folha seca, 1 broto, 2 graveto)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 ${WIND_GLSL}

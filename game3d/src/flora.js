@@ -4,7 +4,7 @@ import { LUZ, LUZ_GLSL } from './luz.js';
 import { VISTA } from './vista.js';
 import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
-import { CLIMA_GLSL, uniformesClima } from './clima.js';
+import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { BRILHO } from './brilho.js';
 import { mudas } from './mudas.js';
 
@@ -150,7 +150,7 @@ const NEAR_FADE = /* glsl */ `
   }`;
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false } = {}) {
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, VISTA, uniformesClima);
+    Object.assign(sh.uniforms, windUniforms, VISTA, uniformesReflexo);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform float uChuva;\nuniform vec4 uAlvo;\nuniform vec3 uAlvoW;\nvarying vec3 vTom;\nvarying float vCamD, vVista;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
@@ -179,7 +179,7 @@ vVista = uAlvo.w > 0.0 && ct < 0.93 ? smoothstep(104.0, 114.0, distance(worg.xz,
 float t1 = fract(sin(dot(floor(worg.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
 vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
 `);
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CLIMA_GLSL + 'uniform vec4 uAlvo;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vVista;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + 'uniform vec4 uAlvo;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vVista;');
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
   diffuseColor.rgb *= vTom;
   ${rigido ? `// limo por cima de pedras e troncos caídos: o topo é verde, o lado mostra a pedra
@@ -212,10 +212,10 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
     if (dot(Nn, Vv) < 0.0) Nn = -Nn;
     ${folha ? 'Nn = normalize(mix(normal * sign(dot(normal, Nn) + 0.001), Nn, 0.7));' : ''}
     Nn = normalize(Nn + vec3(dFdx(claro), dFdy(claro), 0.0) * ${folha ? '2.2' : '3.5'});
-    vec3 Rr = reflect(-Vv, Nn), Rm = normalize(inverseTransformDirection(Rr, viewMatrix));
+    vec3 Rr = reflect(-Vv, Nn);
     float cimaR = dot(Rr, cima), fr = 0.035 + 0.65 * pow(1.0 - max(0.0, dot(Nn, Vv)), 4.5);
     float pele = ${folha ? '0.6 + 0.4 * smoothstep(0.02, 0.10, claro)' : '0.7'};
-    outgoingLight += ceuLinear(vec3(Rm.x, max(Rm.y, 0.05), Rm.z)) * fr * smoothstep(0.25, 0.95, cimaR) * pele * uMolhado * smoothstep(2600.0, 900.0, vCamD);
+    outgoingLight += pow(uHorizonte, vec3(2.2)) * 1.05 * fr * smoothstep(0.25, 0.95, cimaR) * pele * uMolhado * smoothstep(2600.0, 900.0, vCamD);
   }
   #include <opaque_fragment>`);
     sh.fragmentShader = fs;
@@ -242,7 +242,7 @@ function material(nome) {
 // ---------- foto da planta que gira para a câmera ----------
 // a "matriz" da instância guarda: coluna 0 = largura, altura, ladrilho; coluna 3 = posição
 const cartao = new THREE.ShaderMaterial({
-  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...LUZ, uMolhado: uniformesClima.uMolhado, map: { value: TEX.longe } },
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...LUZ, uMolhado: uniformesReflexo.uMolhado, map: { value: TEX.longe } },
   fog: true,
   vertexShader: /* glsl */ `
 #include <common>

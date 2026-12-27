@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
-import { CLIMA } from './clima.js';
+import { climaUniforms } from './clima.js';
 import { BRILHO } from './brilho.js';
 import { Tapete } from './tapete.js';
 import { Serrapilheira } from './serrapilheira.js';
@@ -32,7 +32,7 @@ export class Grass {
     this.uniforms = { uPlayer: { value: new THREE.Vector3() }, uRadius: { value: 1 }, uHeight: { value: 1 } };
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.uniforms, windUniforms, { uMolhado: CLIMA.uMolhado });
+      Object.assign(sh.uniforms, this.uniforms, windUniforms, { uMolhado: climaUniforms.uMolhado });
       // aB: altura, largura, tom da folha, tom da touceira
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 ${WIND_GLSL}

@@ -1,6 +1,6 @@
 import { CLIMA } from './clima.js';
 
-// Som: chuva e trovão criados na hora (Web Audio), mais gravações de mata, cachoeira e passos.
+// Som: chuva criada na hora (Web Audio; o trovão está em trovao.js), mais gravações de mata, cachoeira e passos.
 // O navegador só libera áudio depois do primeiro clique ou tecla.
 const NOMES = ['amb_fundo', 'amb_corredeira', ...[1, 2, 3, 4, 5].flatMap((i) => ['passo_lama_' + i, 'passo_agua_' + i]), ...[1, 2, 3, 4, 5, 6].map((i) => 'passo_folha_' + i)];
 
@@ -33,6 +33,7 @@ export class Som {
     });
     this.pingos = this.laco(pingos, [['lowpass', 5200]]);
     for (const n of NOMES) this.busca(n);
+    this.aoIniciar?.(ac, this.geral);
   }
 
   async busca(n) {
@@ -76,22 +77,10 @@ export class Som {
     s.start();
   }
 
-  trovao(longe) {
-    if (!this.ac) return;
-    const ac = this.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime, v = 1.5 - longe;
-    s.buffer = this.ruido; s.loop = true; s.playbackRate.value = 0.32;
-    f.type = 'lowpass'; f.frequency.setValueAtTime(420 - 260 * longe, t); f.frequency.exponentialRampToValueAtTime(60, t + 6);
-    g.gain.setValueAtTime(0.0001, t);
-    // ribombo: sobe, falha e volta mais baixo
-    [[0.15 + longe * 0.5, 1], [0.7, 0.35], [1.2, 0.8], [2.1, 0.25], [2.9, 0.45], [4.4, 0.12], [6.5, 0.0001]].forEach(([k, a]) => g.gain.exponentialRampToValueAtTime(a * v, t + 0.05 + k));
-    s.connect(f).connect(g).connect(this.geral);
-    s.start(); s.stop(t + 7);
-  }
-
   /** o: { gruta 0..1, queda: [distância, lado -1..1], fase do passo, andando, correndo, piso } */
   update(dt, o) {
     if (!this.ac || this.ac.state !== 'running') return;
-    const c = CLIMA.uChuva.value * (1 - 0.88 * o.gruta), t = this.ac.currentTime, v = (g, x) => g && g.gain.setTargetAtTime(x, t, 0.3);
+    const c = CLIMA.chuva * (1 - 0.88 * o.gruta), t = this.ac.currentTime, v = (g, x) => g && g.gain.setTargetAtTime(x, t, 0.3);
     v(this.geral, this.volume);
     v(this.chiado, 0.34 * c); v(this.corpo, 0.30 * c + 0.05 * o.gruta); v(this.pingos, 0.5 * Math.sqrt(c));
     v(this.mata, (0.55 - 0.3 * c) * (1 - o.gruta));

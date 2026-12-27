@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { windUniforms } from './wind.js';
-import { CLIMA } from './clima.js';
+import { CLIMA, climaUniforms } from './clima.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
 
 // Chuva: riscos finos numa caixa que anda com a câmera (só a placa de vídeo trabalha) e
@@ -17,7 +17,7 @@ export class Chuva {
     g.setIndex([0, 1, 2, 2, 1, 3]);
     g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
     g.instanceCount = RISCOS;
-    this.uniforms = { ...LUZ, uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr, uChuva: CLIMA.uChuva, uPx: { value: 0.001 }, uMove: { value: new THREE.Vector3() } };
+    this.uniforms = { ...LUZ, uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr, uChuva: climaUniforms.uChuva, uPx: { value: 0.001 }, uMove: { value: new THREE.Vector3() } };
     const cx = CAIXA.map((v) => v.toFixed(1)).join();
     this.riscos = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -36,7 +36,7 @@ void main() {
   vec3 lado = normalize(cross(dir, olho));
   float larg = 0.16 + 0.12 * aS.w, minimo = d * uPx * 0.5, w = max(larg, minimo);
   p += lado * position.x * w - dir * position.y * (15.0 + 13.0 * aS.w);
-  vA = step(aS.w * 0.999, uChuva) * (larg / w) * smoothstep(70.0, 300.0, d) * smoothstep(750.0, 450.0, d) * (0.35 + 0.65 * position.y);
+  vA = step(aS.w * 0.999, uChuva) * (larg / w) * smoothstep(120.0, 380.0, d) * smoothstep(750.0, 450.0, d) * (0.35 + 0.65 * position.y);
   vX = position.x;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`,
@@ -44,7 +44,7 @@ void main() {
 ${LUZ_GLSL}
 varying float vA, vX;
 void main() {
-  gl_FragColor = vec4(uSkyCol * 0.42, vA * (1.0 - vX * vX) * 0.36);
+  gl_FragColor = vec4(uSkyCol * 0.42, vA * (1.0 - vX * vX) * 0.27);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -87,7 +87,7 @@ void main() {
     vec2 d = (vQ - vec2(f * 0.85, alt)) * vec2(1.0, 0.7);
     a += smoothstep(0.10, 0.0, length(d)) * 0.8;
   }
-  gl_FragColor = vec4(uSkyCol * 0.45, min(a, 1.0) * 0.6 * (1.0 - vK * 0.6));
+  gl_FragColor = vec4(uSkyCol * 0.45, min(a, 1.0) * 0.38 * (1.0 - vK * 0.6));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -99,7 +99,7 @@ void main() {
   }
 
   update(dt, t, camera, altura, visivel, detalhe) {
-    const f = CLIMA.uChuva.value, on = visivel && f > 0.02;
+    const f = CLIMA.chuva, on = visivel && f > 0.02;
     this.riscos.visible = this.resp.visible = on;
     if (!on) return;
     this.riscos.geometry.instanceCount = Math.round(RISCOS * detalhe);

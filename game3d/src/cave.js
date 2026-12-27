@@ -76,7 +76,8 @@ export class Cave {
         y += Math.sin(dir) * 40;
       }
       // fundo o bastante: o teto do túnel nunca sai na superfície
-      if (s > 400) floor = Math.min(floor, f.H(x, y) - R * 2.2 - 50);
+      // (desce aos poucos: um degrau aqui prendia quem voltava)
+      if (s > 280) floor = Math.max(Math.min(floor, f.H(x, y) - R * 2.2 - 50), path[path.length - 1].floor - 29);
       if (path.length) floor = Math.min(floor, path[path.length - 1].floor);
       path.push({ x, y, floor, dir });
     }
