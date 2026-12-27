@@ -17,7 +17,7 @@ const NIV = 5, CAMADA = 2;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
 // ajustes do painel
-export const imagem = { temporal: true, desfoque: 0.5, feixes: 1, brilho: 1, contraste: 1.42, saturacao: 1.16 };
+export const imagem = { temporal: true, desfoque: 0.5, feixes: 1, brilho: 1, contraste: 1.5, saturacao: 1.16 };
 
 export class Pos {
   constructor(renderer, sun) {
@@ -84,7 +84,7 @@ void main() {
     m += ds * exp(-max(0.0, w.y - uChao) / 105.0) * smoothstep(0.32, 1.0, r) * smoothstep(160.0, 700.0, s);
   }
   // feixes: soma a luz do sol que passa entre as copas ao longo do raio (lê o mapa de sombra do jogo)
-  float fx = 0.0, aberto = 0.0;
+  float fx = 0.0, aberto = 0.0, visto = 0.001;
   if (uFeixe > 0.001) {
     float ate = min(L, 850.0), ds = ate / 16.0;
     for (int i = 0; i < 16; i++) {
@@ -92,13 +92,14 @@ void main() {
       vec2 borda = smoothstep(vec2(0.0), vec2(0.08), q.xy) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - q.xy);
       float luz = step(q.z - 0.002, unpackRGBAToDepth(textureLod(tSombra, q.xy, 0.0)));
       float po = 0.6 + 1.6 * texture2D(tRuido, w.xz / 700.0 + vec2(w.y / 500.0) - uVento * 0.006, 2.0).g;
-      aberto += luz / 16.0;
-      fx += mix(0.12, luz, borda.x * borda.y) * ds * po * exp(-max(0.0, w.y - uChao) / 900.0);
+      float b = borda.x * borda.y * step(q.z, 1.0); aberto += luz * b; visto += b; // fora do mapa de sombra não se sabe: não soma
+      fx += b * luz * ds * po * exp(-max(0.0, w.y - uChao) / 900.0);
     }
     float mu = dot(dir, uSunDir), h = 0.62;
     fx *= uFeixe * (0.05 + 0.95 * (1.0 - h * h) / pow(1.0 + h * h - 2.0 * h * mu, 1.5) * 0.25) * 0.0009;
+    aberto /= visto;
     fx *= 3.0 * max(0.0, aberto - 0.18) * (1.0 - aberto); // ar todo iluminado já é a névoa (nevoa.js): aqui só o desenho das frestas
-    float teto = 0.045 / max(0.4, dot(uSunCol, vec3(0.333)));
+    float teto = 0.06 / max(0.4, dot(uSunCol, vec3(0.333)));
     fx = teto * (1.0 - exp(-fx / teto));
   }
   gl_FragColor = vec4(oc, 1.0 - exp(-m * 0.0007 * uBaixa), contato, fx);
@@ -230,7 +231,7 @@ void main() {
   vec4 ch = texture2D(tChuva, vUv);
   c = c * (1.0 - clamp(ch.a, 0.0, 1.0)) + ch.rgb;
   c = mix(c, texture2D(tBrilho, vUv).rgb, clamp(uBri * mix(0.045, 0.075, uChuva), 0.0, 0.4)); // luz que vaza na lente
-  c *= clamp(pow(mix(0.19, 0.085, uNoite) * mix(1.0, 1.3 - 0.6 * smoothstep(0.6, 1.0, uChuva), uFechado) / max(media, 1e-3), 0.72), 0.35, 7.0);
+  c *= clamp(pow(mix(0.075, 0.040, uNoite) * mix(1.0, 1.3 - 0.6 * smoothstep(0.6, 1.0, uChuva), uFechado) / max(media, 1e-3), 0.72), 0.35, 7.0);
   vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.62;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
