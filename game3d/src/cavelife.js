@@ -1,159 +1,242 @@
 import * as THREE from 'three';
 import { SPECIES } from './dinos.js';
-import { toon, INK_MATERIAL } from './toon.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { afinaMaterial } from './real.js';
+import { recorta } from './vista.js';
+import { pelagem, escamas, molha } from './pelagem.js';
 
 // Bichos da caverna. Usam a mesma IA dos outros animais (avisar → rodear → bote → recuar),
-// presos ao salão da caverna. A sucuri é um modelo com ossos (rigs.js); aranha e
-// morcego são desenhados por código aqui.
+// presos ao salão da caverna. A sucuri usa o corpo comum (rigs.js); aranha e morcego têm modelo
+// próprio (tools/bichos/faz.py) e o movimento deles está aqui.
 
-const CYL = new THREE.CylinderGeometry(1, 1, 1, 7, 1, true);
-const CYL_INK = new THREE.CylinderGeometry(1.15, 1.15, 1, 7, 1, true);
-const BALL = new THREE.SphereGeometry(1, 12, 8);
-const BALL_INK = new THREE.SphereGeometry(1.1, 12, 8);
-const UP = new THREE.Vector3(0, 1, 0);
-const T3 = (p, v = new THREE.Vector3()) => v.set(p[0], p[2], p[1]);
-const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const giro = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Vector3();
 
-// peças reaproveitadas a cada quadro (cilindros e bolas com contorno)
-class Parts {
-  constructor(scene) {
+// corpo com ossos sem rotação própria (tools/bichos/faz.py): +X é a frente e +Y é cima em todos eles
+class Boneco {
+  constructor(scene, gltf, pelo) {
+    this.scene = scene;
+    this.root = SkeletonUtils.clone(gltf.scene);
+    this.root.updateMatrixWorld(true);
+    this.b = {};
+    const peles = [];
+    this.root.traverse((o) => {
+      if (o.isBone) { this.b[o.name] = o; o.userData.p0 = o.getWorldPosition(new THREE.Vector3()); }
+      if (o.isSkinnedMesh) peles.push(o);
+    });
+    for (const o of peles) {
+      if (!o.material.userData.afinado) molha(recorta(afinaMaterial(o.material)), 0.2);
+      o.castShadow = o.receiveShadow = true;
+      o.frustumCulled = false;
+      if (pelo && o.material.name === pelo.malha) pelagem(o, 1, X, pelo);
+      if (o.material.name === 'asa') escamas(o, 1, X, { tam: 1.5, forca: 0.22, estica: 1, vinco: 0.08 });
+    }
     this.group = new THREE.Group();
+    this.group.rotation.order = 'YZX';
+    this.group.add(this.root);
     scene.add(this.group);
-    this.list = [];
-    this.n = 0;
   }
-  get(kind, mat, ink) {
-    let p = this.list[this.n];
-    if (!p) {
-      const mesh = new THREE.Mesh(kind === 'seg' ? CYL : BALL, mat);
-      mesh.castShadow = true;
-      if (ink) mesh.add(new THREE.Mesh(kind === 'seg' ? CYL_INK : BALL_INK, INK_MATERIAL));
-      this.group.add(mesh);
-      p = this.list[this.n] = mesh;
-    }
-    p.material = mat;
-    p.visible = true;
-    this.n++;
-    return p;
+  dispose() {
+    this.scene.remove(this.group);
+    this.root.traverse((o) => { if (o.userData.pelo) { o.geometry.dispose(); o.material.dispose(); } });
   }
-  seg(a, b, r, mat, ink = true) {
-    const A = T3(a), B = T3(b), m = this.get('seg', mat, ink), d = B.clone().sub(A), l = d.length() || 0.01;
-    m.position.copy(A).addScaledVector(d, 0.5);
-    m.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / l));
-    m.scale.set(r, l, r);
-  }
-  ball(c, rx, mat, ink = true, ry = rx, rz = rx, yaw = 0) {
-    const m = this.get('ball', mat, ink);
-    T3(c, m.position);
-    m.quaternion.setFromAxisAngle(UP, yaw);
-    m.scale.set(rx, ry, rz);
-  }
-  begin() { this.n = 0; }
-  end() { for (let k = this.n; k < this.list.length; k++) this.list[k].visible = false; }
-  dispose(scene) { scene.remove(this.group); }
+  gira(nome, eixo, ang) { const o = this.b[nome]; if (o) o.quaternion.multiply(_q.setFromAxisAngle(eixo, ang)); }
+  zera() { for (const n in this.b) this.b[n].quaternion.identity(); }
+  // ponto do modelo -> coordenadas do jogo
+  ponto(x, y, z) { const p = _v.set(x, y, z).applyMatrix4(this.group.matrixWorld); return [p.x, p.z, p.y]; }
 }
 
-const M = {
-  aranha: toon('#2b2420'), aranhaPelo: toon('#4a3a2e'), olho: new THREE.MeshBasicMaterial({ color: '#120a08' }),
-  morcego: toon('#3a2e2a'), asa: new THREE.MeshToonMaterial({ color: '#4d3b34', side: THREE.DoubleSide }),
-};
+// base de um trecho de pata: direção do osso, normal do plano da pata e o terceiro eixo
+const base = (dir, n, q) => q.setFromRotationMatrix(_m.makeBasis(dir, n, _c.crossVectors(dir, n)));
 
-// ---------- aranha-caranguejeira gigante: 8 patas em dois grupos alternados ----------
-class SpiderBody {
-  constructor(scene, d) {
-    this.scene = scene;
-    this.p = new Parts(scene);
-  }
-  dispose() { this.p.dispose(this.scene); }
-  update(d, world, visible, dt) {
-    this.p.group.visible = visible;
-    if (!visible) return;
-    const k = d.scale * 1.2, p = this.p;
-    p.begin();
-    const f = [Math.cos(d.a), Math.sin(d.a), 0], s = [-f[1], f[0], 0];
-    const v = d.speed / d.scale, moving = Math.min(1, v / 10);
-    const dead = d.dead ? Math.min(1, d.deadT * 2) : 0;
-    const crouch = d.crouch || 0;
-    const base = [d.x, d.y, d.z + (d.jz || 0)];
-    const bodyZ = 16 * k * (1 - crouch * 0.35) * (1 - dead * 0.6);
-    const thorax = add(base, [0, 0, bodyZ]);
-    const abd = add(add(thorax, f, -20 * k), [0, 0, 4 * k]);
-    // patas: raiz no tórax, joelho alto, pé no chão; grupos A/B alternam
-    for (let i = 0; i < 8; i++) {
-      const side = i < 4 ? 1 : -1, j = i % 4;
-      const along = [9, 4, -2, -8][j] * k, spread = [0.55, 0.2, -0.2, -0.55][j];
-      const root = add(add(thorax, f, along * 0.5), s, side * 6 * k);
-      const group = (j + (side > 0 ? 0 : 1)) % 2;
-      const ph = d.t * (6 + v * 0.04) + group * Math.PI;
-      const step = Math.sin(ph) * 9 * k * moving, lift = Math.max(0, Math.cos(ph)) * 7 * k * moving;
-      const out = [f[0] * Math.sin(spread) + s[0] * side * Math.cos(spread), f[1] * Math.sin(spread) + s[1] * side * Math.cos(spread), 0];
-      let foot = add(add(root, out, 30 * k * (1 - dead * 0.4)), f, step);
-      foot[2] = d.z + lift + (d.jz || 0) * 0.6;
-      if (dead) foot = add(root, out, 12 * k);
-      const knee = add(add(root, out, 14 * k), [0, 0, 14 * k * (1 - dead)]);
-      p.seg(root, knee, 1.8 * k, M.aranhaPelo, false);
-      p.seg(knee, foot, 1.4 * k, M.aranha, false);
+// ---------- aranha-caranguejeira gigante ----------
+// Cada pé fica plantado no chão até o corpo se afastar demais; aí dá um passo. As oito patas andam
+// em dois grupos alternados, como na aranha de verdade. O joelho sai da conta de triângulo.
+class SpiderBody extends Boneco {
+  constructor(scene, gltf, d) {
+    super(scene, gltf, { malha: 'aranha', compr: 2.3, fio: 0.62, cai: 0.75, camadas: 0.8 });
+    this.patas = [];
+    for (const lado of ['Esq', 'Dir']) for (let i = 0; i < 5; i++) {
+      const o = [0, 1, 2].map((k) => this.b[`P${i}_${lado}_${k}`]), p = o.map((x) => x.userData.p0);
+      const s = lado === 'Esq' ? -1 : 1, palpo = i === 0;
+      const r = [10, 8, 4.2, -0.2, -4.2][i];
+      const casa = this.pontaDe(gltf, `P${i}_${lado}`, r, s);
+      const f = new THREE.Vector3(casa.x - p[0].x, 0, casa.z - p[0].z).normalize(), n = new THREE.Vector3(-f.z, 0, f.x);
+      const pts = [...p, casa];
+      this.patas.push({
+        o, palpo, i, casa, raiz: p[0], L: [0, 1, 2].map((k) => pts[k].distanceTo(pts[k + 1])), grupo: (i + (s > 0 ? 1 : 0)) % 2,
+        q0: [0, 1, 2].map((k) => base(_d.subVectors(pts[k + 1], pts[k]).normalize().clone(), n, new THREE.Quaternion()).invert()),
+        pe: new THREE.Vector3(NaN, 0, 0), de: new THREE.Vector3(), para: new THREE.Vector3(), t: 1,
+      });
     }
-    p.ball(thorax, 8 * k, M.aranha, true, 6 * k, 8 * k, -d.a);
-    p.ball(abd, 13 * k, M.aranhaPelo, true, 10 * k, 11 * k, -d.a);
-    // olhos e quelíceras
-    const head = add(thorax, f, 8 * k);
-    for (const sg of [-1, 1]) p.ball(add(add(head, s, sg * 2.5 * k), [0, 0, 3 * k]), 1.3 * k, M.olho, false);
-    p.end();
-    d.pelvis = abd;
-    d.chest = thorax;
-    d.mouth = add(head, f, 4 * k);
-    d.bodyR = 14 * k;
+    this.pitch = 0;
   }
-}
-
-// ---------- morcego: asas batendo, voa em volta e dá rasantes ----------
-class BatBody {
-  constructor(scene, d) {
-    this.scene = scene;
-    this.p = new Parts(scene);
-    // asas: dois triângulos que giram em volta do corpo
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -6, 0, 0, 8, 30, 0, 2, 30, 0, 2, 0, 0, 8, 22, 0, 14], 3));
-    g.computeVertexNormals();
-    this.wings = [1, -1].map((sg) => {
-      const m = new THREE.Mesh(g, M.asa);
-      m.scale.set(sg, 1, 1);
-      scene.add(m);
-      return m;
+  // o pé não tem osso: a posição dele é a do desenho (alcance e ângulo de faz.py)
+  pontaDe(_g, nome, x, s) {
+    const i = +nome[1], a = ([24, 38, 72, 108, 146][i] * Math.PI) / 180, alc = [17.5, 33, 30, 29, 35][i], p = this.b[nome + '_0'].userData.p0;
+    return new THREE.Vector3(p.x + Math.cos(a) * alc, 0.7, p.z + Math.sin(a) * alc * s);
+  }
+  // leva a pata até o pé (ponto no espaço do modelo)
+  estende(l, pe) {
+    const f = _d.set(pe.x - l.raiz.x, 0, pe.z - l.raiz.z), u = f.length() || 0.01, w = pe.y - l.raiz.y;
+    f.divideScalar(u);
+    const n = _n.set(-f.z, 0, f.x), [a, b, c] = l.L;
+    let inc = 0.42, tx, ty, D;
+    for (let k = 0; k < 6; k++, inc += 0.2) { tx = u - Math.sin(inc) * c; ty = w + Math.cos(inc) * c; D = Math.hypot(tx, ty); if (D < (a + b) * 0.99) break; }
+    D = clamp(D, Math.abs(a - b) + 0.5, (a + b) * 0.995);
+    const ang0 = Math.atan2(ty, tx) + Math.acos(clamp((a * a + D * D - b * b) / (2 * a * D), -1, 1));
+    const jx = Math.cos(ang0) * a, jy = Math.sin(ang0) * a, ang1 = Math.atan2(ty - jy, tx - jx), ang2 = Math.atan2(w - ty, u - tx);
+    const fx = f.x, fz = f.z;
+    let pai = null;
+    [ang0, ang1, ang2].forEach((g, k) => {
+      const dir = new THREE.Vector3(fx * Math.cos(g), Math.sin(g), fz * Math.cos(g));
+      const Q = base(dir, n, new THREE.Quaternion()).multiply(l.q0[k]);
+      l.o[k].quaternion.copy(pai ? _q2.copy(pai).invert().multiply(Q) : Q);
+      pai = Q;
     });
+  }
+  update(d, world, visible, dt) {
+    this.group.visible = visible;
+    if (!visible) return;
+    const k = d.scale, v = d.speed, g = this.group;
+    const morto = d.dead ? Math.min(1, d.deadT * 1.8) : 0, ameaca = d.state === 'roar' ? 1 : 0, bote = d.jz > 0 ? 1 : 0;
+    this.pitch += (ameaca * 0.42 + (bote ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0) - this.pitch) * (1 - Math.exp(-dt * 7));
+    const balanca = Math.sin(d.t * 1.6 + d.id) * 0.5;
+    const alt = (-5.5 * (d.crouch || 0) * (1 - ameaca) + ameaca * 3 + balanca) * k;
+    g.position.set(d.x, d.z + (d.jz || 0) + lerp(alt, 24 * k, morto), d.y);
+    g.rotation.set(Math.PI * morto, -d.a, this.pitch * (1 - morto));
+    g.scale.setScalar(k);
+    g.updateMatrixWorld(true);
+    this.zera();
+    _m.copy(g.matrixWorld).invert();
+    const inv = this.inv || (this.inv = new THREE.Matrix4());
+    inv.copy(_m);
+    const fx = Math.cos(d.a), fy = Math.sin(d.a), dur = clamp((20 * k) / (v + 60), 0.05, 0.18), lim = (5 + Math.min(9, v * 0.05)) * k;
+    const ocupado = [0, 0];
+    for (const l of this.patas) if (l.t < 1) ocupado[l.grupo]++;
+    for (const l of this.patas) {
+      const pe = l.local || (l.local = new THREE.Vector3());
+      if (morto > 0) { // morta: vira de costas e as patas se fecham
+        _c.set(l.raiz.x * 0.9 + (l.casa.x - l.raiz.x) * 0.22, -2, l.raiz.z * 0.9 + (l.casa.z - l.raiz.z) * 0.22);
+        pe.lerp(_c, 1 - Math.exp(-dt * 5));
+        this.estende(l, pe);
+        continue;
+      }
+      if (l.palpo) { // palpos tateiam o chão à frente
+        const s = Math.sign(l.casa.z);
+        pe.set(l.casa.x + Math.sin(d.t * 5 + s) * 1.2, 1.5 + Math.max(0, Math.sin(d.t * 6 + s * 1.6)) * 3 + ameaca * 9, l.casa.z);
+        this.estende(l, pe);
+        continue;
+      }
+      if (bote) { // no pulo as patas vão para a frente e para fora
+        pe.set(l.casa.x + 7, 5, l.casa.z * 0.95);
+        l.pe.set(NaN, 0, 0);
+        this.estende(l, pe);
+        continue;
+      }
+      // onde o pé gostaria de estar: embaixo do corpo, adiantado pela velocidade
+      const cx = l.casa.x * k, cz = l.casa.z * k, lead = v * dur * 0.9 + lim * 0.55 * Math.min(1, v / 20);
+      const hx = d.x + fx * (cx + lead) - fy * cz, hz = d.y + fy * (cx + lead) + fx * cz;
+      const longe = Math.hypot(hx - l.pe.x, hz - l.pe.z);
+      if (!(longe < 90 * k)) { l.pe.set(hx, this.chao(world, hx, hz, d), hz); l.t = 1; } else if (l.t >= 1 && longe > lim && !ocupado[1 - l.grupo]) {
+        l.de.copy(l.pe);
+        l.para.set(hx, this.chao(world, hx, hz, d), hz);
+        l.t = 0;
+        ocupado[l.grupo]++;
+      }
+      if (l.t < 1) {
+        l.t = Math.min(1, l.t + dt / dur);
+        l.pe.lerpVectors(l.de, l.para, l.t);
+        l.pe.y += Math.sin(Math.PI * l.t) * 6 * k;
+      }
+      pe.copy(l.pe).applyMatrix4(inv);
+      pe.y += 0.7;
+      if (ameaca && l.i < 3) { // ameaça: ergue as patas da frente, como a caranguejeira faz
+        const e = l.i === 1 ? 1 : 0.45, treme = Math.sin(d.t * 22 + l.i) * 0.8;
+        _c.set(l.raiz.x + 19, l.raiz.y + 21 + treme, l.raiz.z * 2.4);
+        pe.lerp(_c, e * Math.min(1, this.pitch * 2.4));
+      }
+      this.estende(l, pe);
+    }
+    this.gira('Abdome', Z, 0.10 * Math.sin(d.t * 1.6 + d.id) * 0.4 - this.pitch * 0.5);
+    this.gira('Abdome', Y, Math.sin(d.t * (2 + v * 0.05)) * 0.05 * Math.min(1, v / 20));
+    const abre = Math.max(d.jaw || 0, ameaca);
+    for (const [n, s] of [['Quel_Esq', -1], ['Quel_Dir', 1]]) { this.gira(n, Z, abre * 0.55 + Math.sin(d.t * 2.3 + s) * 0.03); this.gira(n, Y, -s * abre * 0.25); }
+    d.pelvis = this.ponto(-18, 17, 0);
+    d.chest = this.ponto(3, 15, 0);
+    d.mouth = this.ponto(18, 12, 0);
+    d.bodyR = 15 * k;
+  }
+  chao(world, x, y, d) { const h = world.floorAt(x, y, d.z); return isFinite(h) && Math.abs(h - d.z) < 40 ? h : d.z; }
+}
+
+// ---------- morcego ----------
+// Descansa pendurado no teto, de asas fechadas; acordado, voa em volta e dá rasantes.
+class BatBody extends Boneco {
+  constructor(scene, gltf, d) {
+    super(scene, gltf, { malha: 'morcego', compr: 1.5, fio: 0.42, cai: 0.9, camadas: 0.7 });
     this.alt = 160;
+    this.fecha = 0;
+    this.rola = 0;
+    this.sobe = 0;
+    this.fase = d.id * 1.7;
+    this.prevA = d.a;
   }
-  dispose() { this.p.dispose(this.scene); for (const w of this.wings) this.scene.remove(w); }
-  update(d, world, visible, dt) {
-    this.p.group.visible = visible;
-    for (const w of this.wings) w.visible = visible;
-    if (!visible) return;
-    const p = this.p, k = d.scale;
-    // altura: alto rodeando, mergulha no ataque, caído quando morre
-    const want = d.dead ? 0 : d.state === 'charge' || d.state === 'leap' ? 55 : d.state === 'rest' ? 210 : 150 + Math.sin(d.t * 1.3 + d.id) * 30;
-    this.alt += (want - this.alt) * (1 - Math.exp(-dt * (d.dead ? 6 : 3)));
-    const c = [d.x, d.y, d.z + this.alt];
-    p.begin();
-    p.ball(c, 5 * k, M.morcego, true, 4.5 * k, 7 * k, -d.a);
-    const f = [Math.cos(d.a), Math.sin(d.a), 0];
-    const head = add(c, f, 6 * k);
-    p.ball(head, 3.5 * k, M.morcego);
-    for (const sg of [-1, 1]) {
-      const s = [-f[1] * sg, f[0] * sg, 0];
-      p.seg(add(head, s, 1.5 * k), add(add(head, s, 3 * k), [0, 0, 5 * k]), 1 * k, M.morcego, false);
+  teto(d, world) {
+    if (!world.cave) return 210;
+    if (this.tx === undefined || Math.hypot(d.x - this.tx, d.y - this.ty) > 30) {
+      this.tx = d.x; this.ty = d.y;
+      this.th = world.cave.rayFree(new THREE.Vector3(d.x, d.z + 60, d.y), new THREE.Vector3(0, 1, 0), 900) + 78;
+      if (this.th > 700) this.th = 260;
     }
-    p.end();
-    const flap = d.dead ? 0.2 : Math.sin(d.t * 18 + d.id) * 0.9;
-    this.wings.forEach((w, i) => {
-      T3(c, w.position);
-      w.rotation.set(0, -d.a + Math.PI / 2, 0, 'YZX');
-      w.rotateOnAxis(new THREE.Vector3(0, 0, 1), (i ? -1 : 1) * flap);
-      w.scale.set((i ? -1 : 1) * k, k, k);
-    });
-    d.pelvis = add(c, f, -4 * k);
-    d.chest = c;
-    d.mouth = head;
+    return this.th;
+  }
+  // f = 0 aberta, 1 fechada junto ao corpo; ombro e mao = batida
+  asa(lado, f, ombro, mao) {
+    const s = lado === 'Esq' ? 1 : -1, n = (x) => `${x}_${lado}`;
+    this.gira(n('Umero'), X, s * ombro);
+    this.gira(n('Umero'), Y, s * 0.95 * f);
+    this.gira(n('Antebraco'), Y, -s * 1.85 * f);
+    this.gira(n('Antebraco'), X, s * mao * 0.35);
+    for (const [dd, a] of [['D3', 1.98], ['D4', 1.50], ['D5', 1.02]]) {
+      this.gira(n(dd + 'a'), Y, s * a * f);
+      this.gira(n(dd + 'a'), X, s * mao * 0.45);
+      this.gira(n(dd + 'b'), X, s * (mao * 0.5 - 0.12));
+    }
+  }
+  update(d, world, visible, dt) {
+    this.group.visible = visible;
+    if (!visible) return;
+    const g = this.group, k = d.scale, morto = d.dead ? 1 : 0, dorme = d.state === 'rest' && !morto ? 1 : 0;
+    const teto = dorme || this.fecha > 0.02 ? this.teto(d, world) : 0;
+    const alvo = morto ? 5 * k : d.state === 'charge' || d.state === 'leap' ? 58 : dorme ? teto - 15 * k : 150 + Math.sin(d.t * 1.3 + d.id) * 30;
+    const antes = this.alt;
+    this.alt += (alvo - this.alt) * (1 - Math.exp(-dt * (morto ? 5 : dorme ? 2 : 3)));
+    const chegou = dorme && Math.abs(alvo - this.alt) < 12 ? 1 : 0;
+    this.fecha += ((morto ? 0.75 : chegou) - this.fecha) * (1 - Math.exp(-dt * 5));
+    const f = this.fecha;
+    const vira = giro(this.prevA, d.a) / Math.max(dt, 1e-3);
+    this.prevA = d.a;
+    this.rola += (clamp(vira * 0.35, -0.9, 0.9) - this.rola) * (1 - Math.exp(-dt * 6));
+    this.sobe += (clamp((this.alt - antes) / Math.max(dt, 1e-3) / 260, -0.7, 0.7) - this.sobe) * (1 - Math.exp(-dt * 6));
+    // bate mais rápido subindo ou perseguindo; a descida da asa é mais forte que a subida
+    this.fase += dt * (30 + 14 * Math.max(0, this.sobe) + 8 * Math.min(1, d.speed / 300));
+    const b = Math.sin(this.fase), forca = (1 - f) * (1 - morto);
+    g.position.set(d.x, d.z + this.alt - b * 2.2 * k * forca, d.y);
+    g.rotation.set(lerp(this.rola, 0, f) + (morto ? 2.6 : 0), -d.a, lerp(this.sobe + 0.12, morto ? 0 : -Math.PI / 2, f));
+    g.scale.setScalar(k);
+    this.zera();
+    const respira = Math.sin(d.t * 2.2 + d.id) * 0.03 * f;
+    for (const lado of ['Esq', 'Dir']) this.asa(lado, clamp(f + forca * 0.24 * Math.max(0, Math.cos(this.fase)), 0, 1), forca * (0.18 + b * 0.78) - f * (0.62 + respira), forca * Math.sin(this.fase - 0.95) * 0.75);
+    this.gira('Cabeca', Z, 0.25 * forca + f * 0.35);
+    this.gira('Cabeca', Y, Math.sin(d.t * 1.1 + d.id) * 0.35 * (0.3 + f));
+    g.updateMatrixWorld(true);
+    d.pelvis = this.ponto(-6, 0, 0);
+    d.chest = this.ponto(2, 0, 0);
+    d.mouth = this.ponto(15, 1, 0);
     d.bodyR = 12 * k;
   }
 }
@@ -163,15 +246,15 @@ Object.assign(SPECIES, {
   cobra: {
     nome: 'Sucuri', biped: false, rig: 'cobra', serpent: true, cave: true, length: 300,
     walk: 45, run: 170, aggressive: true, habitat: 'caverna', bite: 14, ring: 200, turn: 2.2, hp: 70, carne: 5,
-    bodyW: 14, bodyH: 14,
+    bodyW: 14, bodyH: 14, escamas: { tam: 1.0, forca: 0.6, estica: 1.7 },
   },
   aranha: {
-    nome: 'Aranha-caranguejeira', biped: false, cave: true, makeBody: (scene, d) => new SpiderBody(scene, d),
+    nome: 'Aranha-caranguejeira', biped: false, cave: true, rig: 'aranha', makeBody: (scene, rig, d) => new SpiderBody(scene, rig, d),
     walk: 60, run: 280, aggressive: true, habitat: 'caverna', bite: 8, ring: 150, leap: true, crouch: true, turn: 5, hp: 30, carne: 1,
     bodyW: 12, bodyH: 10,
   },
   morcego: {
-    nome: 'Morcego', biped: false, cave: true, makeBody: (scene, d) => new BatBody(scene, d),
+    nome: 'Morcego', biped: false, cave: true, rig: 'morcego', makeBody: (scene, rig, d) => new BatBody(scene, rig, d),
     walk: 160, run: 360, aggressive: true, habitat: 'caverna', bite: 4, ring: 170, turn: 4, hp: 10, carne: 0,
     bodyW: 8, bodyH: 8,
   },

@@ -3,6 +3,8 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGlb } from './assets.js';
 import { afinaMaterial } from './real.js';
 import { recorta } from './vista.js';
+import { pelagem, escamas, molha } from './pelagem.js';
+import { tocaAgua } from './toque-agua.js';
 
 // Animais com esqueleto (auto-rig da Tripo): o modelo vem com ossos e, às vezes, com
 // animações prontas (ex.: "preset:quadruped:walk"). Onde há animação, ela toca no ritmo da
@@ -12,6 +14,7 @@ import { recorta } from './vista.js';
 export const RIG_FILES = {
   amazon: 'assets/bicho-amazonssauro.glb', onca: 'assets/bicho-onca.glb', cobra: 'assets/bicho-sucuri.glb',
   oxalaia: 'assets/bicho-oxalaia.glb', pycno: 'assets/bicho-pycnonemosaurus.glb',
+  aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
 };
 
 export async function loadRigs(base = '') {
@@ -35,11 +38,13 @@ export class RigBody {
     this.root.updateMatrixWorld(true);
     this.root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
+      if (!o.material.userData.afinado) molha(recorta(afinaMaterial(o.material)));
       o.castShadow = true;
       o.receiveShadow = true;
       o.frustumCulled = false;
     });
+    const peles = [];
+    this.root.traverse((o) => { if (o.isSkinnedMesh) peles.push(o); });
     // ossos por nome (a Tripo usa "tripo::Spine_0", "tripo::0_Left_Limb_1"...)
     this.bones = {};
     // (o carregador do three tira os ':' dos nomes: "tripo::Spine_0" chega como "tripoSpine_0")
@@ -61,6 +66,12 @@ export class RigBody {
     // eixos do modelo (no espaço da raiz): frente, cima, lado
     this.fwd = new THREE.Vector3(Math.cos(this.yawFix), 0, Math.sin(this.yawFix));
     this.side = new THREE.Vector3().crossVectors(this.fwd, Y).normalize(); // aponta para a direita
+    // pele: pelo em camadas ou escamas, conforme a espécie
+    for (const o of peles) {
+      if (o.material.name === 'olho') continue;
+      if (sp.pelo) pelagem(o, this.scale, this.fwd, { len: this.len, ...sp.pelo });
+      if (sp.escamas) escamas(o, this.scale, this.fwd, sp.escamas);
+    }
     // cada osso: eixo do "lado" e do "cima" no espaço local do osso (para girar no plano certo)
     const rootInv = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
     for (const b of Object.values(this.bones)) {
@@ -127,6 +138,7 @@ export class RigBody {
 
   dispose() {
     this.scene.remove(this.group);
+    this.root.traverse((o) => { if (o.userData.pelo) { o.geometry.dispose(); o.material.dispose(); } });
   }
 
   rot(b, axis, ang) {

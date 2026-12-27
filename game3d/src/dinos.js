@@ -2,7 +2,7 @@ import { RigBody } from './rigs.js';
 
 // Animais do mundo ("Ecos do Cretáceo" e a onça): espécies, comportamento por máquina de estados
 // simples e população em volta do jogador. O corpo é sempre um modelo com ossos (rigs.js); aranha e
-// morcego, da caverna, são peças feitas por código (cavelife.js).
+// morcego, da caverna, têm movimento próprio (cavelife.js).
 // Coordenadas do jogo: x leste, y sul, z cima. Escala: 1 m ≈ 48 unidades (jogador ≈ 85).
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -13,7 +13,7 @@ export const SPECIES = {
   // onça-pintada: só existe com o modelo rigado (bicho-onca.glb); ~2,4 m com a cauda
   onca: {
     nome: 'Onça-pintada', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15,
-    bodyW: 16, bodyH: 20,
+    bodyW: 16, bodyH: 20, pelo: { compr: 0.9, fio: 0.36, cai: 1.1 },
   },
   pycno: {
     nome: 'Pycnonemosaurus', biped: true, rig: 'pycno', length: 430, bodyW: 40, bodyH: 52,
@@ -25,7 +25,7 @@ export const SPECIES = {
   },
   amazon: {
     nome: 'Amazonssauro', biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
-    walk: 55, run: 130, aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true,
+    walk: 55, run: 130, aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, escamas: { tam: 3.2, forca: 0.7, estica: 1 },
   },
 };
 
@@ -327,10 +327,9 @@ export class Dinos {
       const dist = Math.hypot(d.x - player.x, d.y - player.y);
       d.update(dt, this.world, player);
       if (d.bit) { d.bit = false; events.push({ type: 'mordida', dino: d }); }
-      // corpo: modelo com ossos (rigs.js) ou, na aranha e no morcego, peças feitas por código
-      if (d.sp.makeBody && !d.body) d.body = d.sp.makeBody(this.scene, d);
-      const rig = this.rigs && d.sp.rig && this.rigs[d.sp.rig];
-      if (rig && !d.body) d.body = new RigBody(this.scene, rig, d.sp);
+      // corpo: modelo com ossos (rigs.js); aranha e morcego têm movimento próprio (cavelife.js)
+      const rig = this.rigs && this.rigs[d.sp.rig];
+      if (rig && !d.body) d.body = d.sp.makeBody ? d.sp.makeBody(this.scene, rig, d) : new RigBody(this.scene, rig, d.sp);
       if (d.body) d.body.update(d, this.world, dist < 4200, dt);
       // o corpo empurra o jogador (quadril e peito)
       if (d.pelvis && dist < 600) for (const c of [d.pelvis, d.chest]) {

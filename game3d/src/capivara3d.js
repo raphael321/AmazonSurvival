@@ -2,7 +2,7 @@ import { loadGlb } from './assets.js';
 import { RigBody } from './rigs.js';
 
 // Corpo da capivara: o modelo com ossos segue a lógica da Capybara (game/src/entities/capybara.js).
-const SP = { length: 60, walk: 38, run: 200, pasta: 1.1 };
+export const SP = { length: 60, walk: 38, run: 200, pasta: 1.1, pelo: { compr: 1.7, fio: 0.42, cai: 1.0 } };
 
 export class CapybaraMesh {
   constructor(scene, base = '') {
