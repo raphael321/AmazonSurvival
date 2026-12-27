@@ -4,7 +4,7 @@ import { LUZ, LUZ_GLSL } from './luz.js';
 import { VISTA } from './vista.js';
 import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
-import { CLIMA_GLSL, uniformesClima } from './clima.js';
+import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 
 // Flora amazônica: modelos feitos no Blender (tools/blender/flora.py) em metros; 48 unidades = 1 m.
 // Perto: malha com folhas fotografadas. Longe: uma foto da própria planta num cartão que gira
@@ -144,7 +144,7 @@ const NEAR_FADE = /* glsl */ `
   }`;
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false } = {}) {
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, VISTA, uniformesClima);
+    Object.assign(sh.uniforms, windUniforms, VISTA, uniformesReflexo);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform float uChuva;\nuniform vec4 uAlvo;\nuniform vec3 uAlvoW;\nvarying vec3 vTom;\nvarying float vCamD, vVista;')
       .replace('#include <project_vertex>', /* glsl */ `
@@ -172,7 +172,7 @@ vVista = uAlvo.w > 0.0 && ct < 0.93 ? smoothstep(104.0, 114.0, distance(worg.xz,
 float t1 = fract(sin(dot(floor(worg.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
 vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
 `);
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CLIMA_GLSL + '\nuniform vec4 uAlvo;\nvarying vec3 vTom;\nvarying float vCamD, vVista;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + '\nuniform vec4 uAlvo;\nvarying vec3 vTom;\nvarying float vCamD, vVista;');
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
   diffuseColor.rgb *= vTom;
   float claro = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));

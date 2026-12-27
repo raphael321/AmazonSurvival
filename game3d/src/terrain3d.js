@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TEX } from './texturas.js';
 import { T, BLOCK } from './field.js';
 import { buildProps } from './props3d.js';
-import { CLIMA_GLSL, uniformesClima } from './clima.js';
+import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { windUniforms } from './wind.js';
 
 // Terreno 3D em chunks (um chunk = um bloco do gerador = 16×16 tiles = 1024 unidades).
@@ -19,14 +19,14 @@ const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const terrainHole = { value: new THREE.Vector3(0, 0, 0) };
 export const terrainHoleB = { value: new THREE.Vector2(0, 0) };
 terrainMat.onBeforeCompile = (sh) => {
-  Object.assign(sh.uniforms, uniformesClima, {
+  Object.assign(sh.uniforms, uniformesReflexo, {
     uTime: windUniforms.uTime,
     uHole: terrainHole, uHoleB: terrainHoleB, tFolhas: { value: TEX.chao_folhas }, tMusgo: { value: TEX.chao_musgo }, tLama: { value: TEX.chao_lama }, tAreia: { value: TEX.chao_areia },
     tRocha: { value: TEX.chao_rocha }, tCapim: { value: TEX.chao_capim }, tFolhasN: { value: TEX.chao_folhas_n },
   });
   sh.vertexShader = 'attribute vec4 aSolo;\nattribute float aSombra;\nvarying vec3 vW, vWN;\nvarying vec4 vSolo;\nvarying float vSombra;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vSolo = aSolo; vSombra = aSombra;`);
-  sh.fragmentShader = `${CLIMA_GLSL}
+  sh.fragmentShader = `${REFLEXO_GLSL}
 uniform float uTime;
 float gBrilho, gAgua;
 uniform vec3 uHole;
@@ -89,7 +89,7 @@ varying float vSombra;
     wn.xz -= gr * 5.5 * vSolo.y * smoothstep(800.0, 150.0, dist);
   }
   wn = normalize(mix(normalize(wn), vec3(0.0, 1.0, 0.0), gAgua * 0.93));
-  if (gAgua > 0.05 && dist < 900.0) wn = normalize(wn + vec3(aneis(P, 30.0, uTime * 1.6) * 0.13 * gAgua * uChuva * smoothstep(900.0, 250.0, dist), 0.0).xzy);
+  if (gAgua > 0.05 && dist < 900.0) wn = normalize(wn + vec3(aneis(P, 17.0, uTime * 1.6) * 0.09 * gAgua * uChuva * smoothstep(900.0, 250.0, dist), 0.0).xzy);
   normal = normalize((viewMatrix * vec4(normalize(wn), 0.0)).xyz);`).replace('#include <opaque_fragment>', `
   if (uMolhado > 0.01) {
     vec3 VW = normalize(cameraPosition - vW), RW = reflect(-VW, wn);

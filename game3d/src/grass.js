@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
-import { CLIMA } from './clima.js';
+import { climaUniforms } from './clima.js';
 import { rng } from '../../game/src/engine/math.js';
 
 // Gramado em volta do personagem (como na referência): folhas presas ao mundo em células;
@@ -105,7 +105,7 @@ export class Grass {
     this.uniforms = {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       ...LUZ,
-      uMolhado: CLIMA.uMolhado,
+      uMolhado: climaUniforms.uMolhado,
       ...windUniforms, // mesmas referências: o vento atualiza tudo junto
       uPlayer: { value: new THREE.Vector3() },
       uRadius: { value: grassSettings.radius },

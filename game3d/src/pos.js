@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CLIMA } from './clima.js';
-import { SKY } from './sky.js';
+import { CLIMA, climaUniforms } from './clima.js';
+import { cenaAnterior } from './reflexo.js';
 import { TEX } from './texturas.js';
 
 // Pós-processamento: a cena sai em HDR numa imagem à parte e daqui vai para a tela com oclusão
@@ -20,15 +20,15 @@ export class Pos {
     this.cam = new THREE.Camera();
     this.w = this.h = 0;
     const u = (v) => ({ value: v });
-    this.u = { tCena: u(null), tProf: u(null), uNF: u(new THREE.Vector2()), uInv: u(new THREE.Matrix4()), uCam: u(new THREE.Vector3()), uTan: u(new THREE.Vector2()), uPasso: u(new THREE.Vector2()), uTime: u(0), uChao: u(0), uNevoa: u(new THREE.Color()), uForca: u(1), uVento: u(new THREE.Vector2()), uGruta: u(0),
-      tRed: u(null), tOcl: u(null), tBrilho: u(null), tRuido: u(TEX.chao_musgo), uChuva: CLIMA.uChuva, tFonte: u(null), uTemOcl: u(1) };
+    this.u = { tCena: u(null), tProf: u(null), uNF: u(new THREE.Vector2()), uInv: u(new THREE.Matrix4()), uCam: u(new THREE.Vector3()), uTan: u(new THREE.Vector2()), uPasso: u(new THREE.Vector2()), uTime: u(0), uChao: u(0), uNevoa: u(new THREE.Color()), uForca: u(1), uVento: u(new THREE.Vector2()), uGruta: u(0), uBaixa: u(0),
+      tRed: u(null), tOcl: u(null), tBrilho: u(null), tRuido: u(TEX.chao_musgo), uChuva: climaUniforms.uChuva, tFonte: u(null), uTemOcl: u(1) };
     const U = this.u;
     // reduz pela metade e guarda a distância
     this.mRed = passe({ tCena: U.tCena, tProf: U.tProf, uNF: U.uNF }, `uniform sampler2D tCena, tProf; uniform vec2 uNF;
 void main() { float d = texture2D(tProf, vUv).r; gl_FragColor = vec4(min(texture2D(tCena, vUv).rgb, vec3(24.0)), min(uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)), 30000.0)); }`);
     // R = oclusão, G = névoa baixa acumulada no raio
-    this.mOcl = passe({ tRed: U.tRed, uTan: U.uTan, uPasso: U.uPasso, uInv: U.uInv, uCam: U.uCam, uTime: U.uTime, uChao: U.uChao, uVento: U.uVento, tRuido: U.tRuido, uChuva: U.uChuva }, /* glsl */ `
-uniform sampler2D tRed, tRuido; uniform vec2 uTan, uPasso, uVento; uniform mat4 uInv; uniform vec3 uCam; uniform float uTime, uChao, uChuva;
+    this.mOcl = passe({ tRed: U.tRed, uTan: U.uTan, uPasso: U.uPasso, uInv: U.uInv, uCam: U.uCam, uTime: U.uTime, uChao: U.uChao, uVento: U.uVento, tRuido: U.tRuido, uBaixa: U.uBaixa }, /* glsl */ `
+uniform sampler2D tRed, tRuido; uniform vec2 uTan, uPasso, uVento; uniform mat4 uInv; uniform vec3 uCam; uniform float uTime, uChao, uBaixa;
 vec3 pos(vec2 uv) { float z = textureLod(tRed, uv, 0.0).a; return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
 void main() {
   vec3 P = pos(vUv); float z = -P.z;
@@ -50,9 +50,9 @@ void main() {
   for (int i = 0; i < 6; i++) {
     float t0 = (float(i) + g) / 6.0, s = t0 * t0 * fim, ds = 2.0 * t0 * fim / 6.0; vec3 w = uCam + dir * s;
     float r = texture2D(tRuido, w.xz / 2600.0 + uVento * 0.004, 3.0).g * 2.6 + texture2D(tRuido, w.zx / 900.0 - uVento * 0.009, 3.0).g * 1.6;
-    m += ds * exp(-max(0.0, w.y - uChao) / 105.0) * smoothstep(0.22, 1.1, r) * smoothstep(160.0, 700.0, s);
+    m += ds * exp(-max(0.0, w.y - uChao) / 105.0) * smoothstep(0.32, 1.0, r) * smoothstep(160.0, 700.0, s);
   }
-  gl_FragColor = vec4(oc, 1.0 - exp(-m * 0.0006 * (0.25 + 0.75 * uChuva)), 0.0, 1.0);
+  gl_FragColor = vec4(oc, 1.0 - exp(-m * 0.0011 * uBaixa), 0.0, 1.0);
 }`);
     this.mLimpa = passe({ tOcl: U.tOcl, tRed: U.tRed, uPasso: U.uPasso }, /* glsl */ `
 uniform sampler2D tOcl, tRed; uniform vec2 uPasso;
@@ -81,9 +81,9 @@ void main() {
   for (int i = 0; i < 4; i++) { vec2 d = vec2(i < 2 ? 1.0 : -1.0, (i == 0 || i == 2) ? 1.0 : -1.0); c += texture2D(tFonte, vUv + d * uP).rgb * 2.0 + texture2D(tFonte, vUv + vec2(d.x + d.y, d.y - d.x) * uP).rgb; }
   gl_FragColor = vec4(texture2D(tBase, vUv).rgb + c / 16.0, 1.0);
 }`);
-    this.mFim = passe({ tCena: U.tCena, tRed: U.tRed, tOcl: U.tOcl, tBrilho: U.tBrilho, uNevoa: U.uNevoa, uChuva: U.uChuva, uTime: U.uTime, uTemOcl: U.uTemOcl, uGruta: U.uGruta, uP: u(new THREE.Vector2()) }, /* glsl */ `
+    this.mFim = passe({ tCena: U.tCena, tRed: U.tRed, tOcl: U.tOcl, tBrilho: U.tBrilho, uNevoa: U.uNevoa, uChuva: U.uChuva, uNoite: climaUniforms.uNoite, uTime: U.uTime, uTemOcl: U.uTemOcl, uGruta: U.uGruta, uP: u(new THREE.Vector2()) }, /* glsl */ `
 #include <common>
-uniform sampler2D tCena, tRed, tOcl, tBrilho; uniform vec3 uNevoa; uniform float uChuva, uTime, uTemOcl, uGruta; uniform vec2 uP;
+uniform sampler2D tCena, tRed, tOcl, tBrilho; uniform vec3 uNevoa; uniform float uChuva, uNoite, uTime, uTemOcl, uGruta; uniform vec2 uP;
 void main() {
   vec3 c = texture2D(tCena, vUv).rgb;
   // nitidez leve
@@ -96,7 +96,7 @@ void main() {
   c += texture2D(tBrilho, vUv).rgb * mix(0.035, 0.06, uChuva);
   // acerto de cor: sombra fria, luz neutra, verdes menos gritantes na chuva
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, mix(1.04, 0.98, uChuva));
+  c = mix(vec3(l), c, mix(1.04, 0.98, uChuva) * (1.0 - 0.5 * uNoite));
   c *= mix(vec3(1.0), mix(vec3(0.90, 1.0, 1.06), vec3(1.03, 1.0, 0.95), smoothstep(0.0, 0.5, l)), 0.8);
   c = mix(c, c * c * (3.0 - 2.0 * min(c, vec3(1.0))) * 1.05, 0.16 * step(l, 1.0)); // contraste
   vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.55;
@@ -116,7 +116,7 @@ void main() {
     this.red = alvo(...m(2)); this.ocl = alvo(...m(2)); this.ocl2 = alvo(...m(2));
     this.d = []; this.s = [];
     for (let i = 0; i < NIV; i++) { this.d.push(alvo(...m(4 << i))); if (i < NIV - 1) this.s.push(alvo(...m(4 << i))); }
-    CLIMA.uTemCena.value = 0;
+    cenaAnterior.uTemCena.value = 0;
   }
 
   desenha(mat, dest) {
@@ -129,19 +129,19 @@ void main() {
   render(scene, camera, { t, chao, nevoa, vento, gruta, nivel }) {
     const R = this.renderer, U = this.u, buf = R.getDrawingBufferSize(new THREE.Vector2()), rico = nivel >= 2;
     this.tamanho(buf.x, buf.y, nivel >= 3 ? 4 : 2);
-    CLIMA.uCena.value = this.red.texture;
+    cenaAnterior.uCena.value = this.red.texture;
     R.info.autoReset = false; R.info.reset();
     R.setRenderTarget(this.rt);
     R.render(scene, camera);
     U.tCena.value = this.rt.texture; U.tProf.value = this.rt.depthTexture; U.uNF.value.set(camera.near, camera.far);
     // a imagem reduzida é lida pelas poças durante a cena e reescrita só depois dela
     this.desenha(this.mRed, this.red);
-    CLIMA.uVPAnt.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    CLIMA.uTemCena.value = 1;
+    cenaAnterior.uVPAnt.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    cenaAnterior.uTemCena.value = 1;
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     U.uTan.value.set(tan * camera.aspect, tan); U.uPasso.value.set(1 / this.red.width, 1 / this.red.height);
     U.uInv.value.copy(camera.matrixWorld); U.uCam.value.copy(camera.position);
-    U.uTime.value = t; U.uChao.value = chao; U.uNevoa.value.copy(nevoa); U.uGruta.value = gruta;
+    U.uTime.value = t; U.uBaixa.value = 0.2 + 0.8 * CLIMA.nevoa; U.uChao.value = chao; U.uNevoa.value.copy(nevoa); U.uGruta.value = gruta;
     U.uVento.value.set(vento.x * t, vento.y * t);
     U.tRed.value = this.red.texture; U.uTemOcl.value = rico ? 1 : 0;
     if (rico) {
