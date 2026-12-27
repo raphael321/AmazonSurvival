@@ -21,10 +21,17 @@ export function ambiente(renderer) {
   return t;
 }
 
+const pele = [];
+/** Roupa, couro e pelo encharcados: mais escuros e mais lisos. */
+export function molha(f) {
+  for (const [m, r, c] of pele) { m.roughness = r * (1 - 0.42 * f); m.color.copy(c).multiplyScalar(1 - 0.24 * f); }
+}
+
 /** Ajusta o material que veio do .glb. 'recorte' > 0 = fios e bordas recortados pelo alfa. */
 export function afinaMaterial(m, { recorte = 0 } = {}) {
   if (m.userData.afinado) return m;
   m.userData.afinado = true;
+  pele.push([m, m.roughness, m.color.clone()]);
   if (m.map) m.map.anisotropy = 4;
   if (m.roughnessMap) { m.aoMap = m.roughnessMap; m.aoMapIntensity = 0.8; } // a oclusão vem no canal R
   // a luz do céu já vem da HemisphereLight: aqui fica o brilho, não uma segunda luz cheia

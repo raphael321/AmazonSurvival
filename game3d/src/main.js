@@ -9,16 +9,17 @@ import { World3D } from './world3d.js';
 import { DEFAULTS3D } from './field.js';
 import { CapybaraMesh } from './capivara3d.js';
 import { PersonMesh } from './pessoa3d.js';
-import { ambiente } from './real.js';
+import { ambiente, molha } from './real.js';
 import { Dinos } from './dinos.js';
 import { Waterfall } from './waterfall.js';
 import { Inventory, Combat } from './combat.js';
 import { Cave } from './cave.js';
+import { Trilha, criaPocas, pocas } from './trilha.js';
 import { populateCave } from './cavelife.js';
 import { loadRigs } from './rigs.js';
 import { loadModels } from './assets.js';
 import { GameMap } from './map3d.js';
-import { updateWind, windSettings } from './wind.js';
+import { updateWind, windSettings, windUniforms } from './wind.js';
 import { Grass, grassSettings } from './grass.js';
 import { Water } from './water.js';
 import { WindTrails, Campfire } from './fx3d.js';
@@ -31,6 +32,11 @@ import { registra } from './flora.js';
 import { VISTA } from './vista.js';
 import { LUZ, atualizaLuz } from './luz.js';
 import { Qualidade } from './qualidade.js';
+import { CLIMA, Clima } from './clima.js';
+import { Chuva } from './chuva.js';
+import { Pos } from './pos.js';
+import { Som } from './som.js';
+import { materialPoca } from './poca.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
 // com IK, lógica do jogador e da capivara, HUD. Coordenadas do jogo -> three: (x, z, y).
@@ -43,7 +49,7 @@ const saveParams = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p))
 
 // ---------- renderer, cena, luz ----------
 const host = document.getElementById('app');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
@@ -74,11 +80,14 @@ scene.environment = ambiente(renderer); // brilho dos materiais realistas (pesso
 const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 2.6, sunBase: 4.0, fogBase: SKY.horizon.clone(), fogDensity: 0.00023 };
 
 
+const clima = new Clima(lightRefs, { hemi, sun, fog: scene.fog, renderer });
+
 const camera = new THREE.PerspectiveCamera(55, 1, 5, 14000);
 const gameCam = new GameCamera(camera, renderer.domElement);
 const sky = new Sky(scene);
 LUZ.uSunDir.value.copy(SUN_DIR);
 const qualidade = new Qualidade(renderer);
+const pos = new Pos(renderer);
 
 // ---------- mundo e entidades ----------
 const params = loadParams();
@@ -99,7 +108,7 @@ if (!spawn) spawn = world.findSpawn(0, 0);
 if (wfSite) {
   // clareira do ponto inicial até a queda: nada de árvore tampando a vista
   const tx = waterfall.top[0], ty = waterfall.top[1];
-  for (let k = 0; k <= 6; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 6), y: spawn[1] + (ty - spawn[1]) * (k / 6), r: 170 });
+  for (let k = 0; k <= 6; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 6), y: spawn[1] + (ty - spawn[1]) * (k / 6), r: 170, corredor: true });
 }
 // caverna perto do início: a boca fica de frente para o jogador, numa clareira
 const cave = new Cave(scene, world);
@@ -112,9 +121,18 @@ if (caveSite) {
   const bx = caveSite.x - caveSite.front[0] * cave.size * 0.5, by = caveSite.y - caveSite.front[1] * cave.size * 0.5;
   world.fixed.push({ id: 'caverna-fundo', kind: 'cliff', variant: 2, size: 1.5, foot: 140, x: bx, y: by, z: world.field.H(bx, by) - 10, shadow: 0 });
   world.extras = [...world.fixed];
-  // caminho livre do início até a boca
-  for (let k = 1; k <= 5; k++) world.clearZones.push({ x: spawn[0] + (caveSite.x - spawn[0]) * (k / 6), y: spawn[1] + (caveSite.y - spawn[1]) * (k / 6), r: 140 });
+  // chegada livre só na frente da boca (o resto do caminho é a trilha)
+  world.clearZones.push({ x: spawn[0] + (caveSite.x - spawn[0]) * (5 / 6), y: spawn[1] + (caveSite.y - spawn[1]) * (5 / 6), r: 140 });
 }
+if (wfSite) {
+  // o corredor reto só serviu para a caverna escolher lugar; agora a trilha abre a mata, e na
+  // direção da queda sai apenas o que é alto o bastante para tampar a vista
+  world.clearZones = world.clearZones.filter((z) => !z.corredor);
+  const tx = waterfall.top[0], ty = waterfall.top[1];
+  for (let k = 1; k <= 16; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 16), y: spawn[1] + (ty - spawn[1]) * (k / 16), r: 105 + k * 6, vista: true });
+  world.setTrilha(new Trilha(world.field, { inicio: spawn, olhar: [tx, ty], queda: waterfall.base, caverna: caveSite, fogueira: [spawn[0] - 220, spawn[1] + 120] }));
+}
+const pocasMesh = criaPocas(scene, world, materialPoca); // água das poças da trilha
 // começa olhando para a cachoeira
 if (waterfall.top) gameCam.yaw = Math.atan2(waterfall.top[1] - spawn[1], waterfall.top[0] - spawn[0]);
 const player = new Player(...spawn);
@@ -147,6 +165,14 @@ const vestePessoa = () => playerMesh.carrega(params.corpo).catch((e) => console.
 vestePessoa();
 const capyMesh = new CapybaraMesh(scene, window.__ASSET_BASE || '');
 const popups = new Popups();
+const chuva = new Chuva(scene, world);
+const som = new Som(window.__ASSET_BASE || '');
+// altura da água se o ponto está numa poça (respingos e som do passo)
+world.nivelPoca = (x, y) => { for (const p of pocas) if (Math.abs(x - p.x) < p.r * 2 && Math.abs(y - p.y) < p.r * 2 && world.field.H(x, y) < p.nivel) return p.nivel + 1.3; };
+// a chuva fica salva; T muda o tempo
+if (params.chuva === undefined) params.chuva = true;
+if (!params.chuva) { clima.alvo = clima.f = clima.molhado = 0; clima.aplica(); }
+const mudaTempo = () => { clima.alvo = params.chuva ? 1 : 0; saveParams(params); };
 // dinossauros (Ecos do Cretáceo): um de cada perto do começo, depois a população se mantém em volta
 const dinos = new Dinos(scene, world);
 dinos.showcase(spawn[0], spawn[1]);
@@ -212,7 +238,8 @@ windF.addBinding(grassSettings, 'height', { label: 'altura', min: 0.3, max: 2, s
 const camF = pane.addFolder({ title: 'Câmera e mundo', expanded: false });
 camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, max: 1200, step: 10 });
 camF.addBinding(gameCam, 'sens', { label: 'sensibilidade do mouse', min: 0.0008, max: 0.006, step: 0.0001 });
-camF.addBinding(scene.fog, 'density', { label: 'névoa', min: 0, max: 0.0008, step: 0.00001 });
+camF.addBinding(params, 'chuva', { label: 'chuva (T)' }).on('change', mudaTempo);
+camF.addBinding(som, 'volume', { label: 'volume do som', min: 0, max: 1, step: 0.05 });
 camF.addBinding(dinos, 'enabled', { label: 'dinossauros' });
 camF.addBinding(params, 'corpo', { label: 'personagem', options: { homem: 'm', mulher: 'f' } }).on('change', () => { saveParams(params); vestePessoa(); });
 // cor da água fica salva junto com os outros ajustes (sem botão: grava sozinho ao mudar)
@@ -231,6 +258,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Backquote' || e.code === 'F1') { e.preventDefault(); pane.hidden = !pane.hidden; }
   // câmera travada em 3ª pessoa (a visão tática ficou só para depuração: F2)
   if (e.code === 'F2') gameCam.toggle();
+  if (e.code === 'KeyT' && !e.repeat) { params.chuva = !params.chuva; pane.refresh(); mudaTempo(); }
 });
 
 // ---------- tamanho ----------
@@ -376,18 +404,23 @@ function update(dt) {
   }
 
   // câmera 3/4 a 45° (sudeste olhando para noroeste), segue suave
-  const fov = gameCam.mode === 'terceira' ? 55 : 32;
-  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  gameCam.corpo(dt, { fase: playerMesh.fase || 0, veloc: player.swimming ? 0 : Math.hypot(player.vx || 0, player.vy || 0), vz: player.vz || 0, chao: player.grounded !== false });
+  const fov = gameCam.mode === 'terceira' ? gameCam.fov : 32;
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   gameCam.follow(dt, player.angle, Math.hypot(player.vx || 0, player.vy || 0) > 20);
   // dentro da caverna: o terreno é o teto (não empurra a câmera) e a rocha limita a distância
   const inCave = cave.ready && cave.inside(player.x, player.y, player.z);
   gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
   gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y));
+  const trovao = clima.update(dt);
+  if (trovao !== null) som.trovao(trovao);
+  molha(CLIMA.uMolhado.value * (1 - caveLight));
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
   sky.mesh.visible = caveLight < 0.5;
   scene.environmentIntensity = 1 - 0.9 * caveLight;
   water.mesh.visible = caveLight < 0.5;
+  if (pocasMesh) pocasMesh.visible = CLIMA.uMolhado.value > 0.03 && caveLight < 0.5;
   renderer.setClearColor(caveLight < 0.5 ? SKY.horizon : '#0b0907');
   // árvore entre a câmera e o personagem some (a colisão física continua valendo)
   if (gameCam.mode === 'terceira') {
@@ -429,12 +462,20 @@ function update(dt) {
   water.update(player.x, player.y);
   waterfall.update(dt);
   grass.update(player.x, player.y, player.z);
+  trails.mesh.visible = CLIMA.uChuva.value < 0.3;
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
   campfire.update(dt, world.time, camera, sh);
   playerMesh.update(player, dt);
   capyMesh.update(capy, world, dt);
   gameMap.update(dt, player);
+  camera.updateMatrixWorld();
+  chuva.update(dt, world.time, camera, sh, caveLight < 0.4, qualidade.detalhe);
+  if (som.ac) {
+    const w = waterfall.base || [1e6, 1e6], dx = w[0] - player.x, dy = w[1] - player.y, dq = Math.hypot(dx, dy) || 1, { right } = gameCam.basis();
+    som.update(dt, { gruta: caveLight, queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming, correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
+      piso: world.nivelPoca(player.x, player.y) || world.field.H(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha' });
+  }
 }
 
 function drawOverlay() {
@@ -464,7 +505,7 @@ function frame(now) {
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
     update(dt);
-    renderer.render(scene, camera);
+    pos.render(scene, camera, { t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
     drawOverlay();
     input.endFrame();
     Object.assign(stats, { fps, chunks: world.streamer.chunks.size, fila: world.streamer.stats.queue, msChunk: world.streamer.stats.ms, draws: renderer.info.render.calls });
@@ -474,4 +515,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__game = { capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { clima, chuva, pos, som, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };

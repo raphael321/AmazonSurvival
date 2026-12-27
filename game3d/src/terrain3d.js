@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { TEX } from './texturas.js';
 import { T, BLOCK } from './field.js';
 import { buildProps } from './props3d.js';
+import { CLIMA_GLSL, uniformesClima } from './clima.js';
+import { windUniforms } from './wind.js';
 
 // Terreno 3D em chunks (um chunk = um bloco do gerador = 16×16 tiles = 1024 unidades).
 // Coordenadas: jogo (x, y sul, z cima) -> three (x, z, y).
@@ -17,13 +19,17 @@ const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const terrainHole = { value: new THREE.Vector3(0, 0, 0) };
 export const terrainHoleB = { value: new THREE.Vector2(0, 0) };
 terrainMat.onBeforeCompile = (sh) => {
-  Object.assign(sh.uniforms, {
+  Object.assign(sh.uniforms, uniformesClima, {
+    uTime: windUniforms.uTime,
     uHole: terrainHole, uHoleB: terrainHoleB, tFolhas: { value: TEX.chao_folhas }, tMusgo: { value: TEX.chao_musgo }, tLama: { value: TEX.chao_lama }, tAreia: { value: TEX.chao_areia },
     tRocha: { value: TEX.chao_rocha }, tCapim: { value: TEX.chao_capim }, tFolhasN: { value: TEX.chao_folhas_n },
   });
   sh.vertexShader = 'attribute vec4 aSolo;\nattribute float aSombra;\nvarying vec3 vW, vWN;\nvarying vec4 vSolo;\nvarying float vSombra;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vSolo = aSolo; vSombra = aSombra;`);
-  sh.fragmentShader = `uniform vec3 uHole;
+  sh.fragmentShader = `${CLIMA_GLSL}
+uniform float uTime;
+float gBrilho, gAgua;
+uniform vec3 uHole;
 uniform vec2 uHoleB;
 uniform sampler2D tFolhas, tMusgo, tLama, tAreia, tRocha, tCapim, tFolhasN;
 varying vec3 vW, vWN;
@@ -48,9 +54,9 @@ varying float vSombra;
   // barranco: terra exposta projetada de lado (sem textura esticada)
   vec3 an = abs(normalize(vWN));
   vec2 PL = an.x > an.z ? vW.zy : vW.xy;
-  vec3 terraNua = mix(texture2D(tLama, PL / 230.0).rgb * vec3(1.45, 1.12, 0.82), texture2D(tMusgo, PL / 170.0).rgb, 0.55 * man);
+  vec3 terraNua = mix(texture2D(tLama, PL / 230.0).rgb * vec3(1.45, 1.12, 0.82), texture2D(tMusgo, PL / 170.0).rgb * vec3(0.85, 1.12, 0.7), 0.25 + 0.6 * man);
   folhas = mix(folhas, terraNua, smoothstep(0.78, 0.60, an.y));
-  vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lama = texture2D(tLama, P / 190.0).rgb;
+  vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lamaT = texture2D(tLama, P / 190.0).rgb, lama = mix(lamaT, texture2D(tLama, P.yx / 71.0).rgb, 0.4) * vec3(1.62, 1.16, 0.76);
   vec3 areia = texture2D(tAreia, P / 330.0).rgb * vec3(1.42, 1.22, 0.90);
   vec3 rocha = texture2D(tRocha, an.y > 0.62 ? P / 420.0 : PL / 420.0).rgb;
   // mistura pela "altura" da textura (o claro fica por cima): transição recortada, não esfumada
@@ -63,13 +69,38 @@ varying float vSombra;
   solo *= 0.78 + 0.5 * macro / 0.35 * 0.55;
   float molhado = smoothstep(18.0, 0.0, vW.y);
   solo *= mix(1.0, 0.52, molhado);
+  // chuva: terra encharcada escurece; no barro a água junta nos pontos baixos da textura
+  float plano = smoothstep(0.90, 0.985, an.y), barroso = clamp(vSolo.y * 1.3, 0.0, 1.0), alt = dot(lamaT, vec3(0.4, 0.5, 0.1));
+  float mancha = texture2D(tMusgo, P / 260.0 + 0.3).g + 0.5 * texture2D(tFolhas, P / 83.0).g;
+  gAgua = uMolhado * barroso * plano * smoothstep(0.118, 0.080, alt + 0.45 * (mancha - 0.075));
+  gBrilho = uMolhado * mix(0.30 * (1.0 - vSolo.z), 0.62, barroso);
+  solo *= mix(vec3(1.0), mix(vec3(0.66, 0.64, 0.62), vec3(0.52, 0.48, 0.44), barroso), uMolhado);
   // sob o dossel, além do alcance da sombra em tempo real
   solo *= mix(1.0, 0.32, vSombra * smoothstep(650.0, 1150.0, dist));
   diffuseColor.rgb *= solo;`).replace('#include <normal_fragment_maps>', `
   vec3 nt = texture2D(tFolhasN, P / 118.0).xyz * 2.0 - 1.0;
   vec3 wn = normalize(vWN);
   wn.xz += vec2(nt.x, -nt.y) * 0.5 * (1.0 - longe) * (1.0 - vSolo.z);
-  normal = normalize((viewMatrix * vec4(normalize(wn), 0.0)).xyz);`);
+  // relevo do barro tirado da própria textura (sulcos e pegadas) e lâmina d'água lisa por cima
+  if (dist < 1500.0) {
+    vec2 e = vec2(1.6, 0.0);
+    vec3 L3 = vec3(0.4, 0.5, 0.1);
+    vec2 gr = vec2(dot(texture2D(tLama, (P + e.xy) / 190.0).rgb - texture2D(tLama, (P - e.xy) / 190.0).rgb, L3), dot(texture2D(tLama, (P + e.yx) / 190.0).rgb - texture2D(tLama, (P - e.yx) / 190.0).rgb, L3));
+    wn.xz -= gr * 5.5 * vSolo.y * smoothstep(800.0, 150.0, dist);
+  }
+  wn = normalize(mix(normalize(wn), vec3(0.0, 1.0, 0.0), gAgua * 0.93));
+  if (gAgua > 0.05 && dist < 900.0) wn = normalize(wn + vec3(aneis(P, 30.0, uTime * 1.6) * 0.13 * gAgua * uChuva * smoothstep(900.0, 250.0, dist), 0.0).xzy);
+  normal = normalize((viewMatrix * vec4(normalize(wn), 0.0)).xyz);`).replace('#include <opaque_fragment>', `
+  if (uMolhado > 0.01) {
+    vec3 VW = normalize(cameraPosition - vW), RW = reflect(-VW, wn);
+    RW = normalize(vec3(RW.x, max(RW.y, 0.03), RW.z));
+    float fr = mix(0.04, 0.13, gAgua) + 0.85 * pow(1.0 - max(0.0, dot(wn, VW)), mix(4.6, 2.8, gAgua));
+    vec3 rf = reflexoMata(RW);
+    float forca = mix(gBrilho * 0.8, 1.0, gAgua);
+    if (dist < 1300.0 && gAgua > 0.12) { vec4 ce = reflexoCena(vW + wn * 2.0, RW, 0.0); rf = mix(rf, ce.rgb, ce.a * smoothstep(0.12, 0.45, gAgua)); }
+    outgoingLight = mix(outgoingLight, rf, clamp(fr * forca * smoothstep(3200.0, 900.0, dist), 0.0, 0.9));
+  }
+  #include <opaque_fragment>`);
 };
 
 function buildChunkGeometry(field, cx, cy, SEG) {
