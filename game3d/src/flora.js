@@ -91,6 +91,10 @@ function escolhe(tab, r) {
 
 const naTrilha = (f, x, y, r) => f.trilha !== null && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => f.trilha.peso(x + a, y + b) > 0.02);
 
+// Na beira da água a planta alta só nasce em moitas espaçadas: entre elas a margem fica baixa e o rio aparece.
+const ALTAS = new Set(['sororoca', 'heliconia', 'muda', 'mamorana']);
+const vaoDoRio = (f, x, y) => hash2(Math.floor(x / 300), Math.floor(y / 300), (f.p.seed | 0) + 1409) < 0.7
+  && [[150, 0], [-150, 0], [0, 150], [0, -150], [75, 75], [-75, -75], [75, -75], [-75, 75]].some(([a, b]) => f.H(x + a, y + b) < 0);
 // plantas de um chunk; longe (soDossel) só entram as árvores
 export function planta(world, ci, cj, soDossel, out) {
   const f = world.field, p = f.p, seed = p.seed | 0, B = 1024;
@@ -122,11 +126,12 @@ export function planta(world, ci, cj, soDossel, out) {
     out.push({ id: 'j' + id, kind: 'tree', sp, x, y, z: h - 4, s, rot: r2 * 6.283, collider: 8 * s });
   });
   // trilha: a mata que fecha o corredor (escolhida em trilha.js)
-  const beira = () => { if (f.trilha) for (const q of f.trilha.plantasEm(ci, cj)) if (!soDossel || q.kind === 'tree') out.push(q); };
+  const beira = () => { if (f.trilha) for (const q of f.trilha.plantasEm(ci, cj)) if (soDossel ? q.kind === 'tree' : !(ALTAS.has(q.sp) && vaoDoRio(f, q.x, q.y))) out.push(q); };
   if (soDossel) return beira();
   camada(8, MEIO, 1201, p.bush, 0.95, (sp, x, y, r1, r2, id, hab) => {
     const h = f.H(x, y);
     if (sp === 'cipo' && naTrilha(f, x, y, 110)) return; // cipó não pende no meio do caminho
+    if (ALTAS.has(sp) && vaoDoRio(f, x, y)) return;
     if (h > (sp === 'mamorana' ? -8 : 3) && f.slope(x, y) < 0.9) out.push({ id: 'm' + id, kind: 'planta', sp: sp === 'mamorana' && r1 > 0.5 ? 'mamorana2' : sp, forma: COM_FORMA.has(sp) && r1 > 0.5 ? sp + '2' : null, x, y, z: h - 2, s: 0.75 + r1 * 0.55, rot: r2 * 6.283, luz: LUZ_HAB[hab] });
   });
   camada(20, CHAO, 1301, p.bush, 1, (sp, x, y, r1, r2, id, hab) => {
@@ -145,8 +150,8 @@ export function planta(world, ci, cj, soDossel, out) {
       if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6, s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
       // barranco da margem: plantas que se agarram e caem sobre a água, no lugar da faixa de terra lisa
       if (h > 2 && h < 34 && hab !== 'praia' && f.slope(x, y) > 0.3) {
-        const sp = r1 < 0.4 ? 'feto' : r1 < 0.7 ? 'filodendro' : r1 < 0.88 ? 'taja' : 'sororoca';
-        out.push({ id: 'b' + id, kind: 'planta', sp, forma: r1 >= 0.88 ? 'sororoca2' : null, x, y, z: h - 5, s: 0.8 + 0.6 * hash2(i, j, seed + 1408), rot: r1 * 50, luz: 0.8 });
+        const sp = r1 < 0.4 ? 'feto' : r1 < 0.7 ? 'filodendro' : r1 < 0.88 || vaoDoRio(f, x, y) ? 'taja' : 'sororoca';
+        out.push({ id: 'b' + id, kind: 'planta', sp, forma: sp === 'sororoca' ? 'sororoca2' : null, x, y, z: h - 5, s: 0.8 + 0.6 * hash2(i, j, seed + 1408), rot: r1 * 50, luz: 0.8 });
         continue;
       }
       if (h < 4) continue;
@@ -162,7 +167,7 @@ const NEAR_FADE = /* glsl */ `
   {
     float corte = clamp((vCamD - 78.0) / 10.0, 0.0, 1.0);
     corte = min(corte, vVista);
-    if (uAlvo.w > 0.0 && vCamD < uAlvo.w + 33.0) corte = min(corte, smoothstep(0.55, 1.15, distance(gl_FragCoord.xy, uAlvo.xy) / uAlvo.z) + 0.06);
+    if (uAlvo.w > 0.0 && vCamD < uAlvo.w + 33.0) corte = min(corte, smoothstep(0.80, 1.0, distance(gl_FragCoord.xy, uAlvo.xy) / uAlvo.z));
     if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadro * 5.588238, vec2(0.06711056, 0.00583715)))) > corte) discard;
   }`;
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false } = {}) {
@@ -327,6 +332,13 @@ export function registra(pool, partes) {
   const q = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   pool.define('longe', { geo: q, mat: cartao, cast: false, far: 7600, receive: false });
   const esp = {};
+  // o escaneamento do tronco_b tem 500 faces para 3 m e aparece facetado: usa a malha do tronco_a no mesmo comprimento
+  const ta = partes.tronco_a__R, tb = partes.tronco_b__R;
+  if (ta && tb) {
+    const lado = (g) => { g.computeBoundingBox(); const v = g.boundingBox.getSize(new THREE.Vector3()); return Math.max(v.x, v.z); };
+    const k = lado(tb.geometry) / lado(ta.geometry);
+    partes = { ...partes, tronco_b__R: { ...ta, geometry: ta.geometry.clone().scale(k, k, k).rotateY(2.1) } };
+  }
   partes = { ...partes, ...mudas() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
   for (const [nome, { geometry, matName }] of Object.entries(partes)) {
     const [sp, tag] = nome.split('__'), arv = !!ARVORES[sp];

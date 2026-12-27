@@ -25,7 +25,7 @@ const TARGET_H = {
   penhasco_raizes: 300, falesia: 340, blocos_musgo: 120,
 };
 const FAR = { big: 3400, mid: 2000, small: 1100 };
-const LOD_NEAR = 850; // além disso usa a versão de baixo detalhe
+const LOD_NEAR = 700; // além disso usa a versão de baixo detalhe
 const SIZE = (name) => (TARGET_H[name] || 0) >= 130 ? 'big' : (TARGET_H[name] || 0) >= 58 ? 'mid' : 'small';
 // objetos que colidem pela forma real da malha (física), e não por um círculo
 const MESH_PHYS = new Set(['bancada', 'portao', 'sela', 'tronco_caido', 'tronco_musgo', 'tronco', 'toco_raizes', 'toco_cortado', 'toco_a', 'toco_b', 'arco_raiz',
