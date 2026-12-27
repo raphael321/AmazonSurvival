@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Texturas fotográficas (Poly Haven / ambientCG, CC0; ver tools/blender/texturas.py).
 // Existem na hora com uma cor lisa e trocam pela imagem quando ela chega (sem tela preta).
 const LISTA = {
-  folhagem: ['#35502a', 1], longe: ['#2c4524', 1], ceu: ['#8fb0d0', 0],
+  folhagem: ['#35502a', 1], longe: ['#2c4524', 1], // o céu é calculado (sky.js)
   casca_clara: ['#8c8478', 1], casca_rugosa: ['#75695a', 1], casca_escura: ['#5a4c3e', 1], casca_palmeira: ['#6a5c50', 1],
   casca_clara_n: ['#8080ff', 0], casca_rugosa_n: ['#8080ff', 0], casca_escura_n: ['#8080ff', 0], casca_palmeira_n: ['#8080ff', 0],
   chao_folhas: ['#5d4a34', 1], chao_musgo: ['#5a5236', 1], chao_lama: ['#5b4a38', 1], chao_areia: ['#c0aa88', 1], chao_rocha: ['#6d6a5c', 1], chao_capim: ['#5b6238', 1],

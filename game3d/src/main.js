@@ -31,6 +31,8 @@ import { registra } from './flora.js';
 import { VISTA } from './vista.js';
 import { LUZ, atualizaLuz } from './luz.js';
 import { Qualidade } from './qualidade.js';
+import { Tempo, TEMPOS, tempoSettings } from './tempo3d.js';
+import { CLIMA } from './clima.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
 // com IK, lógica do jogador e da capivara, HUD. Coordenadas do jogo -> three: (x, z, y).
@@ -77,7 +79,7 @@ const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 2.6, sunBase: 4.0, fogB
 const camera = new THREE.PerspectiveCamera(55, 1, 5, 14000);
 const gameCam = new GameCamera(camera, renderer.domElement);
 const sky = new Sky(scene);
-LUZ.uSunDir.value.copy(SUN_DIR);
+const tempo = new Tempo(scene, renderer, sky, lightRefs, camera); // hora do dia, nuvens, chuva, vento e raios
 const qualidade = new Qualidade(renderer);
 
 // ---------- mundo e entidades ----------
@@ -209,6 +211,11 @@ windF.addBinding(windSettings, 'gust', { label: 'rajadas', min: 0, max: 1, step:
 windF.addBinding(grassSettings, 'radius', { label: 'raio da grama', min: 250, max: 1200, step: 10 });
 windF.addBinding(grassSettings, 'density', { label: 'densidade', min: 0, max: 1.5, step: 0.05 }).on('change', () => grass.reset());
 windF.addBinding(grassSettings, 'height', { label: 'altura', min: 0.3, max: 2, step: 0.05 });
+const tempoF = pane.addFolder({ title: 'Tempo e hora', expanded: false });
+tempoF.addBinding(CLIMA, 'hora', { label: 'hora do dia', min: 0, max: 24, step: 0.05 }).on('change', (e) => { if (e.last) tempo.refaz = true; });
+tempoF.addBinding(tempoSettings, 'relogio', { label: 'o dia passa' });
+tempoF.addBinding(tempoSettings, 'automatico', { label: 'o tempo muda sozinho' });
+for (const k of Object.keys(TEMPOS)) tempoF.addButton({ title: `Ir para: ${k}` }).on('click', () => tempo.muda(k));
 const camF = pane.addFolder({ title: 'Câmera e mundo', expanded: false });
 camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, max: 1200, step: 10 });
 camF.addBinding(gameCam, 'sens', { label: 'sensibilidade do mouse', min: 0.0008, max: 0.006, step: 0.0001 });
@@ -383,10 +390,11 @@ function update(dt) {
   const inCave = cave.ready && cave.inside(player.x, player.y, player.z);
   gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
   gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y));
+  tempo.update(dt, player, camera, caveLight);
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
   sky.mesh.visible = caveLight < 0.5;
-  scene.environmentIntensity = 1 - 0.9 * caveLight;
+  scene.environmentIntensity = (1 - 0.9 * caveLight) * tempo.brilho;
   water.mesh.visible = caveLight < 0.5;
   renderer.setClearColor(caveLight < 0.5 ? SKY.horizon : '#0b0907');
   // árvore entre a câmera e o personagem some (a colisão física continua valendo)
@@ -474,4 +482,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__game = { capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };

@@ -1,91 +1,65 @@
 import * as THREE from 'three';
-import { windAt, windUniforms } from './wind.js';
+import { windAt, windUniforms, WIND_GLSL } from './wind.js';
+import { CLIMA } from './clima.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
 import { toon } from './toon.js';
+import { LUZ, LUZ_GLSL } from './luz.js';
 
-// Efeitos que o vento carrega: traços brancos estilizados no ar e a fumaça da fogueira.
+// Efeitos que o vento carrega: folhas no ar e a fumaça da fogueira.
 // Ambos leem o mesmo campo de vento (Perlin) que a grama e as árvores.
 
 const noise = makePerlin(911);
 const toThree = (x, y, z) => new THREE.Vector3(x, z, y);
 
-// ---------- traços brancos do vento ----------
-const TRAILS = 22, SEG = 26;
+// ---------- folhas que o vento arranca ----------
+// Poucas com brisa, muitas no temporal. Mesmo campo de vento do capim, então vão para o mesmo lado.
+const FOLHAS = 90;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
 export class WindTrails {
   constructor(scene, world) {
     this.world = world;
-    this.trails = [];
-    const nv = TRAILS * (SEG - 1) * 6;
-    this.pos = new Float32Array(nv * 3);
-    this.alpha = new Float32Array(nv);
+    this.folhas = [];
+    // folha: losango dobrado na nervura
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      vertexShader: 'attribute float aAlpha; varying float vA; void main(){ vA = aAlpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(1.0, 1.0, 0.98, vA); }',
-    });
-    this.mesh = new THREE.Mesh(g, mat);
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, -0.1, 0.12, 0.42, 1, 0, 0, -0.1, 0.12, -0.42, -0.1, 0, 0], 3));
+    g.setIndex([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]);
+    g.computeVertexNormals();
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }), FOLHAS);
+    const tons = ['#5d6b2c', '#7c7a35', '#8a6a35', '#6b4a28', '#4c6230'].map((c) => new THREE.Color(c));
+    for (let i = 0; i < FOLHAS; i++) this.mesh.setColorAt(i, tons[i % tons.length]);
+    this.mesh.count = 0;
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 3;
     scene.add(this.mesh);
   }
 
-  spawn(px, py, t) {
-    const a = Math.random() * Math.PI * 2, r = 150 + Math.random() * 650;
+  spawn(px, py) {
+    const a = Math.random() * Math.PI * 2, r = 80 + Math.random() * 720;
     const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
-    return { x, y, z: this.world.groundZ(x, y) + 60 + Math.random() * 120, age: 0, life: 2.2 + Math.random() * 2, hist: [], seed: Math.random() * 100, t0: t };
+    return { x, y, z: this.world.groundZ(x, y) + 120 + Math.random() * 260, idade: 0, vida: 5 + Math.random() * 5, s: Math.random() * 100, t: 2.4 + Math.random() * 2.2, g: [Math.random() * 6, Math.random() * 6, Math.random() * 6] };
   }
 
   update(dt, t, px, py) {
-    const str = windUniforms.uWindStr.value;
-    const want = Math.round(TRAILS * Math.min(1, str * 0.8));
-    while (this.trails.length < want) this.trails.push(this.spawn(px, py, t));
-    let v = 0;
-    for (let k = this.trails.length - 1; k >= 0; k--) {
-      const tr = this.trails[k];
-      tr.age += dt;
-      if (tr.age > tr.life || Math.hypot(tr.x - px, tr.y - py) > 1100) { this.trails.splice(k, 1); continue; }
-      // segue o vento + volteios de ruído (dá o caracol estilizado)
-      const [wx, wy] = windAt(tr.x, tr.y, t);
-      const curl = noise.noise(tr.seed + tr.age * 1.3, 2.7) * 2.2;
-      const sp = 190;
-      const dx = wx * Math.cos(curl) - wy * Math.sin(curl), dy = wx * Math.sin(curl) + wy * Math.cos(curl);
-      tr.x += dx * sp * dt;
-      tr.y += dy * sp * dt;
-      tr.z += Math.sin(tr.age * 4 + tr.seed) * 14 * dt;
-      tr.hist.unshift([tr.x, tr.y, tr.z]);
-      if (tr.hist.length > SEG) tr.hist.pop();
+    const forca = windUniforms.uWindStr.value;
+    const quer = Math.round(FOLHAS * THREE.MathUtils.clamp((forca - 0.35) / 1.5, 0, 1));
+    if (this.folhas.length < quer && Math.random() < dt * 30) this.folhas.push(this.spawn(px, py));
+    let n = 0;
+    for (let k = this.folhas.length - 1; k >= 0; k--) {
+      const f = this.folhas[k], chao = this.world.groundZ(f.x, f.y) + 1.5;
+      f.idade += dt;
+      if (f.idade > f.vida || Math.hypot(f.x - px, f.y - py) > 1100) { this.folhas.splice(k, 1); continue; }
+      const [wx, wy] = windAt(f.x, f.y, t), solta = f.z > chao ? 1 : 0.12;
+      const v = noise.noise(f.s, f.idade * 1.1), u = noise.noise(f.s + 9, f.idade * 1.4);
+      f.x += (wx * 210 + v * 60) * solta * dt;
+      f.y += (wy * 210 + u * 60) * solta * dt;
+      f.z = Math.max(chao, f.z + (-42 + 75 * noise.noise(f.s + 4, f.idade * 0.9) * Math.min(1.6, forca)) * dt);
+      for (let i = 0; i < 3; i++) f.g[i] += (2 + i + forca * 2.2) * solta * dt;
+      const cresce = Math.min(1, f.idade * 3, (f.vida - f.idade) * 2);
+      _m.compose(_p.set(f.x, f.z, f.y), _q.setFromEuler(_e.set(f.g[0], f.g[1], f.g[2])), _s.setScalar(f.t * cresce));
+      this.mesh.setMatrixAt(n++, _m);
     }
-    for (const tr of this.trails) {
-      const h = tr.hist;
-      const life = Math.min(1, tr.age / 0.4, (tr.life - tr.age) / 0.6);
-      for (let s = 0; s < h.length - 1 && s < SEG - 1; s++) {
-        const a = h[s], b = h[s + 1];
-        let ux = b[0] - a[0], uy = b[1] - a[1];
-        const l = Math.hypot(ux, uy) || 1;
-        // fita horizontal, mais grossa no meio
-        const w = 1.1 * Math.sin(Math.PI * (s / (SEG - 1)));
-        const nx = (-uy / l) * w, ny = (ux / l) * w;
-        const al = life * 0.16 * Math.sin(Math.PI * (s / (SEG - 1)));
-        const quad = [[a, 1], [b, 1], [b, -1], [a, 1], [b, -1], [a, -1]];
-        for (const [q, side] of quad) {
-          this.pos[v * 3] = q[0] + nx * side;
-          this.pos[v * 3 + 1] = q[2];
-          this.pos[v * 3 + 2] = q[1] + ny * side;
-          this.alpha[v] = al;
-          v++;
-        }
-      }
-    }
-    const g = this.mesh.geometry;
-    g.setDrawRange(0, v);
-    g.attributes.position.needsUpdate = true;
-    g.attributes.aAlpha.needsUpdate = true;
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -130,13 +104,25 @@ export class Campfire {
       m.position.set(0, 9, 0);
       this.group.add(m);
     }
-    // chamas: cones que tremulam
-    this.flames = ['#f29a4b', '#e3743b', '#f7dc9a'].map((c, k) => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(9 - k * 2.5, 30 - k * 6, 7), new THREE.MeshBasicMaterial({ color: c }));
-      m.position.y = 18 - k * 2;
-      this.group.add(m);
-      return m;
-    });
+    // chama: um painel que gira para a câmera, com línguas de fogo feitas de ruído
+    this.fogo = { ...windUniforms, uVivo: { value: 1 }, uDeita: { value: 0 } };
+    this.chama = new THREE.Mesh(new THREE.PlaneGeometry(46, 74).translate(0, 37, 0), new THREE.ShaderMaterial({
+      uniforms: this.fogo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: `varying vec2 vUv; uniform float uDeita; void main(){ vUv = uv; vec3 p = position; p.x += uDeita * uv.y * uv.y * 26.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: `varying vec2 vUv; uniform float uVivo; ${WIND_GLSL}
+        void main() {
+          float x = (vUv.x - 0.5) * 2.0, y = vUv.y / max(uVivo, 0.15);
+          float n = wNoise(vec2(x * 1.7, y * 2.0 - uTime * 2.1)) * 0.6 + wNoise(vec2(x * 3.9 + 7.0, y * 4.2 - uTime * 3.6)) * 0.4;
+          x += n * 0.42 * y;
+          float corpo = (1.0 - y) * 0.95 - abs(x) * (1.15 + y * 0.9) + n * 0.42 * (0.25 + y);
+          float f = smoothstep(0.0, 0.55, corpo) * smoothstep(0.0, 0.07, vUv.y);
+          vec3 c = mix(vec3(0.75, 0.10, 0.01), vec3(1.0, 0.45, 0.06), smoothstep(0.05, 0.45, f));
+          c = mix(c, vec3(1.0, 0.86, 0.48), smoothstep(0.5, 1.0, f));
+          gl_FragColor = vec4(c * f * 1.25, 1.0);
+        }`,
+    }));
+    this.chama.position.y = 4;
+    this.group.add(this.chama);
     this.light = new THREE.PointLight('#ffb070', 2.2, 420, 1.6);
     this.light.position.set(0, 40, 0);
     this.group.add(this.light);
@@ -153,9 +139,13 @@ export class Campfire {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uTex: { value: puffTexture() }, uScale: { value: 600 } },
+      uniforms: { ...LUZ, uTex: { value: puffTexture() }, uScale: { value: 600 } },
       vertexShader: 'attribute float aSize; attribute float aAlpha; uniform float uScale; varying float vA; void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform sampler2D uTex; varying float vA; void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vec3(0.82, 0.83, 0.8), t.a * vA); }',
+      fragmentShader: `uniform sampler2D uTex; varying float vA; ${LUZ_GLSL}
+        void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vec3(0.40, 0.385, 0.36) * luzDifusa(vec3(0.0, 1.0, 0.0)), t.a * vA * 0.8);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        }`,
     });
     this.smoke = new THREE.Points(g, mat);
     this.smoke.frustumCulled = false;
@@ -165,14 +155,13 @@ export class Campfire {
   }
 
   update(dt, t, camera, sh) {
-    // chama tremulando (ruído) e luz acompanhando
-    this.flames.forEach((m, k) => {
-      const n = noise.noise(t * 6 + k * 3, 1.3);
-      m.scale.set(1 + n * 0.15, 1 + n * 0.35, 1 + n * 0.15);
-      const [wx, wy] = windAt(this.x, this.y, t);
-      m.rotation.set(wy * 0.25, 0, -wx * 0.25); // chama deita no vento
-    });
-    this.light.intensity = 2 + noise.noise(t * 9, 4.2) * 0.6;
+    // chuva forte abafa o fogo sem apagar; o vento deita a chama
+    this.vivo = 1 - 0.55 * CLIMA.chuva;
+    this.fogo.uVivo.value = this.vivo;
+    this.chama.rotation.y = Math.atan2(camera.position.x - this.x, camera.position.z - this.y);
+    const [wx, wy] = windAt(this.x, this.y, t), c = Math.cos(this.chama.rotation.y), s = Math.sin(this.chama.rotation.y);
+    this.fogo.uDeita.value = wx * c - wy * s;
+    this.light.intensity = (2.4 + 3 * CLIMA.noite + noise.noise(t * 9, 4.2) * 0.8) * this.vivo;
     this.smoke.material.uniforms.uScale.value = sh / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     // emite e move a fumaça: sobe, cresce, esmaece e é levada pelo vento
     this.acc += dt;

@@ -1,0 +1,190 @@
+import * as THREE from 'three';
+import { CLIMA, publicaClima, avisaClima } from './clima.js';
+import { SKY, SUN_DIR } from './sky.js';
+import { LUZ } from './luz.js';
+import { windSettings, windUniforms } from './wind.js';
+import { Raios } from './raios.js';
+import { Trovao } from './trovao.js';
+
+// O tempo que passa: hora do dia e mudança de clima. Decide os números (CLIMA) e os aplica no céu,
+// no sol, na luz do céu, na névoa e no vento. A ordem imita a mata: o vento chega antes, o céu
+// fecha, a luz cai, e só então chove. Na volta a chuva para primeiro e o chão seca por último.
+
+export const TEMPOS = {
+  sol: { nuvens: 0.46, espessura: 0.22, escuro: 0, chuva: 0, vento: 0.28, nevoa: 0, raios: 0 },
+  nublado: { nuvens: 0.74, espessura: 0.4, escuro: 0.3, chuva: 0, vento: 0.4, nevoa: 0.2, raios: 0 },
+  chuva: { nuvens: 0.92, espessura: 0.6, escuro: 0.6, chuva: 0.6, vento: 0.5, nevoa: 0.7, raios: 0.12 },
+  tempestade: { nuvens: 1, espessura: 1, escuro: 1, chuva: 1, vento: 1, nevoa: 0.6, raios: 1 },
+  abrindo: { nuvens: 0.55, espessura: 0.4, escuro: 0.1, chuva: 0, vento: 0.22, nevoa: 1, raios: 0 },
+};
+// para onde o tempo pode ir (peso) e quanto dura cada um, em segundos
+const SEGUE = {
+  sol: [['nublado', 1]], nublado: [['chuva', 0.5], ['tempestade', 0.25], ['sol', 0.25]],
+  chuva: [['tempestade', 0.4], ['abrindo', 0.6]], tempestade: [['chuva', 0.35], ['abrindo', 0.65]], abrindo: [['sol', 0.8], ['nublado', 0.2]],
+};
+const DURA = { sol: [200, 380], nublado: [70, 140], chuva: [110, 220], tempestade: [90, 160], abrindo: [80, 130] };
+
+export const tempoSettings = { automatico: true, relogio: true, diaMin: 30, noiteMin: 9 };
+
+// luz por altura do sol (graus): cor e força do sol, céu, chão, horizonte (sRGB)
+const CHAVES = [
+  [-14, '#8fa8d8', 0.0, '#6f8ac0', '#3a463f', 1.5, '#1a2633'],
+  [-6, '#ff9a5c', 0.0, '#5d6c96', '#33342f', 1.4, '#35435a'],
+  [-1, '#ff8442', 0.5, '#a58fb0', '#574738', 1.35, '#a5847c'],
+  [4, '#ff9a55', 2.4, '#b9adc0', '#75603f', 1.75, '#dba882'],
+  [12, '#ffc489', 2.9, '#bccadd', '#80744c', 2.15, '#cbbda8'],
+  [28, '#ffe2b8', 3.7, '#c6d8ea', '#8a8452', 2.45, '#c3cac2'],
+  [48, '#ffedd0', 4.0, '#c9dcec', '#8f8a55', 2.60, '#c0ccc9'],
+  [90, '#fff4e2', 4.2, '#cbdeee', '#8f8a55', 2.70, '#c1cfd0'],
+].map(([g, s, si, c, t, ci, h]) => ({ g, sol: new THREE.Color(s), si, ceu: new THREE.Color(c), chao: new THREE.Color(t), ci, hor: srgb(h) }));
+function srgb(hex) { const n = parseInt(hex.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); }
+
+const sm = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp;
+const FECHADO = { ceu: new THREE.Color('#aebbc0'), chao: new THREE.Color('#6f7159'), hor: srgb('#98a5a6'), horT: srgb('#5f6d70') };
+const LUAR = new THREE.Color('#9db4e6'), CLARAO = new THREE.Color('#cfdcff'), INCL = 0.176;
+
+export class Tempo {
+  /** refs = luzes de referência da caverna (hemi, sun, fog e os valores de base). */
+  constructor(scene, renderer, sky, refs, camera) {
+    Object.assign(this, { renderer, sky, refs });
+    this.v = { ...TEMPOS.sol }; // valores de agora
+    this.falta = 150;
+    this.desl = new THREE.Vector3();
+    this.solVis = 1;
+    this.brilho = 1; // para scene.environmentIntensity: o reflexo assado escurece junto
+    this.raios = new Raios(scene);
+    this.trovao = new Trovao(camera);
+    this.sol = new THREE.Vector3(); this.lua = new THREE.Vector3();
+    this.base = { sol: new THREE.Color(), ceu: new THREE.Color(), chao: new THREE.Color(), hor: new THREE.Vector3() };
+    const q = new URLSearchParams(location.search);
+    CLIMA.hora = q.has('hora') ? Number(q.get('hora')) : 14.75;
+    if (q.has('hora')) tempoSettings.relogio = false;
+    if (TEMPOS[q.get('clima')]) { this.pula(q.get('clima')); tempoSettings.automatico = false; }
+    this.aplica(0, { x: 0, y: 0 });
+  }
+
+  /** Começa a mudar para outro tempo (a passagem leva cerca de um minuto). */
+  muda(estado) {
+    if (!TEMPOS[estado] || estado === CLIMA.estado) return;
+    avisaClima('muda', { de: CLIMA.estado, para: estado });
+    CLIMA.estado = estado;
+    const [a, b] = DURA[estado];
+    this.falta = a + Math.random() * (b - a);
+  }
+
+  /** Vai direto para um tempo, sem passagem (abrir o jogo, painel, fotos). */
+  pula(estado, hora = CLIMA.hora) {
+    this.muda(estado);
+    this.v = { ...TEMPOS[estado] };
+    CLIMA.hora = hora;
+    CLIMA.chuva = this.v.chuva;
+    CLIMA.molhado = this.v.chuva > 0 ? 1 : estado === 'abrindo' ? 0.8 : 0;
+    this.refaz = true;
+  }
+
+  passa(dt) {
+    if (tempoSettings.relogio) {
+      const dia = CLIMA.hora >= 6 && CLIMA.hora < 18;
+      CLIMA.hora = (CLIMA.hora + (dt * 12) / ((dia ? tempoSettings.diaMin : tempoSettings.noiteMin) * 60)) % 24;
+    }
+    if (tempoSettings.automatico && (this.falta -= dt) <= 0) {
+      let r = Math.random();
+      for (const [para, peso] of SEGUE[CLIMA.estado]) if ((r -= peso) <= 0) { this.muda(para); break; }
+    }
+    const a = TEMPOS[CLIMA.estado], v = this.v;
+    // aproxima com velocidade própria (unidades por segundo): cada coisa muda no seu tempo
+    const anda = (k, alvo, sobe, desce) => { v[k] += Math.max(-desce * dt, Math.min(sobe * dt, alvo - v[k])); };
+    anda('vento', a.vento, 0.045, 0.02);
+    // o céu só abre depois que a chuva enfraquece
+    if (a.nuvens > v.nuvens || CLIMA.chuva < 0.35) { anda('nuvens', a.nuvens, 0.014, 0.010); anda('espessura', a.espessura, 0.016, 0.014); }
+    anda('escuro', a.escuro * sm(v.nuvens, 0.55, 0.95), 0.03, 0.016);
+    anda('chuva', a.chuva * sm(v.nuvens, 0.78, 0.92), 0.035, 0.03);
+    anda('nevoa', a.nevoa, 0.016, 0.010);
+    anda('raios', a.raios * sm(v.nuvens, 0.8, 0.98), 0.03, 0.05);
+    CLIMA.chuva = v.chuva;
+    CLIMA.molhado = Math.min(1, Math.max(0, CLIMA.molhado + (v.chuva > 0.03 ? (0.012 + 0.05 * v.chuva) * dt : -dt * (0.0035 + 0.007 * (1 - v.nuvens) * (1 - CLIMA.noite)))));
+  }
+
+  aplica(dt, foco) {
+    const v = this.v, r = this.refs, b = this.base;
+    // caminho do sol perto do equador: nasce a leste, passa quase a pino, se põe a oeste
+    const an = ((CLIMA.hora - 6) / 12) * Math.PI;
+    this.sol.set(Math.cos(an), Math.sin(an) * Math.cos(INCL), -Math.sin(an) * Math.sin(INCL)).normalize();
+    this.lua.set(-this.sol.x * 0.86, -this.sol.y * 0.86, 0.5).normalize();
+    const g = THREE.MathUtils.radToDeg(Math.asin(this.sol.y));
+    let i = 0;
+    while (i < CHAVES.length - 2 && g > CHAVES[i + 1].g) i++;
+    const A = CHAVES[i], B = CHAVES[i + 1], k = THREE.MathUtils.clamp((g - A.g) / (B.g - A.g), 0, 1);
+    b.sol.lerpColors(A.sol, B.sol, k); b.ceu.lerpColors(A.ceu, B.ceu, k); b.chao.lerpColors(A.chao, B.chao, k); b.hor.lerpVectors(A.hor, B.hor, k);
+    let solForca = mix(A.si, B.si, k);
+    const ceuForca = mix(A.ci, B.ci, k);
+    CLIMA.noite = 1 - sm(g, -8, 3);
+    CLIMA.nuvens = v.nuvens; CLIMA.nevoa = v.nevoa;
+    // cobertura geral: do céu aberto ao teto fechado
+    const fech = sm(v.nuvens, 0.5, 0.95);
+    // nuvem de verdade passando na frente do sol
+    this.solVis += (1 - this.sky.encoberto - this.solVis) * (dt ? 1 - Math.exp(-dt * 1.2) : 1);
+    solForca *= mix(0.12 + 0.88 * this.solVis, 0.10, fech) * (1 - 0.7 * v.escuro * fech);
+
+    // luz principal: sol enquanto ilumina; lua depois
+    const lua = g < -3;
+    SUN_DIR.copy(lua ? this.lua : this.sol);
+    if (SUN_DIR.y < 0.09) { SUN_DIR.y = 0.09; SUN_DIR.normalize(); } // sombra não estica até o infinito
+    LUZ.uSunDir.value.copy(SUN_DIR);
+    const luar = sm(this.lua.y, 0.02, 0.35) * CLIMA.noite;
+    if (lua) { r.sun.color.copy(LUAR); solForca = 1.7 * luar * sm(-g, 3, 9) * mix(1, 0.15, fech); } else { r.sun.color.copy(b.sol); solForca *= sm(g, -3, 0); } // troca de astro só com a luz em zero
+
+    const clarao = CLIMA.relampago;
+    r.hemi.color.copy(b.ceu).lerp(_c.copy(FECHADO.ceu).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.75);
+    r.hemi.groundColor.copy(b.chao).lerp(_c.copy(FECHADO.chao).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.6);
+    let ceu = ceuForca * mix(1, 0.95, fech) * (1 - 0.42 * v.escuro);
+    if (clarao > 0.003) { r.hemi.color.lerp(CLARAO, clarao * 0.7); ceu += clarao * 2.6; }
+    r.hemiBase = r.hemi.intensity = ceu;
+    r.sunBase = r.sun.intensity = solForca;
+    this.brilho = Math.min(1.3, ceu / 2.6);
+
+    // horizonte e névoa: a mesma cor nos dois, senão a mata recorta contra o céu
+    const h = SKY.horizonSrgb.copy(b.hor);
+    _v.lerpVectors(FECHADO.hor, FECHADO.horT, v.escuro).multiplyScalar(mix(1, 0.2, CLIMA.noite)).multiplyScalar(mix(1, 0.72, sm(g, 14, 0) * (1 - CLIMA.noite)));
+    h.lerp(_v, fech * 0.9);
+    h.lerp(_v.set(0.80, 0.85, 0.94), clarao * 0.38);
+    SKY.horizon.setRGB(h.x, h.y, h.z, THREE.SRGBColorSpace);
+    r.fogBase.copy(SKY.horizon);
+    r.fog.color.copy(SKY.horizon);
+    r.fogDensity = r.fog.density = 0.00023 * (1 + 0.55 * v.nevoa + 0.75 * v.chuva + 0.35 * CLIMA.noite);
+
+    // vento: o clima soma ao ajuste do painel
+    windSettings.clima = mix(0.75, 2.6, v.vento);
+    windSettings.rajada = v.vento;
+    CLIMA.vento = v.vento;
+
+    // céu
+    const n = this.sky.nuvem.uniforms, u = this.sky.uniforms;
+    n.uSol.value.copy(this.sol);
+    n.uLuzDir.value.copy(lua ? this.lua : this.sol);
+    if (n.uLuzDir.value.y < 0.02) { n.uLuzDir.value.y = 0.02; n.uLuzDir.value.normalize(); }
+    n.uLuzCor.value.copy(lua ? LUAR : b.sol).multiplyScalar(lua ? 0.05 * luar : 1.15 * sm(g, -4, 14) + 0.04);
+    n.uAmbAlto.value.copy(b.ceu).multiplyScalar(0.30 * (ceuForca / 2.6) * mix(1, 0.10, CLIMA.noite) * (1 - 0.45 * v.escuro));
+    n.uAmbBaixo.value.copy(b.ceu).lerp(b.sol, 0.25 * (1 - fech)).multiplyScalar(0.20 * (ceuForca / 2.6) * mix(1, 0.09, CLIMA.noite) * (1 - 0.62 * v.escuro));
+    n.uCobertura.value = v.nuvens; n.uEspessura.value = v.espessura; n.uEscuro.value = v.escuro; n.uNoiteCeu.value = CLIMA.noite;
+    n.uTurvo.value = 1 + 1.6 * v.nevoa;
+    const w = windUniforms.uWindDir.value, km = (6 + 22 * v.vento) * dt;
+    this.desl.x -= w.x * km; this.desl.z -= w.y * km; this.desl.y -= dt * 0.8; // sobe fervendo devagar
+    n.uDesl.value.copy(this.desl);
+    u.uSol.value.copy(this.sol); u.uLua.value.copy(this.lua);
+    u.uSolTom.value.copy(b.sol); u.uSolCara.value = sm(g, -3, 3) * (1 - fech * 0.95);
+    u.uLuaCara.value = CLIMA.noite * sm(this.lua.y, 0, 0.15); u.uEstrelas.value = sm(CLIMA.noite, 0.6, 1);
+    u.uClarao.value = clarao; u.uRaioDir.value.copy(this.raios.dir);
+    publicaClima();
+  }
+
+  update(dt, foco, camera, caverna = 0) {
+    this.passa(dt);
+    this.raios.update(dt, this.v.raios, foco, camera);
+    CLIMA.relampago = this.raios.clarao * (1 - caverna);
+    this.aplica(dt, foco);
+    if (this.refaz) { this.refaz = false; this.sky.tudo(this.renderer); }
+    else if (caverna < 0.5) this.sky.passo(this.renderer);
+  }
+}
+const _c = new THREE.Color(), _v = new THREE.Vector3();
