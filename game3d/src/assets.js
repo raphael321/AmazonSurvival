@@ -5,7 +5,7 @@ import { toonRamp } from './toon.js';
 
 // Carrega os pacotes de objetos (já separados e comprimidos com meshopt + WebP) e devolve
 // { nome: { geometry, material, inkGeometry, size } } com material toon (textura pintada + 3 tons).
-export const MODEL_FILES = ['assets/floresta-1.glb', 'assets/floresta-2.glb', 'assets/construcoes.glb', 'assets/penhascos.glb', 'assets/dinos.glb', 'assets/caverna.glb'];
+export const MODEL_FILES = ['assets/floresta-1.glb', 'assets/floresta-2.glb', 'assets/construcoes.glb', 'assets/penhascos.glb', 'assets/caverna.glb'];
 // versões de baixo detalhe (LOD), geradas offline com gltf-transform simplify
 export const LOD_FILES = ['assets/floresta-1-lod.glb', 'assets/floresta-2-lod.glb', 'assets/construcoes-lod.glb', 'assets/penhascos-lod.glb'];
 
@@ -36,6 +36,7 @@ export async function loadModels(base = '') {
 
 // Build publicado como página única: os modelos vêm embutidos em base64 (window.__EMBEDDED_ASSETS).
 // No dev local e no app desktop, baixa o arquivo normalmente.
+export const loadGlb = (base, f) => loadOne(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), base, f);
 async function loadOne(loader, base, f) {
   const b64 = typeof window !== 'undefined' && window.__EMBEDDED_ASSETS && window.__EMBEDDED_ASSETS[f];
   if (!b64) return loader.loadAsync(base + f);
@@ -45,7 +46,7 @@ async function loadOne(loader, base, f) {
 
 // A compressão meshopt quantiza (inteiros de 16 bits + escala no nó). Para instanciar
 // e inflar o contorno, convertemos para float já com a transformação do nó aplicada.
-function toFloat(src, matrix) {
+export function toFloat(src, matrix) {
   const g = new THREE.BufferGeometry();
   const copy = (name, n) => {
     const a = src.attributes[name];

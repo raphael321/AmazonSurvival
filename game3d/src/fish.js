@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { toonRamp, INK_MATERIAL } from './toon.js';
+import { loadGlb, toFloat as floatGeometry } from './assets.js';
+import { afinaMaterial } from './real.js';
 import { windUniforms } from './wind.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
 
-// Peixes no rio: cardumes pequenos (tambaquis/piabas estilizados) e, raramente, um pirarucu.
+// Peixes no rio: cardumes de tucunaré (modelo) e, raramente, um pirarucu (o mesmo corpo, alongado e escuro).
 // Nadam um pouco abaixo da superfície, a favor da correnteza (tangente ao traçado do rio),
 // com volteios de ruído; ficam sempre na água funda; de vez em quando um salta (arco +
 // respingo). A cauda ondula no shader. Tudo instanciado: um desenho por espécie.
@@ -11,65 +12,26 @@ import { makePerlin } from '../../game/src/engine/perlin.js';
 const noise = makePerlin(77);
 const SMALL = 46, BIG = 4;
 
-// corpo fusiforme + cauda (eixo x = frente), com "t" no atributo para a ondulação
-function fishGeometry() {
-  const body = new THREE.SphereGeometry(1, 12, 8);
-  body.scale(1, 0.42, 0.28);
-  const tail = new THREE.ConeGeometry(0.42, 0.55, 4);
-  tail.rotateZ(Math.PI / 2);
-  tail.scale(1, 1, 0.25);
-  tail.translate(-1.15, 0, 0);
-  const fin = new THREE.ConeGeometry(0.22, 0.4, 3);
-  fin.translate(-0.1, 0.45, 0);
-  const parts = [body, tail, fin].map((g) => g.toNonIndexed());
-  const g = new THREE.BufferGeometry();
-  const pos = [], nor = [];
-  for (const p of parts) {
-    pos.push(...p.attributes.position.array);
-    nor.push(...p.attributes.normal.array);
-  }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  return g;
-}
-
-// material toon com ondulação da cauda (quanto mais para trás, mais balança)
-function fishMaterial(color) {
-  const m = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp() });
+// ondulação do corpo no shader: quanto mais para trás, mais balança (o peixe olha para +X)
+function ondula(m) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = windUniforms.uTime;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          float ph = instanceMatrix[3][0] * 0.05 + instanceMatrix[3][2] * 0.07;
-        #else
-          float ph = 0.0;
-        #endif
+        float ph = instanceMatrix[3][0] * 0.05 + instanceMatrix[3][2] * 0.07;
         float back = clamp(-transformed.x, 0.0, 1.6);
-        transformed.z += sin(uTime * 9.0 + ph - transformed.x * 2.2) * 0.22 * back * back;`);
+        transformed.z += sin(uTime * 9.0 + ph - transformed.x * 2.2) * 0.16 * back * back;`);
   };
   m.customProgramCacheKey = () => 'peixe';
   return m;
 }
 
 export class Fish {
-  constructor(scene, world) {
+  constructor(scene, world, base = '') {
     this.world = world;
-    const g = fishGeometry();
-    const inkG = g.clone();
-    const pos = inkG.attributes.position, nor = inkG.attributes.normal;
-    for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) + nor.getX(i) * 0.06, pos.getY(i) + nor.getY(i) * 0.06, pos.getZ(i) + nor.getZ(i) * 0.06);
-    const make = (n, color) => {
-      const mesh = new THREE.InstancedMesh(g, fishMaterial(color), n);
-      const ink = new THREE.InstancedMesh(inkG, INK_MATERIAL, n);
-      ink.instanceMatrix = mesh.instanceMatrix;
-      for (const m of [mesh, ink]) { m.frustumCulled = false; scene.add(m); }
-      return { mesh, ink };
-    };
-    this.small = make(SMALL, '#5b5636'); // tambaqui/pacu: oliva-dourado
-    this.big = make(BIG, '#4a382e'); // pirarucu: escuro avermelhado
     this.fish = [];
+    this.carrega(scene, base).catch((e) => console.error('peixes não carregaram', e));
     for (let k = 0; k < SMALL + BIG; k++) this.fish.push({ big: k >= SMALL, alive: false });
     this.splashes = [];
     const ringG = new THREE.RingGeometry(0.75, 1, 24).rotateX(-Math.PI / 2);
@@ -84,6 +46,30 @@ export class Fish {
     this.m4 = new THREE.Matrix4();
     this.q = new THREE.Quaternion();
     this.e = new THREE.Euler();
+  }
+
+  // modelo no tamanho do código: olhando para +X, meio corpo = 1,25
+  async carrega(scene, base) {
+    const gltf = await loadGlb(base, 'assets/bicho-peixe.glb');
+    gltf.scene.updateMatrixWorld(true);
+    let malha;
+    gltf.scene.traverse((o) => { if (o.isMesh) malha = o; });
+    const g = floatGeometry(malha.geometry, malha.matrixWorld);
+    g.rotateY(Math.PI / 2); // o modelo olha para +Z
+    g.computeBoundingBox();
+    const b = g.boundingBox, k = 2.5 / (b.max.x - b.min.x);
+    g.translate(-(b.max.x + b.min.x) / 2, -(b.max.y + b.min.y) / 2, -(b.max.z + b.min.z) / 2);
+    g.scale(k, k, k);
+    const cria = (n, tinta, alt) => {
+      const m = ondula(afinaMaterial(malha.material.clone()));
+      m.color.set(tinta);
+      const mesh = new THREE.InstancedMesh(g.clone().scale(1, alt, alt), m, n);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      return mesh;
+    };
+    this.big = cria(BIG, '#8a5a48', 0.62);
+    this.small = cria(SMALL, '#ffffff', 1);
   }
 
   // direção da correnteza no ponto
@@ -104,6 +90,7 @@ export class Fish {
   }
 
   update(dt, t, px, py) {
+    if (!this.small) return;
     const H = (x, y) => this.world.field.H(x, y);
     let si = 0, bi = 0;
     for (const f of this.fish) {
@@ -133,12 +120,12 @@ export class Fish {
       this.e.set(0, -f.ang, pitch);
       this.q.setFromEuler(this.e);
       this.m4.compose(new THREE.Vector3(f.x, z, f.y), this.q, new THREE.Vector3(f.size, f.size, f.size));
-      if (f.big) this.big.mesh.setMatrixAt(bi++, this.m4);
-      else this.small.mesh.setMatrixAt(si++, this.m4);
+      if (f.big) this.big.setMatrixAt(bi++, this.m4);
+      else this.small.setMatrixAt(si++, this.m4);
     }
     for (const [o, n] of [[this.small, si], [this.big, bi]]) {
-      o.mesh.count = o.ink.count = n;
-      o.mesh.instanceMatrix.needsUpdate = true;
+      o.count = n;
+      o.instanceMatrix.needsUpdate = true;
     }
     // respingos: anéis brancos que abrem e somem
     for (const s of this.splashes) {

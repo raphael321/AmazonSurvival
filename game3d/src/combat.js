@@ -198,8 +198,8 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
 
   // flecha sai do peito na direção da câmera, com gravidade
   shoot(player, camera) {
-    if (this.cooldown > 0) return;
-    if (this.inv.flechas <= 0) { this.say('Sem flechas', player.x, player.y, player.z + 100); this.cooldown = 0.5; return; }
+    if (this.cooldown > 0) return false;
+    if (this.inv.flechas <= 0) { this.say('Sem flechas', player.x, player.y, player.z + 100); this.cooldown = 0.5; return false; }
     this.inv.flechas--;
     this.cooldown = 0.55;
     const dir = camera.getWorldDirection(new THREE.Vector3());
@@ -212,6 +212,7 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
     this.scene.add(g);
     this.arrows.push({ g, pos, vel: dir.multiplyScalar(1700), life: 6, stuck: false });
     player.angle = Math.atan2(dir.z, dir.x);
+    return true;
   }
 
   update(dt) {

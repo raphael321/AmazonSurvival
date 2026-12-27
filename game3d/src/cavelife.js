@@ -3,7 +3,7 @@ import { SPECIES } from './dinos.js';
 import { toon, INK_MATERIAL } from './toon.js';
 
 // Bichos da caverna. Usam a mesma IA dos outros animais (avisar → rodear → bote → recuar),
-// presos ao salão da caverna. A cobra é o modelo rigado do Raphael (rigs.js); aranha e
+// presos ao salão da caverna. A sucuri é um modelo com ossos (rigs.js); aranha e
 // morcego são desenhados por código aqui.
 
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 7, 1, true);
@@ -54,7 +54,7 @@ class Parts {
 }
 
 const M = {
-  aranha: toon('#2b2420'), aranhaPelo: toon('#4a3a2e'), olho: new THREE.MeshBasicMaterial({ color: '#d63a2a' }),
+  aranha: toon('#2b2420'), aranhaPelo: toon('#4a3a2e'), olho: new THREE.MeshBasicMaterial({ color: '#120a08' }),
   morcego: toon('#3a2e2a'), asa: new THREE.MeshToonMaterial({ color: '#4d3b34', side: THREE.DoubleSide }),
 };
 
@@ -161,19 +161,19 @@ class BatBody {
 // espécies da caverna
 Object.assign(SPECIES, {
   cobra: {
-    nome: 'Sucuri', biped: false, rig: 'cobra', rigOnly: true, serpent: true, cave: true, length: 300,
-    walk: 45, run: 170, freq: 0.6, aggressive: true, habitat: 'caverna', bite: 14, ring: 200, turn: 2.2, hp: 70, carne: 5,
-    hip: 10, torso: 60, bodyW: 14, bodyH: 14, cor: {},
+    nome: 'Sucuri', biped: false, rig: 'cobra', serpent: true, cave: true, length: 300,
+    walk: 45, run: 170, aggressive: true, habitat: 'caverna', bite: 14, ring: 200, turn: 2.2, hp: 70, carne: 5,
+    bodyW: 14, bodyH: 14,
   },
   aranha: {
-    nome: 'Aranha-caranguejeira', biped: false, rigOnly: true, cave: true, makeBody: (scene, d) => new SpiderBody(scene, d),
-    walk: 60, run: 280, freq: 1.4, aggressive: true, habitat: 'caverna', bite: 8, ring: 150, leap: true, crouch: true, turn: 5, hp: 30, carne: 1,
-    hip: 10, torso: 20, bodyW: 12, bodyH: 10, cor: {},
+    nome: 'Aranha-caranguejeira', biped: false, cave: true, makeBody: (scene, d) => new SpiderBody(scene, d),
+    walk: 60, run: 280, aggressive: true, habitat: 'caverna', bite: 8, ring: 150, leap: true, crouch: true, turn: 5, hp: 30, carne: 1,
+    bodyW: 12, bodyH: 10,
   },
   morcego: {
-    nome: 'Morcego', biped: false, rigOnly: true, cave: true, makeBody: (scene, d) => new BatBody(scene, d),
-    walk: 160, run: 360, freq: 2, aggressive: true, habitat: 'caverna', bite: 4, ring: 170, turn: 4, hp: 10, carne: 0,
-    hip: 10, torso: 10, bodyW: 8, bodyH: 8, cor: {},
+    nome: 'Morcego', biped: false, cave: true, makeBody: (scene, d) => new BatBody(scene, d),
+    walk: 160, run: 360, aggressive: true, habitat: 'caverna', bite: 4, ring: 170, turn: 4, hp: 10, carne: 0,
+    bodyW: 8, bodyH: 8,
   },
 });
 

@@ -1,0 +1,19 @@
+import { loadGlb } from './assets.js';
+import { RigBody } from './rigs.js';
+
+// Corpo da capivara: o modelo com ossos segue a lógica da Capybara (game/src/entities/capybara.js).
+const SP = { length: 60, walk: 38, run: 200, pasta: 1.1 };
+
+export class CapybaraMesh {
+  constructor(scene, base = '') {
+    this.d = { sp: SP, id: 0, scale: 1, rest: 0, swim: 0, t: 0, timer: 0, proprioZ: true };
+    loadGlb(base, 'assets/bicho-capivara.glb').then((g) => { this.body = new RigBody(scene, g, SP); }).catch((e) => console.error('capivara não carregou', e));
+  }
+
+  update(c, world, dt) {
+    if (!this.body) return;
+    const d = this.d;
+    Object.assign(d, { x: c.x, y: c.y, z: c.z, a: c.angle, speed: Math.hypot(c.vx, c.vy), t: d.t + dt, state: c.graze > 0.5 ? 'eat' : 'idle' });
+    this.body.update(d, world, true, dt);
+  }
+}

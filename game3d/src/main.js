@@ -7,7 +7,9 @@ import { drawHud } from '../../game/src/systems/hud.js';
 import { Popups, drawHeart } from '../../game/src/art/fx.js';
 import { World3D } from './world3d.js';
 import { DEFAULTS3D } from './field.js';
-import { PlayerMesh, CapybaraMesh } from './actors3d.js';
+import { CapybaraMesh } from './capivara3d.js';
+import { PersonMesh } from './pessoa3d.js';
+import { ambiente } from './real.js';
 import { Dinos } from './dinos.js';
 import { Waterfall } from './waterfall.js';
 import { Inventory, Combat } from './combat.js';
@@ -67,6 +69,7 @@ Object.assign(sun.shadow.camera, { left: -1100, right: 1100, top: 1100, bottom: 
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
+scene.environment = ambiente(renderer); // brilho dos materiais realistas (pessoas e animais)
 // luz de referência (a caverna escurece a partir destes valores)
 const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 2.6, sunBase: 4.0, fogBase: SKY.horizon.clone(), fogDensity: 0.00023 };
 
@@ -129,17 +132,20 @@ capy.swimDepth = -22; // capivara nada com o lombo de fora
 loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e));
 carregaTexturas(window.__ASSET_BASE || '').catch((e) => console.error('texturas não carregaram', e));
 // modelos 3D carregam em segundo plano: o mundo abre na hora e eles aparecem ao chegar
-loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(m); dinos.models = m; cave.setModels(m); }).catch((e) => console.warn('modelos não carregaram', e));
+loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(m); cave.setModels(m); }).catch((e) => console.warn('modelos não carregaram', e));
 const gameMap = new GameMap(world);
 // clima: água com rio correndo, gramado em volta do personagem, traços de vento e fogueira
 const water = new Water(scene, world);
 const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
-const fish = new Fish(scene, world);
+const fish = new Fish(scene, world, window.__ASSET_BASE || '');
 const fireSpot = world.findSpawn(spawn[0] - 220, spawn[1] + 120);
 const campfire = new Campfire(scene, world, fireSpot[0], fireSpot[1]);
-const playerMesh = new PlayerMesh(scene);
-const capyMesh = new CapybaraMesh(scene);
+const playerMesh = new PersonMesh(scene, window.__ASSET_BASE || '');
+if (params.corpo !== 'f') params.corpo = 'm';
+const vestePessoa = () => playerMesh.carrega(params.corpo).catch((e) => console.error('personagem não carregou', e));
+vestePessoa();
+const capyMesh = new CapybaraMesh(scene, window.__ASSET_BASE || '');
 const popups = new Popups();
 // dinossauros (Ecos do Cretáceo): um de cada perto do começo, depois a população se mantém em volta
 const dinos = new Dinos(scene, world);
@@ -208,6 +214,7 @@ camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, m
 camF.addBinding(gameCam, 'sens', { label: 'sensibilidade do mouse', min: 0.0008, max: 0.006, step: 0.0001 });
 camF.addBinding(scene.fog, 'density', { label: 'névoa', min: 0, max: 0.0008, step: 0.00001 });
 camF.addBinding(dinos, 'enabled', { label: 'dinossauros' });
+camF.addBinding(params, 'corpo', { label: 'personagem', options: { homem: 'm', mulher: 'f' } }).on('change', () => { saveParams(params); vestePessoa(); });
 // cor da água fica salva junto com os outros ajustes (sem botão: grava sozinho ao mudar)
 if (params.aguaReal === undefined) params.aguaReal = 1;
 water.uniforms.uFiel.value = params.aguaReal;
@@ -291,6 +298,7 @@ function interact() {
   if (bush) {
     world.pick(bush);
     player.fruits++;
+    playerMesh.faz('coletar');
     const s = toScreen(player.x, player.y, player.z + 95);
     popups.add(s[0], s[1], '+1 camu-camu', { color: '#f29a4b' });
   }
@@ -346,7 +354,7 @@ function update(dt) {
   // itens: 1–4 trocam; com o arco, o clique atira; C faz 5 flechas com 1 madeira
   inv.update(input);
   player.weapon = inv.id;
-  if (input.clicked && !inv.atual.melee) combat.shoot(player, camera);
+  if (input.clicked && !inv.atual.melee && combat.shoot(player, camera)) playerMesh.faz('tiro');
   if (input.hit('KeyC')) {
     const s = toScreen(player.x, player.y, player.z + 100);
     if (inv.madeira > 0) { inv.madeira--; inv.flechas += 5; popups.add(s[0], s[1], '+5 flechas', { color: '#d8c9a0' }); }
@@ -378,6 +386,7 @@ function update(dt) {
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
   sky.mesh.visible = caveLight < 0.5;
+  scene.environmentIntensity = 1 - 0.9 * caveLight;
   water.mesh.visible = caveLight < 0.5;
   renderer.setClearColor(caveLight < 0.5 ? SKY.horizon : '#0b0907');
   // árvore entre a câmera e o personagem some (a colisão física continua valendo)
@@ -423,8 +432,8 @@ function update(dt) {
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
   campfire.update(dt, world.time, camera, sh);
-  playerMesh.update(player);
-  capyMesh.update(capy);
+  playerMesh.update(player, dt);
+  capyMesh.update(capy, world, dt);
   gameMap.update(dt, player);
 }
 
@@ -465,4 +474,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__game = { qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };

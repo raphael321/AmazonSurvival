@@ -101,7 +101,7 @@ export class PropPool {
   setModels(models) {
     this.models = models;
     for (const [name, m] of Object.entries(models)) {
-      if (name.startsWith('dino_') || name.startsWith('boca_')) continue; // animais (dinos.js) e boca da caverna (cave.js)
+      if (name.startsWith('boca_')) continue; // boca da caverna (cave.js)
       m.scale = (TARGET_H[name] || 60) / Math.max(0.001, m.size.y);
       // pedras, troncos, tocos e construções ficam firmes; moitas balançam
       const sway = !MESH_PHYS.has(name) && name !== 'ponte' && name !== 'ouricos_castanha', far = FAR[SIZE(name)];
