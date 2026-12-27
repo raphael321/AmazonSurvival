@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { climaUniforms } from './clima.js';
+import { uMolhadoBicho } from './tempo-bicho.js';
 import { recorta } from './vista.js';
 
-// Pele dos bichos: pelo em camadas, escamas em relevo e corpo molhado de chuva.
+// Pele dos bichos: pelo em camadas, e escamas em relevo. O molhado da pele vem de
+// afinaMaterial (real.js); aqui só os fios encharcam.
 //
 // Pelo: a malha é desenhada várias vezes, cada vez um pouco mais para fora (uma chamada só,
 // instanciada). Cada camada mostra um corte dos fios; empilhadas, viram pelo com volume na
@@ -17,7 +18,8 @@ vec3 pelHash(vec3 p) {
 }`;
 
 const ajustes = { camadas: 14, perto: 260, longe: 950 };
-export const PELAGEM = ajustes; // para a qualidade adaptativa: camadas = 0 desliga
+export const PELAGEM = ajustes; // camadas = 0 desliga (quadro lento demais)
+if (typeof window !== 'undefined') window.__pelagem = ajustes; // para medir o custo do pelo em tools/estudio/jogo.mjs
 
 /** Matriz que leva a posição gravada na malha para o espaço do modelo (a compressão muda a escala). */
 function doArquivo(mesh) {
@@ -30,22 +32,6 @@ function preparo(mesh, escala, frente) {
   const inv = D.clone().invert();
   const dir = (v) => v.clone().transformDirection(inv);
   return { D, k, tras: dir(frente.clone().multiplyScalar(-1)), baixo: dir(new THREE.Vector3(0, -1, 0)) };
-}
-
-/** Chuva no corpo: escurece e fica com brilho de molhado. */
-export function molha(m, quanto = 0.45) {
-  if (m.userData.molha) return m;
-  m.userData.molha = true;
-  const antes = m.onBeforeCompile, chave = m.customProgramCacheKey.bind(m);
-  m.onBeforeCompile = (sh, r) => {
-    antes.call(m, sh, r);
-    sh.uniforms.uMolhado = climaUniforms.uMolhado;
-    sh.fragmentShader = 'uniform float uMolhado;\n' + sh.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= 1.0 - ${quanto.toFixed(3)} * uMolhado;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.28, uMolhado * 0.75);');
-  };
-  m.customProgramCacheKey = () => chave() + '|molha' + quanto;
-  return m;
 }
 
 /** Escamas (ou couro enrugado) em relevo, na pose de descanso. tam = tamanho da escama em unidades. */
@@ -118,19 +104,19 @@ function comprimentos(mesh, D, nu, len) {
  * compr = comprimento do fio e fio = distância entre fios, em unidades do jogo; cai = quanto o fio
  * tomba para trás; nu = regiões sem pelo.
  */
-export function pelagem(mesh, escala, frente, { compr = 1.2, fio = 0.55, cai = 0.8, nu = null, len = 1, camadas = 1 } = {}) {
+export function pelagem(mesh, escala, frente, { compr = 1.2, fio = 0.55, cai = 0.8, nu = null, len = 1, camadas = 1, seco = false } = {}) {
   const { D, k, tras, baixo } = preparo(mesh, escala, frente);
   const g = new THREE.InstancedBufferGeometry();
   g.index = mesh.geometry.index;
   for (const [n, a] of Object.entries(mesh.geometry.attributes)) g.setAttribute(n, a);
   g.setAttribute('aPelo', comprimentos(mesh, D, nu, len));
   const base = mesh.material;
-  const m = new THREE.MeshStandardMaterial({ color: base.color, map: base.map, vertexColors: base.vertexColors, roughness: 0.82, envMapIntensity: 0.25 });
+  const m = new THREE.MeshStandardMaterial({ map: base.map, vertexColors: base.vertexColors, roughness: 0.82, envMapIntensity: 0.25 });
   // a cobertura vai para o MSAA; o alfa da tela fica como estava (senão a página aparece por trás)
   Object.assign(m, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const U = {
     uCompr: { value: compr / k }, uFio: { value: k / fio }, uTras: { value: tras.multiplyScalar(cai).addScaledVector(baixo, cai * 0.55) },
-    uN: { value: 1 }, uMolhado: climaUniforms.uMolhado,
+    uN: { value: 1 }, uMolhado: seco ? { value: 0 } : uMolhadoBicho,
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -147,7 +133,7 @@ varying float vTem;`)
   vTem = aPelo;
   vFio = position * uFio;
   vec3 pn = normalize(normal), tomba = uTras - pn * dot(uTras, pn);
-  float alt = vAlt * (1.0 - 0.45 * uMolhado);
+  float alt = vAlt * (1.0 - 0.25 * uMolhado);
   transformed += (pn * alt + tomba * alt * alt * (1.0 + 0.6 * uMolhado)) * uCompr * aPelo;`);
     sh.fragmentShader = 'varying vec3 vFio;\nvarying float vAlt;\nvarying float vTem;\nuniform float uMolhado;\n' + sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + CELULA + /* glsl */ `
@@ -163,12 +149,13 @@ vec2 fioEm(vec3 p, float h, float px) {
   float px = length(fwidth(vFio)) * 0.5, longe = smoothstep(0.35, 1.0, px);
   vec2 a = fioEm(vFio, vAlt, px), b = fioEm(vFio * 1.31 + 17.7, vAlt, px);
   vec2 f = a.x > b.x ? a : b;
+  f.x = mix(f.x, min(1.0, f.x * 1.6), uMolhado); // fio molhado gruda no vizinho
   float cobre = mix(f.x, 0.75 * (1.0 - vAlt) * (1.0 - vAlt), longe);
   if (cobre < 0.08) discard;
   float tom = mix(0.52, 1.18, vAlt) * mix(0.78 + 0.44 * f.y, 1.0, longe);
-  diffuseColor.rgb *= mix(1.0, tom, min(1.0, vTem * 2.0)) * (1.0 - 0.5 * uMolhado);
+  diffuseColor.rgb *= mix(1.0, tom, min(1.0, vTem * 2.0)) * (1.0 - 0.38 * uMolhado);
   diffuseColor.a = cobre;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.35, uMolhado * 0.7);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.52, uMolhado);');
   };
   m.customProgramCacheKey = () => 'pelo';
   recorta(m);

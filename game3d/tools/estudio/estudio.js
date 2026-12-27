@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ambiente } from '../../src/real.js';
+import { ambiente, molha } from '../../src/real.js';
+import { uMolhadoBicho } from '../../src/tempo-bicho.js';
 import { SPECIES } from '../../src/dinos.js';
 import '../../src/cavelife.js';
 import { loadRigs, RigBody } from '../../src/rigs.js';
@@ -38,10 +39,21 @@ function bicho(kind) {
   return d;
 }
 
+// peixe parado, no tamanho do código (fish.js)
+function peixe() {
+  const o = rigs.pirarucu.scene.clone();
+  o.scale.setScalar(48);
+  o.position.y = 20;
+  o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  cena.add(o);
+  return { sp: { length: 120 }, x: 0, y: 0, a: 0, speed: 0, body: { update() {}, dispose() { cena.remove(o); } } };
+}
+
 window.estudio = {
   async abre() {
     rigs = await loadRigs('');
     rigs.capivara = await loadGlb('', 'assets/bicho-capivara.glb');
+    rigs.pirarucu = await loadGlb('', 'assets/bicho-pirarucu.glb');
     return Object.keys(rigs);
   },
   // que ponto do bicho está no pixel (px, py) da célula c, em frações do comprimento (para 'nu' em pelagem.js)
@@ -68,7 +80,9 @@ window.estudio = {
     r.setSize(col * w, lin * h);
     r.setScissorTest(true);
     celulas.forEach((c, i) => {
-      const d = bicho(c.kind), L = d.sp.length || (c.kind === 'morcego' ? 72 : 96);
+      uMolhadoBicho.value = c.molhado || 0;
+      molha(c.molhado || 0);
+      const d = c.kind === 'pirarucu' ? peixe() : bicho(c.kind), L = d.sp.length || (c.kind === 'morcego' ? 72 : 96);
       Object.assign(d, c.d);
       const dt = 1 / 60, n = Math.round((c.t ?? 1) * 60);
       for (let k = 0; k < n; k++) {

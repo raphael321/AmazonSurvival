@@ -3,7 +3,7 @@ import { SPECIES } from './dinos.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afinaMaterial } from './real.js';
 import { recorta } from './vista.js';
-import { pelagem, escamas, molha } from './pelagem.js';
+import { pelagem, escamas } from './pelagem.js';
 
 // Bichos da caverna. Usam a mesma IA dos outros animais (avisar → rodear → bote → recuar),
 // presos ao salão da caverna. A sucuri usa o corpo comum (rigs.js); aranha e morcego têm modelo
@@ -28,7 +28,7 @@ class Boneco {
       if (o.isSkinnedMesh) peles.push(o);
     });
     for (const o of peles) {
-      if (!o.material.userData.afinado) molha(recorta(afinaMaterial(o.material)), 0.2);
+      if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false;
       if (pelo && o.material.name === pelo.malha) pelagem(o, 1, X, pelo);
@@ -57,7 +57,7 @@ const base = (dir, n, q) => q.setFromRotationMatrix(_m.makeBasis(dir, n, _c.cros
 // em dois grupos alternados, como na aranha de verdade. O joelho sai da conta de triângulo.
 class SpiderBody extends Boneco {
   constructor(scene, gltf, d) {
-    super(scene, gltf, { malha: 'aranha', compr: 2.3, fio: 0.62, cai: 0.75, camadas: 0.8 });
+    super(scene, gltf, { malha: 'aranha', seco: true, compr: 2.3, fio: 0.62, cai: 0.75, camadas: 0.8 });
     this.patas = [];
     for (const lado of ['Esq', 'Dir']) for (let i = 0; i < 5; i++) {
       const o = [0, 1, 2].map((k) => this.b[`P${i}_${lado}_${k}`]), p = o.map((x) => x.userData.p0);
@@ -177,7 +177,7 @@ class SpiderBody extends Boneco {
 // Descansa pendurado no teto, de asas fechadas; acordado, voa em volta e dá rasantes.
 class BatBody extends Boneco {
   constructor(scene, gltf, d) {
-    super(scene, gltf, { malha: 'morcego', compr: 1.5, fio: 0.42, cai: 0.9, camadas: 0.7 });
+    super(scene, gltf, { malha: 'morcego', seco: true, compr: 1.5, fio: 0.42, cai: 0.9, camadas: 0.7 });
     this.alt = 160;
     this.fecha = 0;
     this.rola = 0;
@@ -201,9 +201,10 @@ class BatBody extends Boneco {
     this.gira(n('Umero'), Y, s * 0.95 * f);
     this.gira(n('Antebraco'), Y, -s * 1.85 * f);
     this.gira(n('Antebraco'), X, s * mao * 0.35);
-    for (const [dd, a] of [['D3', 1.98], ['D4', 1.50], ['D5', 1.02]]) {
+    for (const [dd, a, c] of [['D3', 2.23, -0.37], ['D4', 1.67, -0.35], ['D5', 1.09, -0.23]]) {
       this.gira(n(dd + 'a'), Y, s * a * f);
       this.gira(n(dd + 'a'), X, s * mao * 0.45);
+      this.gira(n(dd + 'b'), Y, s * c * f);
       this.gira(n(dd + 'b'), X, s * (mao * 0.5 - 0.12));
     }
   }

@@ -3,7 +3,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGlb } from './assets.js';
 import { afinaMaterial } from './real.js';
 import { recorta } from './vista.js';
-import { pelagem, escamas, molha } from './pelagem.js';
+import { pelagem, escamas } from './pelagem.js';
 import { tocaAgua } from './toque-agua.js';
 
 // Animais com esqueleto (auto-rig da Tripo): o modelo vem com ossos e, às vezes, com
@@ -38,7 +38,7 @@ export class RigBody {
     this.root.updateMatrixWorld(true);
     this.root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      if (!o.material.userData.afinado) molha(recorta(afinaMaterial(o.material)));
+      if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
       o.castShadow = true;
       o.receiveShadow = true;
       o.frustumCulled = false;
@@ -62,6 +62,7 @@ export class RigBody {
     this.len = Math.max(size.x, size.z);
     this.height = size.y;
     this.baseY = box.min.y;
+    this.meiaLarg = Math.min(size.x, size.z) / 2;
     this.scale = sp.length / this.len;
     // eixos do modelo (no espaço da raiz): frente, cima, lado
     this.fwd = new THREE.Vector3(Math.cos(this.yawFix), 0, Math.sin(this.yawFix));
@@ -105,6 +106,8 @@ export class RigBody {
     this.bipede = this.legs.length === 2 && this.legs.every((l) => l.chain.length === 4);
     this.arms = ['Arm_Left_0', 'Arm_Right_0'].map((n) => this.bones[n]).filter(Boolean);
     this.fase = Math.random();
+    this.galope = 0;
+    this.costas = ['Spine_0', 'Spine_1', 'Spine_2', 'Spine_3'].map((n) => this.bones[n]).filter(Boolean);
     this.tail = ['Tail_0', 'Tail_1', 'Tail_2'].map((n) => this.bones[n]).filter(Boolean);
     this.neck = ['Head_0', 'Head_1', 'Head_2'].map((n) => this.bones[n]).filter(Boolean);
     // serpente: a coluna inteira (da cabeça para a cauda) ondula
@@ -148,14 +151,17 @@ export class RigBody {
 
   // Passo por código. O pé de apoio recua na mesma velocidade em que o corpo avança (não escorrega)
   // e fica no chão; na volta o joelho dobra e o pé sai do ar. O ritmo sai do tamanho da perna.
-  passo(d, k, v, moving, run, dt) {
-    const quatro = this.legs.length > 2, deita = d.rest;
-    const amp = (quatro ? 0.32 + run * 0.12 : 0.38 + run * 0.25) * moving;
-    const apoio = lerp(quatro ? 0.66 : 0.58, 0.5, run), meio = this.altPerna * Math.sin(amp);
+  // Com 'galope' (0 a 1) as patas de trás empurram quase juntas, as da frente recebem, e o lombo
+  // estica e encolhe: é a corrida dos felinos. 'peso' mistura com a animação pronta de andar.
+  passo(d, k, v, moving, run, dt, peso = 1) {
+    const quatro = this.legs.length > 2, deita = d.rest, gal = quatro ? this.galope : 0;
+    const amp = lerp((quatro ? 0.32 + run * 0.12 : 0.38 + run * 0.25) * moving, 0.62, gal);
+    const apoio = lerp(lerp(quatro ? 0.66 : 0.58, 0.5, run), 0.34, gal), meio = this.altPerna * Math.sin(amp);
     this.fase += (d.speed * dt) / k / Math.max((meio * 2) / apoio, this.altPerna * 0.05);
-    const dobra = (quatro ? 0.5 + run * 0.15 : 0.62 + run * 0.45) * moving * (1 - deita);
+    const dobra = lerp((quatro ? 0.5 + run * 0.15 : 0.62 + run * 0.45) * moving * (1 - deita), 1.05, gal);
     for (const l of this.legs) {
-      const ph = (((this.fase + l.off) % 1) + 1) % 1, f = l.front ? -1 : 1;
+      const off = lerp(l.off, (l.front ? 0.46 : 0.98) + (l.left ? 0 : 0.10), gal);
+      const ph = (((this.fase + off) % 1) + 1) % 1, f = l.front ? -1 : 1;
       const volta = (Math.PI * Math.max(0, ph - apoio)) / (1 - apoio);
       const u = ph < apoio ? 1 - (2 * ph) / apoio : -Math.cos(volta), ergue = Math.sin(volta) * dobra;
       // ângulo da coxa que põe o pé u * meio à frente de onde ele nasceu
@@ -165,10 +171,13 @@ export class RigBody {
         a0 += 0.98 * deita; a1 -= 1.85 * deita; a2 += 1.8 * deita;
         this.rot(l.chain[3], 'sideAxis', -(a0 + a1 + a2) * (1 - 0.6 * clamp(ergue, 0, 1))); // dedos rentes ao chão
       }
-      this.rot(l.chain[0], 'sideAxis', a0);
-      this.rot(l.chain[1], 'sideAxis', a1);
-      this.rot(l.chain[2], 'sideAxis', a2);
+      this.rot(l.chain[0], 'sideAxis', a0 * peso);
+      this.rot(l.chain[1], 'sideAxis', a1 * peso);
+      this.rot(l.chain[2], 'sideAxis', a2 * peso);
     }
+    // lombo: encolhe quando as patas se juntam embaixo do corpo e estica no salto
+    const onda = Math.sin(Math.PI * 2 * (this.fase + 0.12));
+    if (gal) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', (i < this.costas.length / 2 ? -1 : 1) * onda * 0.16 * gal));
     this.arms.forEach((b, i) => this.rot(b, 'sideAxis', Math.sin(Math.PI * 2 * this.fase + i * Math.PI) * 0.16 * moving + Math.sin(d.t * 1.3 + i) * 0.03 + deita * 0.7));
     // sobe ou desce o corpo até o pé mais baixo encostar na altura em que nasceu
     this.root.updateMatrixWorld(true);
@@ -178,7 +187,7 @@ export class RigBody {
       const pe = l.chain[l.chain.length - 1];
       sobra = Math.min(sobra, _v.setFromMatrixPosition(pe.matrixWorld).applyMatrix4(_m).y - pe.userData.pos.y);
     }
-    this.root.position.y = -this.baseY - sobra;
+    this.root.position.y = -this.baseY - sobra * peso + gal * Math.max(0, Math.sin(Math.PI * 2 * (this.fase + 0.30))) * this.altPerna * 0.16;
   }
 
   update(d, world, visible, dt) {
@@ -189,6 +198,8 @@ export class RigBody {
     const v = d.speed / d.scale;
     const moving = Math.min(1, v / 15);
     const run = clamp((v - sp.walk) / (sp.run - sp.walk), 0, 1);
+    const galT = this.legs.length > 2 && sp.galopa ? THREE.MathUtils.smoothstep(run, 0.3, 0.6) * (1 - d.swim) * (1 - d.rest) * (d.dead ? 0 : 1) : 0;
+    this.galope += (galT - this.galope) * (1 - Math.exp(-dt * 7));
     // posição, direção e inclinação com o terreno
     const L = this.len * k;
     const G = (x, y) => { const g = world.floorAt(x, y, d.z + 40); return isFinite(g) ? g : d.z; };
@@ -196,7 +207,7 @@ export class RigBody {
     const gC = G(d.x, d.y);
     const slopeT = clamp(Math.atan2(gF - gB, L * 0.6), -0.3, 0.3) * (1 - d.swim);
     this.pitch += (slopeT - this.pitch) * 0.1;
-    const restDrop = this.bipede ? 0 : d.rest * (this.legs.length ? this.altPerna * 0.6 : this.height * 0.05) * k;
+    const restDrop = this.bipede ? 0 : d.rest * (this.legs.length ? this.altPerna * 0.52 : this.height * 0.05) * k;
     // agachada ao rodear (corpo baixo, pronta para o bote) e altura do pulo
     const crouchDrop = (d.crouch || 0) * this.height * k * 0.18;
     // quem tem física própria (capivara) já sabe a sua altura: ponte, nado, pulo
@@ -205,16 +216,18 @@ export class RigBody {
     // no pulo o corpo sobe de nariz e desce de nariz
     const leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
     // abatido: tomba de lado
-    const roll = d.dead ? Math.min(1, d.deadT * 1.6) ** 2 * 1.4 : 0;
+    const roll = d.dead ? Math.min(1, d.deadT * 1.6) ** 2 * (this.spine ? 2.6 : 1.4) : 0;
+    if (roll) this.group.position.y += Math.sin(Math.min(roll, 1.4)) * this.meiaLarg * k * (this.spine ? 0.5 : 0.8);
     this.group.rotation.set(roll, -d.a, this.pitch + leapPitch);
     this.group.scale.setScalar(k);
     // ossos: volta para a pose de descanso, depois animação pronta e camada procedural
     for (const b of Object.values(this.bones)) b.quaternion.copy(b.userData.rest);
     if (this.mixer) {
       // a animação de andar acelera com a velocidade (passada de corrida = mesma, mais rápida)
-      this.walk.setEffectiveWeight(moving * (1 - d.rest));
+      this.walk.setEffectiveWeight(moving * (1 - d.rest) * (1 - this.galope));
       this.walk.timeScale = clamp(v / sp.walk, 0.3, 2.8);
       this.mixer.update(dt);
+      if (this.galope > 0.01) this.passo(d, k, v, moving, run, dt, this.galope); else this.root.position.y = -this.baseY;
     } else {
       if (this.legs.length) this.passo(d, k, v, moving, run, dt);
     }
@@ -244,11 +257,13 @@ export class RigBody {
     const stalkHead = d.state === 'stalk' ? -0.15 : 0;
     const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead + Math.sin(d.t * 0.7) * 0.03;
     this.look += (pitchT - this.look) * 0.08;
-    const yawT = Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);
+    // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta
+    const yawT = d.olha != null && !d.dead ? clamp(-d.olha, -1.1, 1.1) * (1 - 0.6 * run) : Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);
+    this.vira = (this.vira || 0) + (yawT - (this.vira || 0)) * (1 - Math.exp(-dt * 3.5));
     const shake = roar && d.timer < 1.3 && d.timer > 0.2 ? Math.sin(d.t * 34) * 0.06 : 0;
     this.neck.forEach((b) => {
       this.rot(b, 'sideAxis', this.look / this.neck.length);
-      this.rot(b, 'upAxis', (yawT + shake) / this.neck.length);
+      this.rot(b, 'upAxis', (this.vira + shake) / this.neck.length);
     });
     this.root.updateMatrixWorld(true);
     // pontos no mundo: boca (mordida), quadril e peito (empurrar o jogador)
@@ -259,5 +274,7 @@ export class RigBody {
     d.pelvis = toGame(w(this.bones.Spine_0 || this.bones.Root));
     d.chest = toGame(w(this.neck[0] || this.bones.Spine_1 || this.bones.Root));
     d.bodyR = this.height * k * 0.3;
+    // dentro d'água o corpo empurra ondas (quem desenha é a frente de águas)
+    if (!sp.cave && d.speed > 6 && gC < 1.5 && d.z < 14 && !(d.jz > 6)) tocaAgua(d.x, d.y, sp.onda || 25, clamp(v / sp.run + 0.15, 0, 1));
   }
 }
