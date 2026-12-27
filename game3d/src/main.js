@@ -427,7 +427,7 @@ function update(dt) {
   }
   updateWind(world.time);
   water.update(player.x, player.y, 2, player);
-  waterfall.update(dt);
+  waterfall.update(dt, water);
   grass.update(player.x, player.y, player.z);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);

@@ -4,7 +4,7 @@ import { TEX } from './texturas.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
 import { SKY, SKY_GLSL } from './sky.js';
 import { VISTA } from './vista.js';
-import { CLIMA, climaUniforms, CLIMA_GLSL } from './clima.js';
+import { climaUniforms, CLIMA_GLSL } from './clima.js';
 import { mapaOndas, Contato } from './ondas.js';
 import { Respingos } from './respingos.js';
 import { tocaAgua, respingaAgua, recolheToques } from './toque-agua.js';
@@ -105,7 +105,7 @@ void main() {
   float queda = 0.0, dq = 1e5;
   if (uQueda.w > 0.0) {
     vec2 q = xz - uQueda.xy; dq = length(q) / uQueda.z;
-    queda = uQueda.w * exp(-dq * dq * 1.1);
+    queda = uQueda.w * exp(-dq * dq * 1.4);
     flow = mix(flow, normalize(q / (length(q) + 1.0) + uQuedaDir * 0.6), clamp(1.6 * exp(-dq * 0.9), 0.0, 1.0) * step(dq, 5.0));
   }
   float veloz = length(flow);
@@ -196,7 +196,7 @@ void main() {
   float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
   float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.30 * smoothstep(2200.0, 500.0, dist);
-  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + rastro * 0.95 + queda * 1.5, 0.0, 1.35);
+  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + rastro * 0.95 + queda * 1.9, 0.0, 1.5);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   espuma = max(espuma, coroa * 0.55);
   col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.74, 0.77, 0.75), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
