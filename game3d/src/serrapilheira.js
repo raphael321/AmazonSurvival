@@ -77,7 +77,7 @@ diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMol
         .replace('#include <normal_fragment_maps>', NR_USA)
         .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.22, 0.10, uMolhado)'));
     };
-    this.tapete = new Tapete(scene, { geo: folha(), mat, cel: CEL, porCel: POR_CEL, raioMax: folhasSettings.radius, niveis: [[0, 0, 36], [70, 36, 18], [220, 54, 6]] });
+    this.tapete = new Tapete(scene, { geo: folha(), mat, cel: CEL, porCel: POR_CEL, raioMax: folhasSettings.radius, lado: 2, niveis: [[0, 0, 36], [40, 36, 18], [190, 54, 6]] });
     this.mesh = this.tapete.mesh;
   }
 
