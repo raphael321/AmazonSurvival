@@ -9,6 +9,9 @@ import { MeshBVH } from 'three-mesh-bvh';
 // (posição + giro + escala uniforme); a colisão é feita no espaço local de cada um.
 
 export const STEP = 24; // degrau que o personagem sobe sem pular
+const PONTA = 16; // a cabeceira mais alta da ponte passa do degrau comum: ali o passo é maior (só nos últimos 45 de cada ponta)
+const naPonta = (b, x, y) => b && Math.abs((x - b.x) * b.dx + (y - b.y) * b.dy) > b.length / 2 - 45 ? PONTA : 0;
+const FRESTA = 8; // meia largura do vão entre tábuas da ponte que o pé cobre
 export const DEEP = -6; // abaixo disso o chão está debaixo d'água funda: nada
 const GRAVITY = 1500;
 
@@ -53,7 +56,7 @@ export class Physics {
         p.phys.inverse = new THREE.Matrix4().copy(p.phys.m).invert();
         p.phys.scale = new THREE.Vector3().setFromMatrixScale(p.phys.m).x;
       }
-      out.push({ model, bvh: bvhFor(model), m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale });
+      out.push({ model, bvh: bvhFor(model), m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale, ponte: p.bridge || null });
     };
     for (const p of w.streamer.propsNear(x, y, r + 400)) take(p);
     for (const p of w.extras) take(p);
@@ -61,17 +64,28 @@ export class Physics {
     return out;
   }
 
+  // altura da malha de um corpo sob (x, y), abaixo de zTop
+  alturaEm(b, x, y, zTop) {
+    _o.set(x, zTop, y).applyMatrix4(b.inv);
+    _d.set(0, -1, 0).transformDirection(b.inv);
+    _ray.set(_o, _d);
+    const hit = b.bvh.raycastFirst(_ray, THREE.DoubleSide);
+    return hit ? hit.point.applyMatrix4(b.m).y : -Infinity;
+  }
+
   // maior superfície de malha sob (x, y) que esteja abaixo de zTop
   meshGround(x, y, zTop, bodies) {
     let best = -Infinity;
     for (const b of bodies) {
-      _o.set(x, zTop, y).applyMatrix4(b.inv);
-      _d.set(0, -1, 0).transformDirection(b.inv);
-      _ray.set(_o, _d);
-      const hit = b.bvh.raycastFirst(_ray, THREE.DoubleSide);
-      if (!hit) continue;
-      const wy = hit.point.applyMatrix4(b.m).y;
-      if (wy > best) best = wy;
+      const zT = zTop + naPonta(b.ponte, x, y);
+      let h = this.alturaEm(b, x, y, zT);
+      if (b.ponte) {
+        // fresta entre as tábuas: o pé é mais largo que ela. Só vale com tábua à frente E atrás (a mais baixa das
+        // duas), assim a ponta da ponte não puxa ninguém para cima antes da hora
+        const e = b.m.elements, l = Math.hypot(e[0], e[2]) || 1, ux = (e[0] / l) * FRESTA, uy = (e[2] / l) * FRESTA;
+        h = Math.max(h, Math.min(this.alturaEm(b, x + ux, y + uy, zT), this.alturaEm(b, x - ux, y - uy, zT)));
+      }
+      if (h > best) best = h;
     }
     return best;
   }
@@ -95,10 +109,10 @@ export class Physics {
   pushOut(e, rad, height, bodies) {
     for (let pass = 0; pass < 2; pass++) {
       for (const b of bodies) {
-        const r = rad / b.s;
+        const r = rad / b.s, passo = STEP + naPonta(b.ponte, e.x, e.y);
         // a base da cápsula começa acima do degrau: tábuas e pisos baixos não empurram
-        _seg.start.set(e.x, e.z + STEP + rad, e.y).applyMatrix4(b.inv);
-        _seg.end.set(e.x, e.z + Math.max(STEP + rad, height - rad), e.y).applyMatrix4(b.inv);
+        _seg.start.set(e.x, e.z + passo + rad, e.y).applyMatrix4(b.inv);
+        _seg.end.set(e.x, e.z + Math.max(passo + rad, height - rad), e.y).applyMatrix4(b.inv);
         const start0 = _seg.start.clone();
         _box.makeEmpty();
         _box.expandByPoint(_seg.start);
