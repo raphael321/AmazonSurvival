@@ -150,9 +150,10 @@ void main() {
 // névoa: bolas macias que nascem no pé, sobem, crescem e vão com o vento
 const NEVOA_VERT = /* glsl */ `
 attribute vec4 aSemente, aOnde; // aOnde: lado, altura, frente e tamanho (0 = no pé)
+${LUZ_GLSL}
 uniform float uTime, uWindStr;
 uniform vec2 uWindDir, uFrente;
-varying vec2 vUv; varying float vA, vG;
+varying vec2 vUv; varying float vA, vG; varying vec3 vLuz;
 #include <common>
 #include <fog_pars_vertex>
 void main() {
@@ -167,7 +168,7 @@ void main() {
   vec4 mvPosition = viewMatrix * vec4(c, 1.0);
   mvPosition.xy += mat2(cos(g), -sin(g), sin(g), cos(g)) * position.xy * r;
   gl_Position = projectionMatrix * mvPosition;
-  vUv = uv; vG = aSemente.z;
+  vUv = uv; vG = aSemente.z; vLuz = vec3(0.58, 0.62, 0.61) * luzDifusa(vec3(0.0, 1.0, 0.0));
   // colada na câmera a névoa some, para não virar uma parede branca
   vA = smoothstep(0.0, 0.12, k) * pow(1.0 - k, 1.4) * smoothstep(60.0, 240.0, -mvPosition.z);
   #include <fog_vertex>
@@ -175,14 +176,14 @@ void main() {
 const NEVOA_FRAG = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
-${LUZ_GLSL}
 ${RUIDO_GLSL}
-varying vec2 vUv; varying float vA, vG;
+varying vec2 vUv; varying float vA, vG; varying vec3 vLuz;
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
-  float a = smoothstep(1.0, 0.1, length(q)) * (0.35 + 0.65 * n(q * 2.2 + vG * 50.0)) * vA * 0.045;
-  if (a < 0.004) discard;
-  gl_FragColor = vec4(vec3(0.58, 0.62, 0.61) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
+  float a = smoothstep(1.0, 0.1, length(q)) * vA * 0.068;
+  if (a < 0.006) discard;
+  a *= 0.35 + 0.65 * n(q * 2.2 + vG * 50.0);
+  gl_FragColor = vec4(vLuz, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -224,7 +225,7 @@ void main() {
   g = g * 0.12 + 0.88 * (n(q * 1.9 + vG) * 0.50 + n(q * 4.6 - vG * 1.3) * 0.30 + n(q * 11.0 + vG) * 0.20);
   float a = smoothstep(0.30, 0.90, g + 0.45 * (1.0 - length(q)) - 0.12) * smoothstep(1.0, 0.35, length(q)) * vA * 0.40 * smoothstep(-3.0, 9.0, vH);
   if (a < 0.01) discard;
-  gl_FragColor = vec4(vec3(0.80, 0.78, 0.72) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
+  gl_FragColor = vec4(vec3(0.80, 0.80, 0.77) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -271,7 +272,7 @@ void main() {
 
 // arenito em camadas: molhado e escorrendo perto da queda, com musgo onde não bate água
 function materialPedra(u) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.22 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tMusgo: { value: TEX.chao_musgo }, tTerra: { value: TEX.chao_lama }, uTime: windUniforms.uTime, uMolhado: climaUniforms.uMolhado, uVao: u.uVao, uAltura: u.uAltura, uSkyCol: LUZ.uSkyCol });
     sh.vertexShader = 'attribute float aLado, aFenda;\nvarying float vLado, vFenda;\nvarying vec3 vW, vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vLado = aLado; vFenda = aFenda;');
@@ -314,11 +315,11 @@ ${BEIRA_GLSL}
   r = mix(r, vec3(0.62, 0.64, 0.61), fil * perto * 0.10 * smoothstep(uAltura + 4.0, uAltura - 14.0, vW.y) * smoothstep(0.9, 0.5, normalize(vWN).y));
   diffuseColor.rgb *= r;
   float relevo = dot(r, vec3(0.33)) / mix(1.0, 0.42, molh);`).replace('#include <roughnessmap_fragment>', `
-  float roughnessFactor = mix(0.92, mix(0.44, 0.62, verde), molh);`).replace('#include <normal_fragment_maps>', `
+  float roughnessFactor = mix(0.92, mix(0.58, 0.70, verde), molh);`).replace('#include <normal_fragment_maps>', `
   { // relevo tirado do claro e escuro da própria pedra
     vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
     float det = dot(dx, r1), amp = 10.0 * smoothstep(1500.0, 300.0, length(vViewPosition));
-    amp *= mix(1.0, 0.55, molh); // a película d'água arredonda o grão
+    amp *= mix(1.0, 0.30, molh); // a película d'água arredonda o grão
     normal = normalize(abs(det) * normal - sign(det) * (dFdx(relevo) * r1 + dFdy(relevo) * r2) * amp);
     // relevo menor que o pixel vira rugosidade: sem isso a pedra molhada cintila
     vec3 nx = dFdx(normal), ny = dFdy(normal);
@@ -525,7 +526,7 @@ export class Waterfall {
     ng.index = placa.index; ng.setAttribute('position', placa.attributes.position); ng.setAttribute('uv', placa.attributes.uv);
     ng.setAttribute('aSemente', new THREE.InstancedBufferAttribute(sementes(64), 4));
     ng.setAttribute('aOnde', new THREE.InstancedBufferAttribute(onde(64, 2, 0.017), 4));
-    ng.instanceCount = 64;
+    ng.instanceCount = 42;
     const vento = { uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr };
     this.nevoa = new THREE.Mesh(ng, new THREE.ShaderMaterial({ vertexShader: NEVOA_VERT, fragmentShader: NEVOA_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { ...vento, uFrente: frente, ...LUZ, ...fog } }));
     const gg = new THREE.BufferGeometry();

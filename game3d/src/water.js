@@ -224,7 +224,7 @@ void main() {
   renda = max(renda * 0.75, mix(texture2D(uOndas, ea.yx * 2.7).a, texture2D(uOndas, eb.yx * 2.7).a, mk));
   float grumo = mix(texture2D(uOndas, a / 390.0).b, texture2D(uOndas, b / 390.0).b, mk);
   // fio na beira, onde a marola lambe a margem
-  float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
+  float beira = smoothstep(4.6, 0.8, prof) * (0.34 + 0.45 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
   float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.12 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
   float ferve = clamp(queda * 1.6 + uQueda.w * exp(-dq * 0.45) * 1.1, 0.0, 1.0);
@@ -305,7 +305,7 @@ export class Water {
     this.fino = new Mapa(256, 2816, 560);
     this.contato = new Contato();
     this.respingos = new Respingos(scene);
-    this.reflexo = 0.42; // resolução do espelho (0 desliga)
+    this.reflexo = 0.34; // resolução do espelho (0 desliga)
     this.refracao = true;
     this.toques = [];
     this.ant = null;
