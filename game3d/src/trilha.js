@@ -285,10 +285,11 @@ export class Trilha {
     let folga = 22; // folhas podem encostar e cair por cima da borda
     if (!o || o.kind === 'bush' || o.kind === 'deco') folga = 45;
     else if (o.kind === 'cliff') folga = o.foot + 60;
-    else if (o.kind === 'tree') folga = Math.max((o.collider || 10) + 36, (PENDE[sp] || 0) * o.s);
+    else if (o.kind === 'tree') folga = sp.startsWith('arvoreta') ? 45 + 150 * o.s : Math.max((o.collider || 10) + 36, (PENDE[sp] || 0) * o.s); // galho de árvore jovem não atravessa a câmera
     else if (sp.startsWith('tronco')) folga = o.folga || 180;
     else if (sp === 'matacao' || sp.startsWith('pedra')) folga = 34;
     else if (sp === 'capim') folga = 10;
+    else if (sp === 'muda' || sp === 'muda2' || sp === 'ubim') folga = 62;
     if (m < folga) return true;
     return c !== null && c.po.some((p) => this.qPoca(p, x, y) < 1.12 + (folga - 10) / p.r);
   }
@@ -333,7 +334,7 @@ export class Trilha {
   poe(o) {
     const h = this.f.H(o.x, o.y);
     if (h < 4 || this.f.slope(o.x, o.y) > (o.ingreme || 0.8) || this.ocupa(o.x, o.y, o)) return false;
-    if (this.fogueira && Math.hypot(o.x - this.fogueira[0], o.y - this.fogueira[1]) < 75 + (o.collider || 0)) return false;
+    if (this.fogueira && Math.hypot(o.x - this.fogueira[0], o.y - this.fogueira[1]) < (o.sp.startsWith('tronco') ? 230 : 75) + (o.collider || 0)) return false; // tronco caído é comprido
     o.z = h - (o.funda ?? 2);
     const k = Math.floor(o.x / 1024) + ',' + Math.floor(o.y / 1024);
     if (!this.plantas.has(k)) this.plantas.set(k, []);

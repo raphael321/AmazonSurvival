@@ -127,13 +127,14 @@ if (caveSite) {
   // chegada livre só na frente da boca (o resto do caminho é a trilha)
   world.clearZones.push({ x: spawn[0] + (caveSite.x - spawn[0]) * (5 / 6), y: spawn[1] + (caveSite.y - spawn[1]) * (5 / 6), r: 140 });
 }
+const fireSpot = world.findSpawn(spawn[0] - 220, spawn[1] + 120); // a trilha precisa saber onde fica o fogo antes de plantar
 if (wfSite) {
   // o corredor reto só serviu para a caverna escolher lugar; agora a trilha abre a mata, e na
   // direção da queda sai apenas o que é alto o bastante para tampar a vista
   world.clearZones = world.clearZones.filter((z) => !z.corredor);
   const tx = waterfall.top[0], ty = waterfall.top[1];
   for (let k = 1; k <= 16; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 16), y: spawn[1] + (ty - spawn[1]) * (k / 16), r: 70 + k * 5, vista: true });
-  world.setTrilha(new Trilha(world.field, { inicio: spawn, olhar: [tx, ty], queda: waterfall.base, caverna: caveSite, fogueira: [spawn[0] - 220, spawn[1] + 120] }));
+  world.setTrilha(new Trilha(world.field, { inicio: spawn, olhar: [tx, ty], queda: waterfall.base, caverna: caveSite, fogueira: fireSpot }));
 }
 const pocasMesh = criaPocas(scene, world, materialPoca); // água das poças da trilha
 // começa olhando para a cachoeira
@@ -160,7 +161,6 @@ const water = new Water(scene, world);
 const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
 const fish = new Fish(scene, world, window.__ASSET_BASE || '');
-const fireSpot = world.findSpawn(spawn[0] - 220, spawn[1] + 120);
 world.clearZones.push({ x: fireSpot[0], y: fireSpot[1], r: 62, rasteira: true }); // acampamento limpo em volta do fogo
 const campfire = new Campfire(scene, world, fireSpot[0], fireSpot[1]);
 campfire.chama.scale.setScalar(0.62);
@@ -410,7 +410,7 @@ function update(dt) {
   // itens: 1–4 trocam; com o arco, o clique atira; C faz 5 flechas com 1 madeira
   inv.update(input);
   player.weapon = inv.id;
-  if (input.clicked && !inv.atual.melee && combat.shoot(player, camera)) playerMesh.faz('tiro');
+  if (input.clicked && !inv.atual.melee && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
   if (input.hit('KeyC')) {
     const s = toScreen(player.x, player.y, player.z + 100);
     if (inv.madeira > 0) { inv.madeira--; inv.flechas += 5; popups.add(s[0], s[1], '+5 flechas', { color: '#d8c9a0' }); }

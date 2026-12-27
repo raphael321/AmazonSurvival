@@ -321,3 +321,14 @@ O raphael viu a espada passando por dentro do personagem. Medido: correndo, a l�
 - O machado passou a usar o golpe diagonal da espada: o clipe próprio dele passava o cabo pelo peito.
 - `tools/estudio/arma.mjs` prova isso em 11 situações nos dois corpos (o arco não tem golpe) e falha acima de 1,5 cm ou de 25° de giro por quadro fora do golpe. O corpo é aproximado por cápsulas com o raio mediano da malha, então dobras soltas da roupa podem encostar.
 - Fica em aberto: em alguns golpes a arma gira bastante dentro da mão, sem os dedos acompanharem.
+
+## 2026-12-27: o começo do jogo refeito para lembrar o Green Hell
+
+O raphael disse que o jogo não estava "nada parecido com green hell". Foco num trecho só: do ponto inicial até a beira do rio.
+
+- **Hora e clima:** o jogo abre às 7,9 h, logo depois da chuva, com o sol entrando de frente pela mata. Antes abria numa chuva cinza. T continua mudando o tempo.
+- **Cor:** contraste 1,72 e cor 1,18; céu e reflexos sem azul debaixo da copa; névoa dourada e verde de manhã. Tons no ponto inicial: preto (5%) 14, mediana 53, saturação 0,56. Faixa medida no Green Hell: 13 a 21, 49 a 62, 0,33 a 0,54.
+- **Trilha:** de 1,8 a 2,7 m de largura (era de 2,6 a 3,9), com folhas cobrindo o barro. Árvore jovem fica afastada para o galho não atravessar a câmera.
+- **Cachoeira:** cortina larga no meio e fios dos lados. Nenhum dinossauro nasce num cone de 28 graus para cada lado da vista inicial.
+- **Fogueira:** menor, sem tronco caído por cima.
+- **Crítico separado:** a cena nova está mais perto que a antiga, nota 6 no ponto inicial (antes das últimas correções). Falta fechar a margem do rio, melhorar a pele dos dinossauros, a pose do personagem e o chão molhado. A comparação foi feita sem capturas do Green Hell abertas: a rede da nuvem bloqueia a loja da Steam.

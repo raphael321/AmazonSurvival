@@ -356,7 +356,10 @@ export class Dinos {
       const s = this.spotFor(kind, px, py, r0, r1);
       if (!s) continue;
       out.push(this.spawn(kind, s[0], s[1]));
-      if (kind === 'amazon') this.spawn('amazon', s[0] + 160, s[1] + 90).home = out[out.length - 1].home;
+      if (kind === 'amazon') { // o companheiro fica do lado de lá: mais longe do eixo da vista, nunca mais perto
+        const l = Math.sign(Math.sin(Math.atan2(s[1] - py, s[0] - px) - (olhar ?? 0))) || 1, a = Math.atan2(s[1] - py, s[0] - px) + l * 1.57;
+        this.spawn('amazon', s[0] + Math.cos(a) * 184, s[1] + Math.sin(a) * 184).home = out[out.length - 1].home;
+      }
     }
     this.vista = null;
     return out;

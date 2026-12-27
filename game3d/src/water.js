@@ -216,7 +216,7 @@ void main() {
   float dd = nh * nh * (a2 - 1.0) + 1.0;
   float vis = 0.5 / max(1e-4, nl * sqrt(cosv * cosv * (1.0 - a2) + a2) + cosv * sqrt(nl * nl * (1.0 - a2) + a2));
   float esp = min(14.0, a2 / (3.14159265 * dd * dd) * vis * (0.0204 + 0.9796 * pow(1.0 - max(0.0, dot(V, Hs)), 5.0)) * nl);
-  col += naTela(min(uSunCol * esp, vec3(8.0)) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
+  col += naTela(min(uSunCol * esp, vec3(0.22)) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
 
   // ---- espuma ----
   vec2 ea = a / 210.0, eb = b / 210.0;

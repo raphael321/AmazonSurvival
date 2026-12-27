@@ -170,7 +170,7 @@ export function planta(world, ci, cj, soDossel, out) {
 // ---------- materiais ----------
 const NEAR_FADE = /* glsl */ `
   {
-    float corte = smoothstep(26.0, 78.0, vCamD); // só a folha colada na lente se desfaz
+    float corte = smoothstep(30.0, 54.0, vCamD); // só a folha colada na lente se desfaz
     if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadro * 5.588238, vec2(0.06711056, 0.00583715)))) > corte) discard;
   }`;
 // Folha larga (só a célula dela no atlas): furos e mordidas de inseto com borda queimada, ponta seca,
