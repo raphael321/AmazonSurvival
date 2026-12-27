@@ -1,0 +1,132 @@
+import * as THREE from 'three';
+
+// Árvores jovens, mudas e camu-camu feitos por código, em metros: galhos finos com ramos de folhas
+// alternadas (a folha larga do atlas), em andares, como as plantas de sombra da mata. Substituem as
+// copas em bola do sub-bosque. A cor guarda 1/3 do valor (o material multiplica por 3, como no GLB).
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function sorteio(s) { return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296); }
+
+class Malha {
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+  v(p, n, u, v, c) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.u.push(u, v); this.c.push(c[0] / 3, c[1] / 3, c[2] / 3); return this.p.length / 3 - 1; }
+  geo() {
+    const g = new THREE.BufferGeometry();
+    for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['color', this.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+    g.setIndex(this.i);
+    return g;
+  }
+}
+// galho: tubo que afina, de a até b com barriga
+function galho(M, a, b, barriga, r0, r1, lados, segs, tom) {
+  const eixo = b.clone().sub(a).normalize(), s = Math.abs(eixo.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0), x = s.cross(eixo).normalize(), z = eixo.clone().cross(x), L = a.distanceTo(b);
+  const o = M.p.length / 3, pt = (t) => a.clone().lerp(b, t).addScaledVector(barriga, 4 * t * (1 - t));
+  for (let i = 0; i <= segs; i++) for (let k = 0; k <= lados; k++) {
+    const t = i / segs, an = (k / lados) * 6.283, n = x.clone().multiplyScalar(Math.cos(an)).addScaledVector(z, Math.sin(an));
+    M.v(pt(t).addScaledVector(n, r0 + (r1 - r0) * t), n, k / lados, (t * L) / 1.2, tom(t));
+  }
+  for (let i = 0; i < segs; i++) for (let k = 0; k < lados; k++) { const q = o + i * (lados + 1) + k; M.i.push(q, q + lados + 1, q + 1, q + 1, q + lados + 1, q + lados + 2); }
+  return pt;
+}
+// ramo de folhas alternadas: fita em arco, dobrada na raque
+const RAMO = [0.512, 0.985, 0.627, 0.093]; // u0, u1, v do meio, meia-altura em v (atlas folhagem)
+const PINADA = [0.01, 0.49, 0.626, 0.088];
+function ramo(M, p, dir, L, W, sobe, cai, cor, cel = RAMO, segs = 3) {
+  const d = V(Math.cos(dir), 0, Math.sin(dir)), s = V(-d.z, 0, d.x), [u0, u1, vm, dv] = cel, o = M.p.length / 3;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs, c = p.clone().addScaledVector(d, L * (t - 0.12 * t * t)); c.y += sobe * Math.sin(Math.min(1, t * 1.4) * 1.571) - cai * t * t;
+    const k = 0.62 + 0.38 * Math.min(1, t * 2);
+    for (const l of [1, 0, -1]) {
+      const q = c.clone().addScaledVector(s, l * W); if (l) q.y -= W * (0.18 + 0.25 * t);
+      M.v(q, V(d.x * 0.25 + s.x * l * 0.45, 0.9, d.z * 0.25 + s.z * l * 0.45).normalize(), u0 + (u1 - u0) * t, vm + dv * l, cor.map((x) => x * k));
+    }
+  }
+  for (let i = 0; i < segs; i++) for (const j of [0, 1]) { const a = o + i * 3 + j; M.i.push(a, a + 1, a + 4, a, a + 4, a + 3); }
+}
+// folhas largas soltas (cacau, melastomatácea): uma folha do atlas por peça, pendendo da ponta
+const LARGA = [0.03, 0.475, 0.874, 0.1075];
+function leque(M, R, p, dir, L, W, cai, cor, n = 3) {
+  for (let i = 0; i < n; i++) ramo(M, p, dir + (i - (n - 1) / 2) * 0.95 + (R() - 0.5) * 0.4, L * (0.75 + 0.45 * R()), W * (0.8 + 0.4 * R()), L * 0.12, L * cai * (0.6 + 0.8 * R()), tinta(R, cor), LARGA, 2);
+}
+const tinta = (R, b, v = 0.16) => { const k = 1 + (R() * 2 - 1) * v, w = R() * 0.14 - 0.05; return [b[0] * k * (1 + w), b[1] * k, b[2] * k * (1 - w)]; };
+
+function jovem({ seed, H, larg, galhos, ini, cel, cor, inclina, raio, folha, cai = 0.45 }) {
+  const R = sorteio(seed), T = new Malha(), F = new Malha(), casca = (t) => { const k = 0.5 + 0.5 * Math.min(1, t * 5); return [0.86 * k, 0.88 * k, 0.72 * k]; };
+  const tronco = galho(T, V(0, -0.3, 0), V(inclina, H, inclina * 0.4), V(-inclina * 0.4, 0, 0.12), raio, raio * 0.16, 6, 6, casca);
+  for (let i = 0; i < galhos; i++) {
+    if (i > 1 && R() < 0.16) continue; // galho perdido: a copa não fica em andares certinhos
+    const t = ini + (1 - ini) * ((i + 0.6) / galhos), a = 2.4 * i + (R() - 0.5) * 0.5, L = larg * (1.12 - 0.72 * ((t - ini) / (1 - ini)) ** 1.4) * (0.75 + 0.45 * R()), b = tronco(t);
+    const e = b.clone().add(V(Math.cos(a) * L * 0.62, L * (0.10 + 0.25 * t), Math.sin(a) * L * 0.62));
+    galho(T, b, e, V(0, 0.06 * L, 0), raio * 0.24, raio * 0.08, 3, 2, () => [0.72, 0.7, 0.55]);
+    const luz = 0.62 + 0.45 * t, c = () => tinta(R, cor.map((x) => x * luz));
+    if (folha) {
+      leque(F, R, e, a, folha, folha * 0.3, cai, cor.map((x) => x * luz), 4);
+      for (const q of [0.4, 0.7]) leque(F, R, b.clone().lerp(e, q), a + (q < 0.5 ? 1.2 : -1.2), folha * 0.9, folha * 0.27, cai, cor.map((x) => x * luz * 0.9), 2);
+      continue;
+    }
+    ramo(F, e, a, L * 0.62, 0.15 + 0.10 * L, 0.10 * L, L * (0.22 + 0.2 * R()), c(), cel);
+    for (const l of [-1, 1]) {
+      const m = b.clone().lerp(e, 0.45 + 0.3 * R());
+      ramo(F, m, a + l * (0.65 + 0.35 * R()), L * (0.5 + 0.18 * R()), 0.13 + 0.09 * L, 0.10 * L, L * (0.18 + 0.2 * R()), c(), cel);
+      ramo(F, e, a + l * (0.55 + 0.3 * R()), L * 0.46, 0.12 + 0.08 * L, 0.07 * L, L * 0.2, c(), cel);
+    }
+  }
+  const p = tronco(1);
+  if (folha) leque(F, R, p, 0, folha, folha * 0.3, cai * 0.6, cor, 6);
+  else for (let i = 0; i < 5; i++) ramo(F, p, 1.257 * i + R() * 0.4, larg * 0.42, 0.13 + 0.07 * larg, larg * 0.22, larg * 0.16, tinta(R, cor), cel);
+  return { T: T.geo(), F: F.geo() };
+}
+
+// camu-camu: arbusto de vários caules finos, folhas pequenas e frutas redondas na ponta dos galhos
+function camu(fruta) {
+  const R = sorteio(97), T = new Malha(), F = new Malha(), B = new Malha();
+  for (let i = 0; i < 9; i++) {
+    const a = 2.4 * i, inc = 0.18 + 0.34 * R(), h = 0.95 + 0.55 * R(), topo = V(Math.cos(a) * inc * 1.3, h, Math.sin(a) * inc * 1.3);
+    const pt = galho(T, V(Math.cos(a) * 0.06, -0.1, Math.sin(a) * 0.06), topo, V(Math.cos(a) * -0.05, 0, Math.sin(a) * -0.05), 0.02, 0.007, 4, 3, () => [1.0, 0.82, 0.62]);
+    for (let j = 0; j < 6; j++) {
+      const t = 0.32 + 0.68 * (j / 5), g = a + 2.4 * j, p = pt(t);
+      ramo(F, p, g, 0.34 + 0.16 * R(), 0.085, 0.10, 0.12, tinta(R, [1.0 * (0.55 + 0.5 * t), 1.12 * (0.55 + 0.5 * t), 0.8]), RAMO, 2);
+      if (!fruta || j < 2 || R() < 0.25) continue;
+      const c = p.clone().add(V(Math.cos(g) * 0.10, -0.03, Math.sin(g) * 0.10)), e = new THREE.IcosahedronGeometry(0.030 + 0.012 * R(), 1), P = e.attributes.position, maduro = R();
+      const cor = maduro > 0.35 ? [0.62, 0.035, 0.05] : [0.62, 0.30, 0.05];
+      for (let k = 0; k < P.count; k++) { const n = V(P.getX(k), P.getY(k), P.getZ(k)); B.i.push(B.v(n.clone().add(c), n.normalize(), 0, 0, cor)); }
+    }
+  }
+  return { T: T.geo(), F: F.geo(), B: fruta ? B.geo() : null };
+}
+
+// capim alto: lâminas que arqueiam até o chão, com palha seca no pé
+function capimAlto(seed, n, H) {
+  const R = sorteio(seed), M = new Malha();
+  for (let i = 0; i < n; i++) {
+    const a = R() * 6.283, d = V(Math.cos(a), 0, Math.sin(a)), s = V(-d.z, 0, d.x), seco = R() < 0.24, L = H * (seco ? 0.45 + 0.4 * R() : 0.6 + 0.55 * R()), abre = (seco ? 0.65 : 0.22) + 0.42 * R(), w = 0.011 + 0.009 * R();
+    const b = V(d.x * 0.14 * R(), -0.06, d.z * 0.14 * R()), cor = seco ? [2.3, 1.15, 0.75] : tinta(R, [1.05, 1.0, 0.8], 0.25), o = M.p.length / 3, S = 4;
+    for (let k = 0; k <= S; k++) {
+      const t = k / S, c = b.clone().addScaledVector(d, L * abre * t * t); c.y += L * (t - (0.35 + 0.45 * abre) * t * t * t);
+      const e = 0.28 + 0.72 * t, tom = cor.map((x) => x * e);
+      for (const l of [-1, 1]) M.v(c.clone().addScaledVector(s, l * w * (1 - 0.9 * t * t)), V(d.x * 0.4 + s.x * l * 0.3, 0.85, d.z * 0.4 + s.z * l * 0.3).normalize(), 0.12 + 0.22 * t, 0.895 + 0.008 * l, tom);
+    }
+    for (let k = 0; k < S; k++) { const q = o + k * 2; M.i.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+  }
+  return M.geo();
+}
+
+// { nome da peça: { geometry, matName } }, no mesmo formato do flora.glb
+export function mudas() {
+  const out = {}, poe = (sp, g, casca) => {
+    out[sp + '__T'] = { geometry: g.T, matName: casca };
+    out[sp + '__F'] = { geometry: g.F, matName: 'folhagem' };
+    if (g.B) out[sp + '__B'] = { geometry: g.B, matName: 'fruta' };
+  };
+  poe('arvoreta', jovem({ seed: 71, H: 7.2, larg: 2.0, galhos: 15, ini: 0.34, cel: RAMO, cor: [0.92, 0.98, 0.86], inclina: 0.5, raio: 0.085 }), 'casca_rugosa');
+  poe('arvoreta2', jovem({ seed: 83, H: 5.2, larg: 2.3, galhos: 12, ini: 0.38, cel: PINADA, cor: [1.35, 1.35, 1.05], inclina: -0.7, raio: 0.08 }), 'casca_escura');
+  poe('muda', jovem({ seed: 44, H: 2.5, larg: 0.85, galhos: 7, ini: 0.4, cel: RAMO, cor: [0.95, 1.02, 0.85], inclina: 0.15, raio: 0.03 }), 'casca_rugosa');
+  // folha larga: duas silhuetas bem diferentes das de folha em pena
+  poe('arvoreta3', jovem({ seed: 29, H: 4.6, larg: 1.9, galhos: 11, ini: 0.3, cor: [0.95, 0.98, 0.8], inclina: 0.9, raio: 0.075, folha: 0.62, cai: 0.75 }), 'casca_rugosa');
+  poe('arvoreta4', jovem({ seed: 57, H: 6.4, larg: 1.5, galhos: 13, ini: 0.42, cor: [1.15, 1.12, 0.8], inclina: -0.35, raio: 0.07, folha: 0.46, cai: 0.35 }), 'casca_escura');
+  poe('muda2', jovem({ seed: 61, H: 1.7, larg: 0.6, galhos: 7, ini: 0.25, cor: [1.0, 1.05, 0.82], inclina: -0.2, raio: 0.022, folha: 0.36, cai: 0.5 }), 'casca_rugosa');
+  out.capim__F = { geometry: capimAlto(13, 64, 1.05), matName: 'folhagem' };
+  out.capim2__F = { geometry: capimAlto(38, 46, 0.72), matName: 'folhagem' };
+  poe('camu', camu(true), 'casca_rugosa');
+  poe('colhido', camu(false), 'casca_rugosa');
+  return out;
+}
