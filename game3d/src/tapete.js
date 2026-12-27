@@ -3,10 +3,12 @@ import * as THREE from 'three';
 // Tapete de coisas miúdas presas ao mundo (capim, folhas caídas, brotos), em blocos de células.
 // Cada bloco é uma malha instanciada própria: o que está atrás da câmera não é desenhado, e dentro do
 // bloco só há peças de verdade (célula de água ou praia não ocupa lugar). Bloco longe volta para o monte.
+// `niveis`: [distância, início, quantidade] no índice da peça; bloco afastado usa a peça com menos triângulos.
 export class Tapete {
-  constructor(scene, { geo, mat, cel, porCel, raioMax, lado = 4 }) {
-    Object.assign(this, { geo, mat, cel, porCel, lado });
+  constructor(scene, { geo, mat, cel, porCel, raioMax, lado = 4, niveis = null }) {
+    Object.assign(this, { geo, mat, cel, porCel, lado, niveis });
     this.mesh = new THREE.Group();
+    this.mesh.userData.semReflexo = true; // miúdo demais para o espelho d'água
     scene.add(this.mesh);
     this.max = Math.ceil(Math.PI * (raioMax / (cel * lado) + 1.5) ** 2);
     this.livres = [];
@@ -49,7 +51,9 @@ export class Tapete {
     const meia = L * C / 2;
     for (const [k, b] of this.blocos) {
       const dx = Math.max(0, Math.abs(b.x - px) - meia), dz = Math.max(0, Math.abs(b.z - py) - meia);
-      if (Math.hypot(dx, dz) > R + C) { this.solta(b); this.blocos.delete(k); }
+      const d = Math.hypot(dx, dz);
+      if (d > R + C) { this.solta(b); this.blocos.delete(k); continue; }
+      if (this.niveis) { let q = this.niveis[0]; for (const n of this.niveis) if (d >= n[0]) q = n; b.mesh.geometry.setDrawRange(q[1], q[2]); }
     }
     const want = [];
     for (let j = c1 - lim; j <= c1 + lim; j++)

@@ -209,9 +209,9 @@ export class PropPool {
         e.src.set(m, o * 16);
         // esfera de recorte + faixa de distância
         let r, near = e.near;
-        if (q[0] === 'longe') { v.set(m[12], m[13] + q[2], m[14]); r = q[3]; near = q[4] === 'tree' ? 1500 : 760; }
+        if (q[0] === 'longe') { v.set(m[12], m[13] + q[2], m[14]); r = q[3]; near = q[4] === 'tree' ? 1500 : 640; }
         else { v.copy(e.sphere.center).applyMatrix4(q[1]); r = e.sphere.radius * Math.hypot(m[0], m[1], m[2]); }
-        e.pos.set([v.x, v.y, v.z, r + 40, near, q[0] === 'longe' && near === 760 ? 1700 : e.far], o * 6);
+        e.pos.set([v.x, v.y, v.z, r + 40, near, q[0] === 'longe' && near === 640 ? 1700 : e.far], o * 6);
       }
     }
     this.dirty = false;
