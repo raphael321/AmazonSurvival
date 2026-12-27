@@ -41,6 +41,7 @@ export class RigBody {
     this.root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
+      if (sp.tinta && o.material.name !== 'olho') o.material.color.setRGB(...sp.tinta); // acerta o tom sem refazer a textura
       o.castShadow = true;
       o.userData.move = true; // velocidade para o antisserrilhado temporal (movimento.js)
       o.receiveShadow = true;

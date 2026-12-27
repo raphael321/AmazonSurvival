@@ -129,7 +129,7 @@ export function pelagem(mesh, escala, frente, { compr = 1.2, fio = 0.55, cai = 0
   for (const [n, a] of Object.entries(mesh.geometry.attributes)) g.setAttribute(n, a);
   g.setAttribute('aPelo', comprimentos(mesh, D, nu, len));
   const base = mesh.material;
-  const m = new THREE.MeshStandardMaterial({ map: base.map, vertexColors: base.vertexColors, roughness: 0.82, envMapIntensity: 0.25 });
+  const m = new THREE.MeshStandardMaterial({ color: base.color, map: base.map, vertexColors: base.vertexColors, roughness: 0.82, envMapIntensity: 0.25 });
   // a cobertura vai para o MSAA; o alfa da tela fica como estava (senão a página aparece por trás)
   Object.assign(m, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const U = {
