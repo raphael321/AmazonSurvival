@@ -160,7 +160,7 @@ void main() {
     if (z < vFogDepth) { des = vec2(0.0); z = zTela(suv); } // não puxa para dentro d'água o que está fora dela
     caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;
   }
-  vec3 turva = mix(vec3(0.230, 0.265, 0.350), vec3(0.078, 0.050, 0.086), clara);
+  vec3 turva = mix(vec3(0.058, 0.072, 0.108), vec3(0.040, 0.025, 0.043), clara);
   vec3 passa = exp(-turva * caminho);
   float sombra = getShadowMask();
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
@@ -202,7 +202,7 @@ void main() {
     refl = mix(refl, naTela(vec3(0.035, 0.055, 0.03) * luz * 1.4), borda * 0.88 * smoothstep(6500.0, 1500.0, dist));
   }
   // as faces de onda viradas para longe somem de vista e as que sobram refletem mais: ganho sobre o plano liso
-  fres = min(0.94, fres * (1.0 + 0.9 * smoothstep(0.0, 0.35, fres) * (1.0 - fres)));
+  fres = min(0.94, fres * (1.0 + 0.5 * smoothstep(0.0, 0.35, fres) * (1.0 - fres)));
   vec3 col = mix(dentro, refl, fres);
 
   // brilho do sol quebrado pelas ondas

@@ -249,3 +249,10 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Gotas e respingos vão na camada 2, depois do antisserrilhado temporal. A cortina da cachoeira fica na camada 0, para aparecer no espelho.
 - No ponto `rio`, a primeira versão perdeu para a antiga na comparação cega, por ser lisa e escura. Entraram ondinhas curtas da correnteza, mais reflexo e barro mais turvo.
 - **Custo** na RTX 4050 de notebook, 1080p, um navegador por vez: `rio` 0,97 ms, `cachoeira` 0,91 ms, nadando no sol 1,26 ms e nadando na tempestade 1,43 ms (acima do limite de 1,2). CPU: 0,9 a 1,1 ms. Jogo entre 66 e 101 quadros por segundo.
+
+## 2026-12-27 — Cachoeira em fios e rio menos opaco
+
+- A queda é uma lista de **fios** (`FIOS` em `waterfall.js`): centro, largura e, se houver, a altura da pedra em que o fio bate. A mesma lista abre os sulcos na beirada, faz a pedra avançar da face e solta névoa e gotas ali.
+- O paredão quebra em **blocos** (`blocos()`), não em ruído suave, e desce aos saltos nos flancos. Cada vértice guarda se é fenda ou quina (`aFenda`), o que escurece as fendas e guia o musgo.
+- A absorção do barro caiu a cerca de um quarto: no raso aparecem o fundo, as pernas e os peixes.
+- Custo na RTX 4050, 1080p: `rio` 1,01 ms, `cachoeira` 0,92 ms, nado no sol 1,33 ms, nado na tempestade 1,42 ms.
