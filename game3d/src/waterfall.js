@@ -57,13 +57,13 @@ void main() {
   s += (n(vec2(s * 0.05, t * 1.1)) - 0.5) * (3.0 + 12.0 * cai);
   float fio = n(vec2(s * 0.42, t * 2.6)) * 0.40 + n(vec2(s * 1.05, t * 5.5)) * 0.34 + n(vec2(s * 2.4, t * 11.0)) * 0.26;
   float feixe = n(vec2(s * 0.085 + 3.0, t * 0.55)) * 0.6 + n(vec2(s * 0.13, 7.0)) * 0.4; // línguas d'água com vãos entre elas
-  float corpo = smoothstep(0.24, 0.62, feixe - 0.10 * cai);
+  float corpo = smoothstep(0.36, 0.60, feixe + 0.10 * (1.0 - abs(vLado)) - 0.06 * cai);
   float ar = clamp(cai / max(0.3, uFim), 0.0, 1.0); // quanto mais cai, mais branca e desfeita
   float branco = smoothstep(0.62 - 0.34 * ar, 0.86 - 0.22 * ar, fio * 0.75 + corpo * 0.30);
-  float borda = 1.0 - smoothstep(0.80, 1.0, abs(vLado) + (n(vec2(t * 2.0, s * 0.3)) - 0.5) * 0.22);
+  float borda = 1.0 - smoothstep(0.80, 1.0, abs(vLado) + (n(vec2(t * 2.0, s * 0.3)) - 0.5) * 0.22 + (n(vec2(vTempo * 2.2, sign(vLado) * 4.0 + 9.0)) - 0.35) * 0.55);
   float a = corpo * borda * mix(0.50 + 0.5 * branco, smoothstep(0.24, 0.60, fio + 0.18), ar);
   a *= smoothstep(-6.0, 12.0, vY) * smoothstep(-0.62, -0.40, vTempo) * mix(0.94, 0.60, uCamada);
-  vec3 cor = mix(vec3(0.150, 0.130, 0.080), vec3(0.80, 0.83, 0.82), branco);
+  vec3 cor = mix(vec3(0.150, 0.130, 0.080), vec3(0.53, 0.56, 0.55), branco);
   // luz por trás: a cortina brilha quando o sol a atravessa
   vec3 luz = luzDifusa(vec3(0.0, 1.0, 0.0)) * (0.62 + 0.38 * fio);
   gl_FragColor = vec4(cor * luz, a);
@@ -84,10 +84,10 @@ void main() {
   float vida = 3.6 + aSemente.w * 3.0, k = fract(uTime / vida + aSemente.x), t = k * vida;
   vec2 lado = vec2(-uFrente.y, uFrente.x);
   vec3 c = position * 0.0 + (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  c.xz += lado * (aSemente.y * 2.0 - 1.0) * (95.0 + 26.0 * t) + uFrente * ((aSemente.z - 0.35) * 70.0 + 22.0 * t);
+  c.xz += lado * (aSemente.y * 2.0 - 1.0) * (125.0 + 34.0 * t) + uFrente * ((aSemente.z - 0.35) * 70.0 + 22.0 * t);
   c.xz += uWindDir * uWindStr * 16.0 * t * t * 0.5;
   c.y += 6.0 + 34.0 * sqrt(t) * (0.5 + aSemente.w);
-  float r = 34.0 + 34.0 * t, g = aSemente.x * 40.0 + t * 0.12;
+  float r = 46.0 + 44.0 * t, g = aSemente.x * 40.0 + t * 0.12;
   vec4 mvPosition = viewMatrix * vec4(c, 1.0);
   mvPosition.xy += mat2(cos(g), -sin(g), sin(g), cos(g)) * position.xy * r;
   gl_Position = projectionMatrix * mvPosition;
@@ -104,9 +104,9 @@ ${RUIDO_GLSL}
 varying vec2 vUv; varying float vA, vG;
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
-  float a = smoothstep(1.0, 0.1, length(q)) * (0.35 + 0.65 * n(q * 2.2 + vG * 50.0)) * vA * 0.40;
+  float a = smoothstep(1.0, 0.1, length(q)) * (0.35 + 0.65 * n(q * 2.2 + vG * 50.0)) * vA * 0.115;
   if (a < 0.004) discard;
-  gl_FragColor = vec4(vec3(0.72, 0.76, 0.75) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
+  gl_FragColor = vec4(vec3(0.58, 0.62, 0.61) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -366,6 +366,8 @@ export class Waterfall {
     const tb = meio.T + 5 + V0 * fim;
     rock(118, meio.T - 34, meio.z - 14, 0.62); rock(-122, meio.T - 40, meio.z - 16, 0.75);
     rock(6, meio.T - 14, meio.z - 14, 0.26, 'pedra_b');
+    // pedras que saem da face e rasgam a cortina
+    rock(-34, meio.T + 8, meio.z * 0.42, 0.36, 'pedra_b'); rock(46, meio.T + 10, meio.z * 0.22, 0.42, 'pedra_c'); rock(70, meio.T + 4, meio.z * 0.60, 0.30, 'pedra_a');
     rock(150, tb + 14, null, 0.95); rock(-158, tb + 4, null, 0.85); rock(118, tb + 58, null, 0.5, 'pedra_a');
     rock(-104, tb + 48, null, 0.55, 'pedra_c'); rock(-206, tb + 40, null, 0.7, 'pedra_b'); rock(44, tb + 34, -14, 0.34, 'pedra_c');
     // samambaias e antúrios nas fendas dos flancos, onde a névoa molha
@@ -386,7 +388,7 @@ export class Waterfall {
 
   // o turbilhão no pé é desenhado pela água
   update(dt, water) {
-    if (water && this.base && !this.ligada) { this.ligada = true; water.queda(this.base[0], this.base[1], 135, -this.site.dx, -this.site.dy); }
+    if (water && this.base && !this.ligada) { this.ligada = true; water.queda(this.base[0], this.base[1], 175, -this.site.dx, -this.site.dy); }
   }
 
   // ponto de vista para começar o jogo: em terra, de frente para a queda

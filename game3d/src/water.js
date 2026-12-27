@@ -21,6 +21,9 @@ import { tocaAgua, respingaAgua, recolheToques } from './toque-agua.js';
 const FUNDO = 48; // profundidade que enche o canal R do mapa
 const BEIRA = 3; // o mapa começa um pouco acima da linha d'água
 
+// o céu pode já declarar uChuva; declarar duas vezes não compila
+const TEMPO_GLSL = /uniform[^;]*uChuva/.test(SKY_GLSL) ? CLIMA_GLSL.replace('uChuva, ', '') : CLIMA_GLSL;
+
 const VERT = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
@@ -46,19 +49,21 @@ const FRAG = /* glsl */ `
 ${WIND_GLSL}
 ${LUZ_GLSL}
 ${SKY_GLSL}
-${CLIMA_GLSL}
-uniform sampler2D uMap, uPerto, uOndas, uTela, uEspelho, uContato;
+${TEMPO_GLSL}
+uniform sampler2D uMap, uPerto, uOndas, uTela, uTelaP, uEspelho, uContato;
+uniform vec2 uNF; // perto e longe da câmera
 uniform vec3 uOrigin, uPertoO, uContatoO; // x, z do canto e tamanho
 uniform mat4 uEspelhoM;
 uniform vec2 uTelaT; // tamanho da tela em pixels
 uniform vec3 uClara, uBarro;
 uniform float uFiel; // 1 = bacias barrentas e azuis alternadas, 0 = tudo azul
-uniform float uTemEspelho, uTemTela;
+uniform float uTemEspelho, uTemTela, uTemProf;
 uniform vec4 uQueda; // pé da cachoeira: x, z, raio, força
 uniform vec2 uQuedaDir; // para onde a água da queda corre
 varying vec3 vP;
 
 vec2 onda(vec2 p) { return texture2D(uOndas, p).xy * 2.0 - 1.0; }
+float zTela(vec2 p) { return uNF.x * uNF.y / (uNF.y - texture2D(uTelaP, p).r * (uNF.y - uNF.x)); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 // leva a cor para o espaço da tela (onde o fundo já está pintado)
 vec3 naTela(vec3 c) {
@@ -94,7 +99,7 @@ void main() {
   vec2 bq = min(uvp, 1.0 - uvp);
   float fino = smoothstep(0.0, 0.08, min(bq.x, bq.y));
   if (fino > 0.0) m = mix(m, texture2D(uPerto, clamp(uvp, 0.0, 1.0)), fino);
-  if (m.r < 0.004) discard;
+  if (m.r < 0.004 && uTemProf < 0.5) discard;
   vec2 flow = m.gb * 2.0 - 1.0;
   float clara = mix(1.0, m.a, uFiel);
   vec3 Vv = cameraPosition - vP;
@@ -106,14 +111,14 @@ void main() {
   if (uQueda.w > 0.0) {
     vec2 q = xz - uQueda.xy; dq = length(q) / uQueda.z;
     queda = uQueda.w * exp(-dq * dq * 1.4);
-    flow = mix(flow, normalize(q / (length(q) + 1.0) + uQuedaDir * 0.6), clamp(1.6 * exp(-dq * 0.9), 0.0, 1.0) * step(dq, 5.0));
+    flow = mix(flow, 0.30 * normalize(q / (length(q) + 1.0) + uQuedaDir * 0.6), clamp(1.6 * exp(-dq * 0.9), 0.0, 1.0) * step(dq, 5.0));
   }
   float veloz = length(flow);
 
   // ---- forma da superfície ----
   // duas fases defasadas misturadas em triângulo: a ondulação corre rio abaixo sem "pulo"
   float ph0 = fract(uTime * 0.16), ph1 = fract(uTime * 0.16 + 0.5), mk = abs(ph0 * 2.0 - 1.0);
-  vec2 dv = uWindDir * uWindStr * uTime;
+  vec2 dv = uWindDeslF;
   vec2 a = xz - flow * 300.0 * ph0, b = xz - flow * 300.0 * ph1 + 171.0;
   float perto = smoothstep(1900.0, 250.0, dist);
   vec2 n = mix(onda(a / 520.0) + onda(a.yx / 173.0).yx, onda(b / 520.0) + onda(b.yx / 173.0).yx, mk) * (0.35 + 0.65 * veloz);
@@ -144,17 +149,25 @@ void main() {
   float marola = onda(xz / 260.0 + vec2(uTime * 0.05, -uTime * 0.04)).x * 1.3 + sin(uTime * 0.9 + xz.x * 0.013 + xz.y * 0.017) * 0.7;
   float prof = max(0.0, m.r * ${FUNDO}.0 - ${BEIRA}.0 + marola);
   float cosr = sqrt(1.0 - (1.0 - V.y * V.y) * 0.565), caminho = prof / cosr;
+  vec2 suv = gl_FragCoord.xy / uTelaT, des = incl * clamp(prof / 22.0, 0.0, 1.0) * min(0.10, 42.0 / dist);
+  if (uTemProf > 0.5) {
+    // com a profundidade da tela, a margem, a pedra e a perna de quem nada entram na conta
+    prof = max(0.0, dist * (zTela(suv) / vFogDepth - 1.0) * V.y + marola * 0.5);
+    des *= smoothstep(0.0, 14.0, prof);
+    float z = zTela(clamp(suv + des, 0.001, 0.999));
+    if (z < vFogDepth) { des = vec2(0.0); z = zTela(suv); } // não puxa para dentro d'água o que está fora dela
+    caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;
+  }
   vec3 turva = mix(vec3(0.105, 0.125, 0.175), vec3(0.074, 0.041, 0.047), clara);
   vec3 passa = exp(-turva * caminho);
   float sombra = getShadowMask();
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
   vec3 luz = ceuLuz + solLuz;
-  vec3 corpo = mix(uBarro, uClara, clara) * (ceuLuz * 0.8 + solLuz);
+  vec3 corpo = mix(uBarro * (1.0 - 0.25 * uChuva), uClara, clara) * (ceuLuz * 0.8 + solLuz);
   // onda contra o sol deixa a luz atravessar a crista
   corpo *= 1.0 + 1.6 * clamp(dot(incl, normalize(uSunDir.xz)) + 0.02, 0.0, 0.25);
   vec3 fundo;
   if (uTemTela > 0.5) {
-    vec2 suv = gl_FragCoord.xy / uTelaT, des = incl * clamp(prof / 22.0, 0.0, 1.0) * min(0.10, 42.0 / dist);
     fundo = texture2D(uTela, clamp(suv + des, 0.001, 0.999)).rgb;
   } else fundo = naTela(vec3(0.16, 0.12, 0.075) * luz);
   // cáusticas: a renda de luz que dança no fundo raso
@@ -166,16 +179,17 @@ void main() {
 
   // ---- reflexo ----
   float cosv = max(0.0, dot(nn, V));
-  float fres = 0.025 + 0.975 * pow(1.0 - cosv, 3.7);
+  float fres = 0.045 + 0.955 * pow(1.0 - cosv, 3.3);
   vec3 R = reflect(-V, nn);
   R.y = abs(R.y);
-  vec3 refl = ceuNaTela(corDoCeu(R));
+  vec3 cc = corDoCeu(R);
+  vec3 refl = ceuNaTela(mix(vec3(dot(cc, vec3(0.3, 0.5, 0.2))), cc, 0.62)); // a água turva não devolve o azul puro
   vec2 vh = normalize(V.xz + 1e-5);
   if (uTemEspelho > 0.5) {
     vec4 pe = uEspelhoM * vec4(vP, 1.0);
     // inclinar a onda no sentido da vista estica o reflexo na vertical; de lado quase não mexe
     vec2 off = vec2(dot(incl, vec2(-vh.y, vh.x)) * V.y, abs(dot(incl, vh))) * 1.15;
-    vec4 e = textureLod(uEspelho, clamp(pe.xy / pe.w + off, 0.002, 0.998), clamp(0.4 + 14.0 * length(incl), 0.0, 3.0));
+    vec4 e = textureLod(uEspelho, clamp(pe.xy / pe.w + off, 0.002, 0.998), clamp(0.2 + 12.0 * length(incl), 0.0, 3.0));
     refl = mix(refl, naTela(e.rgb / max(e.a, 0.02)), smoothstep(0.02, 0.98, e.a));
   } else {
     float borda = 1.0 - smoothstep(0.20, 0.42, R.y);
@@ -189,17 +203,18 @@ void main() {
   col += naTela(uSunCol * esp * 0.8 * sombra) * step(0.0005, esp);
 
   // ---- espuma ----
-  vec2 ea = a / 118.0, eb = b / 118.0;
+  vec2 ea = a / 210.0, eb = b / 210.0;
   float renda = mix(texture2D(uOndas, ea).a, texture2D(uOndas, eb).a, mk);
+  renda = max(renda * 0.75, mix(texture2D(uOndas, ea.yx * 2.7).a, texture2D(uOndas, eb.yx * 2.7).a, mk));
   float grumo = mix(texture2D(uOndas, a / 390.0).b, texture2D(uOndas, b / 390.0).b, mk);
   // fio na beira, onde a marola lambe a margem
   float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
-  float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.30 * smoothstep(2200.0, 500.0, dist);
-  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + rastro * 0.95 + queda * 1.9, 0.0, 1.5);
+  float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.22 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
+  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + rastro * 0.80 + queda * 1.45, 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   espuma = max(espuma, coroa * 0.55);
-  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.74, 0.77, 0.75), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
+  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), mix(vec3(0.66, 0.69, 0.67), vec3(0.46, 0.48, 0.46), min(1.0, queda * 1.5)), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
 
   // a água acaba em nada na linha da margem
   float raso = smoothstep(0.0, 1.6, prof);
@@ -267,7 +282,7 @@ export class Water {
     this.fino = new Mapa(256, 2816, 560);
     this.contato = new Contato();
     this.respingos = new Respingos(scene);
-    this.reflexo = 0.5; // resolução do espelho (0 desliga)
+    this.reflexo = 0.42; // resolução do espelho (0 desliga)
     this.refracao = true;
     this.toques = [];
     this.ant = null;
@@ -285,7 +300,7 @@ export class Water {
       uClara: { value: new THREE.Color('#123a3b') },
       uBarro: { value: new THREE.Color('#5b472c') },
       uFiel: { value: 1 },
-      uTela: { value: null }, uTelaT: { value: new THREE.Vector2(1, 1) }, uTemTela: { value: 0 },
+      uTela: { value: null }, uTelaP: { value: null }, uTemProf: { value: 0 }, uNF: { value: new THREE.Vector2(5, 14000) }, uTelaT: { value: new THREE.Vector2(1, 1) }, uTemTela: { value: 0 },
       uEspelho: { value: null }, uEspelhoM: { value: new THREE.Matrix4() }, uTemEspelho: { value: 0 },
       uQueda: { value: new THREE.Vector4(0, 0, 1, 0) }, uQuedaDir: { value: new THREE.Vector2(1, 0) },
     };
@@ -328,25 +343,52 @@ export class Water {
     if (!this.contato.centro) this.contato.origem.set(-1e7, -1e7, 1);
 
     if (alvo) _tam.set(alvo.width, alvo.height); else r.getDrawingBufferSize(_tam);
-    // cópia dos sólidos já pintados (não dá para copiar de um alvo com MSAA)
-    const pode = this.refracao && !(alvo && alvo.samples > 0);
-    if (pode) {
-      const tipo = alvo ? alvo.texture.type : THREE.UnsignedByteType;
-      if (!this.tela || this.tela.image.width !== _tam.x || this.tela.image.height !== _tam.y || this.tela.type !== tipo) {
-        this.tela?.dispose();
-        this.tela = new THREE.FramebufferTexture(_tam.x, _tam.y);
-        this.tela.type = tipo;
-        this.tela.minFilter = this.tela.magFilter = THREE.LinearFilter;
-      }
-      r.copyFramebufferToTexture(this.tela);
-      u.uTela.value = this.tela;
-    }
-    u.uTemTela.value = pode ? 1 : 0;
+    // cópia do que já foi pintado (sólidos e céu): é o fundo que se vê através da água
+    if (this.refracao) this.copia(r, alvo);
+    u.uTemTela.value = this.refracao ? 1 : 0;
+    u.uTemProf.value = this.refracao && alvo ? 1 : 0;
+    u.uNF.value.set(cam.near, cam.far);
     u.uTelaT.value.copy(_tam);
     const espelha = this.reflexo > 0 && this.aVista(cam);
-    if (espelha) this.espelha(r, scene, cam, alvo);
+    // o espelho sai quadro sim, quadro não: cada ponto da água procura a cor pela câmera em que ele
+    // foi feito, então não atrasa ao girar; se a câmera saltou, refaz na hora
+    if (espelha) {
+      const e = this.camE, salto = !this.rt || this.semEspelho || Math.abs(cam.position.x - e.position.x) + Math.abs(cam.position.z - e.position.z) + Math.abs(cam.position.y + e.position.y) > 60;
+      this.vez = !this.vez;
+      if (this.vez || salto) this.espelha(r, scene, cam, alvo);
+    }
+    this.semEspelho = !espelha;
     u.uTemEspelho.value = espelha ? 1 : 0;
     this.dentro = false;
+  }
+
+  copia(r, alvo) {
+    const u = this.uniforms, w = _tam.x, h = _tam.y, serve = this.tela && this.tela.w === w && this.tela.h === h && this.tela.hdr === !!alvo;
+    if (!serve) {
+      this.tela?.t.dispose();
+      this.tela?.t.depthTexture?.dispose();
+      if (alvo) {
+        const t = new THREE.WebGLRenderTarget(w, h, { type: alvo.texture.type, depthBuffer: true, depthTexture: new THREE.DepthTexture(w, h, alvo.depthTexture ? alvo.depthTexture.type : THREE.UnsignedIntType) });
+        r.initRenderTarget(t);
+        this.tela = { t, w, h, hdr: true };
+      } else {
+        const t = new THREE.FramebufferTexture(w, h);
+        t.minFilter = t.magFilter = THREE.LinearFilter;
+        this.tela = { t, w, h, hdr: false };
+      }
+    }
+    const t = this.tela.t;
+    if (!alvo) { r.copyFramebufferToTexture(t); u.uTela.value = t; return; }
+    // alvo com MSAA: resolve cor e profundidade de uma vez direto na placa
+    const gl = r.getContext(), de = r.properties.get(alvo), para = r.properties.get(t), st = r.state;
+    const origem = alvo.samples > 0 ? de.__webglMultisampledFramebuffer : de.__webglFramebuffer;
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, origem);
+    st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, para.__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, origem);
+    u.uTela.value = t.texture;
+    u.uTelaP.value = t.depthTexture;
   }
 
   espelha(r, scene, cam, alvo) {
@@ -359,7 +401,7 @@ export class Water {
     e.position.set(cam.position.x, -cam.position.y, cam.position.z);
     e.up.set(0, 1, 0);
     e.lookAt(_v.set(e.position.x + _t.x, e.position.y - _t.y, e.position.z + _t.z));
-    e.near = cam.near; e.far = Math.min(cam.far, 7000); e.aspect = cam.aspect; e.fov = cam.fov;
+    e.near = cam.near; e.far = Math.min(cam.far, 6000); e.aspect = cam.aspect; e.fov = cam.fov + 4; // folga para o giro entre dois quadros
     e.updateProjectionMatrix();
     e.updateMatrixWorld();
     this.uniforms.uEspelhoM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(_pv.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse));

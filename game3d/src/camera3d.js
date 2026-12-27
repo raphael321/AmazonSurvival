@@ -19,6 +19,7 @@ export class GameCamera {
     this.locked = false;
     this.dragging = false;
     this.sens = 0.0026;
+    this.peso = 0; this.fov = 55; this.vy = 0; this.baixa = 0; this.giro = 0; this.t = 0;
     this.idle = 9; // segundos sem mexer o mouse (a câmera volta para trás do personagem)
     dom.addEventListener('mousedown', (e) => {
       if (this.mode !== 'terceira') return;
@@ -54,6 +55,23 @@ export class GameCamera {
     this.yaw += d * (1 - Math.exp(-dt * 1.6));
   }
 
+  // corpo da câmera: acompanha a passada, afunda ao cair, inclina na curva e abre o ângulo na corrida
+  corpo(dt, { fase, veloc, vz, chao }) {
+    this.t += dt;
+    const k = (v) => 1 - Math.exp(-dt * v), corre = THREE.MathUtils.smoothstep(veloc, 130, 230);
+    this.peso += ((chao ? Math.min(1, veloc / 90) : 0) - this.peso) * k(6);
+    this.fov += (55 + 5 * corre - this.fov) * k(2.5);
+    if (chao && this.caindo < -140) this.vy = Math.max(-150, this.caindo * 0.3); // aterrissagem
+    this.caindo = chao ? 0 : vz;
+    this.vy += (-this.baixa * 190 - this.vy * 19) * dt;
+    this.baixa += this.vy * dt;
+    const d = this.yaw - (this.yawAnt ?? this.yaw), gira = dt > 0 ? THREE.MathUtils.clamp(Math.atan2(Math.sin(d), Math.cos(d)) / dt, -3, 3) : 0;
+    this.yawAnt = this.yaw;
+    this.giro += (gira * 0.008 - this.giro) * k(4);
+    const p = this.peso * (1 + 0.7 * corre), a = fase * Math.PI * 2;
+    this.bal = { y: -Math.abs(Math.sin(a)) * 2.3 * p + this.baixa + Math.sin(this.t * 0.9) * 0.35, x: Math.sin(a) * 1.3 * p + Math.sin(this.t * 0.53) * 0.4, r: Math.sin(a) * 0.0022 * p + this.giro };
+  }
+
   toggle() {
     this.mode = this.mode === 'terceira' ? 'tatica' : 'terceira';
     if (this.mode === 'tatica' && document.exitPointerLock && this.locked) document.exitPointerLock();
@@ -72,7 +90,7 @@ export class GameCamera {
   // ground(x, y) = altura do chão: a câmera nunca entra no terreno
   update(dt, px, py, pz, ground) {
     const goal = new THREE.Vector3(px, pz + (this.mode === 'terceira' ? 72 : 40), py);
-    this.target.lerp(goal, 1 - Math.exp(-dt * (this.mode === 'terceira' ? 14 : 6)));
+    this.target.lerp(goal, 1 - Math.exp(-dt * (this.mode === 'terceira' ? 10 : 6)));
     const cam = this.camera;
     let pos;
     if (this.mode === 'terceira') {
@@ -90,8 +108,11 @@ export class GameCamera {
       pos = new THREE.Vector3(this.target.x - f[0] * ch * d, this.target.y + sh * d, this.target.z - f[1] * ch * d);
       const g = ground(pos.x, pos.z) + 22;
       if (pos.y < g) pos.y = g;
-      cam.position.lerp(pos, 1 - Math.exp(-dt * 18));
-      cam.lookAt(this.target.x, this.target.y + 10, this.target.z);
+      this.base = (this.base || cam.position.clone()).lerp(pos, 1 - Math.exp(-dt * 18));
+      const b = this.bal || { x: 0, y: 0, r: 0 }, lx = -f[1] * b.x, lz = f[0] * b.x;
+      cam.position.set(this.base.x + lx, this.base.y + b.y, this.base.z + lz);
+      cam.lookAt(this.target.x + lx * 0.6, this.target.y + 10 + b.y * 0.6, this.target.z + lz * 0.6);
+      cam.rotateZ(b.r);
     } else {
       const p = THREE.MathUtils.degToRad(this.tactical.pitch), D = this.tactical.dist;
       pos = new THREE.Vector3(this.target.x + Math.cos(p) * D * 0.7071, this.target.y + Math.sin(p) * D, this.target.z + Math.cos(p) * D * 0.7071);
