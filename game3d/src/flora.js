@@ -231,7 +231,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   rX = rX * 2.0 - 1.0; rY = rY * 2.0 - 1.0; rZ = rZ * 2.0 - 1.0;
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -rX.y, rX.x) * pN.x + vec3(rY.x, 0.0, -rY.y) * pN.y + vec3(rZ.x, -rZ.y, 0.0) * pN.z, 0.0)).xyz * 1.1);` : ''))
       // debaixo da copa quase não há céu para refletir; o lado de baixo da folha não vê nenhum
-      .replace('#include <lights_fragment_maps>', CEU_REFLETIDO(folha ? '(0.08 + 0.26 * smoothstep(0.0, 0.9, vNW.y)) * mix(1.0, 0.95, uMolhado)' : '(0.10 + 0.30 * smoothstep(-0.2, 0.8, vNW.y)) * mix(1.0, 0.6, uMolhado)'));
+      .replace('#include <lights_fragment_maps>', CEU_REFLETIDO(folha ? '(0.05 + 0.17 * smoothstep(0.0, 0.9, vNW.y)) * mix(1.0, 0.45, uMolhado)' : '(0.10 + 0.30 * smoothstep(-0.2, 0.8, vNW.y)) * mix(1.0, 0.6, uMolhado)'));
     // perto do chão, as outras plantas tapam o céu: o pé da planta escurece e assenta no solo
     fs = fs.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.40, 1.0, smoothstep(-5.0, 150.0, vPe));');
     sh.fragmentShader = fs;
