@@ -71,6 +71,8 @@ const CHAO = {
   serra: [0.08, { capim: 2, feto: 1 }],
   praia: [0.26, { capim: 4, taja: 1.6, filodendro: 0.8 }],
 };
+const DE_ENCOSTA = [0.6, { arvoreta: 2, arvoreta2: 1.6, arvoreta3: 1.6, arvoreta4: 1.2 }], DE_PAREDE = [0.55, { feto: 3, filodendro: 2.4, debruca: 2, barranco: 1.6, cortina: 1.2 }];
+const ENCOSTA = { terra: DE_ENCOSTA, varzea: DE_ENCOSTA, serra: DE_ENCOSTA }, PAREDE = { terra: DE_PAREDE, varzea: DE_PAREDE, serra: DE_PAREDE };
 const FORRO = { terra: [0.5, { filodendro: 3, capim: 1 }], varzea: [0.45, { filodendro: 2, capim: 2 }] };
 // quanto da luz chega ao sub-bosque: a foto de longe não recebe a sombra das copas
 const LUZ_HAB = { terra: 0.56, varzea: 0.63, igapo: 0.7, buritizal: 0.8 };
@@ -180,6 +182,13 @@ export function planta(world, ci, cj, soDossel, out) {
     }
     out.push({ id: 'j' + id, kind: 'tree', sp, x, y, z: h - 4, s, rot: r2 * 6.283, collider: Math.min(ARVORES[sp].raio, 30) * s });
   });
+  // barranco alto: arvoretas agarradas na encosta íngreme, para o morro não aparecer pelado de longe
+  camada(11, ENCOSTA, 1171, p.forestTrees, 1, (sp, x, y, r1, r2, id) => {
+    const h = f.H(x, y), sl = f.slope(x, y);
+    if (h < 14 || sl < 0.6 || sl > 3.2 || !longeDaQueda(x, y)) return;
+    const s = 0.55 + r1 * 0.6;
+    out.push({ id: 'e' + id, kind: 'tree', sp, x, y, z: h - 5 - 9 * sl, s, rot: r2 * 6.283, collider: ARVORES[sp].raio * s });
+  });
   // trilha: a mata que fecha o corredor (escolhida em trilha.js)
   const beira = () => { if (f.trilha) for (const q of f.trilha.plantasEm(ci, cj)) if (soDossel ? q.kind === 'tree' : !(ALTAS.has(q.sp) && vaoDoRio(f, q.x, q.y))) out.push(q); };
   if (soDossel) return beira();
@@ -196,6 +205,13 @@ export function planta(world, ci, cj, soDossel, out) {
   camada(20, CHAO, 1301, p.bush, 1, (sp, x, y, r1, r2, id, hab) => {
     const h = f.H(x, y);
     if (h > 2.5 && f.slope(x, y) < 0.95) out.push({ id: 'c' + id, kind: 'planta', sp: r2 > 0.5 && (sp === 'feto' || sp === 'anturio') ? sp + '2' : sp, forma: (sp === 'capim' || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: h - 1.5, s: 0.7 + r1 * 0.6, rot: r2 * 12.566, luz: LUZ_HAB[hab] });
+  });
+  // o que se agarra no barranco alto: samambaia, trepadeira e cortina de cipó deitadas na encosta
+  camada(22, PAREDE, 1331, p.bush, 1, (sp, x, y, r1, r2, id) => {
+    const h = f.H(x, y), sl = f.slope(x, y);
+    if (h < 12 || sl < 0.7 || sl > 4 || !longeDaQueda(x, y) || naTrilha(f, x, y, 30)) return;
+    const d = descida(f, x, y), deitado = sp === 'barranco' || sp === 'debruca';
+    out.push({ id: 'w' + id, kind: 'planta', sp, forma: r2 > 0.5 && sp !== 'feto' ? sp + '2' : null, x, y, z: h - (sp === 'cortina' ? 20 : 2), s: 0.8 + 0.6 * r1, rot: d.rot + (r2 - 0.5) * 0.9, inc: deitado ? d.inc * 0.6 : 0, luz: 0.7 });
   });
   // forro da mata: plantinhas rasteiras nos vãos entre as maiores
   camada(20, FORRO, 1351, p.bush, 1, (sp, x, y, r1, r2, id) => {
@@ -477,7 +493,7 @@ function vitoria() {
 // registra tudo no pool de instâncias. `partes`: { 'sumauma__T': { geometry, matName } }
 const copaFurada = {}; // um por textura: o three troca o mapa do material de sombra a cada desenho
 // até onde vai o modelo inteiro; dali em diante é a foto (quando há), com troca suave no PropPool
-const PERTO = { tree: 1500, planta: 820 };
+const PERTO = { tree: 1250, planta: 720 };
 export const ateOnde = (sp) => ARVORES[sp] ? PERTO.tree : RIGIDOS.has(sp) ? 2600 : /^(cipo|raiz|debruca)/.test(sp) ? 1500 : sp.startsWith('cortina') ? 1000 : sp.startsWith('barranco') ? 1200 : sp.startsWith('capim') ? 750 : sp.startsWith('sororoca') ? 950 : PERTO.planta;
 export function registra(pool, partes) {
   const q = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);

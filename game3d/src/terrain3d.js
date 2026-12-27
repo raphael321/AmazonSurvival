@@ -71,6 +71,8 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   float torrao = dot(deLado(tFolhas, 62.0, mL), vec3(0.3, 0.55, 0.15));
   terraNua *= 0.45 + 4.2 * torrao;
   terraNua = mix(terraNua, folhas, 0.55 * smoothstep(0.10, 0.24, torrao));
+  // de longe o barranco é visto pela vegetação que o cobre, não pela terra
+  terraNua = mix(terraNua, deLado(tMusgo, 300.0, mL) * vec3(0.62, 0.86, 0.50), 0.8 * smoothstep(800.0, 2000.0, dist));
   folhas = mix(folhas, terraNua, smoothstep(0.74, 0.54, an.y));
   vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lamaT = texture2D(tLama, P / 190.0).rgb, lama = mix(lamaT, texture2D(tLama, P.yx / 71.0).rgb, 0.4) * vec3(1.34, 1.08, 0.80);
   // praia de rio barrento: areia fina e escura, com lodo e folhiço que a cheia deixou em manchas

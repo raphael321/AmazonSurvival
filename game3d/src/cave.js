@@ -40,7 +40,8 @@ function rochaGruta(op) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uBoca; uniform sampler2D tRocha; uniform highp sampler2DArray tNR; varying vec3 vPG, vNG;')
       .replace('#include <aomap_fragment>', `{ // de fora, a luz do dia morre logo depois da boca; quem está dentro enxerga pela tocha
     float fora = smoothstep(150.0, 330.0, dot(cameraPosition.xz - uBoca.xy, uBoca.zw)), fundo = 230.0 - dot(vPG.xz - uBoca.xy, uBoca.zw);
-    reflectedLight.indirectDiffuse *= mix(1.0, 0.06, fora * smoothstep(0.0, 210.0, fundo)); }`)
+    float breu = mix(1.0, 0.05, fora * smoothstep(0.0, 210.0, fundo));
+    reflectedLight.indirectDiffuse *= breu; reflectedLight.directDiffuse *= breu; reflectedLight.indirectSpecular *= breu; reflectedLight.directSpecular *= breu; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 gN = normalize(vNG), gW = pow(abs(gN), vec3(4.0)); gW /= gW.x + gW.y + gW.z;
   vec3 gP = vPG / 210.0;
