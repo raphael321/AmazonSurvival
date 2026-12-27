@@ -167,11 +167,12 @@ export class Cave {
       const sx = -Math.sin(p.dir), sy = Math.cos(p.dir);
       for (let k = 0; k < SEG; k++) {
         const a = (k / SEG) * Math.PI * 2, n = vnoise(i * 0.35, k * 0.6);
-        const rw = R * (0.9 + 0.3 * n), rh = R * (0.95 + 0.25 * vnoise(i * 0.3 + 7, k * 0.5));
+        const abre = i >= path.length - 3 ? 1.24 : 1; // a ponta que entra no salão abre e some dentro do arco de pedras
+        const rw = R * (0.9 + 0.3 * n) * abre, rh = R * (0.95 + 0.25 * vnoise(i * 0.3 + 7, k * 0.5)) * abre;
         let up = Math.sin(a) * rh;
-        const floorish = up < -0.5 * rh;
-        if (floorish) up = -0.5 * rh; // piso plano para andar
-        const cz = p.floor + 0.5 * rh;
+        const pe = rh / abre, floorish = up < -0.5 * pe;
+        if (floorish) up = -0.5 * pe; // piso plano para andar
+        const cz = p.floor + 0.5 * pe;
         pushV(p.x + sx * Math.cos(a) * rw, p.y + sy * Math.cos(a) * rw, cz + up, floorish, n);
       }
     });
@@ -181,7 +182,7 @@ export class Cave {
         const a = i * SEG + k, b = i * SEG + ((k + 1) % SEG), c2 = (i + 1) * SEG + k, d = (i + 1) * SEG + ((k + 1) % SEG);
         // anel que já entrou no salão vira "parede solta" lá dentro: fica de fora
         const cx = (pos[a * 3] + pos[d * 3]) / 2, cy = (pos[a * 3 + 2] + pos[d * 3 + 2]) / 2;
-        if (Math.hypot(cx - hcx, cy - hcy) < HR0 * (k >= 12 && k <= 17 ? 0.62 : 0.84)) continue; // o piso segue até emendar com o do salão
+        if (Math.hypot(cx - hcx, cy - hcy) < HR0 * (k >= 12 && k <= 17 ? 0.62 : 0.98)) continue; // o piso segue até emendar com o do salão
         idx.push(a, c2, b, b, c2, d);
       }
     // salão: esfera achatada com ruído; piso plano; abertura onde o túnel chega
@@ -293,16 +294,19 @@ export class Cave {
     // pedras em volta da passagem entre o túnel e o salão: escondem a emenda das duas paredes
     const P = this.path, jA = P[P.length - 4], jB = P[P.length - 3], pedra = new THREE.InstancedMesh(pedregulho(), stoneMat, 60);
     let n = 0;
+    this.obst = []; // pedras e cristais: a câmera para antes deles
     for (const [q, qtd, fora] of [[jA, 15, 1.16], [jB, 19, 1.2]]) for (let i = 0; i <= qtd; i++) {
       const a = -0.42 + (i / qtd) * (Math.PI + 0.84), sx = -Math.sin(q.dir), sy = Math.cos(q.dir), R = this.raio * fora, t = 30 + hash(i, qtd) * 16;
       Q.setFromEuler(new THREE.Euler(hash(i, 1) * 6, hash(i, 2) * 6, hash(i, qtd + 3) * 6));
       pedra.setMatrixAt(n++, M.compose(T3(q.x + sx * Math.cos(a) * R + Math.cos(q.dir) * (hash(i, 8) - 0.5) * 24, q.y + sy * Math.cos(a) * R + Math.sin(q.dir) * (hash(i, 8) - 0.5) * 24, q.floor + this.raio * 0.5 + Math.sin(a) * R), Q, new THREE.Vector3(t * 1.25, t, t * 0.95)));
+      this.obst.push([new THREE.Vector3().setFromMatrixPosition(M), t * 1.05]);
     }
     pedra.count = n; pedra.receiveShadow = true; pedra.frustumCulled = false; g.add(pedra);
     // aglomerados de cristal com luz própria (ajudam a enxergar o salão)
     this.crystals = [];
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * 6.28 + 0.4, d = r * (0.45 + hash(i, 21) * 0.2), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+      this.obst.push([new THREE.Vector3(px, floor + 25, py), 42]);
       for (let k = 0; k < 5; k++) {
         const m = new THREE.Mesh(cone, i % 2 ? crystal2 : crystalMat);
         const s = 8 + hash(i, k) * 10;
@@ -356,6 +360,15 @@ export class Cave {
     return false;
   }
 
+  // a parede do salão sobe em curva e um pulo contra ela passava para fora: segura no raio do piso
+  segura(e) {
+    if (!this.ready || e.z > this.hall.floor + this.hall.h * 1.6) return;
+    const hl = this.hall, X = e.x - hl.x, Y = e.y - hl.y, d = Math.hypot(X, Y), lim = hl.r * 0.8;
+    if (d <= lim || d > hl.r * 1.25) return;
+    for (const p of this.path) if (Math.hypot(p.x - e.x, p.y - e.y) < 125) return; // na passagem
+    e.x = hl.x + (X / d) * lim; e.y = hl.y + (Y / d) * lim;
+  }
+
   // chão da caverna sob o ponto (raio de cima para baixo na malha)
   floorAt(x, y, z) {
     const ray = new THREE.Ray(new THREE.Vector3(x, z + 60, y), new THREE.Vector3(0, -1, 0));
@@ -372,7 +385,13 @@ export class Cave {
   // câmera não atravessa a rocha: distância livre de "from" na direção "dir" (three)
   rayFree(from, dir, maxD) {
     const hit = this.bvh.raycastFirst(new THREE.Ray(from, dir), THREE.DoubleSide);
-    return this.livreDaBoca(from, dir, hit && hit.distance < maxD ? Math.max(40, hit.distance - 18) : maxD);
+    let d = hit && hit.distance < maxD ? Math.max(40, hit.distance - 18) : maxD;
+    for (const [c, r] of this.obst) {
+      const X = c.x - from.x, Y = c.y - from.y, Z = c.z - from.z, m = X * dir.x + Y * dir.y + Z * dir.z, q = X * X + Y * Y + Z * Z;
+      const s = (r + 14) ** 2 - (q - m * m);
+      if (m > 0 && s > 0 && q > r * r) d = Math.min(d, Math.max(24, m - Math.sqrt(s)));
+    }
+    return this.livreDaBoca(from, dir, d);
   }
 
   // o arco de pedra da entrada também para a câmera (vale dos dois lados da boca)

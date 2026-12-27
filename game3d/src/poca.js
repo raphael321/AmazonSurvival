@@ -42,7 +42,7 @@ void main() {
   vec3 N = normalize(vec3(n.x * 0.10, 1.0, n.y * 0.10));
   vec3 R = reflect(-V, N); R.y = max(R.y, 0.02);
   float fres = 0.16 + 0.84 * pow(1.0 - max(0.0, dot(N, V)), 2.3);
-  vec4 cena = reflexoCena(vP, normalize(R), 0.0);
+  vec4 cena = reflexoCena(vP, normalize(R), granulado(gl_FragCoord.xy + 5.588238 * mod(uQuadro, 64.0)));
   vec3 refl = mix(reflexoMata(R), cena.rgb, cena.a);
   vec3 barro = texture2D(tLama, vP.xz / 190.0 + N.xz * 0.05).rgb * vec3(1.3, 0.9, 0.58) * 0.5;
   vec3 fundo = mix(barro, vec3(0.040, 0.029, 0.017), 1.0 - exp(-prof * 0.42)) * luzDifusa(vec3(0.0, 1.0, 0.0));
