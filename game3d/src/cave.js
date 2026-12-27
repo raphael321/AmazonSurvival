@@ -207,7 +207,8 @@ export class Cave {
         // abertura: tira as faces perto da boca do túnel
         const q = hallVerts[v * (NU + 1) + u];
         // (só parede: o piso do salão continua inteiro)
-        if (q[2] > hallFloor + 2 && naBoca(q)) continue;
+        const acima = q[2] > hallFloor + 2 ? q : hallVerts[(v + 1) * (NU + 1) + u];
+        if (acima[2] > hallFloor + 2 && naBoca(acima)) continue;
         idx.push(a, b, c2, b, d, c2);
       }
     const geo = new THREE.BufferGeometry();

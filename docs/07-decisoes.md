@@ -288,3 +288,15 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 
 - **Noite de fogo, não de azul** (27/12, rodada 3): luar, céu e horizonte noturnos quase neutros e mais escuros (céu de 2,5 para 1,25, lua de 1,7 para 1,2), névoa mais rala à noite, fogueira mais forte (de 3000 para 6000 à noite, alcance de 620 para 900) e fumaça acesa pela brasa em vez de branca.
 - **O véu claro que sobra vem dos feixes** (`uFeixe`, em `pos.js`): na cachoeira ele é a névoa bege na frente da mata; à noite, um véu cinza sobre a trilha. Conferido desligando cada fonte de névoa em separado no mesmo ponto.
+
+## 27/12: caminho da imagem, trecho de mata na chuva e caverna (integração)
+
+- **Referência:** Green Hell, só para comparar com capturas oficiais. Faixa medida (0 a 255): mata de dia com preto (5%) de 13 a 21, mediana de 49 a 62, saturação de 0,33 a 0,54. Câmera e jogabilidade continuam as nossas.
+- **Caminho da imagem** (`pos.js`): cena em HDR, oclusão e sombra de contato, névoa baixa, feixes de sol, suavização no tempo, brilho de lente, exposição medida, desfoque de movimento e AgX.
+- **Exposição sem realimentação:** a medição usa só a imagem do quadro atual. Com realimentação, o brilho derivava com o tempo e as fotos de teste saíam mais escuras que o jogo na placa. As fotos agora zeram o histórico antes de medir, e a chave da exposição foi recalibrada (0,075 de dia, 0,040 à noite).
+- **Pixel inválido:** NaN e infinito são trocados por zero antes do histórico; um só bastava para apagar a tela.
+- **Feixes de sol só onde há desenho:** apenas na direção do sol, sem lua, e subtraindo a claridade média em volta. Claridade uniforme virava véu bege.
+- **Folga do histórico proporcional à luz** (0,008 da luminância): fixa, deixava rastro do morcego na caverna.
+- **Abertura:** a tela "Preparando a mata" espera modelos, texturas e materiais, para o jogo não engasgar nos primeiros segundos.
+- **Pessoa** (`veste.js`): barro na barra, manchas e tecido molhado, poros, barba por fazer e fios de cabelo, tudo por código sobre os modelos existentes.
+- **Caverna:** foto de rocha projetada de três lados, estalactites escorridas, cristais em prisma e um arco de pedras na emenda entre túnel e salão.
