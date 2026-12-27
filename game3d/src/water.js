@@ -158,7 +158,7 @@ void main() {
     if (z < vFogDepth) { des = vec2(0.0); z = zTela(suv); } // não puxa para dentro d'água o que está fora dela
     caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;
   }
-  vec3 turva = mix(vec3(0.105, 0.125, 0.175), vec3(0.078, 0.050, 0.086), clara);
+  vec3 turva = mix(vec3(0.150, 0.175, 0.235), vec3(0.078, 0.050, 0.086), clara);
   vec3 passa = exp(-turva * caminho);
   float sombra = getShadowMask();
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
@@ -208,7 +208,7 @@ void main() {
   float dd = nh * nh * (a2 - 1.0) + 1.0;
   float vis = 0.5 / max(1e-4, nl * sqrt(cosv * cosv * (1.0 - a2) + a2) + cosv * sqrt(nl * nl * (1.0 - a2) + a2));
   float esp = min(14.0, a2 / (3.14159265 * dd * dd) * vis * (0.0204 + 0.9796 * pow(1.0 - max(0.0, dot(V, Hs)), 5.0)) * nl);
-  col += naTela(uSunCol * esp * sombra) * step(0.0005, esp);
+  col += naTela(min(uSunCol * esp, vec3(8.0)) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
 
   // ---- espuma ----
   vec2 ea = a / 210.0, eb = b / 210.0;
@@ -219,7 +219,7 @@ void main() {
   float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
   float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.22 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
-  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + rastro * 0.80 + queda * 1.45, 0.0, 1.4);
+  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + rastro * 0.55 + queda * 1.45, 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   espuma = max(espuma, coroa * 0.55);
   col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), mix(vec3(0.66, 0.69, 0.67), vec3(0.46, 0.48, 0.46), min(1.0, queda * 1.5)), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
@@ -358,12 +358,12 @@ export class Water {
     u.uNF.value.set(cam.near, cam.far);
     u.uTelaT.value.copy(_tam);
     const espelha = this.reflexo > 0 && this.aVista(cam);
-    // o espelho sai quadro sim, quadro não: cada ponto da água procura a cor pela câmera em que ele
+    // o espelho sai um quadro em cada três: cada ponto da água procura a cor pela câmera em que ele
     // foi feito, então não atrasa ao girar; se a câmera saltou, refaz na hora
     if (espelha) {
       const e = this.camE, salto = !this.rt || this.semEspelho || Math.abs(cam.position.x - e.position.x) + Math.abs(cam.position.z - e.position.z) + Math.abs(cam.position.y + e.position.y) > 60;
-      this.vez = !this.vez;
-      if (this.vez || salto) this.espelha(r, scene, cam, alvo);
+      this.vez = ((this.vez || 0) + 1) % 3;
+      if (!this.vez || salto) this.espelha(r, scene, cam, alvo);
     }
     this.semEspelho = !espelha;
     u.uTemEspelho.value = espelha ? 1 : 0;
@@ -409,7 +409,7 @@ export class Water {
     e.position.set(cam.position.x, -cam.position.y, cam.position.z);
     e.up.set(0, 1, 0);
     e.lookAt(_v.set(e.position.x + _t.x, e.position.y - _t.y, e.position.z + _t.z));
-    e.near = cam.near; e.far = Math.min(cam.far, 6000); e.aspect = cam.aspect; e.fov = cam.fov + 4; // folga para o giro entre dois quadros
+    e.near = cam.near; e.far = Math.min(cam.far, 3800); e.aspect = cam.aspect; e.fov = cam.fov + 4; // folga para o giro entre dois quadros
     e.updateProjectionMatrix();
     e.updateMatrixWorld();
     this.uniforms.uEspelhoM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(_pv.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse));
@@ -421,9 +421,9 @@ export class Water {
     P[2] = _c4.x; P[6] = _c4.y; P[10] = _c4.z + 1; P[14] = _c4.w;
     e.projectionMatrixInverse.copy(e.projectionMatrix).invert();
 
-    // fora do espelho: a própria água, o céu (sai do corDoCeu), capim fino e partículas
+    // fora do espelho: a própria água, o céu (sai do corDoCeu), peixes, capim fino e partículas
     const some = [];
-    for (const o of scene.children) if (o.visible && (o === this.mesh || o.isPoints || o.userData.semReflexo || o.geometry?.isInstancedBufferGeometry || o.material?.depthTest === false || (o.material?.side === THREE.BackSide && o.material.depthWrite === false))) { o.visible = false; some.push(o); }
+    for (const o of scene.children) if (o.visible && (o === this.mesh || o.isPoints || o.userData.semReflexo || o.material?.name?.startsWith('peixe') || o.geometry?.isInstancedBufferGeometry || o.material?.depthTest === false || (o.material?.side === THREE.BackSide && o.material.depthWrite === false))) { o.visible = false; some.push(o); }
     const fundo = scene.background, sombra = r.shadowMap.needsUpdate, a0 = r.getClearAlpha();
     r.getClearColor(_cor);
     _alvoV.copy(VISTA.uAlvo.value);
@@ -433,7 +433,10 @@ export class Water {
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(this.rt);
     r.clear();
+    const auto = scene.matrixWorldAutoUpdate;
+    scene.matrixWorldAutoUpdate = false; // as posições já foram calculadas neste quadro
     r.render(scene, e);
+    scene.matrixWorldAutoUpdate = auto;
     r.setRenderTarget(alvo);
     r.setClearColor(_cor, a0);
     r.shadowMap.needsUpdate = sombra;
