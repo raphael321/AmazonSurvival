@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Tela de abertura: cobre o jogo enquanto os arquivos chegam e a placa de vídeo prepara shaders e
 // texturas. Sem isto o primeiro bicho ou planta que entra na vista trava a imagem por quase um segundo.
-const ESPERA_MAX = 25000;
+const ESPERA_MAX = 45000;
 
 export function abertura({ renderer, scene, camera, alvo, cargas }) {
   const d = document.createElement('div');

@@ -42,7 +42,7 @@ export class Pos {
 
     // metade do tamanho, distância no alfa (o mais perto de 4 pontos: folha fina não some)
     this.mRed = f('tCena tProf uNF uP', `uniform sampler2D tCena, tProf; uniform vec2 uNF, uP; ${LIN}
-void main() { vec2 e = uP * 0.5; float d = min(min(texture2D(tProf, vUv + e).r, texture2D(tProf, vUv - e).r), min(texture2D(tProf, vUv + vec2(e.x, -e.y)).r, texture2D(tProf, vUv + vec2(-e.x, e.y)).r)); gl_FragColor = vec4(min(texture2D(tCena, vUv).rgb, vec3(24.0)), lin(d)); }`);
+void main() { vec2 e = uP * 0.5; float d = min(min(texture2D(tProf, vUv + e).r, texture2D(tProf, vUv - e).r), min(texture2D(tProf, vUv + vec2(e.x, -e.y)).r, texture2D(tProf, vUv + vec2(-e.x, e.y)).r)); vec3 c = texture2D(tCena, vUv).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); gl_FragColor = vec4(min(c, vec3(24.0)), lin(d)); }`);
 
     // R oclusão · G névoa baixa · B sombra de contato · A feixes de sol
     this.mOcl = f('tRed tRuido tSombra uTan uPasso uInv uCam uTime uChao uVento uBaixa uQuadro uSolV uSM uSunDir uSunCol uFeixe', /* glsl */ `
@@ -117,7 +117,9 @@ void main() {
     this.mLuz = f('tCena tProf tRed tOcl uNF uPasso uNevoa uGruta uRico uSunCol uSkyCol', /* glsl */ `
 uniform sampler2D tCena, tProf, tRed, tOcl; uniform vec2 uNF, uPasso; uniform vec3 uNevoa, uSunCol, uSkyCol; uniform float uGruta, uRico; ${LIN}
 void main() {
-  vec3 c = min(texture2D(tCena, vUv).rgb, vec3(40.0));
+  vec3 c = texture2D(tCena, vUv).rgb;
+  if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); // um pixel inválido não pode entrar no histórico: ele se espalha
+  c = clamp(c, 0.0, 40.0);
   if (uRico > 0.5) {
     float z = lin(texture2D(tProf, vUv).r), sw = 0.0; vec4 o = vec4(0.0);
     // sobe da meia resolução respeitando a borda dos objetos
@@ -143,7 +145,8 @@ vec3 historia(vec2 uv) {
   vec2 t = 1.0 / uP, p = uv * t, c = floor(p - 0.5) + 0.5, f = p - c, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
   vec2 a = (c - 1.0) * uP, b = (c + w2 / w12) * uP, d = (c + 2.0) * uP;
   vec4 s = vec4(texture2D(tHist, vec2(b.x, a.y)).rgb, 1.0) * (w12.x * w0.y) + vec4(texture2D(tHist, vec2(a.x, b.y)).rgb, 1.0) * (w0.x * w12.y) + vec4(texture2D(tHist, b).rgb, 1.0) * (w12.x * w12.y) + vec4(texture2D(tHist, vec2(d.x, b.y)).rgb, 1.0) * (w3.x * w12.y) + vec4(texture2D(tHist, vec2(b.x, d.y)).rgb, 1.0) * (w12.x * w3.y);
-  return max(vec3(0.0), s.rgb / s.a);
+  vec3 r = s.rgb / s.a;
+  return any(isnan(r)) || any(isinf(r)) ? vec3(0.0) : clamp(r, 0.0, 64.0);
 }
 void main() {
   vec3 m1 = vec3(0.0), m2 = vec3(0.0), cor = vec3(0.0); float perto = 2.0; vec2 up = vUv;
@@ -183,9 +186,20 @@ void main() {
     this.mExp = f('tBrilho tExp uDt uNovo', /* glsl */ `
 uniform sampler2D tBrilho, tExp; uniform float uDt, uNovo;
 void main() {
-  float s = 0.0, sw = 0.0, a = texture2D(tExp, vec2(0.5)).r;
-  for (int j = 0; j < 8; j++) for (int i = 0; i < 12; i++) { vec2 q = (vec2(float(i), float(j)) + 0.5) / vec2(12.0, 8.0); float w = exp(-dot(q - vec2(0.5, 0.34), q - vec2(0.5, 0.34)) * 5.0); float v = max(1e-4, dot(texture2D(tBrilho, q).rgb, vec3(0.2126, 0.7152, 0.0722))); if (uNovo < 0.5) w /= 1.0 + v / exp(a); s += log(v) * w; sw += w; } // céu claro ao fundo não escurece a mata
-  float l = s / sw;
+  // duas voltas: a média geral e depois outra em que o que está acima dela pesa menos, para o céu ao
+  // fundo não escurecer a mata. Só depende da imagem de agora: sem realimentação, não deriva com o tempo
+  float l = 0.0, a = texture2D(tExp, vec2(0.5)).r;
+  for (int k = 0; k < 2; k++) {
+    float s = 0.0, sw = 0.0;
+    for (int j = 0; j < 8; j++) for (int i = 0; i < 12; i++) {
+      vec2 q = (vec2(float(i), float(j)) + 0.5) / vec2(12.0, 8.0);
+      float v = max(1e-4, dot(texture2D(tBrilho, q).rgb, vec3(0.2126, 0.7152, 0.0722))), w = exp(-dot(q - vec2(0.5, 0.34), q - vec2(0.5, 0.34)) * 5.0);
+      if (k > 0) w /= 1.0 + v / exp(l);
+      s += log(v) * w; sw += w;
+    }
+    l = s / sw;
+  }
+  if (isnan(a) || isinf(a)) a = l;
   gl_FragColor = vec4(mix(a, l, uNovo > 0.5 ? 1.0 : 1.0 - exp(-uDt * (l > a ? 2.6 : 1.1))), 0.0, 0.0, 1.0);
 }`);
     this.mFim = f('tCena tProf tMov tBrilho tChuva tExp uP uInvVP uVPAnt uDesf uBri uCS uChuva uFechado uNoite uTime uGruta', /* glsl */ `

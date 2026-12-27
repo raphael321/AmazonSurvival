@@ -94,7 +94,7 @@ export function pele(mesh, { D, k, len }, { tam = 6, forca = 0.5, rugas = 0.25, 
       .replace('#include <map_fragment>', `#include <map_fragment>
   float liso = 0.0, lisoR = 0.1;
   for (int i = 0; i < ${n}; i++) { float q = 1.0 - smoothstep(0.7, 1.0, distance(vRep, uLiso[i].xyz) / uLiso[i].w); if (q > liso) { liso = q; lisoR = uLisoR[i]; } }
-  vec3 cw = pow(abs(normalize(vCouroN)), vec3(4.0)); cw /= cw.x + cw.y + cw.z;
+  vec3 cw = pow(abs(normalize(vCouroN + 1e-5)), vec3(4.0)) + 1e-6; cw /= cw.x + cw.y + cw.z;
   vec4 cx = texture2D(tCouro, vCouro.yz), cy = texture2D(tCouro, vCouro.zx), cz = texture2D(tCouro, vCouro.xy);
   vec2 couroRA = cx.ba * cw.x + cy.ba * cw.y + cz.ba * cw.z;
   vec3 couroG = vec3(0.0, cx.rg * 2.0 - 1.0) * cw.x + vec3(cy.g * 2.0 - 1.0, 0.0, cy.r * 2.0 - 1.0) * cw.y + vec3(cz.rg * 2.0 - 1.0, 0.0) * cw.z;
@@ -108,7 +108,8 @@ export function pele(mesh, { D, k, len }, { tam = 6, forca = 0.5, rugas = 0.25, 
     vec3 ex = dFdx(vViewPosition), ey = dFdy(vViewPosition), r1 = cross(ey, normal), r2 = cross(normal, ex);
     float det = dot(ex, r1);
     vec2 dh = vec2(dot(couroG, dFdx(vCouro)), dot(couroG, dFdy(vCouro))) * ${(tam * forca * 0.5).toFixed(3)};
-    normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+    vec3 nr = abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2);
+    if (dot(nr, nr) > 1e-20) normal = normalize(nr); // asa vista de lado: a derivada zera
   }`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
   reflectedLight.indirectDiffuse *= mix(1.0, 0.55 + 0.45 * couroRA.y, 1.0 - liso);

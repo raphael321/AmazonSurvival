@@ -11,6 +11,7 @@ const COR = { rio: [122, 98, 62], igarape: [122, 98, 62], lago: [52, 92, 104], p
 const CSS = `
 #map-mini{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:15;
   width:${MINI.px}px;height:${MINI.px}px;border:3px solid #1d1a12;border-radius:10px;box-shadow:0 0 0 2px rgba(217,192,138,.45);background:#2a2418;cursor:pointer}
+@media (max-width:760px){#map-mini{width:104px;height:104px;bottom:max(84px,calc(env(safe-area-inset-bottom,0px) + 76px))}}
 #map-big{position:fixed;inset:0;z-index:35;display:grid;place-items:center;background:rgba(11,17,12,.72)}
 #map-big[hidden]{display:none!important}
 #map-big figure{margin:0;padding:12px;background:#3a2a1c;border:3px solid #1d1a12;border-radius:10px;color:#f4ead2;font:600 13px "Trebuchet MS",system-ui,sans-serif;max-width:calc(100vw - 32px)}

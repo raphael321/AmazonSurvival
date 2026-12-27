@@ -503,6 +503,7 @@ function drawOverlay() {
   inv.draw(hctx, sw, sh);
 }
 
+let aberto = false;
 function frame(now) {
   requestAnimationFrame(frame);
   if (!sw || !sh) { last = now; return; }
@@ -512,7 +513,7 @@ function frame(now) {
     fpsAcc += now - last;
     fpsN++;
     last = now;
-    qualidade.mede(now - (last0 || now));
+    if (aberto) qualidade.mede(now - (last0 || now)); // durante a abertura os quadros não valem
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
     update(dt);
@@ -525,7 +526,7 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
-abertura({ renderer, scene, camera, alvo: () => pos.rt, cargas });
+abertura({ renderer, scene, camera, alvo: () => pos.rt, cargas }).then(() => { aberto = true; });
 
 window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
