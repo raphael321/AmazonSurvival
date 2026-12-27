@@ -55,7 +55,9 @@ export class RigBody {
     this.root.traverse((o) => { if (o.isBone) this.bones[o.name.replace(/^tripo:*/, '')] = o; });
     for (const b of Object.values(this.bones)) b.userData.rest = b.quaternion.clone();
     // medidas na pose de descanso: comprimento, altura, para que lado a cabeça olha
-    const box = new THREE.Box3().setFromObject(this.root, true);
+    // medir vértice a vértice custa caro: uma vez por modelo, não a cada bicho que nasce
+    this.medidas = gltf.medidas ||= { box: new THREE.Box3().setFromObject(this.root, true), solas: {} };
+    const box = this.medidas.box;
     const size = box.getSize(new THREE.Vector3());
     const wp = (n) => (this.bones[n] ? this.bones[n].getWorldPosition(new THREE.Vector3()) : null);
     const head = wp('Head_2') || wp('Head_0'), tail = wp('Tail_2') || wp('Tail_0');

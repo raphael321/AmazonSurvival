@@ -72,6 +72,13 @@ export class Quadrupede {
 
   /** Acha a posição em que a sola assenta (a escultura tem patas no ar) e onde ficam a ponta e o calcanhar, em relação ao osso da pata. */
   sola(P, peles, inv) {
+    const { B } = this, bom = (B.medidas.solas[P.nome] ||= this.procuraSola(P, peles, inv));
+    // giro que assenta a sola: primeiro inclina (eixo do lado), depois rola (eixo da frente)
+    P.chata = new THREE.Quaternion().setFromAxisAngle(B.fwd, bom.r * G).multiply(q1.setFromAxisAngle(B.side, bom.g * G)).multiply(P.descanso);
+    P.assenta = [bom.g, bom.r];
+    P.ponta = [lerp(bom.x0, bom.x1, 0.86), bom.y]; P.calca = [bom.x0, bom.y]; P.meio = (P.ponta[0] + P.calca[0]) / 2;
+  }
+  procuraSola(P, peles, inv) {
     const { B } = this, O = P.pata.userData.pos, pts = [], dentro = new Set(); P.pata.traverse((o) => dentro.add(o));
     for (const o of peles) {
       const ids = new Set(o.skeleton.bones.map((x, i) => (dentro.has(x) ? i : -1)).filter((i) => i >= 0)), si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
@@ -87,10 +94,7 @@ export class Quadrupede {
       const nota = (x1 - x0) * (z1 - z0) * (1 - (abs(g) + abs(r)) * 0.002);
       if (!bom || nota > bom.nota) bom = { nota, g, r, y: mi + faixa * 0.25, x0, x1 };
     }
-    // giro que assenta a sola: primeiro inclina (eixo do lado), depois rola (eixo da frente)
-    P.chata = new THREE.Quaternion().setFromAxisAngle(B.fwd, bom.r * G).multiply(q1.setFromAxisAngle(B.side, bom.g * G)).multiply(P.descanso);
-    P.assenta = [bom.g, bom.r];
-    P.ponta = [lerp(bom.x0, bom.x1, 0.86), bom.y]; P.calca = [bom.x0, bom.y]; P.meio = (P.ponta[0] + P.calca[0]) / 2;
+    return bom;
   }
 
   /** Rotação que leva os eixos do mundo para (dir, cima, lado), com o lado o mais perto possível de 'lado'. */

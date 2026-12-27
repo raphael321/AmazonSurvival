@@ -219,6 +219,28 @@ try {
       await p.evaluate(() => { __game.ponto('cachoeira'); __E.liga = true; }); await p.waitForTimeout(3500); await conta('cachoeira, primeiros 3,5 s');
       await p.evaluate(() => { __E.liga = true; }); await p.waitForTimeout(8000); await conta('cachoeira, 8 s seguintes');
     }
+    if (c === 'some') {
+      // nada pode sumir nem trocar à vista: corre reto e gira, contando por quadro as peças carregadas e as desenhadas
+      await p.evaluate(() => {
+        const g = __game, W = g.world, U = W.pool, S = W.streamer, B = (window.__S = { q: [], liga: false }), u = W.update.bind(W);
+        W.update = (dt, x, y) => {
+          u(dt, x, y); if (!B.liga) return;
+          let n = 0, v = 0, falta = 0; for (const e of U.entries.values()) { n += e.n; if (e.mesh && e.name !== 'longe') v += e.mesh.userData.vistas || 0; }
+          const ci = Math.floor(x / 1024), cj = Math.floor(y / 1024); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!S.chunks.has((ci + i) + ',' + (cj + j))) falta++;
+          B.q.push({ n, v, falta, yaw: g.gameCam.yaw, x: Math.round(x), y: Math.round(y), pes: g.player.z - W.groundAt(x, y, g.player.z + 40) });
+        };
+        g.player.x = 555; g.player.y = 1600; g.gameCam.yaw = 0.9;
+      });
+      await p.waitForTimeout(6000); await p.evaluate(() => { __S.liga = true; });
+      await p.keyboard.down('Shift'); await p.keyboard.down('w');
+      for (let i = 0; i < 24; i++) { await p.screenshot({ path: `${saida}/some-${String(i).padStart(2, '0')}.jpg`, quality: 80, type: 'jpeg' }); await p.waitForTimeout(400); if (i === 12) await p.evaluate(() => { window.__g = setInterval(() => { __game.gameCam.yaw += 0.05; }, 16); }); }
+      await p.evaluate(() => clearInterval(window.__g)); await p.keyboard.up('w'); await p.keyboard.up('Shift');
+      console.log('## some', JSON.stringify(await p.evaluate(() => {
+        const q = __S.q, r = { quadros: q.length, faltaPerto: q.filter((a) => a.falta).length, quedaCarregadas: 0, quedaVistas: 0, onde: null, andou: Math.round(Math.hypot(q.at(-1).x - q[0].x, q.at(-1).y - q[0].y) / 48), pesNoAr: Math.max(...q.map((a) => a.pes)).toFixed(1), pesAfundam: Math.min(...q.map((a) => a.pes)).toFixed(1) };
+        for (let i = 1; i < q.length; i++) { r.quedaCarregadas = Math.max(r.quedaCarregadas, 1 - q[i].n / q[i - 1].n); if (Math.abs(q[i].yaw - q[i - 1].yaw) < 0.002) { const d = 1 - q[i].v / q[i - 1].v; if (d > r.quedaVistas) { r.quedaVistas = d; r.onde = [i, q[i].x, q[i].y, q[i - 1].v, q[i].v]; } } }
+        return r;
+      })));
+    }
     if (c === 'tira') {
       // tira de quadros: o bicho anda em terreno limpo e a câmera vai ao lado, na altura das patas
       await p.evaluate(() => { const g = __game; g.ponto('campo'); g.view.semRecorte = true; });

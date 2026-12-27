@@ -24,9 +24,12 @@ if (typeof window !== 'undefined') window.__pelagem = ajustes; // para medir o c
 
 /** Esfera folgada em volta do bicho em qualquer pose: fora da vista (ou da luz) ele não é desenhado. */
 export function envolve(mesh, folga = 0.75) {
+  const u = mesh.geometry.userData;
+  if (u.volta) { mesh.boundingSphere = u.volta.clone(); mesh.frustumCulled = true; return; }
   const cx = new THREE.Box3().setFromObject(mesh, true), t = cx.getSize(new THREE.Vector3());
   const inv = mesh.matrixWorld.clone().invert();
   mesh.boundingSphere = new THREE.Sphere(cx.getCenter(new THREE.Vector3()), Math.max(t.x, t.y, t.z) * folga).applyMatrix4(inv);
+  u.volta = mesh.boundingSphere.clone();
   mesh.frustumCulled = true;
 }
 
