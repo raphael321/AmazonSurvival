@@ -15,6 +15,7 @@ const MODEL_SETS = {
   cliff: ['penhasco_raizes', 'falesia', 'blocos_musgo'],
 };
 // largura / altura de cada peça do relevo (para saber a área que ela ocupa no chão)
+const MEIO_COMP = { tronco_a: 144, tronco_b: 175, matacao: 69, pedra_a: 53, pedra_b: 48, pedra_c: 51 }; // meio comprimento no tamanho 1
 const CLIFF_FOOT = { penhasco_raizes: 0.65, falesia: 0.75, blocos_musgo: 1.6 };
 const TARGET_H = {
   arvore_redonda: 540, arvore_raizes: 500, muda_folha: 150, muda_fina: 140, moita: 70, moita_folhas: 78, samambaia: 85,
@@ -69,8 +70,10 @@ export function buildProps(world, ci, cj, lod = 0) {
       }
       list.push({ id: i + ',' + j + 'c', kind: 'cliff', x: px, y: py, zBase: zMin - TARGET_H[name] * size * 0.04, variant, size, foot });
     }
+  // tronco e pedra ocupam bem mais que o centro: sem isto um tronco caído atravessava a ponte
+  const meio = (q) => (MEIO_COMP[q.sp] || 0) * (q.s || 1);
   // clareiras especiais (cachoeira, boca da caverna) e cabeceiras de ponte ficam livres
-  const keep = list.filter((q) => !world.inClearZone(q.x, q.y, q) && (soDossel || world.bridges.distToDeck(q.x, q.y) > world.bridges.halfWidth + (q.collider || q.foot || 0) + 8));
+  const keep = list.filter((q) => !world.inClearZone(q.x, q.y, q) && (soDossel || world.bridges.distToDeck(q.x, q.y) > world.bridges.halfWidth + (q.collider || q.foot || meio(q)) + 8));
   for (const q of keep) {
     q.z ??= q.zBase ?? field.H(q.x, q.y);
     q.picked = world.picked.has(q.id);

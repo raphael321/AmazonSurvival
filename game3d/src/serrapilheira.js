@@ -94,7 +94,7 @@ diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMol
       if (h < 7 || h > f.rockH || f.slope(mx, my) > 0.9) continue;
       const hab = f.habitat(mx, my), k = hab === 'terra' ? 1 : hab === 'varzea' ? 0.95 : hab === 'buritizal' ? 0.7 : hab === 'praia' ? 0.22 : hab === 'clareira' ? 0.3 : 0;
       const n = Math.round(64 * k * folhasSettings.density * (0.35 + q));
-      for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (0.15 + r()) * 58; um(mx + Math.cos(a) * d, my + Math.sin(a) * d, 2.2 + r() ** 3 * 11, (r() - 0.4) * 0.32, 0); }
+      for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (0.15 + r()) * 58; um(mx + Math.cos(a) * d, my + Math.sin(a) * d, 1.7 + r() ** 4 * 16, (r() - 0.4) * 0.32, 0); }
       if (k && r() < 0.5) um(mx, my, 22 + r() * 40, 0.02, 2);
       // broto: roseta de folhas novas
       if (k > 0.5 && r() < 0.55) { const g = r() * 6.283, nf = 4 + (r() * 3 | 0), s = 7 + r() * r() * 22; for (let i = 0; i < nf; i++) um(mx + 9, my + 4, s * (0.8 + r() * 0.4), 0.25 + r() * 0.75, 1, g + i * 2.4); }
