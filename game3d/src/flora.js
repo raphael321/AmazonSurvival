@@ -52,15 +52,15 @@ const JOVEM = {
   serra: [0.12, { arvoreta2: 1 }],
 };
 const MEIO = {
-  terra: [0.42, { muda: 5, ubim: 3.2, mamorana: 0.9, heliconia: 0.35 }],
-  varzea: [0.4, { muda: 3, heliconia: 3, mamorana: 1.6, ubim: 1 }],
+  terra: [0.56, { muda: 4, ubim: 3.2, sororoca: 2.4, cipo: 1.5, mamorana: 0.9, heliconia: 0.5 }],
+  varzea: [0.52, { muda: 2.4, heliconia: 3, sororoca: 2.6, cipo: 1.2, mamorana: 1.6, ubim: 1 }],
   igapo: [0.12, { mamorana: 3, muda: 1 }],
   buritizal: [0.36, { heliconia: 3, mamorana: 1.4, muda: 1 }],
   clareira: [0.24, { heliconia: 3, muda: 2, mamorana: 1 }],
 };
 const CHAO = {
-  terra: [0.46, { feto: 3.4, anturio: 1.8, calateia: 1.3, taja: 0.5 }],
-  varzea: [0.5, { taja: 1.4, capim: 3, feto: 1.2, anturio: 1 }],
+  terra: [0.6, { feto: 3.2, filodendro: 2.6, anturio: 1.8, calateia: 1.2, taja: 0.5 }],
+  varzea: [0.6, { taja: 1.4, filodendro: 2, capim: 2.4, feto: 1.5, anturio: 1 }],
   igapo: [0.1, { taja: 2, capim: 1 }],
   buritizal: [0.6, { capim: 6, taja: 1.6, feto: 0.6 }],
   clareira: [0.62, { capim: 7, feto: 1, anturio: 0.3 }],
@@ -69,6 +69,8 @@ const CHAO = {
 };
 // quanto da luz chega ao sub-bosque: a foto de longe não recebe a sombra das copas
 const LUZ_HAB = { terra: 0.56, varzea: 0.63, igapo: 0.7, buritizal: 0.8 };
+const COM_RAIZ = new Set(['angelim', 'matamata', 'castanheira', 'ipe']);
+const COM_FORMA = new Set(['muda', 'sororoca', 'cipo']);
 const PEDRA = { serra: 0.05, igarape: 0.03, terra: 0.004, buritizal: 0.012 };
 
 function hash2(i, j, s) {
@@ -105,6 +107,8 @@ export function planta(world, ci, cj, soDossel, out) {
     if (h < (sp === 'igapo' ? -26 : sp === 'buriti' || sp === 'acai' ? 0 : 3) || f.slope(x, y) > 0.75) return;
     const s = 0.8 + r1 * 0.38;
     out.push({ id: 'a' + id, kind: 'tree', sp, x, y, z: h - 6, s, rot: r2 * 6.283, collider: ARVORES[sp].raio * s });
+    // raízes à flor da terra, só onde o chão é plano o bastante para não ficarem no ar
+    if (!soDossel && COM_RAIZ.has(sp) && h > 6 && f.slope(x, y) < 0.22) out.push({ id: 'r' + id, kind: 'planta', sp: 'raiz', forma: r1 > 0.5 ? 'raiz2' : null, x, y, z: h - 1, s: s * (0.9 + 0.5 * r2), rot: r2 * 30 });
     if (sp === 'castanheira' && !soDossel) out.push({ id: 'o' + id, kind: 'deco', variant: 1, x: x + 90 * Math.cos(r2 * 40), y: y + 90 * Math.sin(r2 * 40) });
   });
   camada(6, JOVEM, 1151, p.forestTrees, 0.95, (sp, x, y, r1, r2, id) => {
@@ -118,11 +122,11 @@ export function planta(world, ci, cj, soDossel, out) {
   if (soDossel) return beira();
   camada(8, MEIO, 1201, p.bush, 0.95, (sp, x, y, r1, r2, id, hab) => {
     const h = f.H(x, y);
-    if (h > (sp === 'mamorana' ? -8 : 3) && f.slope(x, y) < 0.9) out.push({ id: 'm' + id, kind: 'planta', sp: sp === 'mamorana' && r1 > 0.5 ? 'mamorana2' : sp, forma: sp === 'muda' && r1 > 0.5 ? 'muda2' : null, x, y, z: h - 2, s: 0.75 + r1 * 0.55, rot: r2 * 6.283, luz: LUZ_HAB[hab] });
+    if (h > (sp === 'mamorana' ? -8 : 3) && f.slope(x, y) < 0.9) out.push({ id: 'm' + id, kind: 'planta', sp: sp === 'mamorana' && r1 > 0.5 ? 'mamorana2' : sp, forma: COM_FORMA.has(sp) && r1 > 0.5 ? sp + '2' : null, x, y, z: h - 2, s: 0.75 + r1 * 0.55, rot: r2 * 6.283, luz: LUZ_HAB[hab] });
   });
   camada(16, CHAO, 1301, p.bush, 1, (sp, x, y, r1, r2, id, hab) => {
     const h = f.H(x, y);
-    if (h > 2.5 && f.slope(x, y) < 0.95) out.push({ id: 'c' + id, kind: 'planta', sp: r2 > 0.5 && (sp === 'feto' || sp === 'anturio') ? sp + '2' : sp, forma: sp === 'capim' && r2 > 0.5 ? 'capim2' : null, x, y, z: h - 1.5, s: 0.7 + r1 * 0.6, rot: r2 * 12.566, luz: LUZ_HAB[hab] });
+    if (h > 2.5 && f.slope(x, y) < 0.95) out.push({ id: 'c' + id, kind: 'planta', sp: r2 > 0.5 && (sp === 'feto' || sp === 'anturio') ? sp + '2' : sp, forma: (sp === 'capim' || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: h - 1.5, s: 0.7 + r1 * 0.6, rot: r2 * 12.566, luz: LUZ_HAB[hab] });
   });
   // vitória-régia nos lagos, pedras no leito e na serra, troncos caídos, camu-camu na beira
   for (let b = 0; b < 16; b++)
@@ -134,7 +138,7 @@ export function planta(world, ci, cj, soDossel, out) {
       if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6, s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
       if (h < 4) continue;
       const mata = hab === 'terra' || hab === 'varzea', r2 = hash2(i, j, seed + 1405);
-      if (mata && r2 < p.deco) out.push({ id: 't' + id, kind: 'planta', sp: r1 < 0.55 ? 'tronco_a' : 'tronco_b', x, y, z: h - 4, s: 0.8 + r1 * 0.5, rot: r1 * 60 });
+      if (mata && r2 < p.deco * 1.8) out.push({ id: 't' + id, kind: 'planta', sp: r1 < 0.55 ? 'tronco_a' : 'tronco_b', x, y, z: h - 4, s: 0.8 + r1 * 0.5, rot: r1 * 60 });
       else if (r2 > 1 - (hab === 'varzea' || hab === 'buritizal' ? 0.13 : 0.02) * (p.camu / 0.1)) out.push({ id: 'k' + id, kind: 'bush', fruit: true, variant: 0, x, y });
     }
   beira();
@@ -319,7 +323,7 @@ export function registra(pool, partes) {
     e.r = Math.max(e.r, bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
     e.pecas.push('f:' + nome);
     const rig = RIGIDOS.has(sp);
-    pool.define('f:' + nome, { geo: geometry, mat: material(matName), cast: arv || rig || sp === 'mamorana' || sp.startsWith('muda'), far: arv ? PERTO.tree : rig ? 1700 : sp.startsWith('capim') ? 1500 : PERTO.planta });
+    pool.define('f:' + nome, { geo: geometry, mat: material(matName), cast: arv || rig || sp === 'mamorana' || sp.startsWith('muda') || sp.startsWith('sororoca') || sp.startsWith('cipo'), far: arv ? PERTO.tree : rig ? 1700 : /^(capim|sororoca|cipo|raiz)/.test(sp) ? 1500 : PERTO.planta });
     if (rig) pool.flora[sp] = { geometry, size: bb.getSize(new THREE.Vector3()) };
   }
   pool.define('f:vitoria', { geo: vitoria(), mat: vento(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { rigido: true }), cast: false, far: 3600 });
