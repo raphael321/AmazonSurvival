@@ -9,7 +9,6 @@ import { World3D } from './world3d.js';
 import { DEFAULTS3D } from './field.js';
 import { CapybaraMesh } from './capivara3d.js';
 import { PersonMesh } from './pessoa3d.js';
-import { PELAGEM } from './pelagem.js';
 import { molha } from './real.js';
 import { Dinos } from './dinos.js';
 import { Waterfall } from './waterfall.js';
@@ -428,7 +427,6 @@ function update(dt) {
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
   sky.mesh.visible = caveLight < 0.5;
-  PELAGEM.uQuadro.value = VISTA.uQuadro.value;
   scene.environmentIntensity = (1 - 0.9 * caveLight) * tempo.brilho;
   water.mesh.visible = caveLight < 0.5;
   if (pocasMesh) pocasMesh.visible = CLIMA.molhado > 0.03 && caveLight < 0.5;
