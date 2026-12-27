@@ -65,7 +65,7 @@ function lamina(M, p, dir, L, W, ang0, ang1, cor, segs = 10) {
 const tinta = (R, b, v = 0.16) => { const k = 1 + (R() * 2 - 1) * v, w = R() * 0.14 - 0.05; return [b[0] * k * (1 + w), b[1] * k, b[2] * k * (1 - w)]; };
 
 function jovem({ seed, H, larg, galhos, ini, cel, cor, inclina, raio, folha, cai = 0.45 }) {
-  const R = sorteio(seed), T = new Malha(), F = new Malha(), casca = (t) => { const k = 0.5 + 0.5 * Math.min(1, t * 5); return [0.86 * k, 0.88 * k, 0.72 * k]; };
+  const R = sorteio(seed), T = new Malha(), F = new Malha(), casca = (t) => { const k = 0.5 + 0.5 * Math.min(1, t * 5); return [0.56 * k, 0.56 * k, 0.44 * k]; };
   const tronco = galho(T, V(0, -0.3, 0), V(inclina, H, inclina * 0.4), V(-inclina * 0.4, 0, 0.12), raio, raio * 0.16, 6, 6, casca);
   const Rr = sorteio(seed + 5); // o pé alarga e segura o chão com raízes curtas
   for (let k = 0; k < 5; k++) { const a = k * 1.257 + Rr() * 0.6, l = raio * (3.5 + 3.5 * Rr()); galho(T, V(Math.cos(a) * raio * 0.3, raio * (3.2 + 2 * Rr()), Math.sin(a) * raio * 0.3), V(Math.cos(a) * l, -raio * 1.1, Math.sin(a) * l), V(-Math.cos(a) * raio * 0.5, -raio * 0.5, -Math.sin(a) * raio * 0.5), raio * 0.62, raio * 0.22, 4, 3, () => [0.5, 0.5, 0.4]); }

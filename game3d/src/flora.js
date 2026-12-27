@@ -220,7 +220,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   float mr = sin(vPW.x * 0.083 + 2.0 * sin(vPW.y * 0.031)) * sin(vPW.z * 0.091 + 1.7 * sin(vPW.y * 0.047)), ml = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   gMusgo = smoothstep(0.35, 0.75, 0.95 - vPe / 330.0 + 0.42 * mr - 0.25 * vNW.z) * smoothstep(0.02, 0.10, ml + 0.05);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.47, 0.13) * (0.10 + ml * 1.35), gMusgo * 0.72);` : ''}
-  diffuseColor.rgb *= mix(1.0, ${folha ? '0.70' : '0.58'}, gMolha);
+  diffuseColor.rgb *= mix(1.0, ${folha ? '0.52' : '0.46'}, gMolha);
   ${folha ? 'vec2 mm = fwidth(vMapUv * vec2(textureSize(map, 0))); diffuseColor.a *= 1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.28; // folhas não "somem" de longe' : ''}
   ${fade ? NEAR_FADE : ''}`);
     if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0;');
@@ -240,7 +240,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   #endif`);
     }
     // aspereza e relevo do mapa; molhado alisa, mais ainda no que está virado para cima
-    const liso = `mix(1.0, mix(${folha ? '0.68, 0.48' : '0.62, 0.38'}, smoothstep(0.1, 0.8, vNW.y)), gMolha)`;
+    const liso = `mix(1.0, mix(${folha ? '0.55, 0.26' : '0.50, 0.28'}, smoothstep(0.1, 0.8, vNW.y)), gMolha)`;
     fs = fs.replace('#include <roughnessmap_fragment>', NR_LE(liso) + (solta ? /* glsl */ `
   vec3 pN = pow(abs(normalize(vNW)), vec3(4.0)); pN /= pN.x + pN.y + pN.z;
   vec3 rX = texture(tNR, vec3(vPW.zy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rY = texture(tNR, vec3(vPW.xz / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rZ = texture(tNR, vec3(vPW.xy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz;
@@ -249,13 +249,19 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   rX = rX * 2.0 - 1.0; rY = rY * 2.0 - 1.0; rZ = rZ * 2.0 - 1.0;
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -rX.y, rX.x) * pN.x + vec3(rY.x, 0.0, -rY.y) * pN.y + vec3(rZ.x, -rZ.y, 0.0) * pN.z, 0.0)).xyz * 1.1);` : ''))
       // debaixo da copa quase não há céu para refletir; o lado de baixo da folha não vê nenhum
-      .replace('#include <lights_fragment_maps>', CEU_REFLETIDO(folha ? '(0.05 + 0.17 * smoothstep(0.0, 0.9, vNW.y)) * mix(1.0, 0.45, uMolhado)' : '(0.10 + 0.30 * smoothstep(-0.2, 0.8, vNW.y)) * mix(1.0, 0.6, uMolhado)'));
+      .replace('#include <lights_fragment_maps>', CEU_REFLETIDO(folha ? '(0.05 + 0.17 * smoothstep(0.0, 0.9, vNW.y)) * mix(1.0, 0.45, uMolhado) + filme' : '(0.10 + 0.30 * smoothstep(-0.2, 0.8, vNW.y)) * mix(1.0, 0.6, uMolhado) + filme')
+        // película de água: brilha só onde o espelho aponta para o céu aberto; a curva da folha, as nervuras e o relevo da casca quebram o brilho (manchas desenhadas pareciam estampa)
+        .replace('#if defined(RE_IndirectDiffuse)', `vec3 rW = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
+  float filme = gMolha * ${folha
+    ? '2.6 * pow(smoothstep(0.35, 1.0, rW.y), 4.0) * mix(1.0, 0.4, smoothstep(250.0, 700.0, length(vViewPosition)))'
+    : '1.5 * smoothstep(0.0, 0.85, rW.y)'};
+  #if defined(RE_IndirectDiffuse)`));
     // perto do chão, as outras plantas tapam o céu: o pé da planta escurece e assenta no solo
     fs = fs.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.40, 1.0, smoothstep(-5.0, 150.0, vPe));'
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora5', folha, cor3, fade, rigido, solta, musgo].join();
+  m.customProgramCacheKey = () => ['flora9', folha, cor3, fade, rigido, solta, musgo].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -286,6 +292,7 @@ const cartao = new THREE.ShaderMaterial({
 varying vec2 vUv2;
 varying vec3 vN, vTom;
 varying float vAlt;
+varying vec2 vSem, vLoc;
 void main() {
   vec3 org = instanceMatrix[3].xyz;
   float w = instanceMatrix[0].x, h = instanceMatrix[0].y, tile = instanceMatrix[0].z;
@@ -294,11 +301,17 @@ void main() {
   vec3 r = vec3(to.y, 0.0, -to.x);
   float t1 = fract(sin(dot(floor(org.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
   vTom = vec3(1.02 + 0.44 * t1) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
+  // cada espécie com o seu verde (escuro, azulado, amarelado) e altura própria; perto da troca pelo modelo, nada muda
+  float lg = smoothstep(1500.0, 2300.0, distance(cameraPosition.xz, org.xz)), t3 = fract(t1 * 91.7);
+  vec3 esp = t3 < 0.30 ? vec3(0.52, 0.62, 0.50) : t3 < 0.55 ? vec3(0.78, 1.02, 0.96) : t3 < 0.80 ? vec3(1.02, 1.05, 0.82) : t3 < 0.94 ? vec3(1.42, 1.32, 0.70) : vec3(1.55, 1.05, 0.72);
+  vTom *= mix(vec3(1.0), esp, lg);
+  vSem = vec2(t1 * 17.0, t2 * 23.0);
+  h *= 1.0 + lg * (0.42 * fract(t1 * 33.3) - 0.14);
   vTom *= instanceMatrix[1].x;
   vec3 p = org + r * position.x * w + vec3(0.0, position.y * h, 0.0);
   float u = t2 > 0.5 ? position.x + 0.5 : 0.5 - position.x;
   vUv2 = (vec2(mod(tile, 8.0), floor(tile / 8.0)) + vec2(mix(0.008, 0.992, u), 1.0 - mix(0.004, 0.996, position.y))) / vec2(8.0, 4.0);
-  vAlt = position.y;
+  vAlt = position.y; vLoc = position.xy;
   vN = r * position.x * 0.9 + vec3(0.0, (position.y - 0.45) * 1.7, 0.0) + vec3(to.x, 0.0, to.y) * 0.65;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -313,6 +326,7 @@ uniform float uMolhado;
 varying vec2 vUv2;
 varying vec3 vN, vTom;
 varying float vAlt;
+varying vec2 vSem, vLoc;
 void main() {
   vec4 t = texture2D(map, vUv2, -0.7);
   vec2 mm = fwidth(vUv2 * vec2(textureSize(map, 0)));
@@ -321,7 +335,12 @@ void main() {
   vec4 md = textureLod(map, vUv2, 4.5);
   float l0 = dot(t.rgb, vec3(0.3, 0.6, 0.1)), l1 = dot(md.rgb, vec3(0.3, 0.6, 0.1)) + 0.004, ramo = clamp(l0 / l1, 0.45, 1.9);
   t.rgb *= mix(1.0, ramo, 0.75) * mix(0.66, 1.08, smoothstep(0.30, 0.92, vAlt));
-  vec3 n = normalize(vN + vec3(0.0, (ramo - 1.0) * 0.9, 0.0));
+  // tufos em andares: cada um claro em cima e escuro embaixo, onde o de cima faz sombra
+  vec2 q = vLoc * vec2(6.0, 9.0) + vSem;
+  float onda = sin(q.x * 1.7 + 1.3 * sin(q.y * 0.6)) * 0.35 + sin(q.x * 3.9 + vSem.y) * 0.18, andar = fract(q.y * 0.55 + onda), copa = smoothstep(0.30, 0.45, vAlt);
+  t.rgb *= mix(1.0, mix(0.50, 1.32, smoothstep(0.0, 0.85, andar) * smoothstep(1.0, 0.93, andar)), copa);
+  t.rgb *= mix(1.0, 0.40, smoothstep(0.78, 0.95, t.r / (t.g + 0.001)) * smoothstep(0.28, 0.48, t.b / (t.g + 0.001))); // galho e haste claros ficam na sombra das folhas
+  vec3 n = normalize(vN + vec3(0.0, (ramo - 1.0) * 0.9 + (andar - 0.5) * 0.8 * copa, 0.0));
   gl_FragColor = vec4(t.rgb * vTom * luzDifusa(n) * 0.9 * mix(1.0, 0.72, uMolhado), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

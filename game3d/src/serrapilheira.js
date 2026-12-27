@@ -42,16 +42,18 @@ export class Serrapilheira {
 ${WIND_GLSL}
 attribute vec4 aA, aB;
 uniform vec3 uPe;
-uniform float uRaio;
+uniform float uRaio, uMolhado;
 varying vec2 vTT;`).replace('#include <beginnormal_vertex>', /* glsl */ `
 float cg = cos(aA.w), sg = sin(aA.w), ci = cos(aB.y), si = sin(aB.y);
 vec3 eX = vec3(cg * ci, si, sg * ci), eZ = vec3(-sg, 0.0, cg), eY = normalize(cross(eZ, eX));
 if (eY.y < 0.0) eY = -eY;
-vec3 objectNormal = normalize(eY + eZ * position.z * 0.9 + eX * (position.x - 0.5) * 0.7);
+// folha seca encharcada murcha e cola no chão; curvada e lisa ela parecia seixo
+float curva = aB.w > 0.5 ? 1.0 : 1.0 - 0.8 * uMolhado;
+vec3 objectNormal = normalize(eY + (eZ * position.z * 0.9 + eX * (position.x - 0.5) * 0.7) * curva);
 vTT = aB.zw;`).replace('#include <begin_vertex>', /* glsl */ `
 float some = 1.0 - smoothstep(uRaio * 0.72, uRaio, distance(aA.xyz, uPe) * (0.85 + 0.3 * fract(aB.z * 7.7)));
 float larg = aB.w > 1.5 ? 0.022 : aB.w > 0.5 ? 0.42 : 0.20 + 0.42 * fract(aB.z * 17.0);
-vec3 lp = vec3(position.x, position.y * (aB.w > 1.5 ? 0.12 * sin(aB.z * 40.0) : 1.0), position.z * larg) * aB.x * some;
+vec3 lp = vec3(position.x, position.y * (aB.w > 1.5 ? 0.12 * sin(aB.z * 40.0) : aB.w > 0.5 ? 1.0 : 1.0 - 0.75 * uMolhado), position.z * larg) * aB.x * some;
 vec3 transformed = aA.xyz + eX * lp.x + eY * lp.y + eZ * lp.z;
 if (aB.w > 0.5 && aB.w < 1.5) transformed.xz += windAt(aA.xz) * position.x * position.x * 1.6 * (1.0 + 0.5 * sin(uTime * 2.6 + aA.x));`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -65,9 +67,9 @@ if (t1 > 0.985) seca = vec3(0.85, 0.56, 0.13);          // recém-caída, amarel
 vec3 cor = vTT.y > 1.5 ? vec3(0.085, 0.058, 0.036) * (0.6 + 0.9 * t1) : vTT.y > 0.5 ? ft.rgb * mix(vec3(0.85, 0.95, 0.8), vec3(1.5, 1.35, 0.9), t1 * t1) : seca * (fl * 3.2 + 0.05);
 diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMolhado), ft.a);`)
         .replace('#include <normal_fragment_begin>', NORMAL_MACIA)
-        .replace('#include <roughnessmap_fragment>', NR_LE('(vTT.y > 0.5 && vTT.y < 1.5 ? 1.0 : 1.5) * mix(1.0, 0.5, uMolhado)'))
+        .replace('#include <roughnessmap_fragment>', NR_LE('(vTT.y > 0.5 && vTT.y < 1.5 ? mix(1.0, 0.5, uMolhado) : mix(1.5, 1.0, uMolhado))'))
         .replace('#include <normal_fragment_maps>', NR_USA)
-        .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('0.22'));
+        .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.22, 0.10, uMolhado)'));
     };
     this.tapete = new Tapete(scene, { geo: folha(), mat, cel: CEL, porCel: POR_CEL, raioMax: folhasSettings.radius, niveis: [[0, 0, 36], [70, 36, 18], [220, 54, 6]] });
     this.mesh = this.tapete.mesh;
