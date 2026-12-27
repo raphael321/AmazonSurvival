@@ -138,7 +138,8 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     normal = normalize(abs(det) * normal - sign(det) * clamp(vec2(ax, ay), -abs(det), abs(det)).x * r1 - sign(det) * clamp(ay, -abs(det), abs(det)) * r2);
   }`)
     // o céu só chega onde a copa deixa; na poça quem reflete é o bloco abaixo, com a mata de verdade
-    .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.55, 0.16, vSombra) * (1.0 - gAgua)')).replace('#include <opaque_fragment>', `
+    .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.42, 0.20, vSombra) * (1.0 - gAgua)'))
+    .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, 0.58, vSombra); // a copa fecha o céu').replace('#include <opaque_fragment>', `
   if (gAgua > 0.01) {
     vec3 VW = normalize(cameraPosition - vW), RW = reflect(-VW, wn);
     RW = normalize(vec3(RW.x, max(RW.y, 0.03), RW.z));
