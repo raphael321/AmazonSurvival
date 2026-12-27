@@ -2,49 +2,63 @@ import * as THREE from 'three';
 import { windUniforms } from './wind.js';
 import { CLIMA, climaUniforms } from './clima.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
+import { SKY } from './sky.js';
 
 // Chuva: riscos finos numa caixa que anda com a câmera (só a placa de vídeo trabalha) e
-// coroinhas de respingo no chão perto do personagem.
-const RISCOS = 16000, CAIXA = [1500, 900, 1500], RESP = 300;
+// coroinhas de respingo no chão perto do personagem. As gotas vão da mais fina à mais grossa:
+// a garoa só tem as primeiras, e o temporal junta as grandes, compridas e rápidas.
+// Tudo na camada 2, que só a câmera do jogo enxerga (os espelhos da água não desenham chuva).
+const RISCOS = 26000, CAIXA = [1500, 900, 1500], RESP = 300, CAMADA = 2;
+const VENTO = '130.0'; // quanto o vento empurra a gota (unidades por segundo)
 
 export class Chuva {
   constructor(scene, world) {
     this.world = world;
     const quad = new Float32Array([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0]);
     const g = new THREE.InstancedBufferGeometry(), s = new Float32Array(RISCOS * 4);
-    for (let i = 0; i < s.length; i++) s[i] = Math.random();
+    for (let i = 0; i < s.length; i++) s[i] = i % 4 === 3 ? (i >> 2) / RISCOS : Math.random();
     g.setAttribute('position', new THREE.BufferAttribute(quad, 3));
     g.setIndex([0, 1, 2, 2, 1, 3]);
     g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
     g.instanceCount = RISCOS;
-    this.uniforms = { ...LUZ, uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr, uChuva: climaUniforms.uChuva, uPx: { value: 0.001 }, uMove: { value: new THREE.Vector3() } };
+    this.uniforms = { ...LUZ, uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr, uWindDeslF: windUniforms.uWindDeslF, uChuva: climaUniforms.uChuva, uRelampago: climaUniforms.uRelampago, uDet: { value: 1 }, uHor: { value: new THREE.Color() }, uPx: { value: 0.001 }, uMove: { value: new THREE.Vector3() } };
     const cx = CAIXA.map((v) => v.toFixed(1)).join();
     this.riscos = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
 attribute vec4 aS;
-uniform float uTime, uChuva, uPx, uWindStr;
-uniform vec2 uWindDir;
+uniform float uTime, uChuva, uPx, uWindStr, uDet;
+uniform vec2 uWindDir, uWindDeslF;
 varying float vA, vX;
 void main() {
   vec3 B = vec3(${cx});
-  float vel = 480.0 + 170.0 * aS.w;
-  vec3 V = vec3(uWindDir.x * uWindStr * 85.0, -vel, uWindDir.y * uWindStr * 85.0);
-  vec3 p = mod(aS.xyz * B + V * mod(uTime, 1000.0) - cameraPosition, B) - B * 0.5 + cameraPosition;
+  float gr = min(aS.w / uDet, 1.0); // grossura da gota
+  float vel = 380.0 + 270.0 * gr;
+  vec3 V = vec3(uWindDir.x * uWindStr * ${VENTO}, -vel, uWindDir.y * uWindStr * ${VENTO});
+  // o caminho do vento vem somado (uWindDeslF): direção × tempo daria um salto a cada rajada
+  vec3 anda = vec3(uWindDeslF.x * ${VENTO}, -vel * mod(uTime, 1000.0), uWindDeslF.y * ${VENTO});
+  vec3 p = mod(aS.xyz * B + anda - cameraPosition, B) - B * 0.5 + cameraPosition;
   vec3 dir = V / vel, olho = p - cameraPosition;
   float d = length(olho);
   vec3 lado = normalize(cross(dir, olho));
-  float larg = 0.16 + 0.12 * aS.w, minimo = d * uPx * 0.5, w = max(larg, minimo);
-  p += lado * position.x * w - dir * position.y * (15.0 + 13.0 * aS.w);
-  vA = step(aS.w * 0.999, uChuva) * (larg / w) * smoothstep(120.0, 380.0, d) * smoothstep(750.0, 450.0, d) * (0.35 + 0.65 * position.y);
+  float larg = 0.12 + 0.2 * gr, minimo = d * uPx * 0.5, w = max(larg, minimo);
+  p += lado * position.x * w - dir * position.y * (9.0 + 27.0 * gr);
+  // no temporal a chuva vem em cortinas que passam com o vento
+  float cortina = 0.5 + 0.5 * sin(dot(p.xz - uWindDeslF * 150.0, uWindDir) * 0.011 + sin(p.x * 0.004 + p.z * 0.003) * 2.0);
+  vA = smoothstep(gr, gr + 0.04, uChuva * 1.04) * (larg / w) * smoothstep(90.0, 300.0, d) * smoothstep(750.0, 480.0, d) * (0.35 + 0.65 * position.y);
+  vA *= mix(1.0, 0.55 + 0.75 * cortina, smoothstep(0.6, 1.0, uChuva));
   vX = position.x;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`,
       fragmentShader: /* glsl */ `
 ${LUZ_GLSL}
+uniform vec3 uHor;
+uniform float uRelampago;
 varying float vA, vX;
 void main() {
-  gl_FragColor = vec4(uSkyCol * 0.42, vA * (1.0 - vX * vX) * 0.27);
+  // a gota mostra o céu de trás dela: clara contra a mata, quase some contra o céu
+  vec3 c = max(uSkyCol * 0.42, uHor * 1.15) + vec3(0.75, 0.85, 1.0) * uRelampago * 1.6;
+  gl_FragColor = vec4(c, max(vA, 0.0) * max(1.0 - vX * vX, 0.0) * 0.3); // na borda do traço vX passa de 1
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -77,6 +91,7 @@ void main() {
 }`,
       fragmentShader: /* glsl */ `
 ${LUZ_GLSL}
+uniform float uRelampago;
 varying vec2 vQ;
 varying float vK, vS;
 void main() {
@@ -87,7 +102,7 @@ void main() {
     vec2 d = (vQ - vec2(f * 0.85, alt)) * vec2(1.0, 0.7);
     a += smoothstep(0.10, 0.0, length(d)) * 0.8;
   }
-  gl_FragColor = vec4(uSkyCol * 0.45, min(a, 1.0) * 0.38 * (1.0 - vK * 0.6));
+  gl_FragColor = vec4(uSkyCol * 0.45 + vec3(0.75, 0.85, 1.0) * uRelampago, min(a, 1.0) * 0.38 * (1.0 - vK * 0.6));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -95,6 +110,7 @@ void main() {
     this.resp.frustumCulled = false;
     this.resp.renderOrder = 4;
     this.i = 0; this.falta = 0;
+    this.riscos.layers.set(CAMADA); this.resp.layers.set(CAMADA);
     scene.add(this.riscos, this.resp);
   }
 
@@ -102,7 +118,10 @@ void main() {
     const f = CLIMA.chuva, on = visivel && f > 0.02;
     this.riscos.visible = this.resp.visible = on;
     if (!on) return;
-    this.riscos.geometry.instanceCount = Math.round(RISCOS * detalhe);
+    camera.layers.enable(CAMADA);
+    this.riscos.geometry.instanceCount = Math.ceil(RISCOS * detalhe * Math.min(1, f + 0.02));
+    this.uniforms.uDet.value = detalhe;
+    this.uniforms.uHor.value.copy(SKY.horizon);
     this.uniforms.uPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / altura; // tamanho de 1 pixel a 1 unidade
     // respingos caem à frente da câmera, mais densos perto
     this.falta += dt * RESP * 3.6 * f;

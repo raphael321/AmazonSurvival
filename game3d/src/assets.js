@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { toonRamp } from './toon.js';
+import { afinaMaterial } from './real.js';
 
 // Carrega os pacotes de objetos (já separados e comprimidos com meshopt + WebP) e devolve
-// { nome: { geometry, material, inkGeometry, size } } com material toon (textura pintada + 3 tons).
+// { nome: { geometry, material, inkGeometry, size } } com material físico (docs/12-padrao-visual.md).
 export const MODEL_FILES = ['assets/floresta-1.glb', 'assets/floresta-2.glb', 'assets/construcoes.glb', 'assets/penhascos.glb', 'assets/caverna.glb'];
 // versões de baixo detalhe (LOD), geradas offline com gltf-transform simplify
 export const LOD_FILES = ['assets/floresta-1-lod.glb', 'assets/floresta-2-lod.glb', 'assets/construcoes-lod.glb', 'assets/penhascos-lod.glb'];
@@ -21,8 +21,8 @@ export async function loadModels(base = '') {
       if (!o.isMesh) return;
       const src = o.material;
       if (!mats.has(src)) {
-        // textura pintada do modelo + rampa de toon do jogo = mesmo estilo dos objetos procedurais
-        mats.set(src, new THREE.MeshToonMaterial({ map: src.map, gradientMap: toonRamp() }));
+        // material físico: o relevo fino sai da própria textura
+        mats.set(src, afinaMaterial(new THREE.MeshStandardMaterial({ map: src.map, roughness: 0.84, bumpMap: src.map, bumpScale: 2.5 })));
       }
       const geometry = toFloat(o.geometry, o.matrixWorld);
       geometry.computeBoundingBox();

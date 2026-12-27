@@ -21,10 +21,12 @@ export function criaPonto(g) {
     if (bicho) { bicho.x += 1e5; bicho = null; } // longe, a lista o recolhe sozinha
     const p = PONTOS[nome];
     if (!p) {
+      g.view.semRecorte = false;
       g.gameCam.update = camUpdate; g.gameCam.corpo = corpo;
       if (antes) { Object.assign(tempoSettings, antes); antes = null; }
       return Object.keys(PONTOS);
     }
+    g.view.semRecorte = true;
     antes ||= { ...tempoSettings };
     tempoSettings.automatico = tempoSettings.relogio = false;
     g.tempo.pula(p.clima, p.hora);

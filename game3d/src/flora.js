@@ -126,6 +126,7 @@ export function planta(world, ci, cj, soDossel, out) {
   if (soDossel) return beira();
   camada(8, MEIO, 1201, p.bush, 0.95, (sp, x, y, r1, r2, id, hab) => {
     const h = f.H(x, y);
+    if (sp === 'cipo' && naTrilha(f, x, y, 110)) return; // cipó não pende no meio do caminho
     if (h > (sp === 'mamorana' ? -8 : 3) && f.slope(x, y) < 0.9) out.push({ id: 'm' + id, kind: 'planta', sp: sp === 'mamorana' && r1 > 0.5 ? 'mamorana2' : sp, forma: COM_FORMA.has(sp) && r1 > 0.5 ? sp + '2' : null, x, y, z: h - 2, s: 0.75 + r1 * 0.55, rot: r2 * 6.283, luz: LUZ_HAB[hab] });
   });
   camada(20, CHAO, 1301, p.bush, 1, (sp, x, y, r1, r2, id, hab) => {
@@ -154,7 +155,7 @@ const NEAR_FADE = /* glsl */ `
     float corte = clamp((vCamD - 78.0) / 10.0, 0.0, 1.0);
     corte = min(corte, vVista);
     if (uAlvo.w > 0.0 && vCamD < uAlvo.w + 33.0) corte = min(corte, smoothstep(0.55, 1.15, distance(gl_FragCoord.xy, uAlvo.xy) / uAlvo.z) + 0.06);
-    if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > corte) discard;
+    if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadro * 5.588238, vec2(0.06711056, 0.00583715)))) > corte) discard;
   }`;
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo

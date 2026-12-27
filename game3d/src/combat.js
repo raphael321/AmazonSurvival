@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { toonRamp } from './toon.js';
 import { ARVORES } from './flora.js';
 
 // Inventário (barra 1–4), armas, corte de árvores e flechas.
@@ -118,7 +117,7 @@ export class Combat {
     tip.rotateZ(-Math.PI / 2);
     tip.translate(30, 0, 0);
     this.arrowGeo = { shaft, tip };
-    this.arrowMat = { shaft: new THREE.MeshToonMaterial({ color: '#b8915a', gradientMap: toonRamp() }), tip: new THREE.MeshToonMaterial({ color: '#59605a', gradientMap: toonRamp() }) };
+    this.arrowMat = { shaft: new THREE.MeshStandardMaterial({ color: '#b8915a', roughness: 0.75 }), tip: new THREE.MeshStandardMaterial({ color: '#59605a', roughness: 0.45 }) };
   }
 
   say(texto, x, y, z, cor = '#f29a4b') {
