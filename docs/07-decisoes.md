@@ -188,3 +188,17 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - `controle.js` ganhou `liga` e `desliga` de um recurso do HDRP por vez, para medir o peso de cada um.
 - **Primeiro FPS** (no editor, RTX 4050 de notebook, com outros programas abertos): 34 a 37 em 1080p e 24 em 1440p. Meta: 60.
 - Menu, criação de personagem, caminhada e sons (mata, rio, vento, aves, passos) funcionam em Play.
+
+## 2026-12-27 — O Unity fica guardado; o que se sabe do desempenho
+
+O raphael decidiu voltar o jogo para o navegador (Three.js). O trabalho de desempenho do Unity parou no meio e está na branch
+`unity-desempenho`, fora da `main`.
+
+- **Feito:** DLSS nas placas RTX (STP nas outras) com a imagem calculada a 67%, sombra do sol até 110 m com filtro médio, luz indireta em meia
+  resolução, menu "Amazon Survival > Compilar para Windows" e medidor no jogo compilado (`"Amazon Survival.exe" -mede pasta`).
+- **FPS no editor** (RTX 4050, Igapó, 11h): 1080p foi de 34 para 39 com o DLSS e 42 com sombra e luz mais leves; 1440p foi de 24 para 34 e 37.
+- **Jogo compilado:** 35 FPS em 1080p, medido com outra Unity aberta no PC, então o número real pode ser maior. A placa gastava 13,8 ms por
+  quadro e o processador 28,9 ms: o limite parece ser o processador. O próximo passo seria descobrir por quê (comando `perfil` do controle).
+- **Travamento em aberto:** com o DLSS ligado, o editor travou duas vezes pouco depois de `vSyncCount = 0`, e o jogo compilado ficou parado por
+  segundos no mesmo caso. Com vsync ligado não aconteceu nos testes curtos. A causa não foi confirmada.
+- **Não testado:** os comandos `perfil` e `estudio` do controle ainda não foram compilados, e os PRs 1 e 2 não foram vistos no Unity.

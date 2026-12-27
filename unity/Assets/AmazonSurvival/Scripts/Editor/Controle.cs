@@ -13,6 +13,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.UIElements;
 using BotaoDoRato = UnityEngine.InputSystem.LowLevel.MouseButton;
@@ -192,6 +193,7 @@ namespace AmazonSurvival.EditorTools
                 case "foto": yield return Foto(p.arquivo); Situacao(); break;
                 case "fps": yield return Fps(Mathf.Max(1, p.segundos)); break;
                 case "sons": yield return Sons(Mathf.Max(0.5f, p.segundos)); break;
+                case "estudio": Estudio(p); yield return 0.6f; break;
                 case "perfil": yield return Perfil(Mathf.Clamp(p.segundos, 1, 5)); break;
                 case "liga": case "desliga": Recurso(p.texto, p.cmd == "liga"); yield return 0.5f; break;
                 case "hora": j.relogio.hora = Mathf.Repeat(p.hora, 24); break;
@@ -365,6 +367,47 @@ namespace AmazonSurvival.EditorTools
                 yield return null;
             }
             yield return 0.2f;
+        }
+
+        // ---------- estúdio: a câmera gira em volta de quem se quer ver ----------
+        static Transform modelo;
+        static float anguloEstudio, alturaEstudio, distEstudio;
+        /// <summary>texto: "pessoa", a espécie de um animal (nasce ali perto) ou vazio para voltar à câmera do jogo.
+        /// dx: ângulo em volta (0 = de frente, 90 = de lado), dy: altura do alvo em metros, z: distância. n = 0 mantém o animal que já nasceu.</summary>
+        static void Estudio(Pedido p)
+        {
+            var j = Jogo.I;
+            RenderPipelineManager.beginContextRendering -= Aponta;
+            if (string.IsNullOrEmpty(p.texto)) { modelo = null; return; }
+            var dono = j.jogador.transform;
+            if (p.texto == "pessoa") modelo = dono;
+            else if (p.n > 0 || !modelo || modelo == dono)
+            {
+                var o = dono.position + dono.right * 3 + dono.forward * 2;
+                j.vegetacao.Abre(o, 7);
+                o.y = j.mundo.Altura(o.x, o.z);
+                if (p.texto == "peixe") { var f = Peixe.Cria(o + Vector3.up * 0.7f, j.fauna.transform); if (f) { f.enabled = false; modelo = f.transform; } }
+                else
+                {
+                    var e = Especie.Por(p.texto) ?? throw new Exception("Espécie desconhecida: " + p.texto);
+                    var c = Criatura.Cria(e, o, j.fauna.transform) ?? throw new Exception("Sem modelo: " + p.texto);
+                    j.fauna.todas.Add(c);
+                    modelo = c.transform;
+                }
+            }
+            if (p.texto == "pessoa") j.vegetacao.Abre(dono.position, 6);
+            anguloEstudio = p.dx; alturaEstudio = p.dy; distEstudio = p.z > 0 ? p.z : 2.6f;
+            RenderPipelineManager.beginContextRendering += Aponta;
+        }
+        // depois da câmera do jogo e logo antes de desenhar: acompanha quem anda
+        static void Aponta(ScriptableRenderContext _, List<Camera> __)
+        {
+            if (!modelo || !Jogo.I) { RenderPipelineManager.beginContextRendering -= Aponta; return; }
+            var alvo = modelo.position + Vector3.up * alturaEstudio;
+            var o = alvo + Quaternion.Euler(-6, modelo.eulerAngles.y + anguloEstudio, 0) * Vector3.forward * distEstudio;
+            o.y = Mathf.Max(o.y, Jogo.I.mundo.Altura(o.x, o.z) + 0.15f);
+            Jogo.I.cam.transform.SetPositionAndRotation(o, Quaternion.LookRotation(alvo - o));
+            Jogo.I.cam.fieldOfView = 40;
         }
 
         /// <summary>O que mais gasta tempo por quadro (ms próprios, em média) na linha principal e na de desenho, e no pior quadro.</summary>
