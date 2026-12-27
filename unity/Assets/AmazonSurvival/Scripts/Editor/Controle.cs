@@ -40,8 +40,9 @@ namespace AmazonSurvival.EditorTools
         {
             public bool ok = true, jogando, compilando, falhou, aberta, mudo;
             public string erro, fase, lugar, coberto;
-            public float x, y, z, hora, vida, fps, p95ms, piorMs, picoSom, volumeMedio;
-            public int quadros, largura, altura, vsync;
+            public float x, y, z, hora, vida, fps, p95ms, piorMs, picoSom, volumeMedio, milTriangulos;
+            public string[] perfil;
+            public int quadros, largura, altura, vsync, desenhos, lotes, trocas;
             public List<string> logs = new List<string>(), botoes = new List<string>(), sons = new List<string>();
         }
         sealed class Chamada { public string linha; public Action<string> responde; }
@@ -191,6 +192,7 @@ namespace AmazonSurvival.EditorTools
                 case "foto": yield return Foto(p.arquivo); Situacao(); break;
                 case "fps": yield return Fps(Mathf.Max(1, p.segundos)); break;
                 case "sons": yield return Sons(Mathf.Max(0.5f, p.segundos)); break;
+                case "perfil": yield return Perfil(Mathf.Clamp(p.segundos, 1, 5)); break;
                 case "liga": case "desliga": Recurso(p.texto, p.cmd == "liga"); yield return 0.5f; break;
                 case "hora": j.relogio.hora = Mathf.Repeat(p.hora, 24); break;
                 case "da":
@@ -365,6 +367,58 @@ namespace AmazonSurvival.EditorTools
             yield return 0.2f;
         }
 
+        /// <summary>O que mais gasta tempo por quadro (ms próprios, em média) na linha principal e na de desenho, e no pior quadro.</summary>
+        static IEnumerator Perfil(float segundos)
+        {
+            UnityEditorInternal.ProfilerDriver.ClearAllFrames();
+            UnityEditorInternal.ProfilerDriver.profileEditor = false;
+            UnityEngine.Profiling.Profiler.enabled = true;
+            UnityEditorInternal.ProfilerDriver.enabled = true;
+            yield return segundos;
+            UnityEditorInternal.ProfilerDriver.enabled = false;
+            UnityEngine.Profiling.Profiler.enabled = false;
+            yield return 0.3f;
+            int de = Mathf.Max(UnityEditorInternal.ProfilerDriver.firstFrameIndex, UnityEditorInternal.ProfilerDriver.lastFrameIndex - 60), ate = UnityEditorInternal.ProfilerDriver.lastFrameIndex;
+            var saida = new List<string>();
+            int pior = de; float piorMs = 0;
+            var filhos = new List<int>();
+            void Soma(int quadro, int linha, Dictionary<string, float> d)
+            {
+                using var v = UnityEditorInternal.ProfilerDriver.GetHierarchyFrameDataView(quadro, linha, UnityEditor.Profiling.HierarchyFrameDataView.ViewModes.MergeSamplesWithTheSameName, UnityEditor.Profiling.HierarchyFrameDataView.columnSelfTime, false);
+                if (!v.valid) return;
+                if (linha == 0 && v.frameTimeMs > piorMs) { piorMs = v.frameTimeMs; pior = quadro; }
+                var pilha = new Stack<int>();
+                pilha.Push(v.GetRootItemID());
+                while (pilha.Count > 0)
+                {
+                    int id = pilha.Pop();
+                    string nome = v.GetItemName(id);
+                    d.TryGetValue(nome, out float x);
+                    d[nome] = x + v.GetItemColumnDataAsFloat(id, UnityEditor.Profiling.HierarchyFrameDataView.columnSelfTime);
+                    filhos.Clear();
+                    v.GetItemChildren(id, filhos);
+                    foreach (var f in filhos) pilha.Push(f);
+                }
+            }
+            void Mostra(string titulo, int linha, int a, int b)
+            {
+                var d = new Dictionary<string, float>();
+                for (int q = a; q <= b; q++) Soma(q, linha, d);
+                saida.Add($"== {titulo}: {d.Values.Sum() / (b - a + 1):0.0} ms");
+                foreach (var kv in d.OrderByDescending(x => x.Value).Take(22)) saida.Add($"{kv.Value / (b - a + 1):0.00} {kv.Key}");
+            }
+            int desenho = -1;
+            for (int i = 1; i < 40 && desenho < 0; i++)
+            {
+                using var v = UnityEditorInternal.ProfilerDriver.GetRawFrameDataView(ate, i);
+                if (v.valid && v.threadName == "Render Thread") desenho = i;
+            }
+            Mostra($"principal, {ate - de + 1} quadros", 0, de, ate);
+            if (desenho > 0) Mostra("desenho", desenho, de, ate);
+            Mostra($"pior quadro ({piorMs:0} ms), principal", 0, pior, pior);
+            r.perfil = saida.ToArray();
+        }
+
         static IEnumerator Fps(float segundos)
         {
             var q = new List<float>();
@@ -375,6 +429,8 @@ namespace AmazonSurvival.EditorTools
                 yield return null;
             }
             if (q.Count == 0) throw new Exception("Nenhum quadro passou.");
+            r.desenhos = UnityStats.drawCalls; r.lotes = UnityStats.batches; r.trocas = UnityStats.setPassCalls;
+            r.milTriangulos = UnityStats.triangles / 1000f;
             q.Sort();
             r.quadros = q.Count;
             r.fps = q.Count / q.Sum() * 1000;
