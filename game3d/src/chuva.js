@@ -80,7 +80,7 @@ void main() {
 attribute vec4 aR;
 uniform float uTime, uChuva;
 varying vec2 vQ;
-varying float vK, vS;
+varying float vK; flat varying float vS; // flat: o sorteio amplia qualquer erro de interpolação e quebra a gota em listras
 void main() {
   vS = floor(aR.x) * 0.13;
   vK = clamp((uTime - aR.w) / 0.20, 0.0, 1.0);
@@ -94,7 +94,7 @@ void main() {
 ${LUZ_GLSL}
 uniform float uRelampago;
 varying vec2 vQ;
-varying float vK, vS;
+varying float vK; flat varying float vS; // flat: o sorteio amplia qualquer erro de interpolação e quebra a gota em listras
 void main() {
   // gotículas em arco: sobem, abrem e caem
   float a = 0.0;

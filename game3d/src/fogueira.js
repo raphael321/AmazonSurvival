@@ -370,7 +370,8 @@ void main() {
     this.fagulhas.material.uniforms.uPx.value = px;
     // a luz respira no ritmo dos bojos e treme por cima; o centro dela passeia com a chama
     const treme = 1 + 0.10 * Math.sin(6.2832 * 1.75 * u.uT.value) * (0.6 + 0.4 * noise.noise(t * 0.9, 3.3)) + 0.16 * noise.noise(t * 5.5, 4.2) + 0.07 * noise.noise(t * 13, 9.1);
-    this.light.intensity = (30 + 760 * CLIMA.noite) * treme * vivo;
+    const breu = Math.max(CLIMA.noite, 0.35 * CLIMA.chuva); // na tempestade o dia escurece e o fogo volta a aparecer no chão
+    this.light.intensity = (30 + 760 * breu) * treme * vivo;
     this.light.position.set(noise.noise(t * 2.3, 1.1) * 5 + wx * 5, 44 + noise.noise(t * 2.9, 6.1) * 6, noise.noise(t * 2.3, 11.1) * 5 + wy * 5);
     this.halo.material.uniforms.uForca.value = 0.045 * CLIMA.noite * (1 + 0.5 * CLIMA.nevoa) * treme * vivo;
     this.smoke.material.uniforms.uFogo.value.set(this.x, this.z + 40, this.y, (0.02 + 0.30 * CLIMA.noite) * treme * vivo);
