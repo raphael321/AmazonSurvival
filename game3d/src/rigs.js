@@ -3,7 +3,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGlb } from './assets.js';
 import { afinaMaterial } from './real.js';
 import { recorta } from './vista.js';
-import { pelagem, escamas, preparo } from './pelagem.js';
+import { pelagem, escamas, preparo, envolve } from './pelagem.js';
 import { pele, globo } from './pele.js';
 import { tocaAgua } from './toque-agua.js';
 
@@ -44,7 +44,6 @@ export class RigBody {
       o.castShadow = true;
       o.userData.move = true; // velocidade para o antisserrilhado temporal (movimento.js)
       o.receiveShadow = true;
-      o.frustumCulled = false;
     });
     const peles = [];
     this.root.traverse((o) => { if (o.isSkinnedMesh) peles.push(o); });
@@ -72,6 +71,7 @@ export class RigBody {
     this.side = new THREE.Vector3().crossVectors(this.fwd, Y).normalize(); // aponta para a direita
     // pele: pelo em camadas ou escamas, conforme a espécie
     for (const o of peles) {
+      envolve(o);
       if (o.material.name === 'olho') continue;
       if (sp.pelo) pelagem(o, this.scale, this.fwd, { len: this.len, ...sp.pelo });
       if (sp.escamas) escamas(o, this.scale, this.fwd, sp.escamas);

@@ -3,7 +3,7 @@ import { SPECIES } from './dinos.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afinaMaterial } from './real.js';
 import { recorta } from './vista.js';
-import { pelagem, escamas, preparo } from './pelagem.js';
+import { pelagem, preparo, envolve } from './pelagem.js';
 import { pele } from './pele.js';
 
 // Bichos da caverna. Usam a mesma IA dos outros animais (avisar → rodear → bote → recuar),
@@ -31,7 +31,7 @@ class Boneco {
     for (const o of peles) {
       if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
       o.castShadow = o.receiveShadow = o.userData.move = true;
-      o.frustumCulled = false;
+      envolve(o, 1);
       if (pelo && o.material.name === pelo.malha) pelagem(o, 1, X, pelo);
       if (o.material.name === 'asa') { o.castShadow = false; pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 13, forca: 0.45, rugas: 0.35, luz: 'membrana' }); }
       else if (o.material.name !== 'olho') pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 5, forca: 0.4, rugas: 0.4 });

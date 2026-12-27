@@ -51,6 +51,7 @@ try {
   const limpa = () => p.evaluate(() => { const D = __game.dinos; for (const d of D.todos) d.body?.dispose(); D.todos = []; });
   const perto = (dist, yaw = 0) => p.evaluate(([d, y]) => { __game.gameCam.dist = d; __game.gameCam.yaw += y; }, [dist, yaw]);
   for (const c of cenas) {
+    await p.evaluate(() => __game.ponto?.()); // solta a câmera presa pela cena anterior
     if (c === 'onca') { await limpa(); await perto(200); await poe('onca', 190, 60, { fixo: 1, state: 'idle', want: 0, a: 2.2 }); await p.waitForTimeout(1200); await foto('onca'); }
     if (c === 'amazon') { await limpa(); await perto(260); await poe('amazon', 620, 60, { fixo: 1, state: 'idle', want: 0, a: 0.4 }); await poe('amazon', 900, -420, { fixo: 1, state: 'eat', want: 0, a: 0.2 }); await p.waitForTimeout(1200); await foto('amazon'); }
     if (c === 'capivara') { await limpa(); await perto(190); await p.evaluate(() => { const g = __game, { fwd, right } = g.gameCam.basis(); g.capy.x = g.player.x + fwd[0] * 120 + right[0] * 45; g.capy.y = g.player.y + fwd[1] * 120 + right[1] * 45; g.capy.angle = Math.atan2(right[1], right[0]) + 2.4; g.capy.state = 'idle'; g.capy.timer = 9; }); await p.waitForTimeout(1200); await foto('capivara'); }
@@ -112,15 +113,18 @@ try {
       await limpa(); await perto(260);
       await p.evaluate(() => { __game.qualidade.auto = false; __game.qualidade.n = 4; __game.qualidade.aplica(); });
       const bando = [['onca', 200, 60], ['onca', 240, -90], ['amazon', 600, 100], ['amazon', 700, -260]];
+      await p.evaluate(() => { const D = __game.dinos, u = D.update.bind(D); window.__cpu = []; D.update = (...a) => { const t = performance.now(); u(...a); window.__cpu.push(performance.now() - t); }; });
+      const cpu = {};
       const casos = { 'sem animais': [0, 0], 'com 4, sem pelo': [1, 0], 'com 4, com pelo': [1, 14] }, ms = {};
       for (let v = 0; v < 4; v++) for (const [nome, [tem, n]] of Object.entries(casos)) {
         await limpa();
         if (tem) for (const [k, f, l] of bando) await poe(k, f, l, { fixo: 1, state: 'idle', want: 0 });
         await p.evaluate((n) => { window.__pelagem.camadas = n; }, n);
-        await p.waitForTimeout(900);
+        await p.waitForTimeout(900); await p.evaluate(() => { window.__cpu = []; });
         (ms[nome] ||= []).push(...await p.evaluate(async () => { const t = []; let a = performance.now(); const fim = a + 2000; while (a < fim) { const b = await new Promise((r) => requestAnimationFrame(() => r(performance.now()))); t.push(b - a); a = b; } return t; }));
+        (cpu[nome] ||= []).push(...await p.evaluate(() => window.__cpu));
       }
-      for (const [nome, t] of Object.entries(ms)) { t.sort((x, y) => x - y); const q = (f) => +t[Math.floor(t.length * f)].toFixed(1); console.log(nome, JSON.stringify({ mediana_ms: q(0.5), p95_ms: q(0.95), p99_ms: q(0.99), fps_mediano: Math.round(1000 / q(0.5)) })); }
+      for (const [nome, t] of Object.entries(ms)) { t.sort((x, y) => x - y); const q = (f) => +t[Math.floor(t.length * f)].toFixed(1); console.log(nome, JSON.stringify({ mediana_ms: q(0.5), p95_ms: q(0.95), p99_ms: q(0.99), fps_mediano: Math.round(1000 / q(0.5)), logica_e_ossos_ms: +(cpu[nome].reduce((a, b) => a + b, 0) / cpu[nome].length).toFixed(2) })); }
     }
   }
 } finally { await b.close(); srv.close(); }
