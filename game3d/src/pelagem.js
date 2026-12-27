@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { uMolhadoBicho } from './tempo-bicho.js';
-import { recorta } from './vista.js';
+import { recorta, VISTA } from './vista.js';
 import { luzPropria } from './pele.js';
 
 // Pele dos bichos: pelo em camadas, e escamas em relevo. O molhado da pele vem de
@@ -18,8 +18,7 @@ vec3 pelHash(vec3 p) {
   return fract((p.xxy + p.yxx) * p.zyx);
 }`;
 
-// uQuadro = número do quadro para o antisserrilhado temporal desfazer o ruído; parado em 0 enquanto ele não existe
-const ajustes = { camadas: 20, perto: 170, longe: 950, uQuadro: { value: 0 } };
+const ajustes = { camadas: 20, perto: 170, longe: 950 };
 export const PELAGEM = ajustes; // camadas = 0 desliga (quadro lento demais)
 if (typeof window !== 'undefined') window.__pelagem = ajustes; // para medir o custo do pelo em tools/estudio/jogo.mjs
 
@@ -135,7 +134,8 @@ export function pelagem(mesh, escala, frente, { compr = 1.2, fio = 0.55, cai = 0
   Object.assign(m, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const U = {
     uCompr: { value: compr / k }, uFio: { value: k / fio }, uTras: { value: tras.multiplyScalar(cai).addScaledVector(baixo, cai * 0.55) },
-    uN: { value: 1 }, uQuadroPelo: ajustes.uQuadro, uMolhado: seco ? { value: 0 } : uMolhadoBicho,
+    uN: { value: 1 }, uQuadroPelo: VISTA.uQuadro, // muda a cada quadro: o antisserrilhado temporal desfaz o ruído
+    uMolhado: seco ? { value: 0 } : uMolhadoBicho,
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
