@@ -182,9 +182,10 @@ export class Tempo {
     n.uLuzDir.value.copy(lua ? this.lua : this.sol);
     if (n.uLuzDir.value.y < 0.02) { n.uLuzDir.value.y = 0.02; n.uLuzDir.value.normalize(); }
     n.uLuzCor.value.copy(lua ? LUAR : b.sol).multiplyScalar(lua ? 0.05 * luar : 1.5 * sm(g, -4, 14) + 0.04).lerp(_c.setScalar(1.5), 0.4 * sm(g, 15, 45));
-    n.uAmbAlto.value.copy(b.ceu).multiplyScalar(0.30 * (ceuForca / 2.6) * mix(1, 0.10, CLIMA.noite) * (1 - 0.45 * v.escuro));
-    n.uAmbBaixo.value.copy(b.ceu).lerp(b.sol, 0.25 * (1 - fech)).multiplyScalar(0.20 * (ceuForca / 2.6) * mix(1, 0.09, CLIMA.noite) * (1 - 0.42 * v.escuro));
-    n.uCobertura.value = v.nuvens; n.uEspessura.value = v.espessura; n.uEscuro.value = v.escuro; n.uNoiteCeu.value = CLIMA.noite;
+    const escuro = 1 - sm(g, -15, 1); // o alto escurece depois do chão
+    n.uAmbAlto.value.copy(b.ceu).multiplyScalar(0.30 * (ceuForca / 2.6) * mix(1, 0.10, escuro) * (1 - 0.45 * v.escuro));
+    n.uAmbBaixo.value.copy(b.ceu).lerp(b.sol, 0.25 * (1 - fech)).multiplyScalar(0.20 * (ceuForca / 2.6) * mix(1, 0.09, escuro) * (1 - 0.42 * v.escuro));
+    n.uCobertura.value = v.nuvens; n.uEspessura.value = v.espessura; n.uEscuro.value = v.escuro; n.uNoiteCeu.value = escuro;
     n.uTurvo.value = 1 + 0.6 * v.nevoa;
     const w = windUniforms.uWindDir.value, km = (6 + 22 * v.vento) * dt;
     this.desl.x -= w.x * km; this.desl.z -= w.y * km; this.desl.y -= dt * 0.8; // sobe fervendo devagar

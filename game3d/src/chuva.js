@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windUniforms } from './wind.js';
 import { CLIMA, climaUniforms } from './clima.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
@@ -8,7 +9,7 @@ import { SKY } from './sky.js';
 // coroinhas de respingo no chão perto do personagem. As gotas vão da mais fina à mais grossa:
 // a garoa só tem as primeiras, e o temporal junta as grandes, compridas e rápidas.
 // Tudo na camada 2, que só a câmera do jogo enxerga (os espelhos da água não desenham chuva).
-const RISCOS = 26000, CAIXA = [1500, 900, 1500], RESP = 300, CAMADA = 2;
+const RISCOS = 26000, CAIXA = [1500, 900, 1500], RESP = 1100, CAMADA = 2;
 const VENTO = '130.0'; // quanto o vento empurra a gota (unidades por segundo)
 
 export class Chuva {
@@ -82,11 +83,11 @@ varying vec2 vQ;
 varying float vK, vS;
 void main() {
   vS = floor(aR.x) * 0.13;
-  vK = clamp((uTime - aR.w) / 0.26, 0.0, 1.0);
+  vK = clamp((uTime - aR.w) / 0.20, 0.0, 1.0);
   vQ = position.xy;
   vec3 dir = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
-  float s = 0.7 + fract(aR.x * 0.37) * 0.8;
-  vec3 p = aR.xyz + dir * position.x * (1.2 + 3.0 * vK) * s + vec3(0.0, position.y * 6.0 * s, 0.0);
+  float s = 0.55 + 0.75 * fract(aR.x * 0.37);
+  vec3 p = aR.xyz + dir * position.x * 2.4 * s + vec3(0.0, position.y * 3.4 * s, 0.0); // coroa de uns 5 cm
   gl_Position = projectionMatrix * viewMatrix * vec4(p, uChuva > 0.05 && vK < 1.0 ? 1.0 : 0.0);
 }`,
       fragmentShader: /* glsl */ `
@@ -98,15 +99,47 @@ void main() {
   // gotículas em arco: sobem, abrem e caem
   float a = 0.0;
   for (int i = 0; i < 6; i++) {
-    vec2 h = fract(sin(vec2(float(i) + vS, float(i) * 1.7 + vS * 3.1)) * 4375.5); float f = h.x * 2.0 - 1.0, alt = (0.25 + 0.75 * h.y) * 4.0 * vK * (1.0 - vK);
-    vec2 d = (vQ - vec2(f * 0.85, alt)) * vec2(1.0, 0.7);
-    a += smoothstep(0.10, 0.0, length(d)) * 0.8;
+    vec2 h = fract(sin(vec2(float(i) + vS, float(i) * 1.7 + vS * 3.1)) * 4375.5); float f = h.x * 2.0 - 1.0, alt = (0.2 + 0.8 * h.y * h.y) * 4.0 * vK * (1.0 - vK);
+    vec2 d = (vQ - vec2(f * (0.15 + 0.8 * vK), alt)) * vec2(1.0, 1.4);
+    a += smoothstep(0.05 + 0.07 * h.y, 0.0, length(d)) * 0.7;
   }
-  gl_FragColor = vec4(uSkyCol * 0.45 + vec3(0.75, 0.85, 1.0) * uRelampago, min(a, 1.0) * 0.38 * (1.0 - vK * 0.6));
+  // a lâmina da coroa, baixa e larga, some primeiro
+  a += smoothstep(0.35, 0.0, abs(length(vQ * vec2(1.0, 2.6)) - 0.15 - 0.6 * vK)) * 0.35 * (1.0 - vK) * (1.0 - vK);
+  gl_FragColor = vec4(uSkyCol * 0.45 + vec3(0.75, 0.85, 1.0) * uRelampago, min(a, 1.0) * 0.30 * (1.0 - vK * 0.7));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
     }));
+    // chuva ao longe: dois véus em volta da câmera, com fios que não se contam mais um a um
+    const veu = [560, 1050].map((r, i) => { const c = new THREE.CylinderGeometry(r, r, 1400, 48, 1, true); c.setAttribute('aR', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2).map((_, k) => (k % 2 ? i : r)), 2)); return c; });
+    this.veu = new THREE.Mesh(mergeGeometries(veu), new THREE.ShaderMaterial({
+      uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.BackSide,
+      vertexShader: 'attribute vec2 aR; varying vec3 vP; varying vec2 vR; void main() { vP = position; vR = aR; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
+      fragmentShader: /* glsl */ `
+${LUZ_GLSL}
+uniform vec3 uHor; uniform vec2 uWindDir; uniform float uTime, uChuva, uRelampago, uWindStr;
+varying vec3 vP; varying vec2 vR;
+float h1(float n) { return fract(sin(mod(n, 6151.0) * 12.9898) * 43758.5453); }
+void main() {
+  float an = atan(vP.z, vP.x), y = vP.y, soma = 0.0;
+  float cai = dot(vec2(-sin(an), cos(an)), uWindDir) * uWindStr * 0.24; // inclinação vista daqui
+  for (int k = 0; k < 2; k++) {
+    float fk = float(k), larg = (1.7 + 1.1 * fk) * (1.0 + 0.6 * vR.y), voltas = floor(6.2831853 * vR.x / larg);
+    float u = (an / 6.2831853 + 0.5) * voltas + (y * cai) / larg + fk * 0.37, id = mod(floor(u), voltas), f = fract(u) - 0.5;
+    float per = 95.0 + 90.0 * h1(id + 3.7 + 71.0 * fk), v = y / per + mod(uTime * (520.0 + 130.0 * h1(id + 9.1)), per * 64.0) / per + h1(id + 1.3) * 7.0;
+    float g = fract(v), sorte = h1(id * 1.7 + mod(floor(v), 64.0) * 13.0 + 5.0 + fk);
+    soma += step(sorte, uChuva * 0.85) * smoothstep(0.42, 0.0, abs(f)) * smoothstep(0.0, 0.30, g) * smoothstep(0.42, 0.34, g) * (0.4 + 0.6 * h1(sorte * 91.0));
+  }
+  // cortinas largas que passam com o vento
+  float cortina = 0.55 + 0.45 * sin(an * 3.0 + uTime * 0.35 + 1.7 * sin(an * 2.0 - uTime * 0.21));
+  float a = (soma * 0.13 + 0.030 * uChuva) * mix(0.8, 1.35 * cortina, smoothstep(0.6, 1.0, uChuva)) * smoothstep(0.12, 0.55, uChuva) * smoothstep(700.0, 380.0, abs(vP.y));
+  gl_FragColor = vec4(max(uSkyCol * 0.34, uHor * 0.95) + vec3(0.75, 0.85, 1.0) * uRelampago * 1.1, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+    }));
+    this.veu.frustumCulled = false; this.veu.renderOrder = 3; this.veu.layers.set(CAMADA);
+    scene.add(this.veu);
     this.resp.frustumCulled = false;
     this.resp.renderOrder = 4;
     this.i = 0; this.falta = 0;
@@ -116,7 +149,7 @@ void main() {
 
   update(dt, t, camera, altura, visivel, detalhe) {
     const f = CLIMA.chuva, on = visivel && f > 0.02;
-    this.riscos.visible = this.resp.visible = on;
+    this.riscos.visible = this.resp.visible = on; this.veu.visible = visivel && f > 0.12;
     if (!on) return;
     this.riscos.geometry.instanceCount = Math.ceil(RISCOS * detalhe * Math.min(1, f + 0.02));
     this.uniforms.uDet.value = detalhe;

@@ -89,6 +89,7 @@ uniform vec3 uSol, uLuzDir, uLuzCor, uAmbAlto, uAmbBaixo;
 uniform float uCobertura, uEspessura, uEscuro, uNoiteCeu, uTurvo;
 uniform vec3 uDesl;
 uniform float uSorteio;
+uniform vec3 uTeto; // cor do horizonte, em sRGB
 
 const float RT = 6371e3, RA = 6471e3;
 vec2 esfera(vec3 o, vec3 d, float r) {
@@ -187,6 +188,14 @@ void main() {
   vec3 d = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
   vec3 c = atmosfera(d, uSol) + vec3(0.0070, 0.0098, 0.0150) * uNoiteCeu * (1.5 - d.y);
   c *= mix(vec3(0.86, 1.02, 1.30), vec3(1.0), smoothstep(0.30, 0.05, uSol.y)) * (1.0 - 0.6 * uEscuro); // azul fundo do trópico com sol alto
+  // crepúsculo: o sol já se foi do chão, mas ainda acende o alto do ar. Azul fundo em cima, brasa no poente
+  float cre = smoothstep(0.05, -0.05, uSol.y) * smoothstep(-0.30, -0.09, uSol.y);
+  if (cre > 0.0) {
+    float lado = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uSol.xz + 1e-4)), fundo = smoothstep(-0.26, -0.04, uSol.y);
+    c += cre * (vec3(0.050, 0.085, 0.190) * (0.55 + 0.45 * (1.0 - d.y)) * mix(0.55, 1.0, fundo)
+      + vec3(0.60, 0.235, 0.075) * exp(-d.y * 7.5) * lado * lado * fundo
+      + vec3(0.150, 0.095, 0.125) * exp(-d.y * 3.2) * (0.35 + 0.65 * lado) * mix(0.4, 1.0, fundo));
+  }
   // cirros altos e ralos
   vec2 cz = d.xz / (d.y + 0.12) * 0.16 + uDesl.xz * 0.000004;
   float ci = texture(uRuido, vec3(cz * vec2(1.0, 0.32), 0.61)).a * texture(uRuido, vec3(cz * vec2(6.3, 1.1), 0.23)).r;
@@ -195,7 +204,10 @@ void main() {
   vec4 n = nuvens(d);
   c = c * (1.0 - n.a) + n.rgb;
   c = 1.0 - exp(-c * 1.15);
-  gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), n.a);
+  c = pow(c, vec3(1.0 / 2.2));
+  // teto fechado: entre as nuvens e ao longe há mais nuvem, não céu azul
+  float teto = smoothstep(0.70, 0.93, uCobertura) * (1.0 - n.a);
+  gl_FragColor = vec4(mix(c, uTeto * (1.0 - 0.22 * d.y), teto), max(n.a, teto));
 }`;
 
 // ---------- domo ----------
@@ -276,7 +288,7 @@ export class Sky {
       uniforms: {
         uRuido: { value: null }, uSol: { value: new THREE.Vector3(0, 1, 0) }, uLuzDir: { value: new THREE.Vector3(0, 1, 0) }, uLuzCor: { value: new THREE.Color(1, 1, 1) },
         uAmbAlto: { value: new THREE.Color(0.5, 0.6, 0.8) }, uAmbBaixo: { value: new THREE.Color(0.3, 0.35, 0.4) },
-        uCobertura: { value: 0.4 }, uEspessura: { value: 0.2 }, uEscuro: { value: 0 }, uNoiteCeu: { value: 0 }, uTurvo: { value: 1 }, uDesl: { value: new THREE.Vector3() }, uSorteio: { value: 0 },
+        uCobertura: { value: 0.4 }, uEspessura: { value: 0.2 }, uEscuro: { value: 0 }, uNoiteCeu: { value: 0 }, uTurvo: { value: 1 }, uDesl: { value: new THREE.Vector3() }, uSorteio: { value: 0 }, uTeto: { value: SKY.horizonSrgb },
       },
     });
     this.copia = new THREE.ShaderMaterial({
