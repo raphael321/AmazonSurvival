@@ -284,3 +284,6 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Jatos brancos curtos (`jatos`) no pé de cada fio, na camada 2, e espuma que sai boiando.
 - Tucunarés nadam a 9–17 unidades (antes 6–10) e não saltam a menos de 300 da câmera. A água filtra também a luz que desce, então eles tomam a cor do rio.
 - Custo na RTX 4050, 1080p, sozinho na fila: `rio` 1,21 ms (no limite de 1,2), `cachoeira` 1,02 ms, nado no sol 1,35 ms, nado na tempestade 1,42 ms.
+
+- **Noite de fogo, não de azul** (27/12, rodada 3): luar, céu e horizonte noturnos quase neutros e mais escuros (céu de 2,5 para 1,25, lua de 1,7 para 1,2), névoa mais rala à noite, fogueira mais forte (de 3000 para 6000 à noite, alcance de 620 para 900) e fumaça acesa pela brasa em vez de branca.
+- **O véu claro que sobra vem dos feixes** (`uFeixe`, em `pos.js`): na cachoeira ele é a névoa bege na frente da mata; à noite, um véu cinza sobre a trilha. Conferido desligando cada fonte de névoa em separado no mesmo ponto.

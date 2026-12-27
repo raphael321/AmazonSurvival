@@ -185,7 +185,7 @@ vec4 nuvens(vec3 d) {
 void main() {
   float az = (vUv.x - 0.5) * 6.2831853, el = pow(vUv.y, 1.5) * 1.5707963;
   vec3 d = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
-  vec3 c = atmosfera(d, uSol) + vec3(0.007, 0.0125, 0.024) * uNoiteCeu * (1.5 - d.y);
+  vec3 c = atmosfera(d, uSol) + vec3(0.0070, 0.0098, 0.0150) * uNoiteCeu * (1.5 - d.y);
   c *= mix(vec3(0.86, 1.02, 1.30), vec3(1.0), smoothstep(0.30, 0.05, uSol.y)) * (1.0 - 0.6 * uEscuro); // azul fundo do trópico com sol alto
   // cirros altos e ralos
   vec2 cz = d.xz / (d.y + 0.12) * 0.16 + uDesl.xz * 0.000004;
