@@ -43,7 +43,7 @@ export class Movimento {
   procura(scene) {
     const vivas = new Set();
     scene.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh || !(o.isSkinnedMesh || o.userData.move)) return;
+      if (!o.isMesh || o.isInstancedMesh || !(o.isSkinnedMesh || o.userData.move) || o.userData.pelo) return; // pelo: vale a velocidade do corpo
       vivas.add(o);
       if (this.gemeas.has(o)) return;
       const m = new THREE.ShaderMaterial({
