@@ -17,7 +17,7 @@ const NIV = 5, CAMADA = 2;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
 // ajustes do painel
-export const imagem = { temporal: true, desfoque: 0.5, feixes: 1, brilho: 1, contraste: 1.38, saturacao: 1.16 };
+export const imagem = { temporal: true, desfoque: 0.5, feixes: 1, brilho: 1, contraste: 1.34, saturacao: 1.16 };
 
 export class Pos {
   constructor(renderer, sun) {
@@ -35,7 +35,7 @@ export class Pos {
       tCena: u(null), tProf: u(null), tRed: u(null), tOcl: u(null), tMov: u(null), tHist: u(null), tBrilho: u(null), tChuva: u(null), tExp: u(null), tRuido: u(TEX.chao_musgo), tSombra: u(null),
       uNF: V2(), uInv: u(new THREE.Matrix4()), uCam: u(new THREE.Vector3()), uTan: V2(), uPasso: V2(), uP: V2(), uTime: u(0), uQuadro: VISTA.uQuadro, uChao: u(0), uVento: V2(), uBaixa: u(0), uGruta: u(0), uRico: u(1),
       uNevoa: u(new THREE.Color()), uSolV: u(new THREE.Vector3()), uSM: u(new THREE.Matrix4()), uFeixe: u(0), uInvVP: u(new THREE.Matrix4()), uVPAnt: u(new THREE.Matrix4()), uNovo: u(1), uDesf: u(0), uBri: u(1), uCS: V2(), uDt: u(0.016),
-      uChuva: climaUniforms.uChuva, uNoite: climaUniforms.uNoite, uSunDir: LUZ.uSunDir, uSunCol: LUZ.uSunCol, uSkyCol: LUZ.uSkyCol,
+      uChuva: climaUniforms.uChuva, uFechado: u(0), uNoite: climaUniforms.uNoite, uSunDir: LUZ.uSunDir, uSunCol: LUZ.uSunCol, uSkyCol: LUZ.uSkyCol,
     });
     const f = (nomes, src) => passe(Object.fromEntries(nomes.split(' ').map((n) => [n, U[n]])), src);
     const LIN = 'float lin(float d) { return min(uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)), 30000.0); }\n';
@@ -45,9 +45,9 @@ export class Pos {
 void main() { vec2 e = uP * 0.5; float d = min(min(texture2D(tProf, vUv + e).r, texture2D(tProf, vUv - e).r), min(texture2D(tProf, vUv + vec2(e.x, -e.y)).r, texture2D(tProf, vUv + vec2(-e.x, e.y)).r)); gl_FragColor = vec4(min(texture2D(tCena, vUv).rgb, vec3(24.0)), lin(d)); }`);
 
     // R oclusão · G névoa baixa · B sombra de contato · A feixes de sol
-    this.mOcl = f('tRed tRuido tSombra uTan uPasso uInv uCam uTime uChao uVento uBaixa uQuadro uSolV uSM uSunDir uFeixe', /* glsl */ `
+    this.mOcl = f('tRed tRuido tSombra uTan uPasso uInv uCam uTime uChao uVento uBaixa uQuadro uSolV uSM uSunDir uSunCol uFeixe', /* glsl */ `
 #include <packing>
-uniform sampler2D tRed, tRuido, tSombra; uniform vec2 uTan, uPasso, uVento; uniform mat4 uInv, uSM; uniform vec3 uCam, uSolV, uSunDir; uniform float uTime, uChao, uBaixa, uQuadro, uFeixe;
+uniform sampler2D tRed, tRuido, tSombra; uniform vec2 uTan, uPasso, uVento; uniform mat4 uInv, uSM; uniform vec3 uCam, uSolV, uSunDir, uSunCol; uniform float uTime, uChao, uBaixa, uQuadro, uFeixe;
 vec3 pos(vec2 uv) { float z = textureLod(tRed, uv, 0.0).a; return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
 void main() {
   vec3 P = pos(vUv); float z = -P.z;
@@ -86,7 +86,7 @@ void main() {
   // feixes: soma a luz do sol que passa entre as copas ao longo do raio (lê o mapa de sombra do jogo)
   float fx = 0.0, aberto = 0.0;
   if (uFeixe > 0.001) {
-    float ate = min(L, 1500.0), ds = ate / 16.0;
+    float ate = min(L, 850.0), ds = ate / 16.0;
     for (int i = 0; i < 16; i++) {
       float s = (float(i) + g) * ds; vec3 w = uCam + dir * s; vec4 q = uSM * vec4(w, 1.0);
       vec2 borda = smoothstep(vec2(0.0), vec2(0.08), q.xy) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - q.xy);
@@ -96,9 +96,10 @@ void main() {
       fx += mix(0.12, luz, borda.x * borda.y) * ds * po * exp(-max(0.0, w.y - uChao) / 900.0);
     }
     float mu = dot(dir, uSunDir), h = 0.62;
-    fx *= uFeixe * (0.10 + 0.9 * (1.0 - h * h) / pow(1.0 + h * h - 2.0 * h * mu, 1.5) * 0.25) * 0.0009;
-    fx *= 1.0 - aberto; // ar todo iluminado já é a névoa (nevoa.js): aqui só o desenho das frestas
-    fx = 0.08 * (1.0 - exp(-fx / 0.08));
+    fx *= uFeixe * (0.05 + 0.95 * (1.0 - h * h) / pow(1.0 + h * h - 2.0 * h * mu, 1.5) * 0.25) * 0.0009;
+    fx *= 3.0 * max(0.0, aberto - 0.18) * (1.0 - aberto); // ar todo iluminado já é a névoa (nevoa.js): aqui só o desenho das frestas
+    float teto = 0.045 / max(0.4, dot(uSunCol, vec3(0.333)));
+    fx = teto * (1.0 - exp(-fx / teto));
   }
   gl_FragColor = vec4(oc, 1.0 - exp(-m * 0.0007 * uBaixa), contato, fx);
 }`);
@@ -182,14 +183,14 @@ void main() {
     this.mExp = f('tBrilho tExp uDt uNovo', /* glsl */ `
 uniform sampler2D tBrilho, tExp; uniform float uDt, uNovo;
 void main() {
-  float s = 0.0, sw = 0.0;
-  for (int j = 0; j < 8; j++) for (int i = 0; i < 12; i++) { vec2 q = (vec2(float(i), float(j)) + 0.5) / vec2(12.0, 8.0); float w = exp(-dot(q - vec2(0.5, 0.34), q - vec2(0.5, 0.34)) * 5.0); s += log(max(1e-4, dot(texture2D(tBrilho, q).rgb, vec3(0.2126, 0.7152, 0.0722)))) * w; sw += w; }
-  float l = s / sw, a = texture2D(tExp, vec2(0.5)).r;
+  float s = 0.0, sw = 0.0, a = texture2D(tExp, vec2(0.5)).r;
+  for (int j = 0; j < 8; j++) for (int i = 0; i < 12; i++) { vec2 q = (vec2(float(i), float(j)) + 0.5) / vec2(12.0, 8.0); float w = exp(-dot(q - vec2(0.5, 0.34), q - vec2(0.5, 0.34)) * 5.0); float v = max(1e-4, dot(texture2D(tBrilho, q).rgb, vec3(0.2126, 0.7152, 0.0722))); if (uNovo < 0.5) w /= 1.0 + v / exp(a); s += log(v) * w; sw += w; } // céu claro ao fundo não escurece a mata
+  float l = s / sw;
   gl_FragColor = vec4(mix(a, l, uNovo > 0.5 ? 1.0 : 1.0 - exp(-uDt * (l > a ? 2.6 : 1.1))), 0.0, 0.0, 1.0);
 }`);
-    this.mFim = f('tCena tProf tMov tBrilho tChuva tExp uP uInvVP uVPAnt uDesf uBri uCS uChuva uNoite uTime uGruta', /* glsl */ `
+    this.mFim = f('tCena tProf tMov tBrilho tChuva tExp uP uInvVP uVPAnt uDesf uBri uCS uChuva uFechado uNoite uTime uGruta', /* glsl */ `
 #include <common>
-uniform sampler2D tCena, tProf, tMov, tBrilho, tChuva, tExp; uniform vec2 uP, uCS; uniform mat4 uInvVP, uVPAnt; uniform float uDesf, uBri, uChuva, uNoite, uTime, uGruta;
+uniform sampler2D tCena, tProf, tMov, tBrilho, tChuva, tExp; uniform vec2 uP, uCS; uniform mat4 uInvVP, uVPAnt; uniform float uDesf, uBri, uChuva, uFechado, uNoite, uTime, uGruta;
 void main() {
   vec3 c = texture2D(tCena, vUv).rgb;
   vec4 mv = texture2D(tMov, vUv); vec2 v;
@@ -211,17 +212,18 @@ void main() {
   float media = exp(texture2D(tExp, vec2(0.5)).r);
   // abre a sombra onde a vizinhança toda é escura e segura o céu: o detalhe fica, o clima também
   float volta = dot(texture2D(tBrilho, vUv).rgb, vec3(0.2126, 0.7152, 0.0722));
-  c *= clamp(pow((media + 0.002) / (volta + 0.002), 0.26), 0.7, 2.0);
+  c *= clamp(pow((media + 0.002) / (volta + 0.002), 0.24), 0.72, 1.9);
   vec4 ch = texture2D(tChuva, vUv);
   c = c * (1.0 - clamp(ch.a, 0.0, 1.0)) + ch.rgb;
   c = mix(c, texture2D(tBrilho, vUv).rgb, clamp(uBri * mix(0.045, 0.075, uChuva), 0.0, 0.4)); // luz que vaza na lente
-  c *= clamp(pow(mix(0.15, 0.045, uNoite) * (1.0 + 0.55 * uChuva) / max(media, 1e-3), 0.72), 0.4, 3.6);
+  c *= clamp(pow(mix(0.27, 0.085, uNoite) * (1.0 - 0.18 * uFechado) / max(media, 1e-3), 0.72), 0.35, 7.0);
   vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.62;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   // acabamento já na escala da tela: contraste em volta do cinza médio, sombra fria e luz morna
   vec3 e = pow(clamp(gl_FragColor.rgb, 0.0, 1.0), vec3(0.4545));
-  e = mix(e, e * e * (3.0 - 2.0 * e), (uCS.x - 1.0) * 2.2);
+  e = pow(e, vec3(uCS.x)); // a curva AgX entrega o preto levantado: aqui ele volta ao lugar, sem cortar detalhe
+  e = max(vec3(0.0), e - 0.018) / 0.982;
   float l = dot(e, vec3(0.3, 0.59, 0.11)), sat = max(e.r, max(e.g, e.b)) - min(e.r, min(e.g, e.b));
   float verde = smoothstep(0.02, 0.2, e.g - max(e.r, e.b));
   e = mix(vec3(l), e, uCS.y * (1.0 - 0.28 * verde) * (1.0 - 0.45 * uNoite) * (1.0 - 0.10 * uChuva));
@@ -304,6 +306,7 @@ void main() {
     U.uSolV.value.copy(LUZ.uSunDir.value).transformDirection(camera.matrixWorldInverse);
     U.tSombra.value = S.map ? S.map.texture : null; U.uSM.value.copy(S.matrix);
     U.uFeixe.value = S.map && gruta < 0.5 ? imagem.feixes * (0.55 + 1.1 * Math.max(CLIMA.nevoa, 0.6 * CLIMA.molhado)) : 0;
+    U.uFechado.value = Math.min(1, Math.max(0, (CLIMA.nuvens - 0.7) / 0.25)) * (0.5 + 0.5 * CLIMA.chuva);
     U.uRico.value = rico ? 1 : 0;
     this.desenha(this.mRed, this.red); U.tRed.value = this.red.texture;
     if (rico) {

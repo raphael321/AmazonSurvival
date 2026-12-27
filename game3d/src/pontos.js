@@ -27,6 +27,7 @@ export function criaPonto(g) {
       return Object.keys(PONTOS);
     }
     g.view.semRecorte = true;
+    g.pos.novo = true; // exposição e histórico recomeçam: a foto não depende da anterior
     antes ||= { ...tempoSettings };
     tempoSettings.automatico = tempoSettings.relogio = false;
     g.tempo.pula(p.clima, p.hora);

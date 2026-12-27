@@ -246,7 +246,7 @@ for (const k of Object.keys(TEMPOS)) tempoF.addButton({ title: `Ir para: ${k}` }
 const camF = pane.addFolder({ title: 'Câmera e mundo', expanded: false });
 camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, max: 1200, step: 10 });
 camF.addBinding(gameCam, 'sens', { label: 'sensibilidade do mouse', min: 0.0008, max: 0.006, step: 0.0001 });
-for (const [k, label, max] of [['desfoque', 'desfoque de movimento', 1], ['feixes', 'feixes de sol', 2], ['brilho', 'brilho da lente', 2], ['contraste', 'contraste', 1.6], ['saturacao', 'cor', 1.5]]) camF.addBinding(imagem, k, { label, min: 0, max, step: 0.05 });
+for (const [k, label, max] of [['desfoque', 'desfoque de movimento', 1], ['feixes', 'feixes de sol', 2], ['brilho', 'brilho da lente', 2], ['contraste', 'contraste', 2.2], ['saturacao', 'cor', 1.5]]) camF.addBinding(imagem, k, { label, min: 0, max, step: 0.05 });
 camF.addBinding(som, 'volume', { label: 'volume do som', min: 0, max: 1, step: 0.05 });
 camF.addBinding(dinos, 'enabled', { label: 'dinossauros' });
 camF.addBinding(params, 'corpo', { label: 'personagem', options: { homem: 'm', mulher: 'f' } }).on('change', () => { saveParams(params); vestePessoa(); });
