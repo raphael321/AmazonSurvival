@@ -85,7 +85,7 @@ void main() {
   float vida = 3.6 + aSemente.w * 3.0, k = fract(uTime / vida + aSemente.x), t = k * vida;
   vec2 lado = vec2(-uFrente.y, uFrente.x);
   vec3 c = position * 0.0 + (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  c.xz += lado * (aSemente.y * 2.0 - 1.0) * (104.0 + 26.0 * t) + uFrente * ((aSemente.z - 0.35) * 70.0 + 22.0 * t);
+  c.xz += lado * (aSemente.y * 2.0 - 1.0) * (92.0 + 20.0 * t) + uFrente * ((aSemente.z - 0.35) * 70.0 + 22.0 * t);
   c.xz += uWindDir * uWindStr * 16.0 * t * t * 0.5;
   c.y += 6.0 + 46.0 * sqrt(t) * (0.5 + aSemente.w);
   float r = 46.0 + 44.0 * t, g = aSemente.x * 40.0 + t * 0.12;
@@ -105,7 +105,7 @@ ${RUIDO_GLSL}
 varying vec2 vUv; varying float vA, vG;
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
-  float a = smoothstep(1.0, 0.1, length(q)) * (0.35 + 0.65 * n(q * 2.2 + vG * 50.0)) * vA * 0.15;
+  float a = smoothstep(1.0, 0.1, length(q)) * (0.35 + 0.65 * n(q * 2.2 + vG * 50.0)) * vA * 0.085;
   if (a < 0.004) discard;
   gl_FragColor = vec4(vec3(0.58, 0.62, 0.61) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
   #include <tonemapping_fragment>

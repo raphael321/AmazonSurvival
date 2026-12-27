@@ -199,3 +199,14 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Oxalaia e Pycnonemosaurus:** só a cor mudou (tons de terra no lugar do preto e branco). A troca dos modelos segue em aberto com o Raphael.
 - **Pirarucu:** ainda é o corpo do tucunaré alongado e escurecido; falta modelo próprio. Aranha e morcego seguem feitos por código.
 - **FPS:** não medido em placa de vídeo.
+
+## 2026-12-27 — Águas no navegador (rios e cachoeira)
+
+- **Referência:** Green Hell, só para comparar. O azul de piscina saiu; rio claro é verde turvo e rio barrento é marrom-oliva, com o fundo aparecendo só no raso.
+- **Reflexo da mata:** câmera espelhada própria, a 42% da resolução e refeita um quadro em cada três. Peixes, capim e partículas ficam fora dela. Fresnel e brilho do sol e da lua saem da rugosidade das ondas.
+- **Fundo:** a água lê a cor e a profundidade do que já foi pintado; por isso a margem, a pedra e a perna de quem nada entram na conta da turbidez.
+- **Quem entra na água** avisa por `toque-agua.js`: `tocaAgua` a cada quadro, `respingaAgua` uma vez. Vale para pessoa e bicho.
+- **Margem molhada:** `beira.js` (`molhaBeira`) é a fonte única da faixa molhada, para chão, pedra e tronco.
+- **Cachoeira:** paredão de arenito com musgo feito por código, com colisão; a água cai no tempo real de queda. Continua uma só no mapa.
+- **Custo medido** na RTX 4050 de notebook, 1080p, relógio da placa: 0,9 ms por quadro no ponto `rio` e 0,6 ms no `cachoeira` (limite: 1,2); na CPU, 1,3 a 1,6 ms. Outras frentes estavam abertas no mesmo computador, e o valor chegou a 2,6 ms quando elas usavam a placa.
+- Nada externo foi baixado: só código e texturas livres que já estavam no projeto.
