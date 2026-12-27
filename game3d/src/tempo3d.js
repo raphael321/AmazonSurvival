@@ -139,13 +139,11 @@ export class Tempo {
     const luar = sm(this.lua.y, 0.02, 0.35) * CLIMA.noite;
     if (lua) { r.sun.color.copy(LUAR); solForca = 1.7 * luar * sm(-g, 3, 9) * mix(1, 0.15, fech); } else { r.sun.color.copy(b.sol); solForca *= sm(g, -3, 0); } // troca de astro só com a luz em zero
 
-    const clarao = CLIMA.relampago, a = this.ambiente.uniforms, media = this.ambiente.media;
+    const clarao = CLIMA.relampago, a = this.ambiente.uniforms;
     r.hemi.color.copy(b.ceu).lerp(_c.copy(FECHADO.ceu).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.75);
     r.hemi.groundColor.copy(b.chao).lerp(_c.copy(FECHADO.chao).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.6);
     let ceu = ceuForca * mix(1, 0.95, fech) * (1 - 0.22 * v.escuro);
-    // mapa do céu na mesma medida da HemisphereLight: igual força e, em boa parte, igual cor
-    const lc = luma(r.hemi.color), lm = Math.max(0.0005, luma(media)), cor = (h, m) => mix(lc / lm, h / Math.max(0.0005, m), 0.7);
-    a.uAcerto.value.setRGB(cor(r.hemi.color.r, media.r), cor(r.hemi.color.g, media.g), cor(r.hemi.color.b, media.b));
+    a.uAlvo.value.copy(r.hemi.color); // o mapa do céu sai na mesma medida da HemisphereLight
     a.uChao.value.copy(r.hemi.groundColor);
     a.uMata.value.copy(r.hemi.color).add(_c.copy(r.sun.color).multiplyScalar(0.5 * solForca / ceu)).multiply(MATA);
     a.uSolDir.value.copy(SUN_DIR); a.uSolCor.value.copy(r.sun.color).multiplyScalar(solForca * 0.25 * Math.PI / ceu);
@@ -202,7 +200,7 @@ export class Tempo {
     this.aplica(dt, foco, caverna);
     if (this.refaz) { this.refaz = false; this.sky.tudo(this.renderer); }
     else if (caverna < 0.5) this.sky.passo(this.renderer);
-    if (this.versao !== this.sky.versao || this.ambiente.velho) { this.versao = this.sky.versao; this.ambiente.velho = false; this.scene.environment = this.ambiente.faz(); }
+    if (this.versao !== this.sky.versao) { this.versao = this.sky.versao; this.scene.environment = this.ambiente.faz(); }
   }
 }
 const luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, MATA = new THREE.Color('#e2e4d2');
