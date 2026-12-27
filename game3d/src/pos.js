@@ -17,7 +17,7 @@ const NIV = 5, CAMADA = 2;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
 // ajustes do painel
-export const imagem = { temporal: true, desfoque: 0.5, feixes: 1, brilho: 1, contraste: 1.34, saturacao: 1.16 };
+export const imagem = { temporal: true, desfoque: 0.5, feixes: 1, brilho: 1, contraste: 1.42, saturacao: 1.16 };
 
 export class Pos {
   constructor(renderer, sun) {
@@ -216,7 +216,7 @@ void main() {
   vec4 ch = texture2D(tChuva, vUv);
   c = c * (1.0 - clamp(ch.a, 0.0, 1.0)) + ch.rgb;
   c = mix(c, texture2D(tBrilho, vUv).rgb, clamp(uBri * mix(0.045, 0.075, uChuva), 0.0, 0.4)); // luz que vaza na lente
-  c *= clamp(pow(mix(0.27, 0.085, uNoite) * (1.0 - 0.18 * uFechado) / max(media, 1e-3), 0.72), 0.35, 7.0);
+  c *= clamp(pow(mix(0.19, 0.085, uNoite) * mix(1.0, 1.3 - 0.6 * smoothstep(0.6, 1.0, uChuva), uFechado) / max(media, 1e-3), 0.72), 0.35, 7.0);
   vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.62;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>

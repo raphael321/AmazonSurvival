@@ -26,6 +26,7 @@ import { WindTrails, Campfire } from './fx3d.js';
 import { GameCamera } from './camera3d.js';
 import { Fish } from './fish.js';
 import { Sky, SKY, SUN_DIR } from './sky.js';
+import { abertura } from './abertura.js';
 import { carregaTexturas } from './texturas.js';
 import { loadFlora } from './assets.js';
 import { registra } from './flora.js';
@@ -149,10 +150,10 @@ capy.height = 52;
 player.swimDepth = -50; // nadando: água no peito
 capy.swimDepth = -22; // capivara nada com o lombo de fora
 // flora e texturas fotográficas
-loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e));
-carregaTexturas(window.__ASSET_BASE || '').catch((e) => console.error('texturas não carregaram', e));
-// modelos 3D carregam em segundo plano: o mundo abre na hora e eles aparecem ao chegar
-loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(m); cave.setModels(m); }).catch((e) => console.warn('modelos não carregaram', e));
+const cargas = []; // a tela de abertura espera por elas
+cargas.push(loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e)));
+cargas.push(carregaTexturas(window.__ASSET_BASE || '').catch((e) => console.error('texturas não carregaram', e)));
+cargas.push(loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(m); cave.setModels(m); }).catch((e) => console.warn('modelos não carregaram', e)));
 const gameMap = new GameMap(world);
 // clima: água com rio correndo, gramado em volta do personagem, traços de vento e fogueira
 const water = new Water(scene, world);
@@ -164,7 +165,7 @@ const campfire = new Campfire(scene, world, fireSpot[0], fireSpot[1]);
 const playerMesh = new PersonMesh(scene, window.__ASSET_BASE || '');
 if (params.corpo !== 'f') params.corpo = 'm';
 const vestePessoa = () => playerMesh.carrega(params.corpo).catch((e) => console.error('personagem não carregou', e));
-vestePessoa();
+cargas.push(vestePessoa());
 const capyMesh = new CapybaraMesh(scene, window.__ASSET_BASE || '');
 const popups = new Popups();
 const chuva = new Chuva(scene, world);
@@ -185,7 +186,7 @@ if (cave.ready) populateCave(dinos, cave);
 const inv = new Inventory();
 const combat = new Combat(scene, world, dinos, inv);
 // animais com esqueleto (onça, amazonssauro): trocam o corpo assim que o arquivo chega
-loadRigs(window.__ASSET_BASE || '').then((r) => { dinos.rigs = r; });
+cargas.push(loadRigs(window.__ASSET_BASE || '').then((r) => { dinos.rigs = r; }));
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
 
 // ---------- painel (Tweakpane) ----------
@@ -524,6 +525,7 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+abertura({ renderer, scene, camera, alvo: () => pos.rt, cargas });
 
 window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
