@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { INK_MATERIAL } from './toon.js';
-import { TEX } from './texturas.js';
+import { TEX, CHAO_NR, CAMADAS } from './texturas.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainHole, terrainHoleB } from './terrain3d.js';
 import { inflate } from './assets.js';
 
@@ -21,6 +22,61 @@ function vnoise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j;
   const u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
+}
+
+// Rocha da gruta: foto de rocha projetada dos três lados, com relevo, veios escorridos e poças de umidade
+function rochaGruta(op) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide, ...op });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tNR: { value: CHAO_NR } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPG, vNG;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  mat4 mG = modelMatrix;
+  #ifdef USE_INSTANCING
+    mG = modelMatrix * instanceMatrix;
+  #endif
+  vPG = (mG * vec4(position, 1.0)).xyz; vNG = mat3(mG) * (normal / vec3(dot(mG[0].xyz, mG[0].xyz), dot(mG[1].xyz, mG[1].xyz), dot(mG[2].xyz, mG[2].xyz)));`);
+    const c = CAMADAS.indexOf('chao_rocha') + '.0';
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRocha; uniform highp sampler2DArray tNR; varying vec3 vPG, vNG;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 gN = normalize(vNG), gW = pow(abs(gN), vec3(4.0)); gW /= gW.x + gW.y + gW.z;
+  vec3 gP = vPG / 210.0;
+  vec3 gC = texture2D(tRocha, gP.zy).rgb * gW.x + texture2D(tRocha, gP.xz).rgb * gW.y + texture2D(tRocha, gP.xy).rgb * gW.z;
+  float gG = texture2D(tRocha, vPG.xz / 1300.0 + vPG.y / 2100.0).g; // manchas grandes: a foto não se repete à vista
+  float veio = texture2D(tRocha, vec2((vPG.x + vPG.z) / 150.0, vPG.y / 1500.0)).g, umido = smoothstep(0.28, 0.62, gG * 0.8 + veio * 0.6 - 0.15 * abs(gN.y));
+  diffuseColor.rgb *= gC * (0.75 + 1.5 * gG) * mix(vec3(1.12, 1.0, 0.84), vec3(0.62, 0.62, 0.60), umido);`)
+      .replace('#include <roughnessmap_fragment>', `vec3 nX = texture(tNR, vec3(gP.zy, ${c})).xyz, nY = texture(tNR, vec3(gP.xz, ${c})).xyz, nZ = texture(tNR, vec3(gP.xy, ${c})).xyz;
+  float roughnessFactor = clamp(mix(dot(vec3(nX.z, nY.z, nZ.z), gW), 0.26, umido * 0.75), 0.1, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `nX = nX * 2.0 - 1.0; nY = nY * 2.0 - 1.0; nZ = nZ * 2.0 - 1.0;
+  normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -nX.y, nX.x) * gW.x + vec3(nY.x, 0.0, -nY.y) * gW.y + vec3(nZ.x, -nZ.y, 0.0) * gW.z, 0.0)).xyz * 1.5);`);
+  };
+  m.customProgramCacheKey = () => 'rochaGruta';
+  return m;
+}
+// ponta para cima, base em y = 0, altura 1, raio 1
+function estalactite(s) {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 14, 18), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) + 0.5, a = Math.atan2(p.getZ(i), p.getX(i)), d = Math.hypot(p.getX(i), p.getZ(i));
+    const lobo = 0.5 + 0.5 * Math.sin(a * (3 + (s % 2)) + s * 2 + Math.sin(y * 5 + s) * 0.6);
+    const r = (Math.pow(1 - y, 1.35) * 0.92 + 0.045) * (0.72 + 0.34 * lobo) * (1 + 0.13 * Math.sin(y * 19 + s * 3 + lobo * 2)) * (y > 0.999 ? 0.3 : 1);
+    p.setXYZ(i, Math.cos(a) * r * d + Math.sin(y * 4 + s) * 0.12 * y, y, Math.sin(a) * r * d + Math.cos(y * 3 + s * 2) * 0.1 * y);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function pedregulho() {
+  let g = new THREE.IcosahedronGeometry(1, 4); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = 0.78 + 0.36 * vnoise(X * 1.7 + 5, Y * 1.7 + Z * 1.3 + 9) + 0.16 * vnoise(X * 4 + Z * 3, Y * 4 + 3);
+    p.setXYZ(i, X * k, Y * k, Z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// cristal: prisma de seis lados com ponta, base em y = 0
+function cristal() {
+  return new THREE.LatheGeometry([[0, 0], [0.62, 0], [0.7, 0.72], [0.06, 1], [0, 1]].map(([a, b]) => new THREE.Vector2(a, b)), 6).toNonIndexed();
 }
 
 export class Cave {
@@ -101,7 +157,7 @@ export class Cave {
     // ---- malha: túnel (anéis com piso achatado) + salão (elipsoide com abertura) ----
     const pos = [], col = [], idx = [];
     const SEG = 20;
-    const rock = new THREE.Color('#5d554a'), rockDark = new THREE.Color('#3b352d'), mud = new THREE.Color('#4a3d2c'), c = new THREE.Color();
+    const rock = new THREE.Color('#b9ad9a'), rockDark = new THREE.Color('#8a8072'), mud = new THREE.Color('#7d684c'), c = new THREE.Color();
     const pushV = (X, Y, Z, floorish, n) => {
       pos.push(X, Z, Y); // three
       c.copy(floorish ? mud : rockDark).lerp(rock, n);
@@ -125,17 +181,18 @@ export class Cave {
         const a = i * SEG + k, b = i * SEG + ((k + 1) % SEG), c2 = (i + 1) * SEG + k, d = (i + 1) * SEG + ((k + 1) % SEG);
         // anel que já entrou no salão vira "parede solta" lá dentro: fica de fora
         const cx = (pos[a * 3] + pos[d * 3]) / 2, cy = (pos[a * 3 + 2] + pos[d * 3 + 2]) / 2;
-        if (Math.hypot(cx - hcx, cy - hcy) < HR0 * 0.62) continue;
+        if (Math.hypot(cx - hcx, cy - hcy) < HR0 * (k >= 12 && k <= 17 ? 0.62 : 0.84)) continue; // o piso segue até emendar com o do salão
         idx.push(a, c2, b, b, c2, d);
       }
     // salão: esfera achatada com ruído; piso plano; abertura onde o túnel chega
-    const base = pos.length / 3, NU = 40, NV = 22;
+    const base = pos.length / 3, NU = 80, NV = 44;
     const tunnelEnd = path[path.length - 3]; // onde o túnel cruza a parede do salão
-    const hallVerts = [];
+    const hallVerts = [], eX = Math.cos(tunnelEnd.dir), eY = Math.sin(tunnelEnd.dir);
+    const naBoca = (q) => { const X = q[0] - tunnelEnd.x, Y = q[1] - tunnelEnd.y; return Math.abs(X * eX + Y * eY) < 260 && Math.hypot(X * eY - Y * eX, q[2] - (tunnelEnd.floor + R * 0.5)) < R * 1.12; };
     for (let v = 0; v <= NV; v++)
       for (let u = 0; u <= NU; u++) {
         const th = (u / NU) * Math.PI * 2, ph = (v / NV) * Math.PI - Math.PI / 2;
-        const n = vnoise(u * 0.4, v * 0.5) * 0.18 + vnoise(u * 1.3, v * 1.6) * 0.08;
+        const n = vnoise(u * 0.2, v * 0.25) * 0.18 + vnoise(u * 0.65, v * 0.8) * 0.08 + (vnoise(u * 1.9, v * 2.1) - 0.5) * 0.035;
         let X = hc[0] + Math.cos(th) * Math.cos(ph) * HR * (0.85 + n), Y = hc[1] + Math.sin(th) * Math.cos(ph) * HR * (0.85 + n);
         let Z = Math.sin(ph) * HH * (0.9 + n * 0.8);
         const floorish = Z < -0.55 * HH;
@@ -150,7 +207,7 @@ export class Cave {
         // abertura: tira as faces perto da boca do túnel
         const q = hallVerts[v * (NU + 1) + u];
         // (só parede: o piso do salão continua inteiro)
-        if (q[2] > hallFloor + 2 && Math.hypot(q[0] - tunnelEnd.x, q[1] - tunnelEnd.y, q[2] - (tunnelEnd.floor + R * 0.5)) < R * 0.92) continue;
+        if (q[2] > hallFloor + 2 && naBoca(q)) continue;
         idx.push(a, b, c2, b, d, c2);
       }
     const geo = new THREE.BufferGeometry();
@@ -158,7 +215,8 @@ export class Cave {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, bumpMap: TEX.chao_rocha, side: THREE.DoubleSide });
+    const mat = rochaGruta({ vertexColors: true });
+    this.raio = R;
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
@@ -208,27 +266,38 @@ export class Cave {
 
   decorate() {
     const { x, y, floor, r, h } = this.hall;
-    const cone = new THREE.ConeGeometry(1, 1, 7);
-    const stoneMat = new THREE.MeshStandardMaterial({ color: '#6a6052', roughness: 0.6 });
-    const crystalMat = new THREE.MeshBasicMaterial({ color: '#2f7f96' });
-    const crystal2 = new THREE.MeshBasicMaterial({ color: '#6a4a9c' });
+    const stoneMat = rochaGruta({ vertexColors: false, color: '#8a8071' });
+    const crystalMat = new THREE.MeshStandardMaterial({ color: '#8fc4cc', emissive: '#1d6f80', emissiveIntensity: 0.5, roughness: 0.16, flatShading: true });
+    const crystal2 = new THREE.MeshStandardMaterial({ color: '#a893c4', emissive: '#4a2f78', emissiveIntensity: 0.5, roughness: 0.16, flatShading: true });
+    const cone = cristal();
     const g = new THREE.Group();
     const ceilAt = (px, py) => floor + 0.55 * h + h * 0.85 * Math.sqrt(Math.max(0, 1 - ((px - x) ** 2 + (py - y) ** 2) / (r * r * 0.7)));
+    // estalactites e estalagmites: quatro formas escorridas, em grupos (uma grande com filhas em volta)
+    const formas = [0, 1, 2, 3].map((k) => new THREE.InstancedMesh(estalactite(k), stoneMat, 120)), conta = [0, 0, 0, 0], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), vira = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+    const poe = (px, py, base, w, len, baixo, s) => {
+      const k = Math.floor(hash(s, 31) * 4), giro = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(s, 37) * 6.28);
+      Q.copy(baixo ? vira : giro); if (baixo) Q.multiply(giro);
+      formas[k].setMatrixAt(conta[k]++, M.compose(T3(px, py, base), Q, new THREE.Vector3(w, len, w)));
+    };
     for (let i = 0; i < 46; i++) {
       const a = hash(i, 3) * 6.28, d = Math.sqrt(hash(i, 5)) * r * 0.7, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
       const len = 40 + hash(i, 9) * 90, w = 10 + hash(i, 11) * 14;
-      const down = new THREE.Mesh(cone, stoneMat);
-      down.scale.set(w, len, w);
-      down.rotation.x = Math.PI;
-      down.position.copy(T3(px, py, ceilAt(px, py) - len / 2 + 10));
-      g.add(down);
-      if (i % 2 === 0) {
-        const up = new THREE.Mesh(cone, stoneMat);
-        up.scale.set(w * 1.2, len * 0.7, w * 1.2);
-        up.position.copy(T3(px + 30, py - 20, floor + len * 0.35 - 4));
-        g.add(up);
+      for (let k = 0; k < 4; k++) {
+        const e = k ? 0.3 + hash(i, 40 + k) * 0.35 : 1, qx = px + (k ? (hash(i, 50 + k) - 0.5) * w * 5 : 0), qy = py + (k ? (hash(i, 60 + k) - 0.5) * w * 5 : 0);
+        poe(qx, qy, ceilAt(qx, qy) + 26, w * e, len * e + 26, true, i * 7 + k);
       }
+      if (i % 2 === 0) { poe(px + 30, py - 20, floor - 4, w * 1.4, len * 0.7, false, i + 500); poe(px + 30 + w * 1.6, py - 12, floor - 4, w * 0.8, len * 0.3, false, i + 700); }
     }
+    formas.forEach((f, k) => { f.count = conta[k]; f.receiveShadow = true; f.frustumCulled = false; g.add(f); });
+    // pedras em volta da passagem entre o túnel e o salão: escondem a emenda das duas paredes
+    const P = this.path, jA = P[P.length - 4], jB = P[P.length - 3], pedra = new THREE.InstancedMesh(pedregulho(), stoneMat, 60);
+    let n = 0;
+    for (const [q, qtd, fora] of [[jA, 15, 1.16], [jB, 19, 1.2]]) for (let i = 0; i <= qtd; i++) {
+      const a = -0.42 + (i / qtd) * (Math.PI + 0.84), sx = -Math.sin(q.dir), sy = Math.cos(q.dir), R = this.raio * fora, t = 30 + hash(i, qtd) * 16;
+      Q.setFromEuler(new THREE.Euler(hash(i, 1) * 6, hash(i, 2) * 6, hash(i, qtd + 3) * 6));
+      pedra.setMatrixAt(n++, M.compose(T3(q.x + sx * Math.cos(a) * R + Math.cos(q.dir) * (hash(i, 8) - 0.5) * 24, q.y + sy * Math.cos(a) * R + Math.sin(q.dir) * (hash(i, 8) - 0.5) * 24, q.floor + this.raio * 0.5 + Math.sin(a) * R), Q, new THREE.Vector3(t * 1.25, t, t * 0.95)));
+    }
+    pedra.count = n; pedra.receiveShadow = true; pedra.frustumCulled = false; g.add(pedra);
     // aglomerados de cristal com luz própria (ajudam a enxergar o salão)
     this.crystals = [];
     for (let i = 0; i < 6; i++) {
@@ -236,8 +305,8 @@ export class Cave {
       for (let k = 0; k < 5; k++) {
         const m = new THREE.Mesh(cone, i % 2 ? crystal2 : crystalMat);
         const s = 8 + hash(i, k) * 10;
-        m.scale.set(s, s * 4, s);
-        m.position.copy(T3(px + (hash(k, i) - 0.5) * 40, py + (hash(i + 5, k) - 0.5) * 40, floor + s * 1.5));
+        m.scale.set(s * 0.8, s * (2.4 + hash(i, k + 9) * 1.8), s * 0.8);
+        m.position.copy(T3(px + (hash(k, i) - 0.5) * 40, py + (hash(i + 5, k) - 0.5) * 40, floor - 4));
         m.rotation.set((hash(k, 2) - 0.5) * 0.8, 0, (hash(2, k) - 0.5) * 0.8);
         g.add(m);
       }

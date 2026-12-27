@@ -95,11 +95,11 @@ void main() {
       float b = borda.x * borda.y * step(q.z, 1.0); aberto += luz * b; visto += b; // fora do mapa de sombra não se sabe: não soma
       fx += b * luz * ds * po * exp(-max(0.0, w.y - uChao) / 900.0);
     }
-    float mu = dot(dir, uSunDir), h = 0.62;
-    fx *= uFeixe * (0.05 + 0.95 * (1.0 - h * h) / pow(1.0 + h * h - 2.0 * h * mu, 1.5) * 0.25) * 0.0009;
+    float mu = dot(dir, uSunDir), h = 0.70;
+    fx *= uFeixe * max(0.0, (1.0 - h * h) / pow(1.0 + h * h - 2.0 * h * mu, 1.5) * 0.25 - 0.10) * 0.00055; // só na direção do sol: de costas para ele, feixe vira véu
     aberto /= visto;
-    fx *= 3.0 * max(0.0, aberto - 0.18) * (1.0 - aberto); // ar todo iluminado já é a névoa (nevoa.js): aqui só o desenho das frestas
-    float teto = 0.06 / max(0.4, dot(uSunCol, vec3(0.333)));
+    fx *= 6.0 * max(0.0, aberto - 0.12) * (1.0 - aberto) * (1.0 - aberto); // ar todo iluminado já é a névoa (nevoa.js): aqui só o desenho das frestas
+    float teto = 0.10 / max(0.4, dot(uSunCol, vec3(0.333)));
     fx = teto * (1.0 - exp(-fx / teto));
   }
   gl_FragColor = vec4(oc, 1.0 - exp(-m * 0.0007 * uBaixa), contato, fx);
@@ -126,6 +126,9 @@ void main() {
     // sobe da meia resolução respeitando a borda dos objetos
     for (int i = 0; i < 4; i++) { vec2 q = vUv + (vec2(float(i & 1), float(i >> 1)) - 0.5) * uPasso; float w = 1.0 / (0.01 + abs(texture2D(tRed, q).a - z) / z * 12.0); o += texture2D(tOcl, q) * w; sw += w; }
     o /= sw;
+    // feixe é o que destaca do ar em volta: tira a média larga, senão a claridade igual vira véu
+    float larga = 0.0; for (int i = 0; i < 8; i++) { float a = float(i) * 2.39996; larga += texture2D(tOcl, vUv + vec2(cos(a) * 0.5625, sin(a)) * (0.05 + 0.02 * float(i))).a; }
+    o.a = max(0.0, o.a - larga / 8.0 * 0.95) * 1.5;
     float ar = exp(-z * 0.0005), solar = dot(uSunCol, vec3(0.33)); solar = solar / (solar + dot(uSkyCol, vec3(0.45)) + 0.01);
     vec3 alb = c / (0.35 + dot(c, vec3(0.333)));
     // oclusão com rebote: canto escurece puxando para a cor do próprio material
@@ -160,7 +163,7 @@ void main() {
   if (mv.a > 0.5) v = mv.xy;
   else { vec4 w = uInvVP * vec4(vec3(up, perto) * 2.0 - 1.0, 1.0); vec4 a = uVPAnt * vec4(w.xyz / w.w, 1.0); v = up - (a.xy / a.w * 0.5 + 0.5); }
   vec2 h = vUv - v; float anda = length(v / uP);
-  m1 /= 9.0; vec3 des = sqrt(max(vec3(0.0), m2 / 9.0 - m1 * m1)) * mix(1.25, 0.9, clamp(anda / 12.0, 0.0, 1.0)) + 0.002;
+  m1 /= 9.0; vec3 des = sqrt(max(vec3(0.0), m2 / 9.0 - m1 * m1)) * mix(1.25, 0.9, clamp(anda / 12.0, 0.0, 1.0)) + 0.0001 + 0.02 * m1.x; // folga proporcional: fixa, vira rastro onde é escuro
   vec3 ant = ida(historia(h)), dif = ant - m1, r = abs(dif / des); float k = max(r.x, max(r.y, r.z));
   if (k > 1.0) ant = m1 + dif / k;
   float a = mix(0.07, 0.16, clamp(anda / 20.0, 0.0, 1.0));
@@ -320,7 +323,7 @@ void main() {
     U.uChao.value = chao; U.uNevoa.value.copy(nevoa); U.uGruta.value = gruta; U.uBaixa.value = 0.2 + 0.8 * CLIMA.nevoa; U.uVento.value.set(vento.x * t, vento.y * t);
     U.uSolV.value.copy(LUZ.uSunDir.value).transformDirection(camera.matrixWorldInverse);
     U.tSombra.value = S.map ? S.map.texture : null; U.uSM.value.copy(S.matrix);
-    U.uFeixe.value = S.map && gruta < 0.5 ? imagem.feixes * (0.55 + 1.1 * Math.max(CLIMA.nevoa, 0.6 * CLIMA.molhado)) : 0;
+    U.uFeixe.value = S.map && gruta < 0.5 ? imagem.feixes * (0.55 + 1.1 * Math.max(CLIMA.nevoa, 0.6 * CLIMA.molhado)) * (1 - CLIMA.noite) : 0; // a lua não faz feixe
     U.uFechado.value = Math.min(1, Math.max(0, (CLIMA.nuvens - 0.7) / 0.25)) * (0.5 + 0.5 * CLIMA.chuva);
     U.uRico.value = rico ? 1 : 0;
     this.desenha(this.mRed, this.red); U.tRed.value = this.red.texture;
