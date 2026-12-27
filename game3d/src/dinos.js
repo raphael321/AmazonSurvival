@@ -373,6 +373,7 @@ export class Dinos {
       const s = this.spotFor(kind, player.x, player.y, 2600, 4200);
       if (s) this.spawn(kind, s[0], s[1]);
     }
+    const naCaverna = !!this.world.cave && this.world.cave.inside(player.x, player.y, player.z);
     for (const d of this.list) {
       const dist = Math.hypot(d.x - player.x, d.y - player.y);
       d.update(dt, this.world, player);
@@ -381,7 +382,7 @@ export class Dinos {
       // corpo: modelo com ossos (rigs.js); aranha e morcego têm movimento próprio (cavelife.js)
       const rig = this.rigs && this.rigs[d.sp.rig];
       if (rig && !d.body) d.body = d.sp.makeBody ? d.sp.makeBody(this.scene, rig, d) : new RigBody(this.scene, rig, d.sp);
-      if (d.body) d.body.update(d, this.world, dist < 4200, dt);
+      if (d.body) d.body.update(d, this.world, dist < 4200 && (naCaverna || !d.sp.cave), dt);
       // o corpo empurra o jogador (quadril e peito)
       if (d.pelvis && dist < 600) for (const c of [d.pelvis, d.chest]) {
         const r = (d.bodyR || d.sp.bodyW * d.scale) + 26;

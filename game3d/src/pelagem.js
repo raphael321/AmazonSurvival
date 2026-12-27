@@ -18,9 +18,18 @@ vec3 pelHash(vec3 p) {
   return fract((p.xxy + p.yxx) * p.zyx);
 }`;
 
-const ajustes = { camadas: 20, perto: 170, longe: 950 };
+// uQuadro = número do quadro para o antisserrilhado temporal desfazer o ruído; parado em 0 enquanto ele não existe
+const ajustes = { camadas: 20, perto: 170, longe: 950, uQuadro: { value: 0 } };
 export const PELAGEM = ajustes; // camadas = 0 desliga (quadro lento demais)
 if (typeof window !== 'undefined') window.__pelagem = ajustes; // para medir o custo do pelo em tools/estudio/jogo.mjs
+
+/** Esfera folgada em volta do bicho em qualquer pose: fora da vista (ou da luz) ele não é desenhado. */
+export function envolve(mesh, folga = 0.75) {
+  const cx = new THREE.Box3().setFromObject(mesh, true), t = cx.getSize(new THREE.Vector3());
+  const inv = mesh.matrixWorld.clone().invert();
+  mesh.boundingSphere = new THREE.Sphere(cx.getCenter(new THREE.Vector3()), Math.max(t.x, t.y, t.z) * folga).applyMatrix4(inv);
+  mesh.frustumCulled = true;
+}
 
 /** Matriz que leva a posição gravada na malha para o espaço do modelo (a compressão muda a escala). */
 function doArquivo(mesh) {
@@ -126,7 +135,7 @@ export function pelagem(mesh, escala, frente, { compr = 1.2, fio = 0.55, cai = 0
   Object.assign(m, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const U = {
     uCompr: { value: compr / k }, uFio: { value: k / fio }, uTras: { value: tras.multiplyScalar(cai).addScaledVector(baixo, cai * 0.55) },
-    uN: { value: 1 }, uMolhado: seco ? { value: 0 } : uMolhadoBicho,
+    uN: { value: 1 }, uQuadroPelo: ajustes.uQuadro, uMolhado: seco ? { value: 0 } : uMolhadoBicho,
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -151,7 +160,7 @@ varying vec3 vFioT;`)
   fioT = (bindMatrixInverse * skinMatrix * bindMatrix * vec4(fioT, 0.0)).xyz;
 #endif
   vFioT = normalMatrix * fioT;`);
-    sh.fragmentShader = 'varying vec3 vFio;\nvarying vec3 vFioT;\nvarying float vAlt;\nvarying float vTem;\nuniform float uMolhado;\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying vec3 vFio;\nvarying vec3 vFioT;\nvarying float vAlt;\nvarying float vTem;\nuniform float uMolhado, uQuadroPelo;\n' + sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + CELULA + /* glsl */ `
 // um fio por célula: devolve cobertura e um sorteio por fio
 vec2 fioEm(vec3 p, float h, float px) {
@@ -163,7 +172,7 @@ vec2 fioEm(vec3 p, float h, float px) {
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (vTem < 0.04) discard;
   // média das duas direções: na silhueta uma delas dispara e apagaria os fios; o ruído quebra os degraus do MSAA
-  float px = 0.7 * sqrt(length(dFdx(vFio)) * length(dFdy(vFio))), grao = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.6 * floor(vAlt * 40.0), vec2(0.06711056, 0.00583715)))) - 0.5;
+  float px = 0.7 * sqrt(length(dFdx(vFio)) * length(dFdy(vFio))), grao = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * (uQuadroPelo + floor(vAlt * 40.0)), vec2(0.06711056, 0.00583715)))) - 0.5;
   // de longe os fios se juntam em mechas: a célula dobra de tamanho para nunca ficar menor que uns 2 pixels
   float grau = max(0.0, log2(px / 0.36)), g0 = floor(grau), e0 = exp2(-g0), longe = smoothstep(1.0, 2.4, grau), macio = smoothstep(0.15, 0.5, px);
   vec2 a = fioEm(vFio * e0 + g0 * 17.7, vAlt, min(px * e0, 0.45)), b = fioEm(vFio * e0 * 0.5 + (g0 + 1.0) * 17.7, vAlt, min(px * e0 * 0.5, 0.45));
@@ -184,7 +193,8 @@ vec2 fioEm(vec3 p, float h, float px) {
   const casca = new THREE.SkinnedMesh(g, m);
   casca.bind(mesh.skeleton, mesh.bindMatrix);
   casca.bindMode = mesh.bindMode;
-  casca.frustumCulled = false;
+  casca.boundingSphere = mesh.boundingSphere;
+  casca.frustumCulled = !!mesh.boundingSphere;
   casca.receiveShadow = true;
   casca.userData.pelo = true;
   const w = new THREE.Vector3(), q = new THREE.Vector3();
