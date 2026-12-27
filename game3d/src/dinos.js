@@ -1,19 +1,27 @@
 import { RigBody } from './rigs.js';
+import { tempo, ouveTrovao } from './tempo-bicho.js';
+import { respingaAgua } from './toque-agua.js';
 
 // Animais do mundo ("Ecos do Cretáceo" e a onça): espécies, comportamento por máquina de estados
 // simples e população em volta do jogador. O corpo é sempre um modelo com ossos (rigs.js); aranha e
-// morcego, da caverna, são peças feitas por código (cavelife.js).
+// morcego, da caverna, têm movimento próprio (cavelife.js).
 // Coordenadas do jogo: x leste, y sul, z cima. Escala: 1 m ≈ 48 unidades (jogador ≈ 85).
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // ---------- espécies ----------
+// partes sem pelo da onça, em frações do comprimento: olhos e nariz (medidas por tools/estudio/foto.mjs)
+// [x, y, z, raio, aspereza] em comprimentos: olhos molhados e nariz úmido
+const LISO_ONCA = [[-0.049, 0.35, 0.441, 0.02, 0.05], [0.044, 0.348, 0.441, 0.02, 0.05], [0, 0.305, 0.5, 0.022, 0.3]];
+const OLHO_AMAZON = [[-0.008, 0.569, 0.454, 1], [0.056, 0.57, 0.455, -1]]; // x, y, z, lado (1 = direito)
+const NU_ONCA = [[-0.039, 0.354, 0.448, 0.026], [0.039, 0.354, 0.448, 0.026], [0, 0.302, 0.485, 0.03]];
 export const SPECIES = {
   // onça-pintada: só existe com o modelo rigado (bicho-onca.glb); ~2,4 m com a cauda
   onca: {
     nome: 'Onça-pintada', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15,
-    bodyW: 16, bodyH: 20,
+    bodyW: 16, bodyH: 20, galopa: true, onda: 25,
+    pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
   },
   pycno: {
     nome: 'Pycnonemosaurus', biped: true, rig: 'pycno', length: 430, bodyW: 40, bodyH: 52,
@@ -25,7 +33,8 @@ export const SPECIES = {
   },
   amazon: {
     nome: 'Amazonssauro', biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
-    walk: 55, run: 130, aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true,
+    walk: 55, run: 130, aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 2.2, forca: 0.55, estica: 1, vinco: 0.4 }, pele: { tam: 26, forca: 0.5, rugas: 0.45 },
+    olhos: { raio: 0.0068, fundo: 0.62, cor: '#4a2f12', em: OLHO_AMAZON },
   },
 };
 
@@ -83,6 +92,25 @@ export class Dino {
     return null;
   }
 
+  // manada: o companheiro escolhe um ponto perto do líder
+  pertoDoLider(world) {
+    const l = this.lider;
+    if (l.dead || Math.hypot(l.x - this.x, l.y - this.y) > 1500) { this.lider = null; return null; }
+    for (let k = 0; k < 6; k++) {
+      const a = Math.random() * Math.PI * 2, x = l.x + Math.cos(a) * 260, y = l.y + Math.sin(a) * 260;
+      if (this.okGround(world, x, y) && world.field.H(x, y) > 4) return [x, y];
+    }
+    return null;
+  }
+
+  // susto: herbívoro dispara para longe, caçador larga a caça por um tempo
+  assusta(rumo, tempoS = 3) {
+    if (this.dead || this.sp.cave) return;
+    if (this.sp.grazer) { this.rumo = rumo; this.setState('flee', tempoS); }
+    else if (this.state === 'stalk' || this.state === 'roar') this.setState('retreat', 2.5);
+    else if (this.state === 'rest') this.setState('idle', 1.5);
+  }
+
   setState(s, t) {
     this.state = s;
     this.timer = t;
@@ -95,11 +123,16 @@ export class Dino {
     this.timer -= dt;
     this.biteCd -= dt;
     this.angry = Math.max(0, (this.angry || 0) - Math.max(0, dt));
-    const hostile = sp.aggressive || this.angry > 0.5;
+    this.medo = Math.max(0, (this.medo || 0) - Math.max(0, dt));
+    const hostile = (sp.aggressive && !this.medo) || this.angry > 0.5;
     const hunting = ['roar', 'stalk', 'charge', 'leap', 'retreat'].includes(this.state);
     // bicho da caverna só percebe quem está lá dentro (e vice-versa)
     const sameSpace = !sp.cave || (world.cave && world.cave.inside(player.x, player.y, player.z));
-    const alert = hostile && !hunting && sameSpace && dp < (this.angry > 0 ? 900 : sp.habitat === 'rio' ? 650 : sp.cave ? 520 : sp.leap ? 700 : 560) && !player.dead;
+    // chuva forte abafa cheiro e som; de noite a onça enxerga melhor que você
+    const sentido = (1 - 0.3 * tempo.chuva) * (sp.crouch && !sp.cave ? 1 + 0.35 * tempo.noite : 1);
+    this.olha = sameSpace && !player.dead && dp < 520 && this.state !== 'rest' && this.state !== 'flee' ? angDiff(this.a, Math.atan2(dy, dx)) : null;
+    if (this.olha !== null && Math.abs(this.olha) > 2) this.olha = null; // atrás do corpo não dá para olhar
+    const alert = hostile && !hunting && sameSpace && dp < sentido * (this.angry > 0 ? 900 : sp.habitat === 'rio' ? 650 : sp.cave ? 520 : sp.leap ? 700 : 560) && !player.dead;
     // desiste da caça: jogador longe, morto, ou o bicho longe demais de casa
     if (hunting && (dp > 1500 || !sameSpace || player.dead || Math.hypot(this.x - this.home[0], this.y - this.home[1]) > 2600)) {
       this.target = this.home; this.setState('walk', 20);
@@ -110,9 +143,9 @@ export class Dino {
         if (alert) { this.setState('roar', 1.6); break; }
         if (this.timer <= 0) {
           const r = Math.random();
-          if (r < 0.15) this.setState('rest', 8 + Math.random() * 10);
+          if (r < (sp.grazer ? 0.15 + 0.25 * tempo.noite : 0.15)) this.setState('rest', 8 + Math.random() * 10);
           else if (sp.grazer && r < 0.4) this.setState('eat', 4 + Math.random() * 3);
-          else { this.target = this.pickTarget(world); this.setState(this.target ? 'walk' : 'idle', 12); }
+          else { this.target = (this.lider && this.pertoDoLider(world)) || this.pickTarget(world); this.setState(this.target ? 'walk' : 'idle', 12); }
         }
         break;
       case 'walk': {
@@ -126,8 +159,9 @@ export class Dino {
         break;
       }
       case 'flee':
-        this.steer(dt, Math.atan2(-dy, -dx), sp.run, world);
-        if (this.timer <= 0) this.setState('idle', 2);
+        // foge do susto (trovão, tiro) ou do jogador
+        this.steer(dt, this.rumo ?? Math.atan2(-dy, -dx), sp.run, world);
+        if (this.timer <= 0) { this.rumo = null; this.setState('idle', 2); }
         break;
       case 'rest':
         this.want = 0;
@@ -208,7 +242,8 @@ export class Dino {
       this.want = 0;
       return true;
     }
-    this.provoke();
+    // caçador muito ferido desiste e foge; os outros revidam
+    if (this.sp.leap && !this.sp.cave && this.hp < (this.sp.hp || 150) * 0.3) { this.angry = 0; this.medo = 25; this.setState('flee', 6); } else this.provoke();
     return false;
   }
 
@@ -233,11 +268,16 @@ export class Dino {
     const acc = this.want > this.speed ? 260 : 380;
     this.speed += clamp(this.want - this.speed, -acc * dt, acc * dt);
     const fx = Math.cos(this.a), fy = Math.sin(this.a);
+    const eraAgua = this.naAgua, noAr = this.jz > 4;
     const nx = this.x + fx * this.speed * dt, ny = this.y + fy * this.speed * dt;
     if (this.speed > 1 && this.okGround(world, nx, ny)) { this.x = nx; this.y = ny; }
     else if (this.speed > 1) this.speed *= 0.5;
     // nadando: corpo afunda até as costas ficarem na linha d'água
     const h = world.field.H(this.x, this.y);
+    this.naAgua = !sp.cave && h < -2;
+    // entrou correndo ou caiu do bote dentro d'água
+    if (this.naAgua && ((!eraAgua && this.speed > 90) || (this.noAr && !noAr))) respingaAgua(this.x, this.y, clamp(this.speed / 350, 0.3, 1), sp.onda || 25);
+    this.noAr = noAr;
     const swimT = sp.swim && h < -30 ? 1 : 0;
     this.swim += (swimT - this.swim) * (1 - Math.exp(-dt * 2));
     // chão: terreno (água rasa = superfície) ou, na caverna, o piso dela
@@ -264,9 +304,18 @@ export class Dinos {
     this.world = world;
     this.scene = scene;
     this.rigs = null;
-    this.list = [];
+    this.todos = [];
     this.enabled = true;
+    // trovão perto: a manada dispara junta para o mesmo lado e os caçadores recuam
+    ouveTrovao(({ forca = 0.5 }) => {
+      if (forca < 0.35) return;
+      const rumo = Math.random() * Math.PI * 2;
+      for (const d of this.list) d.assusta(rumo + (Math.random() - 0.5) * 0.5, 2 + forca * 2);
+    });
   }
+
+  // desligados no painel, os bichos não existem para ninguém: nem golpe, nem flecha, nem aviso
+  get list() { return this.enabled ? this.todos : []; }
 
   spotFor(kind, cx, cy, rMin, rMax) {
     const w = this.world, f = w.field;
@@ -291,7 +340,8 @@ export class Dinos {
 
   spawn(kind, x, y) {
     const d = new Dino(kind, x, y, this.world);
-    this.list.push(d);
+    if (kind === 'amazon') d.lider = this.todos.find((o) => o.kind === kind && !o.dead && Math.hypot(o.x - x, o.y - y) < 1500) || null;
+    this.todos.push(d);
     return d;
   }
 
@@ -308,10 +358,10 @@ export class Dinos {
   }
 
   update(dt, player, events) {
-    for (const d of this.list) if (d.body && !this.enabled) d.body.update(d, this.world, false, dt);
+    for (const d of this.todos) if (d.body && !this.enabled) d.body.update(d, this.world, false, dt);
     if (!this.enabled) return;
     // longe demais: some; população repõe longe da vista
-    this.list = this.list.filter((d) => {
+    this.todos = this.todos.filter((d) => {
       // longe demais some; abatido fica 40 s no chão
       const keep = Math.hypot(d.x - player.x, d.y - player.y) < 6000 && !(d.dead && d.deadT > 40);
       if (!keep && d.body) d.body.dispose();
@@ -326,11 +376,11 @@ export class Dinos {
     for (const d of this.list) {
       const dist = Math.hypot(d.x - player.x, d.y - player.y);
       d.update(dt, this.world, player);
+      if (d.dead && !d.contou) { d.contou = true; for (const o of this.list) if (o !== d && o.kind === d.kind && d.sp.grazer) o.assusta(Math.atan2(o.y - player.y, o.x - player.x), 5); }
       if (d.bit) { d.bit = false; events.push({ type: 'mordida', dino: d }); }
-      // corpo: modelo com ossos (rigs.js) ou, na aranha e no morcego, peças feitas por código
-      if (d.sp.makeBody && !d.body) d.body = d.sp.makeBody(this.scene, d);
-      const rig = this.rigs && d.sp.rig && this.rigs[d.sp.rig];
-      if (rig && !d.body) d.body = new RigBody(this.scene, rig, d.sp);
+      // corpo: modelo com ossos (rigs.js); aranha e morcego têm movimento próprio (cavelife.js)
+      const rig = this.rigs && this.rigs[d.sp.rig];
+      if (rig && !d.body) d.body = d.sp.makeBody ? d.sp.makeBody(this.scene, rig, d) : new RigBody(this.scene, rig, d.sp);
       if (d.body) d.body.update(d, this.world, dist < 4200, dt);
       // o corpo empurra o jogador (quadril e peito)
       if (d.pelvis && dist < 600) for (const c of [d.pelvis, d.chest]) {
