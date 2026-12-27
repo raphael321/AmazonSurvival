@@ -7,6 +7,7 @@ import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { CHAO_NR, CAMADAS } from './texturas.js';
 import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO, sombraFurada } from './materia.js';
 import { mudas } from './mudas.js';
+import { copas } from './copas.js';
 import { BEIRA_GLSL } from './beira.js';
 
 // Flora amazônica: modelos feitos no Blender (tools/blender/flora.py) em metros; 48 unidades = 1 m.
@@ -20,6 +21,8 @@ export const ARVORES = {
   castanheira: { nome: 'Castanheira', raio: 34, hp: 28, madeira: 10 },
   angelim: { nome: 'Angelim', raio: 27, hp: 18, madeira: 7 },
   matamata: { nome: 'Matamatá', raio: 24, hp: 15, madeira: 6 },
+  angelim2: { nome: 'Angelim', raio: 27, hp: 18, madeira: 7 },
+  matamata2: { nome: 'Matamatá', raio: 24, hp: 15, madeira: 6 },
   ipe: { nome: 'Ipê-amarelo', raio: 21, hp: 18, madeira: 7 },
   igapo: { nome: 'Árvore do igapó', raio: 34, hp: 12, madeira: 5 },
   acai: { nome: 'Açaizeiro', raio: 30, hp: 5, madeira: 2 },
@@ -36,11 +39,11 @@ export const RIGIDOS = new Set(['pedra_a', 'pedra_b', 'pedra_c', 'matacao', 'tro
 // ---------- onde cada espécie nasce (pesos por ambiente) ----------
 // terra firme: angelim, matamatá, castanheira; várzea: samaúma, açaí, embaúba; baixio: buriti...
 const DOSSEL = {
-  terra: [0.6, { angelim: 3, matamata: 3, castanheira: 0.9, ipe: 0.16, sumauma: 0.1, acai: 0.7, paxiuba: 1.3, embauba: 0.12 }],
-  varzea: [0.52, { sumauma: 0.42, matamata: 1.7, igapo: 0.8, angelim: 0.8, acai: 2, embauba: 1.1, paxiuba: 0.7, buriti: 0.15 }],
+  terra: [0.6, { angelim: 1.5, angelim2: 1.5, matamata: 1.6, matamata2: 1.4, castanheira: 0.9, ipe: 0.16, sumauma: 0.1, acai: 0.7, paxiuba: 1.3, embauba: 0.12 }],
+  varzea: [0.52, { sumauma: 0.42, matamata: 0.9, matamata2: 0.8, igapo: 0.8, angelim: 0.4, angelim2: 0.4, acai: 2, embauba: 1.1, paxiuba: 0.7, buriti: 0.15 }],
   igapo: [0.5, { igapo: 4, acai: 0.7, buriti: 0.3 }],
   buritizal: [0.5, { buriti: 3, acai: 1.3, embauba: 0.4, paxiuba: 0.3 }],
-  clareira: [0.1, { embauba: 3, angelim: 1, ipe: 0.6, acai: 0.6 }],
+  clareira: [0.1, { embauba: 3, angelim: 0.5, angelim2: 0.5, ipe: 0.6, acai: 0.6 }],
   serra: [0.1, { matamata: 1, ipe: 0.6 }],
 };
 // andar do meio: árvores jovens finas que fecham a vista entre os troncos
@@ -71,10 +74,10 @@ const CHAO = {
 const FORRO = { terra: [0.5, { filodendro: 3, capim: 1 }], varzea: [0.45, { filodendro: 2, capim: 2 }] };
 // quanto da luz chega ao sub-bosque: a foto de longe não recebe a sombra das copas
 const LUZ_HAB = { terra: 0.56, varzea: 0.63, igapo: 0.7, buritizal: 0.8 };
-const COM_RAIZ = new Set(['angelim', 'matamata', 'castanheira', 'ipe']);
+const COM_RAIZ = new Set(['angelim', 'angelim2', 'matamata', 'matamata2', 'castanheira', 'ipe']);
 const COM_FORMA = new Set(['muda', 'sororoca', 'debruca', 'cortina']);
 // altura (m) dos galhos de onde o cipó pende, dentro da copa: ele nunca começa no ar
-const GALHO = { angelim: 10.5, matamata: 10, castanheira: 15, sumauma: 18, ipe: 10.5, igapo: 6.8 };
+const GALHO = { angelim: 10.5, angelim2: 11.5, matamata: 9.5, matamata2: 9, castanheira: 17, sumauma: 19, ipe: 10.5, igapo: 5.8 };
 // Beira do rio e paredão da cachoeira: em vez de tudo misturado por igual (que de longe vira cerca viva), cada
 // trecho de 4 a 8 m tem um dono, como na sucessão da várzea: capim, embaubal, trepadeira, palmeiras ou folhas largas.
 export const BEIRA = [
@@ -444,7 +447,7 @@ void main() {
   // tufos em andares: cada um claro em cima e escuro embaixo, onde o de cima faz sombra
   vec2 q = vLoc * vec2(6.0, 9.0) + vSem;
   float onda = sin(q.x * 1.7 + 1.3 * sin(q.y * 0.6)) * 0.35 + sin(q.x * 3.9 + vSem.y) * 0.18, andar = fract(q.y * 0.55 + onda), copa = smoothstep(0.30, 0.45, vAlt);
-  t.rgb *= mix(1.0, mix(0.50, 1.32, smoothstep(0.0, 0.85, andar) * smoothstep(1.0, 0.93, andar)), copa);
+  t.rgb *= mix(1.0, mix(0.76, 1.14, smoothstep(0.0, 0.85, andar) * smoothstep(1.0, 0.93, andar)), copa);
   t.rgb *= mix(1.0, 0.40, smoothstep(0.78, 0.95, t.r / (t.g + 0.001)) * smoothstep(0.28, 0.48, t.b / (t.g + 0.001))); // galho e haste claros ficam na sombra das folhas
   vec3 n = normalize(vN + vec3(0.0, (ramo - 1.0) * 0.9 + (andar - 0.5) * 0.8 * copa, 0.0));
   gl_FragColor = vec4(t.rgb * vTom * luzDifusa(n) * 0.9 * mix(1.0, 0.72, uMolhado), 1.0);
@@ -487,7 +490,7 @@ export function registra(pool, partes) {
     const k = lado(tb.geometry) / lado(ta.geometry);
     partes = { ...partes, tronco_b__R: { ...ta, geometry: ta.geometry.clone().scale(k, k, k).rotateY(2.1) } };
   }
-  partes = { ...partes, ...mudas() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
+  partes = { ...partes, ...mudas(), ...copas() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
   for (const [nome, { geometry, matName }] of Object.entries(partes)) {
     const [sp, tag] = nome.split('__'), arv = !!ARVORES[sp];
     geometry.computeBoundingBox();

@@ -142,7 +142,7 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
     const k = o && o.kind === 'tree' ? (o.sp === 'sumauma' ? 420 : o.sp.startsWith('arvoreta') ? 50 : 170) : o && o.kind === 'planta' && o.sp === 'capim' ? -70 : 0;
     for (const z of this.clearZones) {
       // zona de vista: só tira o que é alto (tronco e copa jovem) da frente da cachoeira
-      if (z.vista) { if (o && (o.kind === 'tree' || o.sp === 'muda') && Math.hypot(x - z.x, y - z.y) < z.r + (o.collider || 0) + (o.sp.startsWith('arvoreta') || o.sp === 'matamata' ? 150 : 0)) return true; continue; }
+      if (z.vista) { if (o && (o.kind === 'tree' || o.sp === 'muda') && Math.hypot(x - z.x, y - z.y) < z.r + (o.collider || 0) + (o.sp.startsWith('arvoreta') || o.sp.startsWith('matamata') ? 150 : 0)) return true; continue; }
       if (z.rasteira) { if (!(o && o.kind === 'tree') && Math.hypot(x - z.x, y - z.y) < z.r) return true; continue; } // tira só o mato baixo
       if (Math.hypot(x - z.x, y - z.y) < z.r + k) return true;
     }

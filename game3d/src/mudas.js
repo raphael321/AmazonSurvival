@@ -3,10 +3,10 @@ import * as THREE from 'three';
 // Árvores jovens, mudas e camu-camu feitos por código, em metros: galhos finos com ramos de folhas
 // alternadas (a folha larga do atlas), em andares, como as plantas de sombra da mata. Substituem as
 // copas em bola do sub-bosque. A cor guarda 1/3 do valor (o material multiplica por 3, como no GLB).
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-function sorteio(s) { return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296); }
+export const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export function sorteio(s) { return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296); }
 
-class Malha {
+export class Malha {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
   v(p, n, u, v, c) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.u.push(u, v); this.c.push(c[0] / 3, c[1] / 3, c[2] / 3); return this.p.length / 3 - 1; }
   geo() {
@@ -17,7 +17,7 @@ class Malha {
   }
 }
 // galho: tubo que afina, de a até b com barriga
-function galho(M, a, b, barriga, r0, r1, lados, segs, tom) {
+export function galho(M, a, b, barriga, r0, r1, lados, segs, tom) {
   const eixo = b.clone().sub(a).normalize(), s = Math.abs(eixo.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0), x = s.cross(eixo).normalize(), z = eixo.clone().cross(x), L = a.distanceTo(b);
   const o = M.p.length / 3, pt = (t) => a.clone().lerp(b, t).addScaledVector(barriga, 4 * t * (1 - t));
   for (let i = 0; i <= segs; i++) for (let k = 0; k <= lados; k++) {
@@ -30,7 +30,7 @@ function galho(M, a, b, barriga, r0, r1, lados, segs, tom) {
 // ramo de folhas alternadas: fita em arco, dobrada na raque
 const RAMO = [0.512, 0.985, 0.627, 0.093]; // u0, u1, v do meio, meia-altura em v (atlas folhagem)
 const PINADA = [0.01, 0.49, 0.626, 0.088];
-function ramo(M, p, dir, L, W, sobe, cai, cor, cel = RAMO, segs = 3, onda = 0) {
+export function ramo(M, p, dir, L, W, sobe, cai, cor, cel = RAMO, segs = 3, onda = 0) {
   const d = V(Math.cos(dir), 0, Math.sin(dir)), s = V(-d.z, 0, d.x), [u0, u1, vm, dv] = cel, o = M.p.length / 3;
   for (let i = 0; i <= segs; i++) {
     const t = i / segs, c = p.clone().addScaledVector(d, L * (t - 0.12 * t * t)); c.y += sobe * Math.sin(Math.min(1, t * 1.4) * 1.571) - cai * t * t;
@@ -46,9 +46,9 @@ function ramo(M, p, dir, L, W, sobe, cai, cor, cel = RAMO, segs = 3, onda = 0) {
 function leque(M, R, p, dir, L, W, cai, cor, n = 3) {
   for (let i = 0; i < n; i++) ramo(M, p, dir + (i - (n - 1) / 2) * 0.95 + (R() - 0.5) * 0.4, L * (0.75 + 0.45 * R()), W * (0.8 + 0.4 * R()), L * 0.12, L * cai * (0.6 + 0.8 * R()), tinta(R, cor), LARGA, 2);
 }
-const LARGA = [0.03, 0.475, 0.874, 0.1075]; // uma folha só
+export const LARGA = [0.03, 0.475, 0.874, 0.1075]; // uma folha só
 // folha grande: sai do talo em pé (ang0) e verga aos poucos até ang1, em curva contínua; borda ondulada
-function lamina(M, p, dir, L, W, ang0, ang1, cor, segs = 10) {
+export function lamina(M, p, dir, L, W, ang0, ang1, cor, segs = 10) {
   const d = V(Math.cos(dir), 0, Math.sin(dir)), s = V(-d.z, 0, d.x), [u0, u1, vm, dv] = LARGA, o = M.p.length / 3, c = p.clone(), A = [1, 0.5, 0, -0.5, -1];
   for (let i = 0; i <= segs; i++) {
     const t = i / segs, an = ang0 + (ang1 - ang0) * t ** 1.3, tg = d.clone().multiplyScalar(Math.cos(an)); tg.y = Math.sin(an);
@@ -62,7 +62,7 @@ function lamina(M, p, dir, L, W, ang0, ang1, cor, segs = 10) {
   }
   for (let i = 0; i < segs; i++) for (let j = 0; j < 4; j++) { const a = o + i * 5 + j; M.i.push(a, a + 1, a + 6, a, a + 6, a + 5); }
 }
-const tinta = (R, b, v = 0.16) => { const k = 1 + (R() * 2 - 1) * v, w = R() * 0.14 - 0.05; return [b[0] * k * (1 + w), b[1] * k, b[2] * k * (1 - w)]; };
+export const tinta = (R, b, v = 0.16) => { const k = 1 + (R() * 2 - 1) * v, w = R() * 0.14 - 0.05; return [b[0] * k * (1 + w), b[1] * k, b[2] * k * (1 - w)]; };
 
 function jovem({ seed, H, larg, galhos, ini, cel, cor, inclina, raio, folha, cai = 0.45 }) {
   const R = sorteio(seed), T = new Malha(), F = new Malha(), casca = (t) => { const k = 0.5 + 0.5 * Math.min(1, t * 5); return [0.56 * k, 0.56 * k, 0.44 * k]; };
