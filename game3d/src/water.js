@@ -124,13 +124,13 @@ void main() {
   vec2 n = mix(onda(a / 520.0) + onda(a.yx / 173.0).yx, onda(b / 520.0) + onda(b.yx / 173.0).yx, mk) * (0.35 + 0.65 * veloz);
   n += onda(xz / 1310.0 + dv * 0.008) * 0.55 + onda(xz / 340.0 - dv * 0.035) * 0.45 * uWindStr;
   // ondinhas curtas que a correnteza e a brisa levantam: dão a textura da superfície a meia distância
-  n += mix(onda(a / 118.0), onda(b / 118.0), mk) * 0.60 + onda(xz.yx / 205.0 - dv.yx * 0.05).yx * 0.45;
+  n += mix(onda(a / 118.0), onda(b / 118.0), mk) * 0.75;
   n += onda(xz.yx / 71.0 + dv.yx * 0.10).yx * 0.35 * perto;
   float forca = 0.072 + 0.036 * veloz + 0.035 * uWindStr * uWindStr + 0.05 * uChuva;
   vec2 incl = n * forca + queda * 0.22 * (onda(a / 120.0) + onda(b / 67.0 + uTime * 0.21));
   float coroa = 0.0;
   if (uChuva > 0.01 && dist < 1500.0) {
-    vec3 p = pingos(xz, 23.0, 0.0) + pingos(xz + 11.0, 15.0, 7.0) + pingos(xz * 1.03 + 5.0, 31.0, 13.0);
+    vec3 p = pingos(xz, 21.0, 0.0) + pingos(xz * 1.03 + 11.0, 29.0, 7.0);
     float lp = smoothstep(1500.0, 500.0, dist);
     incl += p.xy * 0.42 * lp; coroa = p.z * lp;
   }
@@ -222,8 +222,8 @@ void main() {
   // fio na beira, onde a marola lambe a margem
   float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
-  float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.22 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
-  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + rastro * 0.55 + queda * 1.45, 0.0, 1.4);
+  float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.12 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
+  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45, 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   espuma = max(espuma, coroa * 0.55);
   col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), mix(vec3(0.66, 0.69, 0.67), vec3(0.46, 0.48, 0.46), min(1.0, queda * 1.5)), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
@@ -309,8 +309,8 @@ export class Water {
       uContato: { value: null }, uContatoO: { value: this.contato.origem },
       uCeu: { value: TEX.ceu }, uHorizonte: { value: SKY.horizonSrgb },
       uOndas: { value: mapaOndas() },
-      uClara: { value: new THREE.Color('#1d3524') },
-      uBarro: { value: new THREE.Color('#5a4b30') },
+      uClara: { value: new THREE.Color('#11241a') },
+      uBarro: { value: new THREE.Color('#382d1b') },
       uFiel: { value: 1 },
       uTela: { value: null }, uTelaP: { value: null }, uTemProf: { value: 0 }, uNF: { value: new THREE.Vector2(5, 14000) }, uTelaT: { value: new THREE.Vector2(1, 1) }, uTemTela: { value: 0 },
       uEspelho: { value: null }, uEspelhoM: { value: new THREE.Matrix4() }, uTemEspelho: { value: 0 },

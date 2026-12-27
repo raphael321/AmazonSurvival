@@ -84,7 +84,7 @@ void main() {
     if (i >= uN) break;
     float d = distance(xz, uT[i].xy) / uT[i].z, s = exp(-d * d * 2.0);
     h += s * uT[i].w * sin(uFase + float(i));
-    espuma = max(espuma, uE[i] * exp(-d * d * 0.8));
+    espuma = max(espuma, uE[i] * exp(-d * d * 1.6));
   }
   // a margem segura a onda; a borda da grade a apaga
   float agua = smoothstep(0.02, 0.09, texture2D(uPerto, (xz - uPertoO.xy) / uPertoO.z).r);

@@ -242,3 +242,10 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Comportamento:** trovão assusta (herbívoro foge em manada, caçador recua), chuva e noite mudam o quanto percebem, onça ferida foge.
 - **Custo medido** (RTX 4050 de notebook, 1080p, resolução cheia, sem outro teste rodando): 2 onças e 2 Amazonssauros na tela somam cerca de 0,8 ms (6,7 para 7,5 ms de mediana, já com o pós-processamento), dos quais 0,3 ms são lógica e ossos no processador. O limite de 1,2 ms vale para pessoas e animais juntos. Bicho fora da vista não é desenhado, e os da caverna só aparecem com o jogador lá dentro. Peixe: só os que estão à vista, modelo leve a partir de 380 unidades, e submerso a mais de 750 não é desenhado.
 - **Falta:** Oxalaia e Pycnonemosaurus esperam a decisão do Raphael e não receberam pele nova.
+
+## 2026-12-27 — Águas com o pós-processamento novo
+
+- A água **grava profundidade**: sem isso, névoa e feixes eram calculados até o fundo do rio e os peixes viravam silhueta. O fundo é copiado antes, então a transparência não muda.
+- Gotas e respingos vão na camada 2, depois do antisserrilhado temporal. A cortina da cachoeira fica na camada 0, para aparecer no espelho.
+- No ponto `rio`, a primeira versão perdeu para a antiga na comparação cega, por ser lisa e escura. Entraram ondinhas curtas da correnteza, mais reflexo e barro mais turvo.
+- **Custo** na RTX 4050 de notebook, 1080p, um navegador por vez: `rio` 0,97 ms, `cachoeira` 0,91 ms, nadando no sol 1,26 ms e nadando na tempestade 1,43 ms (acima do limite de 1,2). CPU: 0,9 a 1,1 ms. Jogo entre 66 e 101 quadros por segundo.
