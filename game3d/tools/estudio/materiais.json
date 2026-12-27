@@ -1,0 +1,3 @@
+[{"kind":"onca","az":28,"el":8,"zoom":4.6,"alvo":[0.40,0,0.34]},{"kind":"capivara","az":40,"el":10,"zoom":3.4,"alvo":[0.36,0,0.44]},{"kind":"aranha","az":40,"el":28,"zoom":2.6,"alvo":[0.05,0,0.1]},
+{"kind":"cobra","az":60,"el":12,"zoom":7,"alvo":[0.47,0,0.09]},{"kind":"amazon","az":60,"el":4,"zoom":8,"alvo":[0.44,0,0.55]},{"kind":"amazon","az":80,"el":10,"zoom":2.6,"alvo":[0,0,0.2]},
+{"kind":"morcego","az":35,"el":-18,"d":{"state":"walk"},"t":1.1,"zoom":1.5,"alvo":[0,0,0]},{"kind":"morcego","az":15,"el":8,"d":{"state":"rest"},"t":4,"zoom":4.2,"alvo":[0,0,-0.15]},{"kind":"pirarucu","az":60,"el":22,"zoom":2.2,"alvo":[0.1,0,0.15]}]

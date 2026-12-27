@@ -9,7 +9,8 @@ import { World3D } from './world3d.js';
 import { DEFAULTS3D } from './field.js';
 import { CapybaraMesh } from './capivara3d.js';
 import { PersonMesh } from './pessoa3d.js';
-import { ambiente, molha } from './real.js';
+import { PELAGEM } from './pelagem.js';
+import { molha } from './real.js';
 import { Dinos } from './dinos.js';
 import { Waterfall } from './waterfall.js';
 import { Inventory, Combat } from './combat.js';
@@ -79,7 +80,6 @@ Object.assign(sun.shadow.camera, { left: -1100, right: 1100, top: 1100, bottom: 
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
-scene.environment = ambiente(renderer); // brilho dos materiais realistas (pessoas e animais)
 // luz de referência (a caverna escurece a partir destes valores)
 const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 2.6, sunBase: 4.0, fogBase: SKY.horizon.clone(), fogDensity: 0.00023 };
 
@@ -428,6 +428,7 @@ function update(dt) {
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
   sky.mesh.visible = caveLight < 0.5;
+  PELAGEM.uQuadro.value = VISTA.uQuadro.value;
   scene.environmentIntensity = (1 - 0.9 * caveLight) * tempo.brilho;
   water.mesh.visible = caveLight < 0.5;
   if (pocasMesh) pocasMesh.visible = CLIMA.molhado > 0.03 && caveLight < 0.5;
@@ -471,8 +472,8 @@ function update(dt) {
     VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' && !view.semRecorte && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? prof - 45 : 0);
   }
   updateWind(world.time);
-  water.update(player.x, player.y);
-  waterfall.update(dt);
+  water.update(player.x, player.y, 2, player);
+  waterfall.update(dt, water);
   grass.update(player.x, player.y, player.z);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './nevoa.js'; // troca a névoa antes de qualquer material nascer
 
 // Luz compartilhada pelos shaders próprios (água, capim, árvores distantes): a mesma conta do
 // MeshLambertMaterial do three, para perto e longe terem exatamente a mesma cor.
