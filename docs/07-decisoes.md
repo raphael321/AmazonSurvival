@@ -204,7 +204,7 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 
 - **Uma fonte só para o tempo:** `clima.js` (`CLIMA`, `climaUniforms`, `ouveClima`). Só `tempo3d.js` escreve; terreno, água, animais e som leem. Estados: sol, nublado, chuva, tempestade, abrindo. Nada muda de um quadro para o outro.
 - **Céu calculado, sem foto:** atmosfera e nuvens com volume numa textura panorâmica, um pedaço de 48 por quadro. A foto do Poly Haven saiu do `game3d/`.
-- **Luz de ambiente por imagem** (`ambiente.js`): o mapa HDR sai desse céu, com a mata em volta e o chão embaixo, e é refeito a cada céu novo. Material realista usa o mapa e ignora a `HemisphereLight`, que fica para os outros; a força das duas é igualada em `tempo.brilho`. Não somar luz fixa.
+- **Luz de ambiente por imagem** (`ambiente.js`): o mapa HDR sai desse céu, com a mata em volta e o chão embaixo, e é refeito a cada céu novo. Onde a luz difusa vem do mapa, a da `HemisphereLight` é descontada; shader que troca `lights_fragment_maps` pelo seu (a mata) continua com a `HemisphereLight`. O mapa é acertado para ter a mesma força e quase a mesma cor dela, em `uAcerto`. Não somar luz fixa.
 - **Névoa de distância e altura** (`nevoa.js`): trocada nos trechos `fog_*` do three, vale para todo material com névoa. Os valores são objetos partilhados: mudar os campos, nunca o objeto.
 - **Vento somado no tempo** (`uWindDesl`, `uWindDeslF`): direção × tempo dava um salto a cada rajada.
 - **Chuva, folhas soltas, chama e fumaça na camada 2:** ficam fora dos espelhos da água e do antisserrilhado temporal.

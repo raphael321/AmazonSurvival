@@ -97,8 +97,8 @@ void main() {
     }
     float mu = dot(dir, uSunDir), h = 0.62;
     fx *= uFeixe * (0.10 + 0.9 * (1.0 - h * h) / pow(1.0 + h * h - 2.0 * h * mu, 1.5) * 0.25) * 0.0009;
-    fx *= 1.0 - 0.9 * aberto * aberto; // ar todo iluminado já é a névoa (nevoa.js): aqui só o desenho das frestas
-    fx = 0.12 * (1.0 - exp(-fx / 0.12));
+    fx *= 1.0 - aberto; // ar todo iluminado já é a névoa (nevoa.js): aqui só o desenho das frestas
+    fx = 0.08 * (1.0 - exp(-fx / 0.08));
   }
   gl_FragColor = vec4(oc, 1.0 - exp(-m * 0.0007 * uBaixa), contato, fx);
 }`);
@@ -215,7 +215,7 @@ void main() {
   vec4 ch = texture2D(tChuva, vUv);
   c = c * (1.0 - clamp(ch.a, 0.0, 1.0)) + ch.rgb;
   c = mix(c, texture2D(tBrilho, vUv).rgb, clamp(uBri * mix(0.045, 0.075, uChuva), 0.0, 0.4)); // luz que vaza na lente
-  c *= clamp(pow(mix(0.15, 0.062, uNoite) * (1.0 + 0.55 * uChuva) / max(media, 1e-3), 0.72), 0.4, 3.6);
+  c *= clamp(pow(mix(0.15, 0.045, uNoite) * (1.0 + 0.55 * uChuva) / max(media, 1e-3), 0.72), 0.4, 3.6);
   vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.62;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>

@@ -139,20 +139,20 @@ export class Tempo {
     const luar = sm(this.lua.y, 0.02, 0.35) * CLIMA.noite;
     if (lua) { r.sun.color.copy(LUAR); solForca = 1.7 * luar * sm(-g, 3, 9) * mix(1, 0.15, fech); } else { r.sun.color.copy(b.sol); solForca *= sm(g, -3, 0); } // troca de astro só com a luz em zero
 
-    const clarao = CLIMA.relampago;
+    const clarao = CLIMA.relampago, a = this.ambiente.uniforms, media = this.ambiente.media;
     r.hemi.color.copy(b.ceu).lerp(_c.copy(FECHADO.ceu).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.75);
     r.hemi.groundColor.copy(b.chao).lerp(_c.copy(FECHADO.chao).multiplyScalar(mix(1, 0.32, CLIMA.noite)), fech * 0.6);
     let ceu = ceuForca * mix(1, 0.95, fech) * (1 - 0.22 * v.escuro);
+    // mapa do céu na mesma medida da HemisphereLight: igual força e, em boa parte, igual cor
+    const lc = luma(r.hemi.color), lm = Math.max(0.0005, luma(media)), cor = (h, m) => mix(lc / lm, h / Math.max(0.0005, m), 0.7);
+    a.uAcerto.value.setRGB(cor(r.hemi.color.r, media.r), cor(r.hemi.color.g, media.g), cor(r.hemi.color.b, media.b));
+    a.uChao.value.copy(r.hemi.groundColor);
+    a.uMata.value.copy(r.hemi.color).add(_c.copy(r.sun.color).multiplyScalar(0.5 * solForca / ceu)).multiply(MATA);
+    a.uSolDir.value.copy(SUN_DIR); a.uSolCor.value.copy(r.sun.color).multiplyScalar(solForca * 0.25 * Math.PI / ceu);
     if (clarao > 0.003) { r.hemi.color.lerp(CLARAO, clarao * 0.7); ceu += clarao * 2.6; }
     r.hemiBase = r.hemi.intensity = ceu;
     r.sunBase = r.sun.intensity = solForca;
-    // o mapa do céu tem escala própria: esc leva a luz da HemisphereLight para ela
-    const media = Math.max(0.0005, luma(this.ambiente.media)), esc = media / Math.max(0.01, luma(r.hemi.color));
-    this.brilho = (luma(r.hemi.color) * ceu) / Math.PI / media;
-    const a = this.ambiente.uniforms;
-    a.uChao.value.copy(r.hemi.groundColor).multiplyScalar(esc);
-    a.uMata.value.copy(r.hemi.color).add(_c.copy(r.sun.color).multiplyScalar(0.5 * solForca / ceu)).multiply(MATA).multiplyScalar(esc);
-    a.uSolDir.value.copy(SUN_DIR); a.uSolCor.value.copy(r.sun.color).multiplyScalar(solForca * 0.25);
+    this.brilho = ceu / Math.PI;
 
     // horizonte e névoa: a mesma cor nos dois, senão a mata recorta contra o céu
     const h = SKY.horizonSrgb.copy(b.hor);
@@ -166,9 +166,9 @@ export class Tempo {
     // ar úmido entre as árvores: mais denso junto do chão, aceso na direção do sol
     const cedo = 1 - sm(Math.abs(g), 4, 30);
     Object.assign(AR.uArSol.value, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });
-    _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.05, 0.30, cedo) * (1 - caverna));
+    _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.025, 0.26, cedo) * (1 - caverna));
     Object.assign(AR.uArCor.value, { x: _c.r, y: _c.g, z: _c.b });
-    Object.assign(AR.uArBruma.value, { x: 0.000075 * (1 + 1.0 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo + 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
+    Object.assign(AR.uArBruma.value, { x: 0.00006 * (1 + 1.2 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo + 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
 
     // vento: o clima soma ao ajuste do painel
     windSettings.clima = mix(0.75, 2.6, v.vento);
@@ -202,7 +202,7 @@ export class Tempo {
     this.aplica(dt, foco, caverna);
     if (this.refaz) { this.refaz = false; this.sky.tudo(this.renderer); }
     else if (caverna < 0.5) this.sky.passo(this.renderer);
-    if (this.versao !== this.sky.versao) { this.versao = this.sky.versao; this.scene.environment = this.ambiente.faz(); }
+    if (this.versao !== this.sky.versao || this.ambiente.velho) { this.versao = this.sky.versao; this.ambiente.velho = false; this.scene.environment = this.ambiente.faz(); }
   }
 }
 const luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, MATA = new THREE.Color('#e2e4d2');
