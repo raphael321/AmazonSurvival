@@ -35,6 +35,7 @@ import { Qualidade } from './qualidade.js';
 import { Chuva } from './chuva.js';
 import { Pos } from './pos.js';
 import { Som } from './som.js';
+import { criaPonto } from './pontos.js';
 import { materialPoca } from './poca.js';
 import { Tempo, TEMPOS, tempoSettings } from './tempo3d.js';
 import { CLIMA } from './clima.js';
@@ -524,3 +525,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 window.__game = { chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
