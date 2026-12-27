@@ -162,13 +162,13 @@ export class Tempo {
     SKY.horizon.setRGB(h.x, h.y, h.z, THREE.SRGBColorSpace);
     r.fogBase.copy(SKY.horizon);
     r.fog.color.copy(SKY.horizon);
-    r.fogDensity = r.fog.density = 0.00023 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva + 0.15 * CLIMA.noite);
+    r.fogDensity = r.fog.density = 0.00020 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva + 0.15 * CLIMA.noite);
     // ar úmido entre as árvores: mais denso junto do chão, aceso na direção do sol
     const cedo = 1 - sm(Math.abs(g), 4, 30);
     Object.assign(AR.uArSol.value, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });
     _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.05, 0.30, cedo) * (1 - caverna));
     Object.assign(AR.uArCor.value, { x: _c.r, y: _c.g, z: _c.b });
-    Object.assign(AR.uArBruma.value, { x: 0.00010 * (1 + 1.6 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo + 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
+    Object.assign(AR.uArBruma.value, { x: 0.000075 * (1 + 1.0 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo + 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
 
     // vento: o clima soma ao ajuste do painel
     windSettings.clima = mix(0.75, 2.6, v.vento);

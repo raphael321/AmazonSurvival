@@ -58,7 +58,7 @@ float fN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
  *  físico não usa a HemisphereLight, ver ambiente.js). Vai em <lights_fragment_maps>. */
 export const CEU_REFLETIDO = (aberto) => /* glsl */ `
   #if defined(USE_ENVMAP) && defined(RE_IndirectDiffuse)
-    iblIrradiance += getIBLIrradiance(geometryNormal);
+    iblIrradiance += getIBLIrradiance(geometryNormal) * mix(0.50, 1.05, uMolhado); // a copa esconde boa parte do céu; com ele fechado a luz vem de todo lado
   #endif
   #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
     radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * (${aberto});
