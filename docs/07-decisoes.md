@@ -185,3 +185,11 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - 18 ossos (4 por asa), duas animações: `voar` (22 quadros) e `planar` (90 quadros). 2 m de asa a asa, 39.318 triângulos, textura extra `harpia_asas_d.jpg`.
 - O modelo pousado continua igual. O jogo ainda não usa a versão de voo: falta a aprovação do Raphael e o código de decolar, voar e pousar.
 - **Não testado no Unity.**
+
+## 2026-12-27 — Harpia de voo para o navegador (em avaliação)
+
+- `game3d/www/assets/bicho-harpia-voo.glb` (819 KB, 28.318 triângulos, 2 chamadas de desenho, clipes `voar` e `planar`). O jogo ainda não carrega este arquivo: espera a aprovação das asas.
+- Mapas de cor, normal e oclusão/aspereza/metal no formato do glTF, lidos por `afinaMaterial`. É a exceção ao `_nr.webp` do `12-padrao-visual.md`, que o carregador de `.glb` não lê. Aspereza: penas 0,5 a 0,8 · patas 0,55 · bico 0,34 · garras 0,38 · olhos 0,06.
+- O relevo das penas é calculado sobre o corpo em 3D, e não a partir da foto da textura: os mapas antigos (`harpia_n.jpg`) marcavam as emendas entre as ilhas.
+- Para refazer: `harpia_voo.py` com o terceiro argumento (`.blend`), depois `game3d/tools/harpia/malha.py`, `mapas.py` e `exporta.py`.
+- Pendente: frestas claras entre as fileiras de penas em parte da batida de asas; medir no jogo, com a luz e o FPS de verdade.
