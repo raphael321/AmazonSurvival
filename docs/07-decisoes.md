@@ -276,3 +276,11 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - O paredão quebra em **blocos** (`blocos()`), não em ruído suave, e desce aos saltos nos flancos. Cada vértice guarda se é fenda ou quina (`aFenda`), o que escurece as fendas e guia o musgo.
 - A absorção do barro caiu a cerca de um quarto: no raso aparecem o fundo, as pernas e os peixes.
 - Custo na RTX 4050, 1080p: `rio` 1,01 ms, `cachoeira` 0,92 ms, nado no sol 1,33 ms, nado na tempestade 1,42 ms.
+
+## 2026-12-27 — Queda encostada no barranco (águas, rodada 3)
+
+- O paredão continua no morro: lombo de terra atrás, taludes deitados dos lados e capoeira plantada na própria malha. Só o riacho corta um vale nele.
+- Cada fio de `FIOS` pode bater em várias pedras (`bate`), com altura de saída e desvio próprios. `caminhos()` calcula a queda livre trecho a trecho, e a pedra avança até onde o fio chega.
+- Jatos brancos curtos (`jatos`) no pé de cada fio, na camada 2, e espuma que sai boiando.
+- Tucunarés nadam a 9–17 unidades (antes 6–10) e não saltam a menos de 300 da câmera. A água filtra também a luz que desce, então eles tomam a cor do rio.
+- Custo na RTX 4050, 1080p, sozinho na fila: `rio` 1,21 ms (no limite de 1,2), `cachoeira` 1,02 ms, nado no sol 1,35 ms, nado na tempestade 1,42 ms.
