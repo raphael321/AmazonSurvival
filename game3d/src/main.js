@@ -33,7 +33,7 @@ import { VISTA } from './vista.js';
 import { LUZ, atualizaLuz } from './luz.js';
 import { Qualidade } from './qualidade.js';
 import { Chuva } from './chuva.js';
-import { Pos } from './pos.js';
+import { Pos, imagem } from './pos.js';
 import { Som } from './som.js';
 import { criaPonto } from './pontos.js';
 import { materialPoca } from './poca.js';
@@ -52,7 +52,7 @@ const saveParams = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p))
 // ---------- renderer, cena, luz ----------
 const host = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.AgXToneMapping; // curva de cinema: luz forte perde cor em vez de estourar
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false; // refeito quadro sim, quadro não (metade do custo)
@@ -71,6 +71,7 @@ scene.add(hemi);
 // sol do topo-esquerda da tela (oeste no mundo), quente de fim de tarde
 const sun = new THREE.DirectionalLight('#ffedd0', 4.0);
 let caveLight = 0;
+for (const l of [hemi, sun]) l.layers.enable(2); // a camada da chuva também recebe luz
 const FUNDO_GRUTA = new THREE.Color('#0b0907');
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -89,7 +90,7 @@ const gameCam = new GameCamera(camera, renderer.domElement);
 const sky = new Sky(scene);
 const tempo = new Tempo(scene, renderer, sky, lightRefs, camera); // hora do dia, nuvens, chuva, vento e raios
 const qualidade = new Qualidade(renderer);
-const pos = new Pos(renderer);
+const pos = new Pos(renderer, sun);
 
 // ---------- mundo e entidades ----------
 const params = loadParams();
@@ -246,6 +247,7 @@ for (const k of Object.keys(TEMPOS)) tempoF.addButton({ title: `Ir para: ${k}` }
 const camF = pane.addFolder({ title: 'Câmera e mundo', expanded: false });
 camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, max: 1200, step: 10 });
 camF.addBinding(gameCam, 'sens', { label: 'sensibilidade do mouse', min: 0.0008, max: 0.006, step: 0.0001 });
+for (const [k, label, max] of [['desfoque', 'desfoque de movimento', 1], ['feixes', 'feixes de sol', 2], ['brilho', 'brilho da lente', 2], ['contraste', 'contraste', 1.4], ['saturacao', 'cor', 1.5]]) camF.addBinding(imagem, k, { label, min: 0, max, step: 0.05 });
 camF.addBinding(som, 'volume', { label: 'volume do som', min: 0, max: 1, step: 0.05 });
 camF.addBinding(dinos, 'enabled', { label: 'dinossauros' });
 camF.addBinding(params, 'corpo', { label: 'personagem', options: { homem: 'm', mulher: 'f' } }).on('change', () => { saveParams(params); vestePessoa(); });
@@ -429,9 +431,9 @@ function update(dt) {
   scene.environmentIntensity = (1 - 0.9 * caveLight) * tempo.brilho;
   water.mesh.visible = caveLight < 0.5;
   if (pocasMesh) pocasMesh.visible = CLIMA.molhado > 0.03 && caveLight < 0.5;
-  // a câmera abre no tempo fechado; na gruta o fundo é escuro e a exposição não depende do tempo
+  // na gruta o fundo é escuro
   scene.background = caveLight < 0.5 ? SKY.horizon : FUNDO_GRUTA;
-  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.25 + 1.45 * THREE.MathUtils.smoothstep(CLIMA.nuvens, 0.6, 0.95) * (1 - 0.6 * CLIMA.noite), 2.1, caveLight);
+  renderer.toneMappingExposure = 1.35; // a adaptação à luz é medida na imagem (pos.js)
   // árvore entre a câmera e o personagem some (a colisão física continua valendo)
   if (gameCam.mode === 'terceira') {
     const ax = camera.position.x, ay = camera.position.z, bx = player.x, by = player.y;
@@ -514,7 +516,7 @@ function frame(now) {
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
     update(dt);
-    pos.render(scene, camera, { t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
+    pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
     drawOverlay();
     input.endFrame();
     Object.assign(stats, { fps, chunks: world.streamer.chunks.size, fila: world.streamer.stats.queue, msChunk: world.streamer.stats.ms, draws: renderer.info.render.calls });
@@ -524,5 +526,5 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__game = { chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
