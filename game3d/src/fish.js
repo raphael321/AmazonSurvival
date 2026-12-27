@@ -88,7 +88,7 @@ export class Fish {
       const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 1100;
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
       if (H(x, y) > (f.big ? -44 : -16)) continue; // só na água funda
-      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 13 + Math.random() * 13, nado: undefined, seed: Math.random() * 100, jump: -1, ar: 4 + Math.random() * 25, puxou: false, size: f.big ? 42 + Math.random() * 12 : 8 + Math.random() * 5 });
+      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 17 + Math.random() * 13, nado: undefined, seed: Math.random() * 100, jump: -1, ar: 4 + Math.random() * 25, puxou: false, size: f.big ? 42 + Math.random() * 12 : 8 + Math.random() * 5 });
       return;
     }
   }
