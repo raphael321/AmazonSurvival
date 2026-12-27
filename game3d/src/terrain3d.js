@@ -12,7 +12,7 @@ import { BEIRA_GLSL } from './beira.js';
 export const CHUNK = BLOCK * T;
 // detalhe da malha por distância (em chunks): perto 80, média 32, longe 12
 const LOD_SEG = [80, 32, 12];
-const lodFor = (d) => (d <= 1.6 ? 0 : d <= 3.6 ? 1 : 2);
+const lodFor = (d) => (d <= 1.7 ? 0 : d <= 3.5 ? 1 : 2); // do jogador ao centro do pedaço
 
 // Chão com texturas fotográficas misturadas por ambiente (folhiço, musgo, capim, lama, areia, rocha)
 const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -151,16 +151,20 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   #include <opaque_fragment>`);
 };
 
-function buildChunkGeometry(field, cx, cy, SEG) {
+// gerador: para a cada fileira de pontos, e quem chama decide se continua neste quadro
+function* geometriaChunk(field, cx, cy, SEG) {
   const n = SEG + 1, step = CHUNK / SEG;
   const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), solo = new Float32Array(n * n * 4), som = new Float32Array(n * n);
   const g0 = {};
   // amostra uma faixa a mais em volta para derivadas sem costura entre chunks
   const hs = new Float32Array((n + 2) * (n + 2));
-  for (let j = -1; j <= n; j++)
+  for (let j = -1; j <= n; j++) {
     for (let i = -1; i <= n; i++) hs[(j + 1) * (n + 2) + (i + 1)] = field.H(cx + i * step, cy + j * step);
+    yield;
+  }
   const Hs = (i, j) => hs[(j + 1) * (n + 2) + (i + 1)];
-  for (let j = 0; j < n; j++)
+  for (let j = 0; j < n; j++) {
+    yield;
     for (let i = 0; i < n; i++) {
       const k = j * n + i, x = cx + i * step, y = cy + j * step, h = Hs(i, j);
       pos[k * 3] = x;
@@ -179,6 +183,7 @@ function buildChunkGeometry(field, cx, cy, SEG) {
       col[k * 3 + 1] = 1 + 0.02 * g.laterita;
       col[k * 3 + 2] = 1 - 0.38 * g.laterita;
     }
+  }
   // saias: uma borda vertical abaixo dos quatro lados esconde frestas entre níveis de detalhe
   const edge = [];
   for (let i = 0; i < n; i++) edge.push(i); // norte
@@ -221,6 +226,7 @@ export class TerrainStreamer {
     this.scene = scene;
     this.world = world;
     this.chunks = new Map();
+    this.obra = null; // o pedaço que está sendo montado aos poucos
     this.radius = 7; // enxerga longe (terceira pessoa); detalhe cai com a distância
     this.stats = { built: 0, disposed: 0, ms: 0, queue: 0 };
   }
@@ -229,62 +235,85 @@ export class TerrainStreamer {
     return i + ',' + j;
   }
 
-  update(x, y, budgetMs = 5) {
+  // Um pedaço de perto custa uns 25 ms: montado de uma vez, parava o jogo (e ao cruzar a borda vinham quatro).
+  // Agora ele é montado em fatias, e o pedaço velho fica na tela até o novo estar inteiro. A distância é
+  // medida do jogador, não da casa em que ele está: os pedidos chegam um a um, e antes de fazer falta.
+  update(x, y, budgetMs = 4) {
     const ci = Math.floor(x / CHUNK), cj = Math.floor(y / CHUNK), R = this.radius;
+    const longe = (i, j) => Math.hypot(i + 0.5 - x / CHUNK, j + 0.5 - y / CHUNK);
     const want = [];
-    for (let j = cj - R; j <= cj + R; j++)
-      for (let i = ci - R; i <= ci + R; i++) {
-        const d = Math.hypot(i - ci, j - cj);
-        if (d > R + 0.5) continue;
+    let falta = 0;
+    for (let j = cj - R - 1; j <= cj + R + 1; j++)
+      for (let i = ci - R - 1; i <= ci + R + 1; i++) {
+        const d = longe(i, j);
+        if (d > R + 0.7) continue;
         const have = this.chunks.get(this.key(i, j));
         // falta, ou está com menos detalhe do que a distância pede (o jogador chegou perto)
         if (have && have.lod <= lodFor(d)) continue;
-        want.push({ i, j, d });
+        if (!have) falta++;
+        want.push({ i, j, d, have });
       }
-    want.sort((a, b) => a.d - b.d);
-    const t0 = performance.now();
-    for (const w of want) {
-      // o chunk sob o jogador sempre sai na hora; o resto respeita o orçamento
-      if (w.d > 1.5 && performance.now() - t0 > budgetMs) break;
-      const s = performance.now();
-      this.build(w.i, w.j, lodFor(w.d));
-      this.stats.ms = this.stats.ms * 0.8 + (performance.now() - s) * 0.2;
-      this.stats.built++;
+    // buraco perto vem antes de qualquer melhora
+    want.sort((a, b) => (a.have ? 2.5 : 0) + a.d - (b.have ? 2.5 : 0) - b.d);
+    const t0 = performance.now(), limite = falta > 25 ? budgetMs * 2 : budgetMs; // chegando num lugar novo: mais pressa
+    // chão que não existe em volta do jogador (início, salto de lugar) sai na hora, inteiro
+    for (const w of want) if (!w.have && w.d < 1.3) this.build(w.i, w.j, lodFor(w.d));
+    for (let k = 0; k < want.length && performance.now() - t0 < limite;) {
+      const o = this.obra;
+      if (!o) {
+        const w = want[k++], ja = this.chunks.get(this.key(w.i, w.j)), lod = lodFor(w.d);
+        if (!ja || ja.lod > lod) this.obra = { i: w.i, j: w.j, lod, passos: this.monta(w.i, w.j, lod) };
+        continue;
+      }
+      const ja = this.chunks.get(this.key(o.i, o.j));
+      if ((ja && ja.lod <= o.lod) || longe(o.i, o.j) > R + 1.6) { this.obra = null; continue; } // já não serve
+      while (!o.passos.next().done && performance.now() - t0 < limite);
+      if (ja !== this.chunks.get(this.key(o.i, o.j))) this.obra = null; // ficou pronto e entrou no lugar
     }
     this.stats.queue = want.length;
+    if (want.length) this.stats.ms = this.stats.ms * 0.8 + (performance.now() - t0) * 0.2;
     for (const [k, c] of this.chunks) {
       if (Math.hypot(c.i - ci, c.j - cj) > R + 1.6) this.dispose(k);
     }
   }
 
   build(i, j, lod = 0) {
-    const field = this.world.field;
-    const k = this.key(i, j);
-    if (this.chunks.has(k)) this.dispose(k); // troca de nível de detalhe
-    const group = new THREE.Group();
-    const mesh = new THREE.Mesh(buildChunkGeometry(field, i * CHUNK, j * CHUNK, LOD_SEG[lod]), terrainMat);
-    mesh.receiveShadow = lod < 2;
-    group.add(mesh);
-    // perto: tudo; longe: só as árvores (fotos de 2 triângulos)
-    if (lod < 2) this.world.bridges.forChunk(i, j); // ponte do trecho (entra no orçamento do chunk)
-    const props = buildProps(this.world, i, j, lod);
-    group.add(props.group);
-    this.scene.add(group);
-    this.chunks.set(k, { i, j, group, mesh, props, lod });
-    this.world.pool.dirty = true;
+    for (const _ of this.monta(i, j, lod));
   }
 
-  dispose(k) {
+  *monta(i, j, lod) {
+    const field = this.world.field, k = this.key(i, j), antes = this.chunks.get(k);
+    const geo = yield* geometriaChunk(field, i * CHUNK, j * CHUNK, LOD_SEG[lod]);
+    if (lod < 2) this.world.bridges.forChunk(i, j); // ponte do trecho
+    yield;
+    // de média para perto só a malha do chão muda: as plantas são as mesmas
+    const mesmas = antes && antes.lod < 2 && lod < 2 && this.chunks.get(k) === antes;
+    const props = mesmas ? antes.props : buildProps(this.world, i, j, lod);
+    const group = new THREE.Group();
+    const mesh = new THREE.Mesh(geo, terrainMat);
+    mesh.receiveShadow = lod < 2;
+    group.add(mesh);
+    group.add(props.group);
+    if (this.chunks.has(k)) this.dispose(k, mesmas); // troca de nível de detalhe
+    this.scene.add(group);
+    this.chunks.set(k, { i, j, group, mesh, props, lod });
+    this.stats.built++;
+    if (!mesmas) this.world.pool.dirty = true;
+  }
+
+  dispose(k, ficam = false) {
     const c = this.chunks.get(k);
     this.scene.remove(c.group);
     c.mesh.geometry.dispose();
-    c.props.dispose();
     this.chunks.delete(k);
     this.stats.disposed++;
+    if (ficam) return;
+    c.props.dispose();
     this.world.pool.dirty = true;
   }
 
   clear() {
+    this.obra = null;
     for (const k of [...this.chunks.keys()]) this.dispose(k);
   }
 
