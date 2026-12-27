@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { toonRamp, INK_MATERIAL } from './toon.js';
+import { INK_MATERIAL } from './toon.js';
+import { TEX } from './texturas.js';
 import { terrainHole, terrainHoleB } from './terrain3d.js';
 import { inflate } from './assets.js';
 
@@ -157,7 +158,7 @@ export class Cave {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, bumpMap: TEX.chao_rocha, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
@@ -208,7 +209,7 @@ export class Cave {
   decorate() {
     const { x, y, floor, r, h } = this.hall;
     const cone = new THREE.ConeGeometry(1, 1, 7);
-    const stoneMat = new THREE.MeshToonMaterial({ color: '#6a6052', gradientMap: toonRamp() });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#6a6052', roughness: 0.6 });
     const crystalMat = new THREE.MeshBasicMaterial({ color: '#2f7f96' });
     const crystal2 = new THREE.MeshBasicMaterial({ color: '#6a4a9c' });
     const g = new THREE.Group();
