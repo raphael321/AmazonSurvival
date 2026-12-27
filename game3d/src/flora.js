@@ -67,7 +67,7 @@ const CHAO = {
   buritizal: [0.6, { capim: 6, taja: 1.6, feto: 0.6 }],
   clareira: [0.62, { capim: 7, feto: 1, anturio: 0.3 }],
   serra: [0.08, { capim: 2, feto: 1 }],
-  praia: [0.03, { capim: 1 }],
+  praia: [0.14, { capim: 3, taja: 1.6, filodendro: 0.8 }],
 };
 // quanto da luz chega ao sub-bosque: a foto de longe não recebe a sombra das copas
 const LUZ_HAB = { terra: 0.56, varzea: 0.63, igapo: 0.7, buritizal: 0.8 };
@@ -143,6 +143,12 @@ export function planta(world, ci, cj, soDossel, out) {
       if (hab === 'praia' && h > -3 && h < 14 && r < 0.10) { out.push({ id: 'p' + id, kind: 'planta', sp: r1 < 0.8 ? ['pedra_a', 'pedra_b', 'pedra_c'][(r1 * 3.7) | 0] : 'tronco_b', x, y, z: h - 5, s: 0.22 + 0.4 * hash2(i, j, seed + 1407), rot: r1 * 50 }); continue; }
       if (hab === 'lago') { if (h < -9) out.push({ id: 'v' + id, kind: 'planta', sp: 'vitoria', x, y, z: 0.6, s: 0.6 + r1 * 0.7, rot: r1 * 40 }); continue; }
       if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6, s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
+      // barranco da margem: plantas que se agarram e caem sobre a água, no lugar da faixa de terra lisa
+      if (h > 2 && h < 34 && hab !== 'praia' && f.slope(x, y) > 0.3) {
+        const sp = r1 < 0.4 ? 'feto' : r1 < 0.7 ? 'filodendro' : r1 < 0.88 ? 'taja' : 'sororoca';
+        out.push({ id: 'b' + id, kind: 'planta', sp, forma: r1 >= 0.88 ? 'sororoca2' : null, x, y, z: h - 5, s: 0.8 + 0.6 * hash2(i, j, seed + 1408), rot: r1 * 50, luz: 0.8 });
+        continue;
+      }
       if (h < 4) continue;
       const mata = hab === 'terra' || hab === 'varzea', r2 = hash2(i, j, seed + 1405);
       if (mata && r2 < p.deco * 1.8) out.push({ id: 't' + id, kind: 'planta', sp: r1 < 0.55 ? 'tronco_a' : 'tronco_b', x, y, z: h - 4, s: 0.8 + r1 * 0.5, rot: r1 * 60 });
