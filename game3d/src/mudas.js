@@ -30,13 +30,13 @@ function galho(M, a, b, barriga, r0, r1, lados, segs, tom) {
 // ramo de folhas alternadas: fita em arco, dobrada na raque
 const RAMO = [0.512, 0.985, 0.627, 0.093]; // u0, u1, v do meio, meia-altura em v (atlas folhagem)
 const PINADA = [0.01, 0.49, 0.626, 0.088];
-function ramo(M, p, dir, L, W, sobe, cai, cor, cel = RAMO, segs = 3) {
+function ramo(M, p, dir, L, W, sobe, cai, cor, cel = RAMO, segs = 3, onda = 0) {
   const d = V(Math.cos(dir), 0, Math.sin(dir)), s = V(-d.z, 0, d.x), [u0, u1, vm, dv] = cel, o = M.p.length / 3;
   for (let i = 0; i <= segs; i++) {
     const t = i / segs, c = p.clone().addScaledVector(d, L * (t - 0.12 * t * t)); c.y += sobe * Math.sin(Math.min(1, t * 1.4) * 1.571) - cai * t * t;
     const k = 0.62 + 0.38 * Math.min(1, t * 2);
     for (const l of [1, 0, -1]) {
-      const q = c.clone().addScaledVector(s, l * W); if (l) q.y -= W * (0.18 + 0.25 * t);
+      const q = c.clone().addScaledVector(s, l * W); if (l) q.y -= W * (0.18 + 0.25 * t - onda * Math.sin(i * 2.1 + l * 1.3 + dir * 7)); // borda ondulada nas folhas grandes
       M.v(q, V(d.x * 0.25 + s.x * l * 0.45, 0.9, d.z * 0.25 + s.z * l * 0.45).normalize(), u0 + (u1 - u0) * t, vm + dv * l, cor.map((x) => x * k));
     }
   }
@@ -110,11 +110,68 @@ function capimAlto(seed, n, H) {
   return M.geo();
 }
 
+// sororoca: folhas de mais de um metro, de talo comprido, abertas em leque
+function sororoca(seed, n, H) {
+  const R = sorteio(seed), T = new Malha(), F = new Malha();
+  for (let i = 0; i < n; i++) {
+    const a = 2.4 * i + R() * 0.5, abre = 0.25 + 0.55 * (i / n) + 0.15 * R(), h = H * (1 - 0.45 * (i / n)) * (0.85 + 0.25 * R()), p = V(Math.cos(a) * abre * 0.8, h * 0.55, Math.sin(a) * abre * 0.8);
+    galho(T, V(Math.cos(a) * 0.07, -0.08, Math.sin(a) * 0.07), p, V(0, 0.08, 0), 0.032, 0.014, 5, 3, () => [0.75, 1.15, 0.5]);
+    ramo(F, p, a, h * 0.62, h * 0.125, h * 0.34, h * (0.28 + 0.3 * R()), tinta(R, [0.86, 0.96, 0.62], 0.28), LARGA, 8, 0.32);
+  }
+  return { T: T.geo(), F: F.geo() };
+}
+// helicônia: folhas de pé em touceira e cachos de brácteas vermelhas em zigue-zague
+function heliconia(seed, n, H) {
+  const R = sorteio(seed), T = new Malha(), F = new Malha();
+  for (let i = 0; i < n; i++) {
+    const a = 2.4 * i + R() * 0.7, d = 0.12 + 0.30 * R(), h = H * (0.6 + 0.4 * R()), p = V(Math.cos(a) * (d + 0.14 * h), h * 0.52, Math.sin(a) * (d + 0.14 * h));
+    galho(T, V(Math.cos(a) * d, -0.06, Math.sin(a) * d), p, V(0, 0.05, 0), 0.02, 0.010, 4, 2, () => [0.7, 1.1, 0.45]);
+    ramo(F, p, a + (R() - 0.5) * 0.8, h * 0.5, h * 0.085, h * 0.40, h * (0.18 + 0.32 * R()), tinta(R, [0.80, 0.94, 0.58], 0.3), LARGA, 7, 0.28);
+  }
+  for (let i = 0; i < 2; i++) {
+    const a = 6.283 * R(), h = H * (0.45 + 0.2 * R()), b = V(Math.cos(a) * 0.1, -0.05, Math.sin(a) * 0.1), t = V(Math.cos(a) * 0.32, h, Math.sin(a) * 0.32);
+    galho(T, b, t, V(0, 0, 0), 0.013, 0.009, 4, 2, () => [0.8, 1.1, 0.4]);
+    for (let k = 0; k < 6; k++) ramo(F, b.clone().lerp(t, 0.70 + 0.06 * k), a + 1.57 + (k % 2) * 3.1416, 0.17 - 0.016 * k, 0.024, 0.075, 0, [2.6, 0.32, 0.4], LARGA, 2);
+  }
+  return { T: T.geo(), F: F.geo() };
+}
+// filodendro: roseta de folhas grandes junto ao chão
+function filodendro(seed, n, L) {
+  const R = sorteio(seed), T = new Malha(), F = new Malha();
+  for (let i = 0; i < n; i++) {
+    const a = 2.4 * i + R() * 0.6, t = i / n, p = V(Math.cos(a) * L * (0.25 + 0.5 * t), L * (1.05 - 0.6 * t) * (0.8 + 0.4 * R()), Math.sin(a) * L * (0.25 + 0.5 * t));
+    galho(T, V(0, -0.05, 0), p, V(0, L * 0.12, 0), 0.012, 0.007, 3, 2, () => [0.7, 1.0, 0.45]);
+    ramo(F, p, a, L * (0.8 + 0.3 * R()), L * 0.30, L * 0.10, L * (0.35 + 0.3 * R()), tinta(R, [0.78, 0.95, 0.66], 0.25), LARGA, 4);
+  }
+  return { T: T.geo(), F: F.geo() };
+}
+// cipós: descem da copa, com voltas e barrigas; alguns voltam a subir sem tocar o chão
+function cipos(seed, n, H) {
+  const R = sorteio(seed), T = new Malha(), F = new Malha();
+  for (let i = 0; i < n; i++) {
+    const a = 6.283 * R(), d = 0.5 + 1.3 * R(), g = 0.012 + 0.022 * R(), solto = R() < 0.35, fase = R() * 6.283, amp = 0.05 + 0.16 * R();
+    const pt = (t) => { const y = solto ? H * (1 - 3.1 * t * (1 - t)) : H * (1 - t) - 0.1 * t; return V(Math.cos(a) * d + (solto ? (t - 0.5) * 3.0 : 0) + Math.sin(t * 9 + fase) * amp, y, Math.sin(a) * d + Math.cos(t * 7 + fase) * amp); };
+    const S = 9; for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), g, g, 4, 1, () => [0.62, 0.55, 0.42]);
+    if (R() < 0.6) for (let k = 0; k < 7; k++) ramo(F, pt(0.1 + 0.8 * R()), R() * 6.283, 0.26, 0.075, 0.02, 0.16, tinta(R, [0.85, 0.98, 0.7], 0.25), LARGA, 2);
+  }
+  return { T: T.geo(), F: F.geo() };
+}
+// raízes à flor da terra em volta do tronco
+function raizes(seed, n, L) {
+  const R = sorteio(seed), T = new Malha();
+  for (let i = 0; i < n; i++) {
+    const a = (6.283 * (i + 0.5 * R())) / n, S = 5, comp = L * (0.6 + 0.6 * R()), curva = (R() - 0.5) * 1.3, g = 0.085 + 0.05 * R();
+    const pt = (t) => { const b = a + curva * t * t, d = 0.25 + comp * t; return V(Math.cos(b) * d, 0.34 * (1 - t) ** 3 + 0.05 * Math.sin(t * 11 + i) - 0.10 * t, Math.sin(b) * d); };
+    for (let k = 0; k < S; k++) { const r0 = g * (1 - 0.8 * (k / S)), r1 = g * (1 - 0.8 * ((k + 1) / S)); galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), r0, r1, 6, 1, () => [0.62, 0.58, 0.48]); }
+  }
+  return { T: T.geo() };
+}
+
 // { nome da peça: { geometry, matName } }, no mesmo formato do flora.glb
 export function mudas() {
   const out = {}, poe = (sp, g, casca) => {
     out[sp + '__T'] = { geometry: g.T, matName: casca };
-    out[sp + '__F'] = { geometry: g.F, matName: 'folhagem' };
+    if (g.F) out[sp + '__F'] = { geometry: g.F, matName: 'folhagem' };
     if (g.B) out[sp + '__B'] = { geometry: g.B, matName: 'fruta' };
   };
   poe('arvoreta', jovem({ seed: 71, H: 7.2, larg: 2.0, galhos: 15, ini: 0.34, cel: RAMO, cor: [0.92, 0.98, 0.86], inclina: 0.5, raio: 0.085 }), 'casca_rugosa');
@@ -124,6 +181,15 @@ export function mudas() {
   poe('arvoreta3', jovem({ seed: 29, H: 4.6, larg: 1.9, galhos: 11, ini: 0.3, cor: [0.95, 0.98, 0.8], inclina: 0.9, raio: 0.075, folha: 0.62, cai: 0.75 }), 'casca_rugosa');
   poe('arvoreta4', jovem({ seed: 57, H: 6.4, larg: 1.5, galhos: 13, ini: 0.42, cor: [1.15, 1.12, 0.8], inclina: -0.35, raio: 0.07, folha: 0.46, cai: 0.35 }), 'casca_escura');
   poe('muda2', jovem({ seed: 61, H: 1.7, larg: 0.6, galhos: 7, ini: 0.25, cor: [1.0, 1.05, 0.82], inclina: -0.2, raio: 0.022, folha: 0.36, cai: 0.5 }), 'casca_rugosa');
+  poe('heliconia', heliconia(13, 9, 2.3), 'casca_palmeira');
+  poe('sororoca', sororoca(17, 9, 2.7), 'casca_palmeira');
+  poe('sororoca2', sororoca(52, 6, 1.7), 'casca_palmeira');
+  poe('filodendro', filodendro(23, 11, 0.62), 'casca_palmeira');
+  poe('filodendro2', filodendro(68, 8, 0.42), 'casca_palmeira');
+  poe('cipo', cipos(31, 5, 9.5), 'casca_escura');
+  poe('cipo2', cipos(77, 7, 7.5), 'casca_rugosa');
+  poe('raiz', raizes(41, 7, 2.1), 'casca_escura');
+  poe('raiz2', raizes(90, 9, 1.6), 'casca_rugosa');
   out.capim__F = { geometry: capimAlto(13, 64, 1.05), matName: 'folhagem' };
   out.capim2__F = { geometry: capimAlto(38, 46, 0.72), matName: 'folhagem' };
   poe('camu', camu(true), 'casca_rugosa');

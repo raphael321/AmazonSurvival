@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { TEX } from './texturas.js';
 import { Tapete } from './tapete.js';
-import { BRILHO } from './brilho.js';
+import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO } from './materia.js';
 import { climaUniforms } from './clima.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { rng } from '../../game/src/engine/math.js';
 
 // Serrapilheira: folhas secas curvadas, gravetos e brotos no chão da mata, em volta do personagem.
 // É o que tira o chão do "papel de parede": tem volume, pega luz e sombra.
-const CEL = 128, POR_CEL = 240;
+const CEL = 128, POR_CEL = 330;
 export const folhasSettings = { radius: 640, density: 1 };
 
 // folha dobrada na nervura e arqueada; UV na folha única do atlas (folhagem.webp)
@@ -31,7 +31,7 @@ export class Serrapilheira {
   constructor(scene, world) {
     this.world = world;
     this.u = { uPe: { value: new THREE.Vector3() }, uRaio: { value: folhasSettings.radius } };
-    const mat = new THREE.MeshLambertMaterial({ map: TEX.folhagem, alphaTest: 0.4, side: THREE.DoubleSide });
+    const mat = new THREE.MeshStandardMaterial({ map: TEX.folhagem, normalMap: TEX.folhagem_nr, normalScale: new THREE.Vector2(0.9, -0.9), alphaTest: 0.4, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.u, { uMolhado: climaUniforms.uMolhado }, windUniforms);
       // aB: comprimento, inclinação, tom, tipo (0 folha seca, 1 broto, 2 graveto)
@@ -61,8 +61,10 @@ vec3 seca = mix(vec3(0.46, 0.25, 0.11), mix(vec3(0.78, 0.47, 0.20), vec3(0.40, 0
 if (t1 > 0.985) seca = vec3(0.85, 0.56, 0.13);          // recém-caída, amarela
 vec3 cor = vTT.y > 1.5 ? vec3(0.085, 0.058, 0.036) * (0.6 + 0.9 * t1) : vTT.y > 0.5 ? ft.rgb * mix(vec3(0.85, 0.95, 0.8), vec3(1.5, 1.35, 0.9), t1 * t1) : seca * (fl * 3.2 + 0.05);
 diffuseColor = vec4(cor * mix(1.0, 0.55, uMolhado), ft.a);`)
-        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + BRILHO('(vTT.y > 0.5 && vTT.y < 1.5 ? 0.16 : 0.05) + 0.09 * uMolhado', '0.3 + 0.2 * uMolhado'));
+        .replace('#include <normal_fragment_begin>', NORMAL_MACIA)
+        .replace('#include <roughnessmap_fragment>', NR_LE('(vTT.y > 0.5 && vTT.y < 1.5 ? 1.0 : 1.5) * mix(1.0, 0.5, uMolhado)'))
+        .replace('#include <normal_fragment_maps>', NR_USA)
+        .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('0.22'));
     };
     this.tapete = new Tapete(scene, { geo: folha(), mat, cel: CEL, porCel: POR_CEL, raioMax: folhasSettings.radius });
     this.mesh = this.tapete.mesh;
@@ -86,11 +88,11 @@ diffuseColor = vec4(cor * mix(1.0, 0.55, uMolhado), ft.a);`)
       const h = H(mx, my);
       if (h < 7 || h > f.rockH || f.slope(mx, my) > 0.9) continue;
       const hab = f.habitat(mx, my), k = hab === 'terra' ? 1 : hab === 'varzea' || hab === 'buritizal' ? 0.6 : hab === 'clareira' ? 0.3 : 0;
-      const n = Math.round(17 * k * folhasSettings.density * (0.35 + q));
-      for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (0.15 + r() * r()) * 48; um(mx + Math.cos(a) * d, my + Math.sin(a) * d, 4 + r() * r() * 7.5, (r() - 0.4) * 0.5, 0); }
+      const n = Math.round(21 * k * folhasSettings.density * (0.35 + q));
+      for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (0.15 + r() * r()) * 48; um(mx + Math.cos(a) * d, my + Math.sin(a) * d, 4.5 + r() * r() * 10, (r() - 0.4) * 0.5, 0); }
       if (k && r() < 0.5) um(mx, my, 22 + r() * 40, 0.02, 2);
       // broto: roseta de folhas novas
-      if (k > 0.5 && r() < 0.2) { const g = r() * 6.283, nf = 4 + (r() * 3 | 0), s = 8 + r() * 12; for (let i = 0; i < nf; i++) um(mx + 9, my + 4, s * (0.8 + r() * 0.4), 0.25 + r() * 0.75, 1, g + i * 2.4); }
+      if (k > 0.5 && r() < 0.55) { const g = r() * 6.283, nf = 4 + (r() * 3 | 0), s = 7 + r() * r() * 22; for (let i = 0; i < nf; i++) um(mx + 9, my + 4, s * (0.8 + r() * 0.4), 0.25 + r() * 0.75, 1, g + i * 2.4); }
     }
   }
 

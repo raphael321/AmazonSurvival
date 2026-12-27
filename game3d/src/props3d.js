@@ -91,9 +91,9 @@ export class PropPool {
     this.frustum = new THREE.Frustum();
   }
 
-  define(name, { geo, mat, cast = false, far = FAR.big, receive = true, near = 0 }) {
+  define(name, { geo, mat, cast = false, far = FAR.big, receive = true, near = 0, sombra = null }) {
     if (!geo.boundingSphere) geo.computeBoundingSphere();
-    this.entries.set(name, { name, geo, mat, cast, far, near, receive, mesh: null, cap: 0, n: 0, src: new Float32Array(0), pos: new Float32Array(0), sphere: geo.boundingSphere });
+    this.entries.set(name, { name, geo, mat, sombra, cast, far, near, receive, mesh: null, cap: 0, n: 0, src: new Float32Array(0), pos: new Float32Array(0), sphere: geo.boundingSphere });
   }
 
   setModels(models) {
@@ -231,21 +231,26 @@ export class PropPool {
       if (e.n > e.cap) this.grow(e, Math.max(32, Math.ceil(e.n * 1.4)));
       const P = e.pos, S = e.src, D = e.mesh.instanceMatrix.array;
       let out = 0;
+      _so.length = 0;
       for (let i = 0, o = 0; i < e.n; i++, o += 6) {
         const dx = P[o] - c.x, dz = P[o + 2] - c.z, d2 = dx * dx + dz * dz;
         const near = P[o + 4] * k, far = P[o + 5] * (P[o + 5] > 1800 ? 1 : k);
         if (d2 >= far * far || d2 < near * near) continue;
-        if (!(e.cast && d2 < 810000)) {
+        {
           const x = P[o], y = P[o + 1], z = P[o + 2], r = -P[o + 3];
           let dentro = true;
           for (let j = 0; j < 6; j++) { const n = pl[j].normal; if (n.x * x + n.y * y + n.z * z + pl[j].constant < r) { dentro = false; break; } }
-          if (!dentro) continue;
+          if (!dentro) { if (e.cast && d2 < 810000) _so.push(i); continue; }
         }
         const a = i * 16, b = out * 16;
         for (let j = 0; j < 16; j++) D[b + j] = S[a + j];
         out++;
       }
-      e.mesh.count = out;
+      // fora da vista mas perto: vai no fim da lista, e só o mapa de sombra desenha
+      const vistas = out;
+      for (const i of _so) { D.set(S.subarray(i * 16, i * 16 + 16), out * 16); out++; }
+      e.mesh.count = e.mesh.userData.vistas = vistas;
+      e.mesh.userData.todas = out;
       e.mesh.visible = out > 0;
       if (out) {
         e.mesh.instanceMatrix.clearUpdateRanges();
@@ -263,11 +268,16 @@ export class PropPool {
     e.mesh.castShadow = e.cast;
     e.mesh.receiveShadow = e.receive;
     e.mesh.name = e.name;
+    if (e.sombra) e.mesh.customDepthMaterial = e.sombra;
+    if (e.cast) { e.mesh.onBeforeShadow = comSombra; e.mesh.onAfterShadow = semSombra; }
     this.scene.add(e.mesh);
     e.cap = cap;
   }
 }
 
+const _so = [];
+function comSombra() { this.count = this.userData.todas; }
+function semSombra() { this.count = this.userData.vistas; }
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _m4 = new THREE.Matrix4();
 function compose(x, y, z, rot, sc, sy) {
   _q.setFromAxisAngle(_up, rot);

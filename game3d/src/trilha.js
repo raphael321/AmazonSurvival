@@ -31,7 +31,7 @@ function escolhe(tab, r) {
 }
 
 // cipós, raízes e copas baixas que pendem longe do tronco (unidades): não podem cair na trilha
-const PENDE = { sumauma: 385, matamata: 215, igapo: 145, arvoreta: 105, arvoreta2: 115 };
+const PENDE = { sumauma: 385, matamata: 215, igapo: 145, arvoreta: 105, arvoreta2: 115, arvoreta3: 115, arvoreta4: 115 };
 
 // lista de poças da trilha em uso: { x, y, r, nivel }
 export const pocas = [];

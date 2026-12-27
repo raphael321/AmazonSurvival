@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { climaUniforms } from './clima.js';
-import { BRILHO } from './brilho.js';
+import { NORMAL_MACIA, CEU_REFLETIDO } from './materia.js';
 import { Tapete } from './tapete.js';
 import { Serrapilheira } from './serrapilheira.js';
 import { rng } from '../../game/src/engine/math.js';
@@ -30,7 +30,7 @@ export class Grass {
   constructor(scene, world) {
     this.world = world;
     this.uniforms = { uPlayer: { value: new THREE.Vector3() }, uRadius: { value: 1 }, uHeight: { value: 1 } };
-    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.55 });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.uniforms, windUniforms, { uMolhado: climaUniforms.uMolhado });
       // aB: altura, largura, tom da folha, tom da touceira
@@ -66,14 +66,15 @@ vec3 verde = mix(vec3(0.088, 0.134, 0.040), vec3(0.158, 0.176, 0.060), vCap.z);
 verde = mix(verde, vec3(0.40, 0.33, 0.145), smoothstep(0.72, 0.95, vCap.y) * 0.75);
 verde = mix(verde, vec3(0.36, 0.31, 0.13), smoothstep(0.78, 1.0, vCap.x) * vCap.z * 0.6);
 diffuseColor.rgb = verde * (0.10 + 0.92 * smoothstep(0.0, 0.95, vCap.x)) * mix(1.0, 0.72, uMolhado);`)
-        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
+        .replace('#include <normal_fragment_begin>', NORMAL_MACIA)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.85, roughness, vCap.x) * mix(1.0, 0.55, uMolhado);')
+        .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('0.22 * vCap.x'))
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
   // sol atravessando a folha
   float olho = pow(max(0.0, dot(normalize(vViewPosition), -directLight.direction)), 3.0);
   reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.2, 1.25, 0.5) * (0.08 + 0.42 * olho) * vCap.x * RECIPROCAL_PI;
-#endif
-${BRILHO('(0.25 + 0.25 * uMolhado) * vCap.x', '0.3 + 0.4 * uMolhado')}`);
+#endif`);
     };
     this.tapete = new Tapete(scene, { geo: lamina(), mat, cel: CELL, porCel: Math.round(TOUCEIRAS * FOLHAS * 1.0), raioMax: 1200 });
     this.mesh = this.tapete.mesh;
