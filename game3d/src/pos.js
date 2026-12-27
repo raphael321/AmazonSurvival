@@ -17,7 +17,7 @@ const NIV = 5, CAMADA = 2;
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
 // ajustes do painel
-export const imagem = { temporal: true, desfoque: 0.5, feixes: 1, brilho: 1, contraste: 1.5, saturacao: 1.16 };
+export const imagem = { temporal: true, desfoque: 0.5, feixes: 1, brilho: 1, contraste: 1.72, saturacao: 1.18 };
 
 export class Pos {
   constructor(renderer, sun) {

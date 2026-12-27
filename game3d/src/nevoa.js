@@ -48,7 +48,7 @@ THREE.ShaderChunk.fog_pars_fragment = /* glsl */ `
     vec3 passa = exp( - t * vec3( 0.86, 1.0, 1.16 ) );
     // debaixo das copas o ar recebe menos luz: a névoa é mais funda e verde; ao longe volta à cor do céu
     float alto = cameraPosition.y + vFogRaio.y - uArBruma.z;
-    vec3 sob = mix( vec3( 0.58, 0.66, 0.55 ), vec3( 1.0 ), max( smoothstep( 100.0, 1700.0, alto ), smoothstep( 2500.0, 9000.0, dist ) ) );
+    vec3 sob = mix( vec3( 0.62, 0.66, 0.46 ), vec3( 1.0 ), max( smoothstep( 100.0, 1700.0, alto ), smoothstep( 2500.0, 9000.0, dist ) ) );
     return cor * passa + ( fogColor * sob + uArCor * arFase( dot( vFogRaio / max( dist, 0.001 ), uArSol ) ) ) * ( 1.0 - passa );
   }
 #endif`;

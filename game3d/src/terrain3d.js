@@ -72,7 +72,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   terraNua *= 0.45 + 4.2 * torrao;
   terraNua = mix(terraNua, folhas, 0.55 * smoothstep(0.10, 0.24, torrao));
   folhas = mix(folhas, terraNua, smoothstep(0.74, 0.54, an.y));
-  vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lamaT = texture2D(tLama, P / 190.0).rgb, lama = mix(lamaT, texture2D(tLama, P.yx / 71.0).rgb, 0.4) * vec3(1.62, 1.16, 0.76);
+  vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lamaT = texture2D(tLama, P / 190.0).rgb, lama = mix(lamaT, texture2D(tLama, P.yx / 71.0).rgb, 0.4) * vec3(1.34, 1.08, 0.80);
   vec3 areia = texture2D(tAreia, P / 330.0).rgb * vec3(1.42, 1.22, 0.90);
   vec3 rocha = texture2D(tRocha, an.y > 0.62 ? P / 420.0 : PL / 420.0).rgb;
   // mistura pela "altura" da textura (o claro fica por cima): transição recortada, não esfumada

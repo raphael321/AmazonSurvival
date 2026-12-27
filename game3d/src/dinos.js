@@ -323,8 +323,9 @@ export class Dinos {
     for (let k = 0; k < 400; k++) {
       const a = Math.random() * Math.PI * 2, r = rMin + Math.random() * (rMax - rMin);
       const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-      const h = f.H(x, y), s = f.slope(x, y);
+      const h = f.H(x, y), s = f.slope(x, y), v = this.vista;
       if (s > 0.5) continue;
+      if (v && k < 350 && Math.cos(Math.atan2(y - v.y, x - v.x) - v.olhar) > 0.88) continue; // 28 graus para cada lado
       if (kind === 'oxalaia') {
         // margem de rio: terra baixa com água funda a poucos passos
         const near = [[200, 0], [-200, 0], [0, 200], [0, -200]].some(([ox, oy]) => f.H(x + ox, y + oy) < -20);
@@ -347,14 +348,17 @@ export class Dinos {
   }
 
   // um de cada perto do começo, para ver logo
-  showcase(px, py) {
+  // olhar: direção da câmera ao abrir o jogo; ninguém nasce tampando a vista da cachoeira
+  showcase(px, py, olhar = null) {
     const out = [];
+    this.vista = olhar === null ? null : { x: px, y: py, olhar };
     for (const [kind, r0, r1] of [['amazon', 650, 1000], ['pycno', 900, 1300], ['oxalaia', 600, 1800], ['onca', 500, 800]]) {
       const s = this.spotFor(kind, px, py, r0, r1);
       if (!s) continue;
       out.push(this.spawn(kind, s[0], s[1]));
       if (kind === 'amazon') this.spawn('amazon', s[0] + 160, s[1] + 90).home = out[out.length - 1].home;
     }
+    this.vista = null;
     return out;
   }
 

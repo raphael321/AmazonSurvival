@@ -66,6 +66,7 @@ vec4 reflexoCena(vec3 P, vec3 R, float gr) {
 // o que há em volta quando a imagem não mostra: copas e troncos escuros com frestas de céu
 vec3 reflexoMata(vec3 R) {
   vec3 ceu = ceuLinear(vec3(R.x, max(R.y, 0.05), R.z));
+  ceu = mix(vec3(dot(ceu, vec3(0.3, 0.6, 0.1))), ceu, 0.3) * vec3(1.0, 1.0, 0.9); // coado pela copa, sem azul
   float az = atan(R.z, R.x);
   // folhas: ruído em três tamanhos recorta a borda das copas e abre frestas miúdas
   vec2 f = vec2(az * 9.0, R.y * 11.0); float folha = 0.0, peso = 0.5;

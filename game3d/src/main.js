@@ -132,7 +132,7 @@ if (wfSite) {
   // direção da queda sai apenas o que é alto o bastante para tampar a vista
   world.clearZones = world.clearZones.filter((z) => !z.corredor);
   const tx = waterfall.top[0], ty = waterfall.top[1];
-  for (let k = 1; k <= 16; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 16), y: spawn[1] + (ty - spawn[1]) * (k / 16), r: 105 + k * 6, vista: true });
+  for (let k = 1; k <= 16; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 16), y: spawn[1] + (ty - spawn[1]) * (k / 16), r: 70 + k * 5, vista: true });
   world.setTrilha(new Trilha(world.field, { inicio: spawn, olhar: [tx, ty], queda: waterfall.base, caverna: caveSite, fogueira: [spawn[0] - 220, spawn[1] + 120] }));
 }
 const pocasMesh = criaPocas(scene, world, materialPoca); // água das poças da trilha
@@ -161,7 +161,9 @@ const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
 const fish = new Fish(scene, world, window.__ASSET_BASE || '');
 const fireSpot = world.findSpawn(spawn[0] - 220, spawn[1] + 120);
+world.clearZones.push({ x: fireSpot[0], y: fireSpot[1], r: 62, rasteira: true }); // acampamento limpo em volta do fogo
 const campfire = new Campfire(scene, world, fireSpot[0], fireSpot[1]);
+campfire.chama.scale.setScalar(0.62);
 const playerMesh = new PersonMesh(scene, window.__ASSET_BASE || '');
 if (params.corpo !== 'f') params.corpo = 'm';
 playerMesh.chao = (x, y, z) => world.groundAt(x, y, z); // onde cada pé pisa
@@ -173,14 +175,14 @@ const chuva = new Chuva(scene, world);
 const som = new Som(window.__ASSET_BASE || '');
 // altura da água se o ponto está numa poça (respingos e som do passo)
 world.nivelPoca = (x, y) => { for (const p of pocas) if (Math.abs(x - p.x) < p.r * 2 && Math.abs(y - p.y) < p.r * 2 && world.field.H(x, y) < p.nivel) return p.nivel + 1.3; };
-// o jogo abre na chuva (ou no sol, se foi a última escolha); T muda o tempo, que também muda sozinho
-if (params.chuva === undefined) params.chuva = true;
-if (!new URLSearchParams(location.search).has('clima')) tempo.pula(params.chuva ? 'chuva' : 'sol');
+// o jogo abre logo depois da chuva: sol baixo entrando pela mata, chão molhado, ar úmido. T muda o tempo, que também muda sozinho
+params.chuva = false;
+if (!new URLSearchParams(location.search).has('clima')) tempo.pula('abrindo');
 const mudaTempo = () => { tempo.muda(params.chuva ? 'chuva' : 'sol'); saveParams(params); };
 som.aoIniciar = (ac, saida) => { tempo.trovao.ctx = ac; tempo.trovao.saida = saida; };
 // dinossauros (Ecos do Cretáceo): um de cada perto do começo, depois a população se mantém em volta
 const dinos = new Dinos(scene, world);
-dinos.showcase(spawn[0], spawn[1]);
+dinos.showcase(spawn[0], spawn[1], gameCam.yaw);
 // sucuris, aranhas e morcegos no salão da caverna
 if (cave.ready) populateCave(dinos, cave);
 // inventário (1–4: facão, machado, espada, arco) e combate

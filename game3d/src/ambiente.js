@@ -38,6 +38,7 @@ vec3 ambienteEm(vec3 d) {
   // a mata fecha o horizonte, com o contorno das copas irregular
   float a = atan(d.z, d.x), copa = 0.24 + 0.07 * sin(a * 5.0 + 1.3) + 0.05 * sin(a * 11.0) + 0.03 * sin(a * 23.0 + 0.7);
   c = mix(c, uMata, 0.65 * smoothstep(copa + 0.05, copa - 0.05, d.y));
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.45) * vec3(1.0, 1.0, 0.92); // dentro da mata a luz do céu chega coada pelas folhas
   return mix(c, uChao, smoothstep(0.02, -0.10, d.y));
 }`;
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';

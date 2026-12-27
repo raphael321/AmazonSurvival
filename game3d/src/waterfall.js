@@ -21,8 +21,8 @@ const mix = (a, b, t) => a + (b - a) * t;
 // a queda são fios separados: centro e meia-largura na beirada; h = altura do sulco por onde sai;
 // bate = alturas (fração da queda) das pedras em que o fio cai no caminho; torto = quanto serpenteia
 const FIOS = [
-  { c: -77, w: 3, h: 6, bate: [0.80, 0.46], torto: 9 }, { c: -44, w: 14, h: -9, bate: [0.56, 0.24], torto: 5 }, { c: -14, w: 3.5, h: 3, bate: [0.70], torto: 10 },
-  { c: 9, w: 9, h: -4, bate: [0.36], torto: 6 }, { c: 33, w: 2.5, h: 8, bate: [0.84, 0.60, 0.30], torto: 8 }, { c: 58, w: 18, h: -14, bate: [0.42], torto: 5 }, { c: 88, w: 4, h: 4, bate: [0.66, 0.20], torto: 9 },
+  { c: -80, w: 4, h: 5, bate: [0.72, 0.34], torto: 7 }, { c: -50, w: 17, h: -8, bate: [0.46], torto: 5 }, { c: -4, w: 34, h: -13, bate: [0.30], torto: 4 },
+  { c: 42, w: 7, h: 2, bate: [0.62, 0.26], torto: 7 }, { c: 68, w: 15, h: -9, bate: [0.52], torto: 5 }, { c: 92, w: 3, h: 6, bate: [0.78, 0.40], torto: 8 },
 ];
 const V0 = 50, SALTO = 30, SAI = 42, CAI = 24; // velocidade na beirada; empurrão, saída e queda depois de bater
 // o caminho de cada fio: trechos de queda livre entre uma pedra e outra

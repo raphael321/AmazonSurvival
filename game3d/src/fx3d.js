@@ -232,7 +232,7 @@ export class Campfire {
     this.chama.rotation.y = Math.atan2(camera.position.x - this.x, camera.position.z - this.y);
     const [wx, wy] = windAt(this.x, this.y, t), c = Math.cos(this.chama.rotation.y), s = Math.sin(this.chama.rotation.y);
     this.fogo.uDeita.value = wx * c - wy * s;
-    this.light.intensity = (700 + 5300 * CLIMA.noite) * (1 + noise.noise(t * 7, 4.2) * 0.22) * this.vivo;
+    this.light.intensity = (240 + 5760 * CLIMA.noite) * (1 + noise.noise(t * 7, 4.2) * 0.22) * this.vivo;
     this.fagulhas.material.uniforms.uScale.value = this.smoke.material.uniforms.uScale.value = sh / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     // emite e move a fumaça: sobe, cresce, esmaece e é levada pelo vento
     this.acc += dt;

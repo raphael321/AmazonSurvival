@@ -58,8 +58,11 @@ float fN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
  *  (a mesma conta dos cartões de longe), só que tapada pela copa. Vai em <lights_fragment_maps>. */
 export const CEU_REFLETIDO = (aberto) => /* glsl */ `
   #if defined(RE_IndirectDiffuse)
-    irradiance *= mix(0.38, 0.85, uMolhado) * mix(vec3(1.02, 1.0, 0.70), vec3(1.0), uMolhado * 0.6); // a copa esconde boa parte do céu; com ele fechado a luz vem de todo lado
+    irradiance *= mix(0.38, 0.85, uMolhado) * mix(vec3(1.02, 1.0, 0.70), vec3(1.0, 1.0, 0.86), uMolhado * 0.6); // a copa esconde boa parte do céu; com ele fechado a luz vem de todo lado
   #endif
   #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
-    radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * (${aberto});
+    { // debaixo da copa o que reflete é céu coado por folhas: quase sem azul
+      vec3 ceuR = getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);
+      radiance += mix(vec3(dot(ceuR, vec3(0.3, 0.6, 0.1))), ceuR, 0.18) * vec3(1.0, 1.0, 0.86) * (${aberto});
+    }
   #endif`;

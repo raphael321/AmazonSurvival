@@ -17,7 +17,7 @@ export const TEMPOS = {
   nublado: { nuvens: 0.74, espessura: 0.4, escuro: 0.3, chuva: 0, vento: 0.4, nevoa: 0.2, raios: 0 },
   chuva: { nuvens: 0.92, espessura: 0.6, escuro: 0.6, chuva: 0.6, vento: 0.5, nevoa: 0.7, raios: 0.12 },
   tempestade: { nuvens: 0.96, espessura: 0.8, escuro: 1, chuva: 1, vento: 1, nevoa: 0.6, raios: 1 },
-  abrindo: { nuvens: 0.55, espessura: 0.4, escuro: 0.1, chuva: 0, vento: 0.22, nevoa: 0.8, raios: 0 },
+  abrindo: { nuvens: 0.5, espessura: 0.36, escuro: 0.05, chuva: 0, vento: 0.22, nevoa: 0.6, raios: 0 },
 };
 // para onde o tempo pode ir (peso) e quanto dura cada um, em segundos
 const SEGUE = {
@@ -35,10 +35,10 @@ const CHAVES = [
   [-6, '#ff9a5c', 0.0, '#9298ae', '#4c4b49', 2.7, '#454c5c'], // crepúsculo: o céu ainda clareia mais que a lua, que acaba de nascer
   [-1, '#ff8442', 0.5, '#a89ab8', '#6b5646', 2.7, '#8f8893'],
   [4, '#ff9a55', 2.4, '#bdb6c8', '#7d6846', 2.7, '#b8a8a0'],
-  [12, '#ffc489', 2.9, '#bccadd', '#80744c', 2.55, '#c4bfae'],
-  [28, '#ffe2b8', 3.7, '#c6d8ea', '#8a8452', 2.45, '#bdcac6'],
-  [48, '#ffedd0', 4.0, '#c9dcec', '#8f8a55', 2.60, '#c0ccc9'],
-  [90, '#fff4e2', 4.2, '#cbdeee', '#8f8a55', 2.70, '#c1cfd0'],
+  [12, '#ffc489', 2.9, '#c9cdca', '#80744c', 2.55, '#c4bfae'],
+  [28, '#ffe2b8', 3.7, '#cfd8d6', '#8a8452', 2.45, '#bdcac6'],
+  [48, '#ffedd0', 4.0, '#d1dbd6', '#8f8a55', 2.60, '#c0ccc9'],
+  [90, '#fff4e2', 4.2, '#d3ddd9', '#8f8a55', 2.70, '#c1cfd0'],
 ].map(([g, s, si, c, t, ci, h]) => ({ g, sol: new THREE.Color(s), si, ceu: new THREE.Color(c), chao: new THREE.Color(t), ci, hor: srgb(h) }));
 function srgb(hex) { const n = parseInt(hex.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); }
 
@@ -63,7 +63,7 @@ export class Tempo {
     this.sol = new THREE.Vector3(); this.lua = new THREE.Vector3();
     this.base = { sol: new THREE.Color(), ceu: new THREE.Color(), chao: new THREE.Color(), hor: new THREE.Vector3() };
     const q = new URLSearchParams(location.search);
-    CLIMA.hora = q.has('hora') ? Number(q.get('hora')) : 14.75;
+    CLIMA.hora = q.has('hora') ? Number(q.get('hora')) : 7.9; // começo da manhã: o sol entra de frente, baixo, pela trilha
     if (q.has('hora')) tempoSettings.relogio = false;
     if (TEMPOS[q.get('clima')]) { this.pula(q.get('clima')); tempoSettings.automatico = false; }
     this.aplica(0, { x: 0, y: 0 });
@@ -157,6 +157,8 @@ export class Tempo {
     const h = SKY.horizonSrgb.copy(b.hor);
     _v.lerpVectors(FECHADO.hor, FECHADO.horT, v.escuro).multiplyScalar(mix(1, 0.2, CLIMA.noite)).multiplyScalar(mix(1, 0.72, sm(g, 14, 0) * (1 - CLIMA.noite)));
     h.lerp(_v, fech * 0.9);
+    // sol baixo em ar úmido: o longe fica dourado e esverdeado, não azulado
+    h.lerp(_v.set(0.80, 0.77, 0.60), 0.62 * v.nevoa * (1 - fech) * sm(g, 2, 12) * (1 - 0.6 * sm(g, 45, 75)));
     h.lerp(_v.set(0.80, 0.85, 0.94), clarao * 0.2);
     SKY.horizon.setRGB(h.x, h.y, h.z, THREE.SRGBColorSpace);
     r.fogBase.copy(SKY.horizon);
@@ -165,7 +167,7 @@ export class Tempo {
     // ar úmido entre as árvores: mais denso junto do chão, aceso na direção do sol
     const cedo = 1 - sm(Math.abs(g), 4, 30);
     Object.assign(AR.uArSol.value, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });
-    _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.025, 0.26, cedo) * (1 - caverna));
+    _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.05, 0.30, cedo) * (1 - caverna));
     Object.assign(AR.uArCor.value, { x: _c.r, y: _c.g, z: _c.b });
     Object.assign(AR.uArBruma.value, { x: 0.00006 * (1 + 1.2 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo - 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
 

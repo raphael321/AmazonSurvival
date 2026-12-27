@@ -155,9 +155,9 @@ export class Trilha {
         let s = 0, t = 0;
         for (let k = -3; k <= 3; k++) { const w = 4 - Math.abs(k); s += h[clamp(i + k, 0, n - 1)] * w; t += w; }
         const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        // pontas afinam; no resto a largura respira entre ~2,6 e 3,9 m
+        // pontas afinam; no resto a largura respira entre ~1,8 e 2,7 m
         const ponta = some ? smooth(0, 7, n - 1 - i) : smooth(-1, 5, n - 1 - i) * smooth(-2, 4, i);
-        return { x, y, z: s / t, w: (62 + 26 * hash(i >> 2, 21)) * larg * (0.25 + 0.75 * ponta), f: ponta, tx: (b[0] - a[0]) / L, ty: (b[1] - a[1]) / L };
+        return { x, y, z: s / t, w: (44 + 20 * hash(i >> 2, 21)) * larg * (0.25 + 0.75 * ponta), f: ponta, tx: (b[0] - a[0]) / L, ty: (b[1] - a[1]) / L };
       }),
     });
     // largura sem degraus
@@ -263,6 +263,8 @@ export class Trilha {
       const w = o.w + N.noise(x / 66, y / 66) * 26 + N.noise(x / 24, y / 24 + 5) * 16;
       m = Math.max(m, smooth(w + 20, w - 26, o.d) * (0.35 + 0.65 * o.f));
     }
+    // folha caída cobre o barro em manchas; na poça e nos sulcos ele aparece
+    m *= 1 - 0.75 * smooth(0.0, 0.42, N.noise(x / 58 + 11, y / 58) + 0.5 * N.noise(x / 19, y / 19 + 7));
     for (const p of c.po) m = Math.max(m, smooth(1.5, 1.05, this.qPoca(p, x, y)));
     return m;
   }
