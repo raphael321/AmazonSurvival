@@ -12,6 +12,8 @@ import { makePerlin } from '../../game/src/engine/perlin.js';
 
 const noise = makePerlin(77);
 const SMALL = 46, BIG = 4;
+const PERTO = 380; // daqui em diante o tucunaré usa o modelo leve
+const FUNDO = 750; // mais longe que isto a água barrenta esconde quem está submerso
 
 // ondulação do corpo no shader: quanto mais para trás, mais balança (o peixe olha para +X)
 function ondula(m) {
@@ -37,12 +39,17 @@ export class Fish {
     this.m4 = new THREE.Matrix4();
     this.q = new THREE.Quaternion();
     this.e = new THREE.Euler();
+    this.p = new THREE.Vector3();
+    this.vista = new THREE.Frustum();
+    this.pv = new THREE.Matrix4();
+    this.bola = new THREE.Sphere();
   }
 
   // modelo no tamanho do código: olhando para +X, meio corpo = 1,25
   async carrega(scene, base) {
-    [this.small, this.big] = await Promise.all([
+    [this.small, this.leve, this.big] = await Promise.all([
       this.especie(scene, base, 'assets/bicho-peixe.glb', SMALL, Math.PI / 2), // o tucunaré olha para +Z
+      this.especie(scene, base, 'assets/bicho-peixe-lod.glb', SMALL, Math.PI / 2),
       this.especie(scene, base, 'assets/bicho-pirarucu.glb', BIG, 0),
     ]);
   }
@@ -60,6 +67,8 @@ export class Fish {
     g.scale(k, k, k);
     const mesh = new THREE.InstancedMesh(g, ondula(afinaMaterial(malha.material)), n);
     mesh.frustumCulled = false;
+    // a câmera do último quadro diz quem está à vista (com folga, para não aparecer atrasado)
+    mesh.onBeforeRender = (_r, _s, cam) => { this.cam = cam; };
     scene.add(mesh);
     return mesh;
   }
@@ -84,7 +93,9 @@ export class Fish {
   update(dt, t, px, py) {
     if (!this.small) return;
     const H = (x, y) => this.world.field.H(x, y);
-    let si = 0, bi = 0;
+    let si = 0, li = 0, bi = 0;
+    const cam = this.cam;
+    if (cam) this.vista.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const f of this.fish) {
       if (!f.alive || Math.hypot(f.x - px, f.y - py) > 1500) this.spawn(f, px, py);
       if (!f.alive) continue;
@@ -119,13 +130,19 @@ export class Fish {
         if (f.ar < 2.5 && !f.puxou) { f.puxou = true; respingaAgua(f.x + Math.cos(f.ang) * f.size, f.y + Math.sin(f.ang) * f.size, 0.45, f.size * 0.6); }
         if (f.ar <= 0) { f.ar = 18 + Math.random() * 25; f.puxou = false; }
       }
+      // nada fora da vista é desenhado, mas continua nadando
+      this.p.set(f.x, z, f.y);
+      this.bola.set(this.p, f.size * 1.4 + 40);
+      const longe = cam ? cam.position.distanceTo(this.p) : 0;
+      if (cam && (!this.vista.intersectsSphere(this.bola) || (longe > FUNDO && z < -4))) continue;
       this.e.set(0, -f.ang, pitch);
       this.q.setFromEuler(this.e);
-      this.m4.compose(new THREE.Vector3(f.x, z, f.y), this.q, new THREE.Vector3(f.size, f.size, f.size));
+      this.m4.compose(this.p, this.q, new THREE.Vector3(f.size, f.size, f.size));
       if (f.big) this.big.setMatrixAt(bi++, this.m4);
+      else if (longe > PERTO) this.leve.setMatrixAt(li++, this.m4);
       else this.small.setMatrixAt(si++, this.m4);
     }
-    for (const [o, n] of [[this.small, si], [this.big, bi]]) {
+    for (const [o, n] of [[this.small, si], [this.leve, li], [this.big, bi]]) {
       o.count = n;
       o.instanceMatrix.needsUpdate = true;
     }

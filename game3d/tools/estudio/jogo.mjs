@@ -27,8 +27,10 @@ try {
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   p.on('console', (m) => m.type() === 'error' && console.log('página:', m.text()));
   p.on('pageerror', (e) => console.log('erro:', e.message));
-  await p.goto(`http://127.0.0.1:${srv.address().port}/${process.env.BUSCA || ''}`);
-  await p.waitForFunction(() => window.__game?.dinos.rigs && window.__game.capyMesh.body && window.__game.fish.big, null, { timeout: 40000 });
+  const t0 = Date.now();
+  await p.goto(`http://127.0.0.1:${srv.address().port}/${process.env.BUSCA || ''}`, { timeout: 90000 });
+  await p.waitForFunction(() => window.__game?.dinos.rigs && window.__game.capyMesh.body && window.__game.fish.big, null, { timeout: 60000 });
+  console.log('abriu em', ((Date.now() - t0) / 1000).toFixed(1), 's');
   console.log('placa:', await p.evaluate(() => { const g = __game.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e.UNMASKED_RENDERER_WEBGL); }));
   await p.waitForTimeout(3500);
   const foto = async (nome) => { await p.screenshot({ path: `${saida}/${nome}.jpg`, quality: 90, type: 'jpeg' }); };
@@ -85,6 +87,7 @@ try {
     }
     if (c === 'pontos') for (const n of (process.env.PONTOS || 'onca retrato rio').split(' ')) {
       await p.evaluate((n) => __game.ponto(n), n); await p.waitForTimeout(2500); await foto('ponto-' + n);
+      console.log(n, 'peixes desenhados: perto, leve, pirarucu =', JSON.stringify(await p.evaluate(() => { const f = __game.fish; return [f.small.count, f.leve?.count, f.big.count]; })));
     }
     if (c === 'bichos') {
       // no ponto fixo da onça, os outros bichos no mesmo lugar (o grande, mais ao fundo)
