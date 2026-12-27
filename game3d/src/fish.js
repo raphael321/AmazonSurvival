@@ -85,7 +85,7 @@ export class Fish {
       const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 1100;
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
       if (H(x, y) > (f.big ? -44 : -16)) continue; // só na água funda
-      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 6 + Math.random() * 4, seed: Math.random() * 100, jump: -1, ar: 4 + Math.random() * 25, puxou: false, size: f.big ? 42 + Math.random() * 12 : 8 + Math.random() * 5 });
+      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 9 + Math.random() * 8, nado: undefined, seed: Math.random() * 100, jump: -1, ar: 4 + Math.random() * 25, puxou: false, size: f.big ? 42 + Math.random() * 12 : 8 + Math.random() * 5 });
       return;
     }
   }
@@ -111,12 +111,15 @@ export class Fish {
       f.x = nx;
       f.y = ny;
       // salto de vez em quando (só os pequenos): arco acima da água e respingo
-      let z = -f.depth, pitch = 0;
-      if (!f.big && f.jump < 0 && Math.random() < dt * 0.04) { f.jump = 0; respingaAgua(f.x, f.y, 0.35, f.size); }
+      // nunca encosta no fundo: no raso ele sobe um pouco
+      if (!f.big) f.nado = (f.nado ?? f.depth) + (Math.min(f.depth, Math.max(5, -H(f.x, f.y) - 5)) - (f.nado ?? f.depth)) * Math.min(1, dt * 2);
+      const fundo = f.big ? f.depth : f.nado;
+      let z = -fundo, pitch = 0;
+      if (!f.big && f.jump < 0 && Math.random() < dt * 0.04 && !(cam && Math.hypot(cam.position.x - f.x, cam.position.z - f.y) < 300)) { f.jump = 0; respingaAgua(f.x, f.y, 0.35, f.size); }
       if (f.jump >= 0) {
         f.jump += dt / 0.8;
         const s = Math.sin(Math.PI * f.jump);
-        z = -f.depth + s * (f.depth + 38);
+        z = -fundo + s * (fundo + 38);
         pitch = Math.cos(Math.PI * f.jump) * 0.9;
         if (f.jump >= 1) { f.jump = -1; respingaAgua(f.x, f.y, 0.5, f.size); }
       }

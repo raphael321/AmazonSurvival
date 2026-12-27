@@ -161,7 +161,9 @@ void main() {
     caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;
   }
   vec3 turva = mix(vec3(0.058, 0.072, 0.108), vec3(0.040, 0.025, 0.043), clara);
-  vec3 passa = exp(-turva * caminho);
+  // a luz já chega filtrada ao que está fundo (desce) e é filtrada de novo até o olho (sobe):
+  // o peixe a um palmo da superfície toma a cor da água em vez de parecer colado nela
+  vec3 passa = exp(-turva * (caminho + 0.35 * caminho * cosr));
   float sombra = getShadowMask();
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
   vec3 luz = ceuLuz + solLuz;
@@ -223,7 +225,7 @@ void main() {
   float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
   float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.12 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
-  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45, 0.0, 1.4);
+  float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45 + 0.42 * uQueda.w * exp(-dq * 0.75) * smoothstep(0.35, 0.65, grumo), 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   espuma = max(espuma, coroa * 0.55);
   col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), mix(vec3(0.66, 0.69, 0.67), vec3(0.46, 0.48, 0.46), min(1.0, queda * 1.5)), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);

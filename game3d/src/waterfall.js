@@ -11,28 +11,42 @@ import { makePerlin } from '../../game/src/engine/perlin.js';
 // se move (cortina, névoa, gotas) é todo calculado na placa de vídeo. O turbilhão e a espuma no
 // pé são desenhados pela própria água (water.queda). O jogador começa de frente para ela.
 
-const L = 250; // meia-largura do paredão
+const L = 370; // meia-largura do paredão
 const VAO = 88; // meia-largura da cortina
 const G = 620; // gravidade da queda (unidades/s²)
 const ruido = makePerlin(5151);
 const passo = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 
-// a queda são fios separados: centro e meia-largura na beirada; bate = altura (fração) da pedra
-// em que o fio cai no caminho, avanco = quanto essa pedra sai da face
+// a queda são fios separados: centro e meia-largura na beirada; h = altura do sulco por onde sai;
+// bate = alturas (fração da queda) das pedras em que o fio cai no caminho; torto = quanto serpenteia
 const FIOS = [
-  { c: -72, w: 6 }, { c: -40, w: 15, bate: 0.50, avanco: 44 }, { c: 2, w: 11 },
-  { c: 25, w: 4, bate: 0.72, avanco: 30 }, { c: 56, w: 13, bate: 0.33, avanco: 48 }, { c: 84, w: 3.5 },
+  { c: -77, w: 3, h: 6, bate: [0.80, 0.46], torto: 9 }, { c: -44, w: 14, h: -9, bate: [0.56, 0.24], torto: 5 }, { c: -14, w: 3.5, h: 3, bate: [0.70], torto: 10 },
+  { c: 9, w: 9, h: -4, bate: [0.36], torto: 6 }, { c: 33, w: 2.5, h: 8, bate: [0.84, 0.60, 0.30], torto: 8 }, { c: 58, w: 18, h: -14, bate: [0.42], torto: 5 }, { c: 88, w: 4, h: 4, bate: [0.66, 0.20], torto: 9 },
 ];
+const V0 = 50, SALTO = 30, SAI = 42, CAI = 24; // velocidade na beirada; empurrão, saída e queda depois de bater
+// o caminho de cada fio: trechos de queda livre entre uma pedra e outra
+function caminhos(alto) {
+  for (const f of FIOS) {
+    let z = alto + f.h, t = 5, tau = 0, v = V0, vz = 0; f.trechos = []; f.pedras = [];
+    for (const zl of [...f.bate.map((b) => alto * b), -14]) {
+      const d = (-vz + Math.sqrt(vz * vz + 2 * G * (z - zl))) / G;
+      f.trechos.push({ z, t, tau, v, vz, dura: d });
+      t += v * d; tau += d; z = zl;
+      if (zl > 0) { f.pedras.push({ z: zl, av: t + 13 }); t += SALTO; v = SAI; vz = CAI; }
+    }
+    f.total = tau; f.cai = t;
+  }
+}
 const sorte = (q, k) => { const v = Math.sin(q * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 // patamares de largura irregular com quina curta entre eles: a pedra quebra em blocos, não em ondas
 const blocos = (x, k) => { const u = x + 0.35 * Math.sin(x * 1.7 + k * 2.1), q = Math.floor(u); return mix(sorte(q, k), sorte(q + 1, k), passo(0.80, 1, u - q)); };
 // quanto a pedra avança sob cada fio que bate nela: tampo quase plano, que some para baixo
-const saliencia = (s, z, alto) => {
+const saliencia = (s, z) => {
   let a = 0;
-  for (const f of FIOS) if (f.bate) {
-    const zl = alto * f.bate, l = passo(f.w * 2.1, f.w * 1.15, Math.abs(s - f.c + (sorte(Math.floor(z / 26), f.c) - 0.5) * 9));
-    a = Math.max(a, f.avanco * l * (z > zl ? 1 - passo(zl, zl + 9, z) : 1 - 0.75 * passo(0, 1, (zl - z) / (zl * 0.9))));
+  for (const f of FIOS) for (const p of f.pedras) {
+    const m = f.w + 7, l = passo(m * 2.0, m * 1.05, Math.abs(s - f.c + (sorte(Math.floor(z / 26), f.c) - 0.5) * 9));
+    a = Math.max(a, p.av * l * (z > p.z ? 1 - passo(p.z, p.z + 8, z) : 1 - 0.7 * passo(0, 1, (p.z - z) / 70)));
   }
   return a;
 };
@@ -83,7 +97,7 @@ void main() {
   // onde o fio bate na pedra a água estoura em branco e depois se refaz
   float estouro = vBate < 0.0 ? 0.0 : exp(-vBate * 9.0);
   branco = max(branco, estouro * (0.55 + 0.45 * fio));
-  float borda = 1.0 - smoothstep(0.62, 1.0, abs(vFio) + (n(vec2(t * 2.0, s * 0.3)) - 0.5) * 0.35 + (n(vec2(vTempo * 3.1 + vLado * 7.0, sign(vFio) * 4.0 + 9.0)) - 0.4) * 0.50);
+  float borda = 1.0 - smoothstep(0.62, 1.0, abs(vFio) + (n(vec2(t * 3.2, s * 0.3 + sign(vFio) * 5.0)) - 0.5) * 0.85 + (n(vec2(vTempo * 3.1 + vLado * 7.0, sign(vFio) * 4.0 + 9.0)) - 0.4) * 0.50);
   float a = corpo * borda * mix(0.50 + 0.5 * branco, smoothstep(0.24, 0.60, fio + 0.18), max(ar, estouro * 0.6));
   a *= smoothstep(-6.0, 12.0, vY) * smoothstep(-0.62, -0.40, vTempo) * mix(0.94, 0.60, uCamada);
   vec3 cor = mix(vec3(0.150, 0.130, 0.080), vec3(0.53, 0.56, 0.55), branco);
@@ -136,6 +150,44 @@ void main() {
   #include <fog_fragment>
 }`;
 
+const JATO_VERT = /* glsl */ `
+attribute vec4 aSemente, aOnde;
+uniform float uTime;
+uniform vec2 uFrente;
+varying vec2 vUv; varying float vA, vG;
+#include <common>
+#include <fog_pars_vertex>
+void main() {
+  float vida = 0.55 + aSemente.w * 0.55, k = fract(uTime / vida + aSemente.x * 5.0), t = k * vida, cheio = min(1.0, 0.45 + aOnde.w / 16.0);
+  vec2 lado = vec2(-uFrente.y, uFrente.x);
+  vec3 c = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  c.xz += lado * (aOnde.x + (aSemente.y * 2.0 - 1.0) * (aOnde.w * 1.4 + 26.0 * t)) + uFrente * (aOnde.z + (aSemente.z - 0.3) * (14.0 + 46.0 * t));
+  c.y += -3.0 + cheio * (105.0 * t - 105.0 * t * t);
+  vec4 mvPosition = viewMatrix * vec4(c, 1.0);
+  float r = (8.0 + 20.0 * k) * cheio, g = aSemente.x * 40.0;
+  mvPosition.xy += mat2(cos(g), -sin(g), sin(g), cos(g)) * position.xy * r;
+  gl_Position = projectionMatrix * mvPosition;
+  vUv = uv; vG = aSemente.z * 60.0 + t * 1.5;
+  vA = smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.2) * smoothstep(40.0, 130.0, -mvPosition.z);
+  #include <fog_vertex>
+}`;
+const JATO_FRAG = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+${LUZ_GLSL}
+${RUIDO_GLSL}
+varying vec2 vUv; varying float vA, vG;
+void main() {
+  vec2 q = vUv * 2.0 - 1.0;
+  float g = n(q * 3.2 + vG) * 0.6 + n(q * 8.0 - vG) * 0.4;
+  float a = smoothstep(0.34, 0.72, g + 0.55 * (1.0 - length(q)) - 0.25) * smoothstep(1.0, 0.55, length(q)) * vA * 0.62;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(vec3(0.60, 0.63, 0.62) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
 // gotas: saltam do pé em parábola, sem parar
 const GOTA_VERT = /* glsl */ `
 attribute vec4 aSemente, aOnde;
@@ -175,9 +227,9 @@ void main() {
 function materialPedra(u) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tMusgo: { value: TEX.chao_musgo }, uTime: windUniforms.uTime, uMolhado: climaUniforms.uMolhado, uVao: u.uVao, uSkyCol: LUZ.uSkyCol });
+    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tMusgo: { value: TEX.chao_musgo }, tTerra: { value: TEX.chao_lama }, uTime: windUniforms.uTime, uMolhado: climaUniforms.uMolhado, uVao: u.uVao, uSkyCol: LUZ.uSkyCol });
     sh.vertexShader = 'attribute float aLado, aFenda;\nvarying float vLado, vFenda;\nvarying vec3 vW, vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vLado = aLado; vFenda = aFenda;');
-    sh.fragmentShader = `uniform sampler2D tRocha, tMusgo;
+    sh.fragmentShader = `uniform sampler2D tRocha, tMusgo, tTerra;
 uniform float uTime, uMolhado, uVao;
 uniform vec3 uSkyCol;
 varying float vLado, vFenda;
@@ -193,6 +245,10 @@ ${BEIRA_GLSL}
   float faixa = n(vec2(vW.y * 0.085, vLado * 0.006)) * 0.6 + n(vec2(vW.y * 0.31, vLado * 0.011)) * 0.4;
   r *= mix(vec3(0.40, 0.34, 0.27), vec3(0.86, 0.72, 0.55), faixa);
   vec3 mu = texture2D(tMusgo, (an.y > 0.5 ? vW.xz : vec2(vLado, vW.y)) / 120.0).rgb * vec3(0.60, 0.92, 0.36);
+  // dos lados e atrás a pedra some debaixo da terra do barranco
+  float terra = smoothstep(uVao * 1.45, uVao * 2.0, abs(vLado) + (n(vec2(vLado, vW.y * 1.7) * 0.028) - 0.5) * 130.0);
+  vec3 te = (texture2D(tTerra, vW.zy / 150.0).rgb * an.x + texture2D(tTerra, vW.xz / 150.0).rgb * an.y + texture2D(tTerra, vW.xy / 150.0).rgb * an.z) * vec3(1.05, 0.82, 0.62);
+  r = mix(r, te, terra);
   float perto = smoothstep(uVao * 1.75, uVao * 0.85, abs(vLado) + (n(vec2(vLado * 0.04, vW.y * 0.03)) - 0.5) * 60.0);
   // musgo: nos tampos e nas fendas, em manchas de borda recortada; some só onde a água bate de verdade
   float verde = smoothstep(0.31, 0.45, n(vec2(vLado, vW.y * 1.3) * 0.030) * 0.52 + n(vec2(vLado, vW.y) * 0.13) * 0.20 + 0.42 * max(0.0, normalize(vWN).y) + 0.16 * max(0.0, vFenda)) * (1.0 - perto * 0.45);
@@ -276,7 +332,7 @@ export class Waterfall {
   build(site) {
     this.site = site;
     const { bx, by, dx, dy, hb } = site, fx = -dx, fy = -dy, sx = -fy, sy = fx;
-    const f = this.world.field, C = 170, TOPO = 26, FACE = 42, R = TOPO + FACE;
+    const f = this.world.field, C = 230, TOPO = 34, FACE = 46, R = TOPO + FACE;
     const P = (s, t) => [bx + fx * t + sx * s, by + fy * t + sy * s];
     // onde a água começa em cada coluna, alisado, para o paredão acompanhar a margem sem dentes
     const cols = [];
@@ -287,16 +343,19 @@ export class Waterfall {
     const degraus = 4 + Math.round(hb / 90);
     const crista = (s) => blocos(s / 58, 1) * 22 + blocos(s / 23, 3) * 10 - 2;
     const beira = (s, i) => {
-      const e = passo(0.60, 1, Math.abs(s) / L), canal = passo(VAO * 1.45, VAO * 1.12, Math.abs(s));
+      const e = passo(0.42, 1, Math.abs(s) / L), canal = passo(VAO * 1.45, VAO * 1.12, Math.abs(s));
       const T = tw[i] - 34 - 30 * canal + ruido.noise(s / 46, 3.3) * 20 + (1 - canal) * (blocos(s / 44, 5) - 0.5) * 34;
       // os flancos descem aos saltos, e entre um fio e outro a pedra fica acima da água
       const u = e * 5 + blocos(s / 31, 2) * 0.7 * passo(0, 0.1, e), q = Math.floor(u), es = Math.min(1, (q + passo(0.72, 1, u - q)) / 5);
-      let seco = 1;
-      for (const f of FIOS) seco = Math.min(seco, passo(f.w * 0.9, f.w * 1.25 + 2, Math.abs(s - f.c)));
-      const alto = hb + 10 + crista(s) * (1 - canal) + canal * (seco * (5 + 6 * blocos(s / 17, 8)) - 10) + ruido.noise(s / 21, 4.4) * 5;
-      return { e, canal, T, z: mix(alto, Math.max(4, cols[i].H(T)) + 6 + blocos(s / 26, 4) * 16, es) };
+      let seco = 1, sulco = 0;
+      for (const f of FIOS) { const d = passo(f.w * 1.6 + 5, f.w * 1.1, Math.abs(s - f.c)); seco = Math.min(seco, 1 - d); sulco += d * f.h; }
+      const alto = hb + 10 + crista(s) * (1 - canal) + canal * (seco * (7 + 9 * blocos(s / 17, 8)) - 10 + sulco) + ruido.noise(s / 21, 4.4) * 5;
+      return { e, canal, T, z: mix(alto, Math.max(4, cols[i].H(T)) - 10 + blocos(s / 26, 4) * 16, es) };
     };
     const altoFio = hb + 5; // altura da água na beirada, de onde as pedras do caminho são contadas
+    caminhos(altoFio);
+    // o morro continua atrás da queda e abraça os lados; só o riacho corta um vale nele
+    const lombo = (s, t) => (34 + 40 * (ruido.noise(s / 90, t / 90 + 3) + 0.5)) * passo(-215, -150, t) * (1 - passo(tw0 - 190, tw0 - 95, t + ruido.noise(s / 35, 8) * 40)) * passo(20, 75, Math.abs(s + 18 * Math.sin(t / 40)));
     const pos = [], lado = [], idx = [];
     for (let i = 0; i <= C; i++) {
       const s = ((i / C) * 2 - 1) * L, b = beira(s, i), c = cols[i];
@@ -305,22 +364,24 @@ export class Waterfall {
         if (j <= TOPO) {
           // laje de cima: nasce enterrada no morro e avança até a beirada
           const k = j / TOPO;
-          t = mix(-70, b.T, k);
-          z = mix(c.H(-70) - 30, b.z, passo(0, 0.35, k)) + ruido.noise(s / 40 + 7, t / 40) * 6 * Math.sin(k * Math.PI);
+          t = mix(-210, b.T, k);
+          z = mix(c.H(-210) - 40, b.z, passo(0, 0.18, k)) + ruido.noise(s / 40 + 7, t / 40) * 6 * Math.sin(k * Math.PI);
           // os flancos descem em blocos irregulares até sumir no barranco
-          const chao = c.H(t), solta = Math.abs(s) / L + ruido.noise(s / 70 + 40, t / 62) * 0.42 + ruido.noise(s / 24, t / 21 + 9) * 0.14, e = passo(0.44, 0.98, solta);
-          const pleno = mix(c.H(-70) - 30, hb + 10 - b.canal * 20 + (1 - b.canal) * (crista(s) * 0.8 + (blocos(s / 33 + t / 90, 6) - 0.5) * 40), passo(0, 0.35, k));
+          const chao = c.H(t), solta = Math.abs(s) / L + ruido.noise(s / 70 + 40, t / 62) * 0.42 + ruido.noise(s / 24, t / 21 + 9) * 0.14, e = passo(0.52, 1.04, solta);
+          const pleno = mix(c.H(-210) - 40, hb + 10 - b.canal * 20 + (1 - b.canal) * (crista(s) * 0.8 + (blocos(s / 33 + t / 90, 6) - 0.5) * 40), passo(0, 0.18, k)) + lombo(s, t);
           let fl = mix(pleno, chao - 14, e);
           const deg = 38 + 14 * ruido.noise(s / 120, t / 120), al = (fl - chao) / deg, ba = Math.floor(al);
           fl = chao + (ba + passo(0.62, 1, al - ba)) * deg + ruido.noise(s / 17, t / 17) * 5;
           z = mix(z, mix(fl, b.z, passo(0.86, 1, k)), passo(VAO * 1.05, VAO * 1.5, Math.abs(s)));
+          z += lombo(s, t) * (1 - passo(VAO * 1.05, VAO * 1.5, Math.abs(s)));
         } else {
           // face em degraus: cada camada recua ou avança um pouco, com quinas gastas
           const k = (j - TOPO) / FACE, fundo = -46;
           z = mix(b.z, fundo, k);
           const u = k * degraus + ruido.noise(s / 90, 1.7) * 0.8, q = Math.floor(u), r = u - q;
           const bloco = (blocos(s / 47 + q * 1.37, q + 11) - 0.5) * 24 + (blocos(s / 19 + q * 0.61, q + 31) - 0.5) * 8 + (sorte(q, 77) - 0.5) * 22 * passo(0, 0.18, r) * passo(1, 0.82, r) + ruido.noise(s / 9, z / 9) * 2.5;
-          t = b.T + q * 5.5 + passo(0.72, 1, r) * 5.5 + bloco * passo(0, 0.12, k) * (1 - b.canal * 0.45) - b.canal * 7 + saliencia(s, z, altoFio);
+          t = b.T + q * 5.5 + passo(0.72, 1, r) * 5.5 + bloco * passo(0, 0.12, k) * (1 - b.canal * 0.45) - b.canal * 7 + saliencia(s, z)
+            + passo(VAO * 1.5, VAO * 2.6, Math.abs(s)) * (k * 70 + ruido.noise(s / 50, k * 3) * 26); // o talude dos lados deita para a frente
         }
         const [x, y] = P(s + ruido.noise(j * 0.7, s / 30) * 4, t);
         pos.push(x, z, y); lado.push(s);
@@ -352,32 +413,36 @@ export class Waterfall {
     this.scene.add(this.pedra);
 
     // cortina: riacho na laje e depois queda livre
-    const meio = beira(6, Math.round(((6 / L + 1) / 2) * C)), z0 = meio.z + 5, fim = Math.sqrt((2 * z0) / G) * 1.04, V0 = 50;
+    const meio = beira(6, Math.round(((6 / L + 1) / 2) * C)), z0 = meio.z + 5, fim = Math.sqrt((2 * z0) / G) * 1.04;
     const frente = { value: new THREE.Vector2(fx, fy) }, fog = THREE.UniformsUtils.clone(THREE.UniformsLib.fog);
-    const NR = 40, RI = 8, batidas = [];
+    const NR = 56, RI = 8, batidas = [], pes = [];
     this.cortinas = [0, 1].map((camada) => {
       const p = [], la = [], te = [], fi = [], ba = [], ix = [];
       for (const f of FIOS) {
         const NC = Math.max(4, Math.round(f.w * 0.7)), bc = beira(f.c, Math.round(((f.c / L + 1) / 2) * C)), ini = p.length / 3;
-        // a água sai toda da altura do meio do fio; quem cai numa pedra perde a velocidade, abre e segue
-        const h0 = bc.z + 5, zl = f.bate ? altoFio * f.bate + 3 : 0, t1 = f.bate ? Math.sqrt((2 * (h0 - zl)) / G) : 0, v1 = 60;
-        const total = f.bate ? t1 + (v1 * -0.4 + Math.sqrt((v1 * 0.4) ** 2 + 2 * G * (zl + 14))) / G : Math.sqrt((2 * (h0 + 14)) / G);
+        // a água sai toda da altura do meio do fio; quem bate numa pedra perde a velocidade, abre e segue
         for (let i = 0; i <= NC; i++) {
-          const u = (i / NC) * 2 - 1, s = f.c + u * f.w * 1.15, V = V0 * (0.80 + 0.35 * (ruido.noise(s / 18, 2.2) + 0.5)) * (f.bate ? 1 : 1.5);
+          const u = (i / NC) * 2 - 1, desvio = ruido.noise((f.c + u * f.w) / 9, 2.2) * 5;
           for (let j = 0; j <= NR; j++) {
-            let t, z, tau, abre = 0, bt = -1;
-            if (j <= RI) { tau = (j / RI - 1) * 0.6; t = bc.T + 5 + tau * 200; z = h0 - 3 * (j / RI) ** 3; }
+            let t, z, tau, d = 0, k = 0, bt = -1, meia = f.w * 1.15, eixo = f.c;
+            if (j <= RI) { tau = (j / RI - 1) * 0.6; t = 5 + tau * 200; z = altoFio + f.h - 3 * (j / RI) ** 3 + 2; }
             else {
-              tau = ((j - RI) / (NR - RI)) * total;
-              if (f.bate && tau > t1) { bt = tau - t1; t = bc.T + 5 + V * t1 + 34 + v1 * bt; z = zl - v1 * 0.4 * bt - (G / 2) * bt * bt; t -= 34 * (1 - passo(0, 0.10, bt)); abre = 0.22 * passo(0, 0.12, bt) + 0.45 * bt; }
-              else { t = bc.T + 5 + V * tau; z = h0 - 3 - (G / 2) * tau * tau; abre = 0.12 * tau; }
+              tau = ((j - RI) / (NR - RI)) * f.total;
+              k = f.trechos.length - 1; while (k && f.trechos[k].tau > tau) k--;
+              const r = f.trechos[k]; d = tau - r.tau;
+              t = r.t + r.v * d + desvio * Math.min(1, tau * 3); z = r.z - r.vz * d - (G / 2) * d * d;
+              if (k) { bt = d; t -= SALTO * (1 - passo(0, 0.09, d)); }
+              // estreita ao cair, abre em leque quando bate, e o eixo serpenteia pela pedra
+              const cheio = 1 + 0.16 * k + (k ? 0.45 * passo(0, 0.10, d) * (1 - 0.5 * passo(0.1, 0.5, d)) : 0);
+              meia *= cheio * (0.80 + 0.55 * (ruido.noise(z / 34, f.c) + 0.5));
+              eixo += (sorte(k, f.c) - 0.5) * f.torto * 1.6 * passo(0, 0.12, d) + (k ? (sorte(k - 1, f.c) - 0.5) * f.torto * 1.6 * (1 - passo(0, 0.12, d)) : 0) + ruido.noise(z / 40, f.c + 9) * f.torto * 0.35;
             }
-            const sx1 = f.c + (s - f.c) * (1 + abre), [x, y] = P(sx1, t);
-            p.push(x, z, y); la.push(s / VAO); te.push(tau); fi.push(u); ba.push(bt);
+            const [x, y] = P(eixo + u * meia, bc.T + t);
+            p.push(x, z, y); la.push((f.c + u * f.w) / VAO); te.push(tau); fi.push(u); ba.push(bt);
             if (i < NC && j < NR) { const a = ini + i * (NR + 1) + j, d = a + NR + 1; ix.push(a, a + 1, d, d, a + 1, d + 1); }
           }
         }
-        if (f.bate && !camada) batidas.push([f.c, zl, bc.T + 5 + V0 * t1 + 14, f.w]);
+        if (!camada) { for (const g of f.pedras) batidas.push([f.c, g.z, bc.T + g.av + 2, f.w]); pes.push([f.c, 0, bc.T + f.cai, f.w]); }
       }
       const q = new THREE.BufferGeometry();
       q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -404,7 +469,7 @@ export class Waterfall {
     const placa = new THREE.PlaneGeometry(2, 2), ng = new THREE.InstancedBufferGeometry();
     ng.index = placa.index; ng.setAttribute('position', placa.attributes.position); ng.setAttribute('uv', placa.attributes.uv);
     ng.setAttribute('aSemente', new THREE.InstancedBufferAttribute(sementes(64), 4));
-    ng.setAttribute('aOnde', new THREE.InstancedBufferAttribute(onde(64, 3, 0.017), 4));
+    ng.setAttribute('aOnde', new THREE.InstancedBufferAttribute(onde(64, 2, 0.017), 4));
     ng.instanceCount = 64;
     const vento = { uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr };
     this.nevoa = new THREE.Mesh(ng, new THREE.ShaderMaterial({ vertexShader: NEVOA_VERT, fragmentShader: NEVOA_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { ...vento, uFrente: frente, ...LUZ, ...fog } }));
@@ -414,12 +479,19 @@ export class Waterfall {
     gg.setAttribute('aOnde', new THREE.BufferAttribute(onde(420, 2, 0.011), 4));
     this.uAlt = { value: 900 };
     this.gotas = new THREE.Points(gg, new THREE.ShaderMaterial({ vertexShader: GOTA_VERT, fragmentShader: GOTA_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { uTime: windUniforms.uTime, uAlt: this.uAlt, uFrente: frente, ...LUZ, ...fog } }));
+    // respingo: jatos brancos curtos que estouram onde cada fio entra na água
+    const rg = new THREE.InstancedBufferGeometry(), NJ = 84, jo = new Float32Array(NJ * 4), peso = pes.reduce((a, q) => a + q[3] + 5, 0);
+    for (let i = 0; i < NJ; i++) { let r = ((i + 0.5) / NJ) * peso, k = 0; while (r > pes[k][3] + 5) r -= pes[k++][3] + 5; const q = pes[k]; jo.set([q[0], 0, q[2] - tPe, q[3]], i * 4); }
+    rg.index = placa.index; rg.setAttribute('position', placa.attributes.position); rg.setAttribute('uv', placa.attributes.uv);
+    rg.setAttribute('aSemente', new THREE.InstancedBufferAttribute(sementes(NJ), 4)); rg.setAttribute('aOnde', new THREE.InstancedBufferAttribute(jo, 4));
+    rg.instanceCount = NJ;
+    this.jatos = new THREE.Mesh(rg, new THREE.ShaderMaterial({ vertexShader: JATO_VERT, fragmentShader: JATO_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { uTime: windUniforms.uTime, uFrente: frente, ...LUZ, ...fog } }));
     this.gotas.onBeforeRender = (r) => { this.uAlt.value = r.domElement.height; };
-    for (const [o, ordem] of [[this.gotas, 2], [this.nevoa, 2.5]]) {
+    for (const [o, ordem] of [[this.jatos, 1.8], [this.gotas, 2], [this.nevoa, 2.5]]) {
       o.position.set(pe[0], 0, pe[1]);
       o.frustumCulled = false;
       o.renderOrder = ordem;
-      if (o === this.gotas) o.layers.set(2); // rápidas: desenhadas depois do antisserrilhado temporal
+      if (o !== this.nevoa) o.layers.set(2); // rápidas: desenhadas depois do antisserrilhado temporal
       this.scene.add(o);
     }
 
@@ -428,7 +500,7 @@ export class Waterfall {
     for (let t = -60; t <= meio.T + 220; t += 70) for (const s of [-150, 0, 150]) { const [x, y] = P(s, t); zone.push({ x, y, r: 105 }); }
     this.clearZones = zone;
     // matacões meio enterrados: quebram a beirada e cercam o poço
-    const props = [{ id: 'cachoeira-paredao', kind: 'paredao', x: pe[0], y: pe[1], z: 0, parts: [], phys: { name: 'paredao', model: { geometry: g }, m: new THREE.Matrix4(), reach: L + 160 } }];
+    const props = [{ id: 'cachoeira-paredao', kind: 'paredao', x: pe[0], y: pe[1], z: 0, parts: [], phys: { name: 'paredao', model: { geometry: g }, m: new THREE.Matrix4(), reach: L + 260 } }];
     const rock = (s, t, z, k, sp = 'matacao') => {
       const [x, y] = P(s, t);
       props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp, x, y, z: z ?? Math.max(-26, f.H(x, y)) - (sp === 'matacao' ? 38 : 16) * k, s: k, rot: props.length * 2.3 + 0.4 });
@@ -446,11 +518,18 @@ export class Waterfall {
       for (let j = 0; j < TOPO; j++) { const o = (i * V + j) * 3, a = (pos[o] - bx) * fx + (pos[o + 2] - by) * fy; if (Math.abs(a - t) < 9) z = Math.max(z, pos[o + 1]); }
       return z;
     };
-    for (let k = 0; k < 70; k++) {
-      const a = ruido.noise(k * 3.7, 0.4) * 1.6, lado = k % 2 ? 1 : -1, s = lado * (112 + (k * 53) % 135), t = meio.T - 12 - ((k * 37) % 230), z = alt(s, t);
+    for (let k = 0; k < 170; k++) {
+      const a = ruido.noise(k * 3.7, 0.4) * 1.6, lado = k % 2 ? 1 : -1, fundo = k % 5 === 0, s = lado * (fundo ? 30 + (k * 29) % 90 : 112 + (k * 53) % 235), t = fundo ? meio.T - 150 - ((k * 23) % 90) : meio.T - 12 - ((k * 37) % 250), z = alt(s, t);
       const [x, y] = P(s, t);
       if (z < f.H(x, y) - 2) continue;
       props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp: ['feto', 'anturio', 'feto2', 'ubim', 'taja', 'calateia', 'feto'][k % 7], x, y, z: z - 3, s: 0.6 + Math.abs(a) * 0.5, rot: k * 1.9 });
+    }
+    // capoeira agarrada no talude dos lados: é o que faz a pedra parecer parte do morro
+    for (let k = 0; k < 130; k++) {
+      const lado = k % 2 ? 1 : -1, s = lado * (VAO * 1.32 + sorte(k, 3) * 225), i = Math.round(((s / L + 1) / 2) * C), j = TOPO + Math.floor(Math.pow(sorte(k, 5), 1.2) * FACE * 0.86), o = (i * V + j) * 3;
+      const [x, z, y] = [pos[o], pos[o + 1], pos[o + 2]];
+      if (z < 8 || z < f.H(x, y) - 2) continue;
+      props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp: ['feto', 'ubim', 'anturio', 'feto2', 'calateia', 'feto', 'taja'][k % 7], x, y, z: z - 5, s: 0.65 + sorte(k, 7) * 0.7, rot: k * 2.4 });
     }
     this.props = props;
     return props;
