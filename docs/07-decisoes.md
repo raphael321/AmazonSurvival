@@ -268,3 +268,10 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Névoa só ao fundo** (27/12): começa a uns 9 m da câmera e a bruma a uns 15 m, para o primeiro plano não lavar.
 - **Quadro inteiro medido** com as quatro frentes juntas (9a8305b, RTX 4050 de notebook, 1080p, qualidade 4, sem outro teste aberto), mediana e pior 5%, em ms, antes desse ajuste da névoa. Placa: rio 6,7 e 8,2 · cachoeira 8,3 e 9,9 · campo 6,9 e 8,4 · retrato 9,4 e 10,8 · onça 8,6 e 10,1 · noite 8,0 e 9,5 · trilha na tempestade 9,0 e 10,2. Processador: 8,3 a 10,1 e 12,0 a 15,2. A trilha na chuva foi medida com o jogo ainda carregando (placa 9,3 e 13,6; processador 22 e 103) e não vale como regime.
 - **Nada da placa volta para o processador durante o jogo** (27/12). A nuvem na frente do sol (`Sky.medeSol`) é calculada no processador com uma cópia do ruído, lida uma vez ao abrir; quem mudar `densidade()` no shader muda também a cópia em JS. A média do céu fica numa textura de um ponto, lida pelo próprio mapa de ambiente. Medido na trilha, 1080p, com o jogo já aquecido, 10 s por medida: as leituras seguravam o jogo 45 a 66 ms no total, a pior 10,2 ms; agora zero, e a conta nova custa no máximo 0,8 ms a cada 48 quadros. O valor bate com o da placa em seis climas (diferença de até 0,006).
+
+## 2026-12-27 — Cachoeira em fios e rio menos opaco
+
+- A queda é uma lista de **fios** (`FIOS` em `waterfall.js`): centro, largura e, se houver, a altura da pedra em que o fio bate. A mesma lista abre os sulcos na beirada, faz a pedra avançar da face e solta névoa e gotas ali.
+- O paredão quebra em **blocos** (`blocos()`), não em ruído suave, e desce aos saltos nos flancos. Cada vértice guarda se é fenda ou quina (`aFenda`), o que escurece as fendas e guia o musgo.
+- A absorção do barro caiu a cerca de um quarto: no raso aparecem o fundo, as pernas e os peixes.
+- Custo na RTX 4050, 1080p: `rio` 1,01 ms, `cachoeira` 0,92 ms, nado no sol 1,33 ms, nado na tempestade 1,42 ms.
