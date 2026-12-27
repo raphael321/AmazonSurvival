@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
 
 import { LUZ, LUZ_GLSL } from './luz.js';
-import { CLIMA_GLSL, uniformesClima } from './clima.js';
+import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 
 // Água realista dos dois tipos amazônicos: branca (barrenta, tipo Solimões) e clara/azulada
 // (tipo Tapajós). Um mapa em volta do jogador guarda por ponto: R = profundidade, G/B = correnteza,
@@ -30,7 +30,7 @@ const FRAG = /* glsl */ `
 #include <fog_pars_fragment>
 ${WIND_GLSL}
 ${LUZ_GLSL}
-${CLIMA_GLSL}
+${REFLEXO_GLSL}
 uniform sampler2D uMap, uOndas;
 uniform vec3 uOrigin; // x, z do canto e tamanho
 uniform vec3 uClaraRaso, uClaraFundo, uBarroRaso, uBarroFundo;
@@ -118,7 +118,7 @@ export class Water {
       uMap: { value: this.tex },
       uOrigin: { value: new THREE.Vector3(-1e6, -1e6, SIZE) },
       ...LUZ,
-      ...uniformesClima,
+      ...uniformesReflexo,
       uOndas: { value: ondas() },
       uClaraRaso: { value: new THREE.Color('#4f8a86') },
       uClaraFundo: { value: new THREE.Color('#123f55') },

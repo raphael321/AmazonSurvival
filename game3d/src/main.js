@@ -32,11 +32,12 @@ import { registra } from './flora.js';
 import { VISTA } from './vista.js';
 import { LUZ, atualizaLuz } from './luz.js';
 import { Qualidade } from './qualidade.js';
-import { CLIMA, Clima } from './clima.js';
 import { Chuva } from './chuva.js';
 import { Pos } from './pos.js';
 import { Som } from './som.js';
 import { materialPoca } from './poca.js';
+import { Tempo, TEMPOS, tempoSettings } from './tempo3d.js';
+import { CLIMA } from './clima.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
 // com IK, lógica do jogador e da capivara, HUD. Coordenadas do jogo -> three: (x, z, y).
@@ -69,6 +70,7 @@ scene.add(hemi);
 // sol do topo-esquerda da tela (oeste no mundo), quente de fim de tarde
 const sun = new THREE.DirectionalLight('#ffedd0', 4.0);
 let caveLight = 0;
+const FUNDO_GRUTA = new THREE.Color('#0b0907');
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -1100, right: 1100, top: 1100, bottom: -1100, near: 50, far: 4000 });
@@ -80,12 +82,11 @@ scene.environment = ambiente(renderer); // brilho dos materiais realistas (pesso
 const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 2.6, sunBase: 4.0, fogBase: SKY.horizon.clone(), fogDensity: 0.00023 };
 
 
-const clima = new Clima(lightRefs, { hemi, sun, fog: scene.fog, renderer });
 
 const camera = new THREE.PerspectiveCamera(55, 1, 5, 14000);
 const gameCam = new GameCamera(camera, renderer.domElement);
 const sky = new Sky(scene);
-LUZ.uSunDir.value.copy(SUN_DIR);
+const tempo = new Tempo(scene, renderer, sky, lightRefs, camera); // hora do dia, nuvens, chuva, vento e raios
 const qualidade = new Qualidade(renderer);
 const pos = new Pos(renderer);
 
@@ -169,10 +170,11 @@ const chuva = new Chuva(scene, world);
 const som = new Som(window.__ASSET_BASE || '');
 // altura da água se o ponto está numa poça (respingos e som do passo)
 world.nivelPoca = (x, y) => { for (const p of pocas) if (Math.abs(x - p.x) < p.r * 2 && Math.abs(y - p.y) < p.r * 2 && world.field.H(x, y) < p.nivel) return p.nivel + 1.3; };
-// a chuva fica salva; T muda o tempo
+// o jogo abre na chuva (ou no sol, se foi a última escolha); T muda o tempo, que também muda sozinho
 if (params.chuva === undefined) params.chuva = true;
-if (!params.chuva) { clima.alvo = clima.f = clima.molhado = 0; clima.aplica(); }
-const mudaTempo = () => { clima.alvo = params.chuva ? 1 : 0; saveParams(params); };
+if (!new URLSearchParams(location.search).has('clima')) tempo.pula(params.chuva ? 'chuva' : 'sol');
+const mudaTempo = () => { tempo.muda(params.chuva ? 'chuva' : 'sol'); saveParams(params); };
+som.aoIniciar = (ac, saida) => { tempo.trovao.ctx = ac; tempo.trovao.saida = saida; };
 // dinossauros (Ecos do Cretáceo): um de cada perto do começo, depois a população se mantém em volta
 const dinos = new Dinos(scene, world);
 dinos.showcase(spawn[0], spawn[1]);
@@ -235,10 +237,14 @@ windF.addBinding(windSettings, 'gust', { label: 'rajadas', min: 0, max: 1, step:
 windF.addBinding(grassSettings, 'radius', { label: 'raio da grama', min: 250, max: 1200, step: 10 });
 windF.addBinding(grassSettings, 'density', { label: 'densidade', min: 0, max: 1.5, step: 0.05 }).on('change', () => grass.reset());
 windF.addBinding(grassSettings, 'height', { label: 'altura', min: 0.3, max: 2, step: 0.05 });
+const tempoF = pane.addFolder({ title: 'Tempo e hora', expanded: false });
+tempoF.addBinding(CLIMA, 'hora', { label: 'hora do dia', min: 0, max: 24, step: 0.05 }).on('change', (e) => { if (e.last) tempo.refaz = true; });
+tempoF.addBinding(tempoSettings, 'relogio', { label: 'o dia passa' });
+tempoF.addBinding(tempoSettings, 'automatico', { label: 'o tempo muda sozinho' });
+for (const k of Object.keys(TEMPOS)) tempoF.addButton({ title: `Ir para: ${k}` }).on('click', () => tempo.muda(k));
 const camF = pane.addFolder({ title: 'Câmera e mundo', expanded: false });
 camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, max: 1200, step: 10 });
 camF.addBinding(gameCam, 'sens', { label: 'sensibilidade do mouse', min: 0.0008, max: 0.006, step: 0.0001 });
-camF.addBinding(params, 'chuva', { label: 'chuva (T)' }).on('change', mudaTempo);
 camF.addBinding(som, 'volume', { label: 'volume do som', min: 0, max: 1, step: 0.05 });
 camF.addBinding(dinos, 'enabled', { label: 'dinossauros' });
 camF.addBinding(params, 'corpo', { label: 'personagem', options: { homem: 'm', mulher: 'f' } }).on('change', () => { saveParams(params); vestePessoa(); });
@@ -258,7 +264,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Backquote' || e.code === 'F1') { e.preventDefault(); pane.hidden = !pane.hidden; }
   // câmera travada em 3ª pessoa (a visão tática ficou só para depuração: F2)
   if (e.code === 'F2') gameCam.toggle();
-  if (e.code === 'KeyT' && !e.repeat) { params.chuva = !params.chuva; pane.refresh(); mudaTempo(); }
+  if (e.code === 'KeyT' && !e.repeat) { params.chuva = !(CLIMA.estado === 'chuva' || CLIMA.estado === 'tempestade'); mudaTempo();
+    popups.add(sw / 2, sh * 0.3, params.chuva ? 'O tempo está fechando' : 'A chuva vai passar', { color: '#d8e4e6', life: 2 }); }
 });
 
 // ---------- tamanho ----------
@@ -412,16 +419,17 @@ function update(dt) {
   const inCave = cave.ready && cave.inside(player.x, player.y, player.z);
   gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
   gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y));
-  const trovao = clima.update(dt);
-  if (trovao !== null) som.trovao(trovao);
-  molha(CLIMA.uMolhado.value * (1 - caveLight));
+  molha(CLIMA.molhado * (1 - caveLight));
+  tempo.update(dt, player, camera, caveLight);
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
   sky.mesh.visible = caveLight < 0.5;
-  scene.environmentIntensity = 1 - 0.9 * caveLight;
+  scene.environmentIntensity = (1 - 0.9 * caveLight) * tempo.brilho;
   water.mesh.visible = caveLight < 0.5;
-  if (pocasMesh) pocasMesh.visible = CLIMA.uMolhado.value > 0.03 && caveLight < 0.5;
-  renderer.setClearColor(caveLight < 0.5 ? SKY.horizon : '#0b0907');
+  if (pocasMesh) pocasMesh.visible = CLIMA.molhado > 0.03 && caveLight < 0.5;
+  // a câmera abre no tempo fechado; na gruta o fundo é escuro e a exposição não depende do tempo
+  scene.background = caveLight < 0.5 ? SKY.horizon : FUNDO_GRUTA;
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.25 + 1.45 * THREE.MathUtils.smoothstep(CLIMA.nuvens, 0.6, 0.95) * (1 - 0.6 * CLIMA.noite), 2.1, caveLight);
   // árvore entre a câmera e o personagem some (a colisão física continua valendo)
   if (gameCam.mode === 'terceira') {
     const ax = camera.position.x, ay = camera.position.z, bx = player.x, by = player.y;
@@ -462,7 +470,6 @@ function update(dt) {
   water.update(player.x, player.y);
   waterfall.update(dt);
   grass.update(player.x, player.y, player.z);
-  trails.mesh.visible = CLIMA.uChuva.value < 0.3;
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
   campfire.update(dt, world.time, camera, sh);
@@ -515,4 +522,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__game = { clima, chuva, pos, som, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
