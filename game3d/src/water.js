@@ -124,7 +124,7 @@ void main() {
   vec2 n = mix(onda(a / 520.0) + onda(a.yx / 173.0).yx, onda(b / 520.0) + onda(b.yx / 173.0).yx, mk) * (0.35 + 0.65 * veloz);
   n += onda(xz / 1310.0 + dv * 0.008) * 0.55 + onda(xz / 340.0 - dv * 0.035) * 0.45 * uWindStr;
   // ondinhas curtas que a correnteza e a brisa levantam: dão a textura da superfície a meia distância
-  n += mix(onda(a / 118.0), onda(b / 118.0), mk) * 0.75;
+  n += mix(onda(a / 118.0), onda(b / 118.0), mk) * (0.25 + 0.50 * smoothstep(1500.0, 250.0, dist));
   n += onda(xz.yx / 71.0 + dv.yx * 0.10).yx * 0.35 * perto;
   float forca = 0.072 + 0.036 * veloz + 0.035 * uWindStr * uWindStr + 0.05 * uChuva;
   vec2 incl = n * forca + queda * 0.22 * (onda(a / 120.0) + onda(b / 67.0 + uTime * 0.21));
@@ -196,8 +196,10 @@ void main() {
   if (uTemEspelho > 0.5) {
     vec4 pe = uEspelhoM * vec4(vP, 1.0);
     // inclinar a onda no sentido da vista estica o reflexo na vertical; de lado quase não mexe
-    vec2 off = vec2(dot(incl, vec2(-vh.y, vh.x)) * V.y, abs(dot(incl, vh))) * 1.15;
-    vec4 e = textureLod(uEspelho, clamp(pe.xy / pe.w + off, 0.002, 0.998), clamp(0.2 + 6.0 * length(incl) + 14.0 * sig, 0.0, 3.5));
+    // de raspão a onda curta vira faixa: o deslocamento lateral não some e o reflexo é borrado ao longo da vista
+    vec2 off = vec2(dot(incl, vec2(-vh.y, vh.x)) * (0.16 + 0.84 * V.y), abs(dot(incl, vh)) * 0.85) * 1.15;
+    vec2 pu = pe.xy / pe.w + off; float bo = (0.012 + 0.32 * sig) * (1.0 - V.y), lo = clamp(0.4 + 5.0 * length(incl) + 14.0 * sig, 0.0, 3.5);
+    vec4 e = textureLod(uEspelho, clamp(pu, 0.002, 0.998), lo) * 0.44 + textureLod(uEspelho, clamp(pu + vec2(off.x * 0.35, bo), 0.002, 0.998), lo) * 0.28 + textureLod(uEspelho, clamp(pu - vec2(off.x * 0.35, bo), 0.002, 0.998), lo) * 0.28;
     refl = mix(refl, naTela(e.rgb / max(e.a, 0.02)), smoothstep(0.02, 0.98, e.a));
   } else {
     float borda = 1.0 - smoothstep(0.20, 0.42, R.y);

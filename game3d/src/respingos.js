@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LUZ, LUZ_GLSL } from './luz.js';
 
 // Gotas no ar: nascem com posição e velocidade e a placa de vídeo faz a parábola sozinha.
-const N = 700;
+const N = 1100;
 
 export class Respingos {
   constructor(scene) {
@@ -44,8 +44,8 @@ void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y;
   float l = length(vDir); vec2 d = l > 0.01 ? vDir / l : vec2(0.0, 1.0);
   float ao = dot(q, d), pe = dot(q, vec2(-d.y, d.x));
-  float r = length(vec2(ao, pe * (1.0 + 2.2 * l)));
-  float a = smoothstep(1.0, 0.35, r) * vA * 0.75;
+  float r = length(vec2(ao, pe * (1.7 + 4.5 * l))); // risco fino, não bolinha
+  float a = smoothstep(1.0, 0.25, r) * vA * 0.55;
   if (a < 0.01) discard;
   gl_FragColor = vec4(vec3(0.80, 0.84, 0.84) * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
   #include <tonemapping_fragment>
@@ -60,13 +60,13 @@ void main() {
   }
 
   solta(x, y, forca, raio) {
-    const n = Math.round(8 + forca * 46), i0 = this.i;
+    const n = Math.round(12 + forca * 74), i0 = this.i;
     for (let k = 0; k < n; k++) {
       const i = (this.i = (this.i + 1) % N), a = Math.random() * 6.283, c = Math.random(), r = raio * (0.4 + 0.7 * Math.random());
       const fora = (30 + 110 * c) * (0.4 + forca), alto = (90 + 260 * (1 - c) * Math.random()) * (0.45 + 0.75 * forca);
       this.p.setXYZ(i, x + Math.cos(a) * r, 1, y + Math.sin(a) * r);
       this.v.setXYZ(i, Math.cos(a) * fora, alto, Math.sin(a) * fora);
-      this.n.setXY(i, this.t + Math.random() * 0.05, 1.6 + Math.random() ** 3 * 5 * (0.6 + forca));
+      this.n.setXY(i, this.t + Math.random() * 0.05, 1.1 + Math.random() ** 4 * 3.2 * (0.6 + forca));
     }
     if (this.i !== i0) this.p.needsUpdate = this.v.needsUpdate = this.n.needsUpdate = true;
   }
