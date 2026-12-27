@@ -91,7 +91,9 @@ export class PropPool {
     this.models = null;
     this.flora = {}; // malhas da flora que entram na física (pedras, troncos)
     this.especies = null;
-    this.dirty = true;
+    this.dirty = true; // refaz já (algo foi colhido, cortado, trocado)
+    this.velho = false; // refaz aos poucos (entrou ou saiu um pedaço do mapa); até lá vale a lista anterior
+    this.obra = null;
     this.detalhe = 1; // qualidade automática: encurta a distância do detalhe máximo
     this.view = { x: 1e9, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 0 };
     this.frustum = new THREE.Frustum();
@@ -189,14 +191,29 @@ export class PropPool {
 
   // junta as matrizes de tudo o que está carregado (só quando algo muda)
   rebuild(allProps, cx, cy) {
-    const v = new THREE.Vector3();
     this.center = [cx, cy];
-    for (const e of this.entries.values()) e.n = 0;
+    this.obra = null;
+    for (const _ of this.junta(allProps));
+    this.dirty = this.velho = false;
+  }
+
+  // a mesma coisa em fatias: a lista nova só entra quando está inteira
+  avanca(ms) {
+    const t0 = performance.now();
+    while (this.obra && performance.now() - t0 < ms) if (this.obra.next().done) this.obra = null;
+  }
+
+  *junta(allProps) {
+    const v = new THREE.Vector3(), nova = new Map();
+    let k = 0;
     for (const p of allProps) {
+      if (++k % 40 === 0) yield;
       if (!p.parts || p.falta || p.eraColhido !== p.picked) { p.eraColhido = p.picked; this.compoe(p); }
       for (const q of p.parts) {
-        const e = this.entries.get(q[0]);
-        if (!e) continue;
+        const peca = this.entries.get(q[0]);
+        if (!peca) continue;
+        let e = nova.get(peca);
+        if (!e) nova.set(peca, (e = { n: 0, src: peca.src2 || new Float32Array(0), pos: peca.pos2 || new Float32Array(0), sphere: peca.sphere, near: peca.near, far: peca.far }));
         const o = e.n++;
         if (e.n * 16 > e.src.length) {
           const g = (a, k) => { const b = new Float32Array(Math.max(64 * k, a.length * 2)); b.set(a); return b; };
@@ -212,7 +229,13 @@ export class PropPool {
         e.pos.set([v.x, v.y, v.z, r + 40, near, q[0] === 'longe' && !q[5] ? FOTO_LONGE : e.far], o * 6);
       }
     }
-    this.dirty = false;
+    // troca tudo de uma vez; as listas antigas ficam guardadas para a próxima
+    for (const e of this.entries.values()) {
+      const x = nova.get(e);
+      if (!x) { e.n = 0; continue; }
+      e.src2 = e.src; e.pos2 = e.pos;
+      e.src = x.src; e.pos = x.pos; e.n = x.n;
+    }
     this.view.x = 1e9; // refaz o recorte
   }
 

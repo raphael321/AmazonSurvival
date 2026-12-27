@@ -267,10 +267,13 @@ export class TerrainStreamer {
       }
       const ja = this.chunks.get(this.key(o.i, o.j));
       if ((ja && ja.lod <= o.lod) || longe(o.i, o.j) > R + 1.6) { this.obra = null; continue; } // já não serve
-      while (!o.passos.next().done && performance.now() - t0 < limite);
+      let p;
+      do p = o.passos.next(); while (!p.done && !p.value && performance.now() - t0 < limite);
+      if (p.value) break; // o passo seguinte é pesado e não se divide: começa o próximo quadro
       if (ja !== this.chunks.get(this.key(o.i, o.j))) this.obra = null; // ficou pronto e entrou no lugar
     }
     this.stats.queue = want.length;
+    this.gasto = performance.now() - t0;
     if (want.length) this.stats.ms = this.stats.ms * 0.8 + (performance.now() - t0) * 0.2;
     for (const [k, c] of this.chunks) {
       if (Math.hypot(c.i - ci, c.j - cj) > R + 1.6) this.dispose(k);
@@ -285,7 +288,7 @@ export class TerrainStreamer {
     const field = this.world.field, k = this.key(i, j), antes = this.chunks.get(k);
     const geo = yield* geometriaChunk(field, i * CHUNK, j * CHUNK, LOD_SEG[lod]);
     if (lod < 2) this.world.bridges.forChunk(i, j); // ponte do trecho
-    yield;
+    yield true;
     // de média para perto só a malha do chão muda: as plantas são as mesmas
     const mesmas = antes && antes.lod < 2 && lod < 2 && this.chunks.get(k) === antes;
     const props = mesmas ? antes.props : buildProps(this.world, i, j, lod);
@@ -298,7 +301,7 @@ export class TerrainStreamer {
     this.scene.add(group);
     this.chunks.set(k, { i, j, group, mesh, props, lod });
     this.stats.built++;
-    if (!mesmas) this.world.pool.dirty = true;
+    if (!mesmas) this.world.pool.velho = true;
   }
 
   dispose(k, ficam = false) {
@@ -309,7 +312,7 @@ export class TerrainStreamer {
     this.stats.disposed++;
     if (ficam) return;
     c.props.dispose();
-    this.world.pool.dirty = true;
+    this.world.pool.velho = true;
   }
 
   clear() {
