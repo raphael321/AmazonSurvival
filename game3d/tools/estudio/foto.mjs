@@ -21,7 +21,7 @@ const srv = createServer(async (q, s) => {
   } catch { s.statusCode = 404; s.end(); }
 }).listen(0, '127.0.0.1');
 await new Promise((ok) => srv.once('listening', ok));
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--force_high_performance_gpu', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   const p = await b.newPage({ viewport: { width: 1200, height: 800 } });
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log('página:', m.text()));

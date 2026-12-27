@@ -149,6 +149,7 @@ def junta(pecas):
 def glb(caminho, grupos, ossos=None, imagem=None):
     """grupos = [(nome, material, peça)]; ossos sem rotação própria (o código gira a partir do zero)."""
     bin_, vistas, acess = bytearray(), [], []
+    imagens = [imagem] if isinstance(imagem, str) else list(imagem or [])
 
     def poe(arr, tipo, alvo=None, limites=False):
         while len(bin_) % 4:
@@ -184,6 +185,9 @@ def glb(caminho, grupos, ossos=None, imagem=None):
             m['doubleSided'] = True
         if mat.get('imagem'):
             m['pbrMetallicRoughness']['baseColorTexture'] = {'index': 0}
+            if len(imagens) == 3:  # cor, normal, oclusão + aspereza
+                m['normalTexture'] = {'index': 1}
+                m['pbrMetallicRoughness'].update(metallicRoughnessTexture={'index': 2}, roughnessFactor=1)
         J['materials'].append(m)
         at = {'POSITION': poe(gira(p['V']).astype('float32'), 'VEC3', 34962, True),
               'NORMAL': poe(gira(normais(p['V'], p['F'])).astype('float32'), 'VEC3', 34962)}
@@ -201,13 +205,17 @@ def glb(caminho, grupos, ossos=None, imagem=None):
         J['meshes'].append({'name': nome, 'primitives': [{'attributes': at, 'indices': poe(p['F'].astype('uint32').ravel(), 'SCALAR', 34963), 'material': len(J['materials']) - 1}]})
         raiz.append(len(nos))
         nos.append({'name': nome, 'mesh': len(J['meshes']) - 1, **({'skin': 0} if ossos else {})})
-    if imagem:
-        while len(bin_) % 4:
-            bin_.append(0)
-        dados = open(imagem, 'rb').read()
-        vistas.append({'buffer': 0, 'byteOffset': len(bin_), 'byteLength': len(dados)})
-        bin_.extend(dados)
-        J.update(images=[{'bufferView': len(vistas) - 1, 'mimeType': 'image/png'}], textures=[{'source': 0, 'sampler': 0}], samplers=[{'magFilter': 9729, 'minFilter': 9987}])
+    if imagens:
+        J.update(images=[], textures=[])
+        for i, arq in enumerate(imagens):
+            while len(bin_) % 4:
+                bin_.append(0)
+            dados = open(arq, 'rb').read()
+            vistas.append({'buffer': 0, 'byteOffset': len(bin_), 'byteLength': len(dados)})
+            bin_.extend(dados)
+            J['images'].append({'bufferView': len(vistas) - 1, 'mimeType': 'image/png'})
+            J['textures'].append({'source': i, 'sampler': 0})
+        J.update( samplers=[{'magFilter': 9729, 'minFilter': 9987}])
     while len(bin_) % 4:
         bin_.append(0)
     J.update(scenes=[{'nodes': raiz}], bufferViews=vistas, accessors=acess, buffers=[{'byteLength': len(bin_)}])

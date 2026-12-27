@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { uMolhadoBicho } from './tempo-bicho.js';
 import { recorta } from './vista.js';
+import { luzPropria } from './pele.js';
 
 // Pele dos bichos: pelo em camadas, e escamas em relevo. O molhado da pele vem de
 // afinaMaterial (real.js); aqui só os fios encharcam.
@@ -17,7 +18,7 @@ vec3 pelHash(vec3 p) {
   return fract((p.xxy + p.yxx) * p.zyx);
 }`;
 
-const ajustes = { camadas: 14, perto: 260, longe: 950 };
+const ajustes = { camadas: 20, perto: 170, longe: 950 };
 export const PELAGEM = ajustes; // camadas = 0 desliga (quadro lento demais)
 if (typeof window !== 'undefined') window.__pelagem = ajustes; // para medir o custo do pelo em tools/estudio/jogo.mjs
 
@@ -27,7 +28,7 @@ function doArquivo(mesh) {
   return m.multiply(mesh.bindMatrix);
 }
 
-function preparo(mesh, escala, frente) {
+export function preparo(mesh, escala, frente) {
   const D = doArquivo(mesh), k = D.getMaxScaleOnAxis() * escala; // unidade da malha -> unidade do jogo
   const inv = D.clone().invert();
   const dir = (v) => v.clone().transformDirection(inv);
@@ -65,9 +66,18 @@ vec4 escama(vec3 p) {
   return vec4((normalize(q1) - normalize(q2)) * 6.0 * t * (1.0 - t) / 0.4, t * t * (3.0 - 2.0 * t));
 }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-  float escPerto = 1.0 - smoothstep(0.25, 0.8, length(fwidth(vEsc))), escV = ${vinco.toFixed(3)};
+  float escPerto = 1.0 - smoothstep(0.25, 0.8, length(fwidth(vEsc)));
+#ifdef PELE
+  escPerto *= 1.0 - liso;
+#endif
+  float escS = 0.5, escV = ${vinco.toFixed(3)};
   vec4 esc = vec4(0.0);
-  if (escPerto > 0.0) { esc = escama(vEsc); diffuseColor.rgb *= mix(1.0, 1.0 - escV + 1.3 * escV * esc.w, escPerto); }`)
+  if (escPerto > 0.0) { esc = escama(vEsc); escS = pelHash(floor(vEsc)).x; diffuseColor.rgb *= mix(1.0, (1.0 - escV + 1.15 * escV * esc.w) * (0.88 + 0.24 * escS), escPerto); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  // placa polida pelo uso, vinco fosco; cada escama com o seu brilho
+  roughnessFactor = clamp(roughnessFactor * mix(1.0, mix(1.3, 0.62 + 0.3 * escS, esc.w), escPerto), 0.05, 1.0);`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  { float c = mix(1.0, 0.45 + 0.55 * esc.w, escPerto); reflectedLight.indirectDiffuse *= c; reflectedLight.indirectSpecular *= c; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   if (escPerto > 0.0) {
     vec3 ex = dFdx(vViewPosition), ey = dFdy(vViewPosition);
@@ -127,15 +137,21 @@ uniform float uCompr, uFio, uN, uMolhado;
 uniform vec3 uTras;
 varying vec3 vFio;
 varying float vAlt;
-varying float vTem;`)
+varying float vTem;
+varying vec3 vFioT;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
   vAlt = (float(gl_InstanceID) + 1.0) / uN;
   vTem = aPelo;
   vFio = position * uFio;
   vec3 pn = normalize(normal), tomba = uTras - pn * dot(uTras, pn);
   float alt = vAlt * (1.0 - 0.25 * uMolhado);
-  transformed += (pn * alt + tomba * alt * alt * (1.0 + 0.6 * uMolhado)) * uCompr * aPelo;`);
-    sh.fragmentShader = 'varying vec3 vFio;\nvarying float vAlt;\nvarying float vTem;\nuniform float uMolhado;\n' + sh.fragmentShader
+  transformed += (pn * alt + tomba * alt * alt * (1.0 + 0.6 * uMolhado)) * uCompr * aPelo;
+  vec3 fioT = pn + 2.0 * tomba * (0.35 + 0.65 * alt) * (1.0 + 0.6 * uMolhado);
+#ifdef USE_SKINNING
+  fioT = (bindMatrixInverse * skinMatrix * bindMatrix * vec4(fioT, 0.0)).xyz;
+#endif
+  vFioT = normalMatrix * fioT;`);
+    sh.fragmentShader = 'varying vec3 vFio;\nvarying vec3 vFioT;\nvarying float vAlt;\nvarying float vTem;\nuniform float uMolhado;\n' + sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + CELULA + /* glsl */ `
 // um fio por célula: devolve cobertura e um sorteio por fio
 vec2 fioEm(vec3 p, float h, float px) {
@@ -146,16 +162,20 @@ vec2 fioEm(vec3 p, float h, float px) {
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (vTem < 0.04) discard;
-  float px = length(fwidth(vFio)) * 0.5, longe = smoothstep(0.35, 1.0, px);
+  // média das duas direções: na silhueta uma delas dispara e apagaria os fios; o ruído quebra os degraus do MSAA
+  float px = 0.7 * sqrt(length(dFdx(vFio)) * length(dFdy(vFio))), grao = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.6 * floor(vAlt * 40.0), vec2(0.06711056, 0.00583715)))) - 0.5, longe = smoothstep(0.35, 1.0, px);
   vec2 a = fioEm(vFio, vAlt, px), b = fioEm(vFio * 1.31 + 17.7, vAlt, px);
   vec2 f = a.x > b.x ? a : b;
   f.x = mix(f.x, min(1.0, f.x * 1.6), uMolhado); // fio molhado gruda no vizinho
-  float cobre = mix(f.x, 0.75 * (1.0 - vAlt) * (1.0 - vAlt), longe);
+  float cobre = mix(f.x, 0.75 * (1.0 - vAlt) * (1.0 - vAlt), longe) + grao * 0.25 * longe;
   if (cobre < 0.08) discard;
-  float tom = mix(0.52, 1.18, vAlt) * mix(0.78 + 0.44 * f.y, 1.0, longe);
+  float tom = mix(0.42, 1.22, vAlt) * mix(0.72 + 0.56 * f.y, 1.0, longe);
   diffuseColor.rgb *= mix(1.0, tom, min(1.0, vTem * 2.0)) * (1.0 - 0.38 * uMolhado);
   diffuseColor.a = cobre;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.52, uMolhado);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.52, uMolhado);')
+      // a raiz fica na sombra dos outros fios
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  { float c = mix(0.42, 1.12, vAlt); reflectedLight.indirectDiffuse *= c; reflectedLight.indirectSpecular *= c; }');
+    luzPropria(sh, 'pelo');
   };
   m.customProgramCacheKey = () => 'pelo';
   recorta(m);

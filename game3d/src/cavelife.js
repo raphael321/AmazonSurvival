@@ -3,7 +3,8 @@ import { SPECIES } from './dinos.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afinaMaterial } from './real.js';
 import { recorta } from './vista.js';
-import { pelagem, escamas } from './pelagem.js';
+import { pelagem, escamas, preparo } from './pelagem.js';
+import { pele } from './pele.js';
 
 // Bichos da caverna. Usam a mesma IA dos outros animais (avisar → rodear → bote → recuar),
 // presos ao salão da caverna. A sucuri usa o corpo comum (rigs.js); aranha e morcego têm modelo
@@ -32,7 +33,8 @@ class Boneco {
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false;
       if (pelo && o.material.name === pelo.malha) pelagem(o, 1, X, pelo);
-      if (o.material.name === 'asa') escamas(o, 1, X, { tam: 1.5, forca: 0.22, estica: 1, vinco: 0.08 });
+      if (o.material.name === 'asa') { o.castShadow = false; pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 13, forca: 0.45, rugas: 0.35, luz: 'membrana' }); }
+      else if (o.material.name !== 'olho') pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 5, forca: 0.4, rugas: 0.4 });
     }
     this.group = new THREE.Group();
     this.group.rotation.order = 'YZX';
@@ -57,7 +59,7 @@ const base = (dir, n, q) => q.setFromRotationMatrix(_m.makeBasis(dir, n, _c.cros
 // em dois grupos alternados, como na aranha de verdade. O joelho sai da conta de triângulo.
 class SpiderBody extends Boneco {
   constructor(scene, gltf, d) {
-    super(scene, gltf, { malha: 'aranha', seco: true, compr: 2.3, fio: 0.62, cai: 0.75, camadas: 0.8 });
+    super(scene, gltf, { malha: 'aranha', seco: true, compr: 2.6, fio: 0.34, cai: 0.6, camadas: 0.9 });
     this.patas = [];
     for (const lado of ['Esq', 'Dir']) for (let i = 0; i < 5; i++) {
       const o = [0, 1, 2].map((k) => this.b[`P${i}_${lado}_${k}`]), p = o.map((x) => x.userData.p0);
@@ -177,7 +179,7 @@ class SpiderBody extends Boneco {
 // Descansa pendurado no teto, de asas fechadas; acordado, voa em volta e dá rasantes.
 class BatBody extends Boneco {
   constructor(scene, gltf, d) {
-    super(scene, gltf, { malha: 'morcego', seco: true, compr: 1.5, fio: 0.42, cai: 0.9, camadas: 0.7 });
+    super(scene, gltf, { malha: 'morcego', seco: true, compr: 1.4, fio: 0.24, cai: 0.9, camadas: 0.8 });
     this.alt = 160;
     this.fecha = 0;
     this.rola = 0;
@@ -243,11 +245,13 @@ class BatBody extends Boneco {
 }
 
 // espécies da caverna
+const OLHO_COBRA = [[-0.032, 0.158, 0.464, 1], [0.013, 0.16, 0.466, -1]];
 Object.assign(SPECIES, {
   cobra: {
     nome: 'Sucuri', biped: false, rig: 'cobra', serpent: true, cave: true, length: 300,
     walk: 45, run: 170, aggressive: true, habitat: 'caverna', bite: 14, ring: 200, turn: 2.2, hp: 70, carne: 5,
-    bodyW: 14, bodyH: 14, escamas: { tam: 1.0, forca: 0.6, estica: 1.7 },
+    bodyW: 14, bodyH: 14, escamas: { tam: 0.72, forca: 0.5, estica: 1.6, vinco: 0.42 }, pele: { tam: 3, forca: 0.18, rugas: 0.15 },
+    olhos: { raio: 0.0062, fundo: 0.6, cor: '#6b4d1e', fenda: true, em: OLHO_COBRA },
   },
   aranha: {
     nome: 'Aranha-caranguejeira', biped: false, cave: true, rig: 'aranha', makeBody: (scene, rig, d) => new SpiderBody(scene, rig, d),

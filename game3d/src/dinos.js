@@ -12,13 +12,16 @@ const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 // ---------- espécies ----------
 // partes sem pelo da onça, em frações do comprimento: olhos e nariz (medidas por tools/estudio/foto.mjs)
+// [x, y, z, raio, aspereza] em comprimentos: olhos molhados e nariz úmido
+const LISO_ONCA = [[-0.049, 0.35, 0.441, 0.02, 0.05], [0.044, 0.348, 0.441, 0.02, 0.05], [0, 0.305, 0.5, 0.022, 0.3]];
+const OLHO_AMAZON = [[-0.008, 0.569, 0.454, 1], [0.056, 0.57, 0.455, -1]]; // x, y, z, lado (1 = direito)
 const NU_ONCA = [[-0.039, 0.354, 0.448, 0.026], [0.039, 0.354, 0.448, 0.026], [0, 0.302, 0.485, 0.03]];
 export const SPECIES = {
   // onça-pintada: só existe com o modelo rigado (bicho-onca.glb); ~2,4 m com a cauda
   onca: {
     nome: 'Onça-pintada', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15,
     bodyW: 16, bodyH: 20, galopa: true, onda: 25,
-    pelo: { compr: 0.9, fio: 0.36, cai: 1.1, nu: NU_ONCA },
+    pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
   },
   pycno: {
     nome: 'Pycnonemosaurus', biped: true, rig: 'pycno', length: 430, bodyW: 40, bodyH: 52,
@@ -30,7 +33,8 @@ export const SPECIES = {
   },
   amazon: {
     nome: 'Amazonssauro', biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
-    walk: 55, run: 130, aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 3.2, forca: 0.7, estica: 1 },
+    walk: 55, run: 130, aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 2.2, forca: 0.55, estica: 1, vinco: 0.4 }, pele: { tam: 26, forca: 0.5, rugas: 0.45 },
+    olhos: { raio: 0.0068, fundo: 0.62, cor: '#4a2f12', em: OLHO_AMAZON },
   },
 };
 

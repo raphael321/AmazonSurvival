@@ -510,7 +510,25 @@ def pirarucu():
     nad = np.array([0.30, 0.13, 0.09]) * raio[..., None] * (1 + 0.1 * ruido)[..., None]
     img = np.where((v > 0.765)[..., None], nad, corpo_c)
     Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')).save(f'{TMP}/pirarucu.png')
-    glb(f'{TMP}/bicho-pirarucu.glb', [('pirarucu', {'aspero': 0.42, 'imagem': True}, junta(pecas))], None, f'{TMP}/pirarucu.png')
+    # relevo: cada escama é uma telha que levanta na borda de trás; cabeça de placas com sulcos; raios na nadadeira
+    esc = suave(0.70, 0.60, r) * (0.35 + 0.65 * suave(-0.1, 0.62, r))
+    fino = gaussian_filter(rs.standard_normal((altu, larg)), 1.6); fino /= fino.std()
+    grosso = gaussian_filter(rs.standard_normal((altu, larg)), 5); grosso /= grosso.std()
+    cab = cabeca[..., 0]
+    alt = esc * (1 - cab) + cab * (0.6 + 0.10 * grosso - 0.25 * np.exp(-(grosso / 0.18) ** 2)) - 0.9 * op[..., 0] - 0.6 * boca + 0.025 * fino
+    olho = ol < 0.024
+    alt = np.where(olho, 0.6 + 0.6 * np.sqrt(np.clip(1 - (ol / 0.024) ** 2, 0, 1)), alt)
+    alt = np.where(v > 0.765, raio * 1.6, alt)
+    alt = gaussian_filter(alt, 0.8)
+    dy, dx = np.gradient(alt)
+    n3 = np.stack((-dx * 4.0, dy * 4.0, np.ones_like(alt)), -1)  # +Y do glTF aponta para cima na imagem
+    n3 /= np.linalg.norm(n3, axis=-1, keepdims=True)
+    Image.fromarray(((n3 * 0.5 + 0.5) * 255).astype('uint8')).save(f'{TMP}/pirarucu-n.png')
+    asp = np.where(v > 0.765, 0.45, (0.42 - 0.16 * esc) * (1 - cab) + (0.30 + 0.05 * grosso) * cab) + 0.03 * fino
+    asp = np.where(olho, 0.05, asp)
+    ocl = np.clip(0.45 + 0.55 * suave(0.0, 0.55, alt), 0, 1)
+    Image.fromarray((np.clip(np.stack((ocl, asp, np.zeros_like(asp)), -1), 0, 1) * 255).astype('uint8')).save(f'{TMP}/pirarucu-r.png')
+    glb(f'{TMP}/bicho-pirarucu.glb', [('pirarucu', {'imagem': True}, junta(pecas))], None, [f'{TMP}/pirarucu{x}.png' for x in ('', '-n', '-r')])
     fecha('bicho-pirarucu')
 
 

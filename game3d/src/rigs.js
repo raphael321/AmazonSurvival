@@ -3,7 +3,8 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGlb } from './assets.js';
 import { afinaMaterial } from './real.js';
 import { recorta } from './vista.js';
-import { pelagem, escamas } from './pelagem.js';
+import { pelagem, escamas, preparo } from './pelagem.js';
+import { pele, globo } from './pele.js';
 import { tocaAgua } from './toque-agua.js';
 
 // Animais com esqueleto (auto-rig da Tripo): o modelo vem com ossos e, às vezes, com
@@ -73,6 +74,12 @@ export class RigBody {
       if (o.material.name === 'olho') continue;
       if (sp.pelo) pelagem(o, this.scale, this.fwd, { len: this.len, ...sp.pelo });
       if (sp.escamas) escamas(o, this.scale, this.fwd, sp.escamas);
+      if (sp.pele) pele(o, { ...preparo(o, this.scale, this.fwd), len: this.len }, sp.pele);
+    }
+    // olhos de verdade, onde a escultura só tem o olho pintado
+    for (const [x, y, z, lado] of sp.olhos?.em || []) {
+      const fora = this.side.clone().multiplyScalar(lado).addScaledVector(this.fwd, 0.45), r = sp.olhos.raio * this.len;
+      globo(this.bones.Head_2 || this.bones.Head_1 || this.bones.Head_0, new THREE.Vector3(x, y, z).multiplyScalar(this.len).addScaledVector(fora, -r * (sp.olhos.fundo ?? 0.45)), fora, r, sp.olhos);
     }
     // cada osso: eixo do "lado" e do "cima" no espaço local do osso (para girar no plano certo)
     const rootInv = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
