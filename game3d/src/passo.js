@@ -100,7 +100,7 @@ export class Passo {
     D.Head = gira(t.inclina * 0.1, t.giro * 0.2, 0);
     D.Neck = S.clone().slerp(D.Head, 0.55);
     for (const L of LADOS) {
-      const l = ladoDoOsso(L), a = l > 0 ? t.esq : t.dir, armado = l < 0 && arma ? 1 : 0, am = armado ? 0.72 : 1;
+      const l = ladoDoOsso(L), a = l > 0 ? t.esq : t.dir, armado = l === arma ? 1 : 0, am = armado ? 0.72 : 1;
       D[L + 'Shoulder'] = S.clone().multiply(gira(0, -l * a.clavicula, 0));
       const ombro = f.braco[0] + (a.ombro - f.braco[0]) * am, cot = f.cotovelo[0] * (armado ? 0.68 : 1) + 7 * armado + (a.cotovelo - f.cotovelo[0]) * am; // com arma o braço vai mais estendido, lâmina longe do rosto
       D[L + 'Arm'] = S.clone().multiply(gira(-ombro)).multiply(gira(0, 0, l * (a.abre + 3 * armado))).multiply(gira(0, -l * a.dentro * (armado ? 0.4 : 1)));

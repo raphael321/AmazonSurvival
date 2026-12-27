@@ -312,3 +312,12 @@ O raphael viu coisas sumindo enquanto andava. Eram duas causas, as duas de prop�
 ## 27/12: pessoas andam por biomecânica
 
 Andar, trotar e correr não vêm mais de clipe. Saem de uma ficha com fontes, com pé preso no chão e limites nas juntas. Ver `docs/13-locomocao.md`. A prova `tools/estudio/anda.mjs` roda sem navegador e falha se o pé deslizar, a junta saltar ou o ciclo não emendar.
+
+## 2026-12-27: a arma não atravessa mais o corpo
+
+O raphael viu a espada passando por dentro do personagem. Medido: correndo, a lâmina entrava 8 cm na coxa em 27% dos quadros, e o machado entrava 15 cm no peito durante o golpe.
+
+- `src/empunha.js` roda depois da marcha. A ponta vai para a frente e para fora, baixa quando parado, e é afastada do tronco, da cabeça, das pernas e do outro braço. Vale para facão, espada, machado e arco.
+- O machado passou a usar o golpe diagonal da espada: o clipe próprio dele passava o cabo pelo peito.
+- `tools/estudio/arma.mjs` prova isso em 11 situações nos dois corpos (o arco não tem golpe) e falha acima de 1,5 cm ou de 25° de giro por quadro fora do golpe. O corpo é aproximado por cápsulas com o raio mediano da malha, então dobras soltas da roupa podem encostar.
+- Fica em aberto: em alguns golpes a arma gira bastante dentro da mão, sem os dedos acompanharem.

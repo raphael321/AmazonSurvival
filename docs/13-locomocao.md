@@ -9,6 +9,8 @@ Como o personagem anda, trota, corre, para, pula, nada e golpeia no `game3d/`, d
 | `game3d/src/passo.js` | Junta a ficha com o chão de verdade: pé plantado, degrau, ladeira, pulo, água |
 | `game3d/tools/estudio/verifica.mjs` | As três medidas automáticas. Servem para gente e para bicho |
 | `game3d/tools/estudio/anda.mjs` | A prova das pessoas: 23 situações em dois corpos |
+| `game3d/src/empunha.js` | Arma na mão: ponta para a frente e para fora, sem entrar no corpo |
+| `game3d/tools/estudio/arma.mjs` | A prova das armas: mede quanto a lâmina entra no corpo e se ela dá tranco |
 
 Andar, trotar e correr **não vêm mais de clipe**. Os clipes seguem valendo para golpe, arco, coleta e braços do nado, com os limites das juntas por cima.
 

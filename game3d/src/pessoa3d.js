@@ -4,6 +4,7 @@ import { loadGlb } from './assets.js';
 import { afinaMaterial } from './real.js';
 import { veste } from './veste.js';
 import { Esqueleto } from './esqueleto.js';
+import { Empunha } from './empunha.js';
 import { Passo } from './passo.js';
 
 // Personagem de verdade: malha com esqueleto, roupa e gestos (modelos MakeHuman, CC0, preparados no
@@ -22,7 +23,7 @@ const suave = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b);
 // ponto do clipe (0 a 1) em que a mão está armada, acerta e descansa.
 const T = [0, 0.17, 0.25, 0.32, 0.56];
 const GOLPE = {
-  machado: { clipe: 'machado', em: [0.3, 0.64, 0.8, 0.84, 1] },
+  machado: { clipe: 'espada', em: [0, 0.14, 0.66, 0.74, 1] }, // o clipe 'machado' passa o cabo por dentro do peito
   espada: { clipe: 'espada', em: [0, 0.14, 0.66, 0.74, 1] },
   facao: { clipe: 'espada', em: [0, 0.14, 0.66, 0.74, 1] },
 };
@@ -114,6 +115,7 @@ export class PersonMesh {
     this.group.updateMatrixWorld(true);
     const esq = new Esqueleto(raiz);
     this.passo = new Passo(esq, METRO, this.sola(raiz, esq));
+    this.empunha = new Empunha(raiz);
     this.pronto = true;
   }
 
@@ -190,7 +192,7 @@ export class PersonMesh {
     for (const n of ['machado', 'espada', 'arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
     this.passo.devolve();
     this.mixer.update(0);
-    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.grounded !== false && !p.swimming ? nada < 0.4 : chao > 0.62, agua: nada > 0.2, arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar'), peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
+    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.grounded !== false && !p.swimming ? nada < 0.4 : chao > 0.62, agua: nada > 0.2, arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
     this.fase = this.passo.fase; // 0 = pé esquerdo toca o chão, 0,5 = o direito
     // nadando: deita mais o corpo, girando em volta do quadril (que fica na linha d'água)
     const deita = 0.3 * nada;
@@ -199,6 +201,7 @@ export class PersonMesh {
     // arma na mão (guardada ao nadar e ao colher)
     const arma = nada > 0.5 || (this.gesto && this.gesto.nome === 'coletar') ? null : p.weapon || 'facao';
     for (const [n, o] of Object.entries(this.armas)) o.visible = n === arma;
+    if (arma) this.empunha.atualiza(arma, this.armas[arma], (1 - fc) * (1 - nada), this.passo.corre * this.passo.anda, dt);
     this.rastreia(p, dt, this.armas[arma]);
   }
 

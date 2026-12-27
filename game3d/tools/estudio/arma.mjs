@@ -1,0 +1,79 @@
+// A arma atravessa o corpo? node tools/estudio/arma.mjs [m|f] [--so=corrida] [--tudo]
+// Aproxima o corpo por cápsulas (uma por osso, com o raio medido na malha) e mede, quadro a quadro, quanto a lâmina
+// entra em cada uma. O braço que segura a arma não conta. Fora do golpe, mede também quanto a arma
+// gira de um quadro para o outro. Sai com erro se passar de TETO centímetros ou de TRANCO graus por quadro (60 por segundo).
+import { abre, modelo } from './cru.mjs';
+
+const M = await abre("export { PersonMesh } from './pessoa3d.js';"), { THREE, PersonMesh } = M, V = THREE.Vector3;
+const METRO = 48, TETO = 1.5, TRANCO = 25, so = process.argv.find((a) => a.startsWith('--so='))?.slice(5), tudo = process.argv.includes('--tudo');
+const PARTES = [['Hips', 'Spine1', 'quadril'], ['Spine1', 'Neck', 'peito'], ['Neck', 'Head', 'pescoço'], ['Head', null, 'cabeça'],
+  ...['Left', 'Right'].flatMap((L) => [[L + 'UpLeg', L + 'Leg', 'coxa'], [L + 'Leg', L + 'Foot', 'canela']]), ['LeftArm', 'LeftForeArm', 'braço esq.'], ['LeftForeArm', 'LeftHand', 'antebraço esq.'], ['LeftHand', null, 'mão esq.']];
+const COMP = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], espada: [-0.13, 0.82], arco: [-0.75, 0.75] }; // trecho da arma no eixo do cabo (m)
+
+async function pessoa(corpo) {
+  const P = new PersonMesh(new THREE.Scene()), g = await modelo(M, `assets/pessoa-${corpo}.glb`), itens = new THREE.Group();
+  for (const n of Object.keys(COMP)) { const o = new THREE.Object3D(); o.name = n; itens.add(o); }
+  P.pedido = corpo; P.monta(g, { scene: itens }); P.chao = () => 0;
+  P.group.updateMatrixWorld(true);
+  const osso = (n) => P.raiz.getObjectByName(n), w = (n) => osso(n).getWorldPosition(new V()), v = new V();
+  // raio: mediana da distância dos pontos da malha até o osso que mais manda neles
+  const partes = PARTES.map(([a, b, nome]) => {
+    const A = w(a), B = b ? w(b) : nome === 'cabeça' ? A.clone().add(new V(0, 0.16 * METRO, 0)) : A.clone(), d = [];
+    P.raiz.traverse((o) => {
+      if (!o.isSkinnedMesh || /cabelo|barba/.test(o.material.name)) return;
+      const S = o.geometry.attributes.skinIndex, W = o.geometry.attributes.skinWeight;
+      for (let i = 0; i < S.count; i += 2) {
+        let k = 0; for (let j = 1; j < 4; j++) if (W.getComponent(i, j) > W.getComponent(i, k)) k = j;
+        if (o.skeleton.bones[S.getComponent(i, k)].name !== a && !(nome === 'peito' && o.skeleton.bones[S.getComponent(i, k)].name === 'Spine2')) continue;
+        o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
+        const l = A.distanceToSquared(B) < 1e-6 ? null : new THREE.Line3(A, B); d.push((l ? l.closestPointToPoint(v, true, new V()) : A).distanceTo(v));
+      }
+    });
+    d.sort((x, y) => x - y);
+    return { a, b, nome, raio: (d[Math.floor(d.length * 0.5)] || 2) / METRO, alto: nome === 'cabeça' ? osso(a).worldToLocal(B.clone()) : null };
+  });
+  return { P, partes, osso };
+}
+// menor distância entre dois segmentos, por amostragem do primeiro
+const _l = new THREE.Line3(), _q = new V(), _p = new V();
+function dist(a, b, c, d) { let m = 1e9; _l.set(c, d); const ponto = c.distanceToSquared(d) < 1e-6; for (let i = 0; i <= 12; i++) { _p.lerpVectors(a, b, i / 12); m = Math.min(m, ponto ? c.distanceTo(_p) : _l.closestPointToPoint(_p, true, _q).distanceTo(_p)); } return m; }
+
+const perto = (t, a) => Math.abs(t - a) < 1 / 121, golpe = (P, p, t) => { const s = (t - 1) % 1; p.attack = t > 1 && s < 0.56 ? { t: s } : null; };
+const cenas = {
+  parado: { v: () => 0 }, 'andar 0,8': { v: () => 0.8 }, 'andar 1,3': { v: () => 1.3 }, 'trote 2,4': { v: () => 2.4 }, 'corrida 4,8': { v: () => 4.8 }, 'arranca e para': { v: (t) => (t < 1.5 ? 0 : t < 3 ? 4.8 : 0) },
+  curvas: { v: () => 2.4, giro: (t) => Math.sin(t * 2) * 1.4 }, 'golpe parado': { v: () => 0, faz: golpe }, 'golpe trotando': { v: () => 2.4, faz: golpe }, 'golpe correndo': { v: () => 4.8, faz: golpe },
+  pulo: { v: () => 4.8, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); } },
+};
+let ruim = 0;
+const corpos = process.argv.slice(2).filter((a) => /^[mf]$/.test(a));
+for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['facao', 'machado', 'espada', 'arco']) for (const [nome, c] of Object.entries(cenas)) {
+  if ((so && !nome.includes(so)) || (arma === 'arco' && c.faz === golpe)) continue;
+  const { P, partes, osso } = await (pessoa[corpo] ||= pessoa(corpo)), p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, grounded: true, weapon: arma }, dt = 1 / 60, pior = {};
+  let n = 0, fora = 0, gira = 0, cede = 0, antes = null;
+  P.attack = null;
+  for (let t = 0; t < 4; t += dt) {
+    const v = c.v(t) * METRO, g = c.giro ? c.giro(t) : 0, k = 1 - Math.exp(-dt * 14);
+    p.vx += (Math.cos(g) * v - p.vx) * k; p.vy += (Math.sin(g) * v - p.vy) * k; p.angle += Math.atan2(Math.sin(g - p.angle), Math.cos(g - p.angle)) * (1 - Math.exp(-dt * 12));
+    p.x += p.vx * dt; p.y += p.vy * dt; c.faz?.(P, p, t); P.update(p, dt);
+    if (t < 0.9) continue;
+    P.group.updateMatrixWorld(true);
+    const o = P.armas[arma], [y0, y1] = COMP[arma], A = o.localToWorld(new V(0, y0, 0)), B = o.localToWorld(new V(0, y1, 0));
+    const eixo = B.clone().sub(A).normalize().applyAxisAngle(new V(0, 1, 0), -P.group.rotation.y);
+    if (antes && !p.attack) gira = Math.max(gira, (antes.angleTo(eixo) * 180) / Math.PI);
+    antes = eixo;
+    cede = Math.max(cede, P.empunha.cede);
+    let q = 0;
+    for (const s of partes) {
+      const a = osso(s.a).getWorldPosition(new V()), b = s.b ? osso(s.b).getWorldPosition(new V()) : s.alto ? osso(s.a).localToWorld(s.alto.clone()) : a;
+      const e = 100 * (s.raio - dist(A, B, a, b) / METRO);
+      if (e > (pior[s.nome]?.[0] || 0)) pior[s.nome] = [e, t, P.fase];
+      q = Math.max(q, e);
+    }
+    n++; if (q > TETO) fora++;
+  }
+  const L = Object.entries(pior).sort((a, b) => b[1][0] - a[1][0]), mau = (L.length && L[0][1][0] > TETO) || gira > TRANCO;
+  if (mau) ruim++;
+  if (mau || tudo) console.log(`${mau ? 'FALHOU' : 'ok    '} ${corpo} ${arma.padEnd(8)} ${nome.padEnd(16)} gira até ${gira.toFixed(0)}°/quadro, ${cede.toFixed(0)}° dentro da mão · ${mau ? `${((100 * fora) / n).toFixed(0)}% dos quadros · ` : ''}${L.slice(0, 4).map(([k, [e, t, f]]) => `${k} ${e.toFixed(1)} cm (fase ${f.toFixed(2)})`).join(', ')}`);
+}
+console.log(ruim ? `${ruim} situações com a arma dentro do corpo` : 'nenhuma arma entra no corpo');
+process.exitCode = ruim ? 1 : 0;
