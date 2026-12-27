@@ -14,12 +14,15 @@ vec3 vRelevo(vec3 n, float h) { vec3 x = dFdx(vViewPosition), y = dFdy(vViewPosi
 const TECIDO = {
   cor: /* glsl */ `
   float mancha = vN(vP * 9.0) * 0.6 + vN(vP * 31.0) * 0.4, fino = vN(vP * 140.0);
-  float barro = clamp(smoothstep(0.62, 0.0, vP.y + (mancha - 0.5) * 0.55) * 1.15 + smoothstep(0.66, 0.82, mancha) * 0.45, 0.0, 0.88) * (0.7 + 0.3 * fino);
-  float umido = clamp(uMolhado * 1.25 - 0.55 * mancha + 0.3 * smoothstep(1.05, 1.5, vP.y), 0.0, 1.0); // a chuva pega primeiro os ombros
-  diffuseColor.rgb = mix(diffuseColor.rgb * (0.80 + 0.32 * mancha), vec3(0.125, 0.078, 0.042) * (0.7 + 0.6 * fino), barro);
+  float barro = clamp(smoothstep(0.62, 0.0, vP.y + (mancha - 0.5) * 0.55) * 1.15 + smoothstep(0.58, 0.74, mancha) * 0.6, 0.0, 0.88) * (0.7 + 0.3 * fino);
+  float encard = smoothstep(0.42, 0.62, vN(vP * 5.0 + 3.0)); // encardido em áreas grandes
+  // suor: gola, meio das costas e axilas
+  float suor = max(exp(-pow(vP.x / 0.10, 2.0)) * smoothstep(1.12, 1.40, vP.y), smoothstep(0.10, 0.03, length(vec2(abs(vP.x) - 0.17, vP.y - 1.36)))) * smoothstep(0.25, 0.55, mancha);
+  float umido = clamp(max(uMolhado * 1.25 - 0.55 * mancha + 0.3 * smoothstep(1.05, 1.5, vP.y), suor * 0.75), 0.0, 1.0); // a chuva pega primeiro os ombros
+  diffuseColor.rgb = mix(diffuseColor.rgb * (0.46 + 0.62 * mancha) * mix(vec3(1.0), vec3(0.80, 0.74, 0.62), encard), vec3(0.125, 0.078, 0.042) * (0.7 + 0.6 * fino), barro);
   diffuseColor.rgb *= mix(1.0, 0.46, umido);`,
   aspereza: 'roughnessFactor = mix(clamp(roughnessFactor + barro * 0.15, 0.0, 1.0), 0.30 + 0.25 * fino, umido * 0.85);',
-  relevo: 'normal = vRelevo(normal, (vN(vP * 34.0) * 0.0035 + barro * fino * 0.004) * 48.0);',
+  relevo: 'normal = vRelevo(normal, (vN(vP * 34.0) * 0.0035 + barro * vN(vP * 60.0) * 0.003) * 48.0);',
 };
 const PELE = (barba) => ({
   cor: /* glsl */ `
@@ -27,7 +30,7 @@ const PELE = (barba) => ({
   float rosto = smoothstep(0.07, 0.11, vP.z) * step(topo, 0.32);
   float maca = rosto * exp(-pow((topo - 0.150) / 0.025, 2.0)) * smoothstep(0.012, 0.04, abs(vP.x));
   float queixo = ${barba} * step(topo, 0.30) * smoothstep(0.160, 0.188, topo) * smoothstep(0.262, 0.225, topo) * smoothstep(0.03, 0.08, vP.z);
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86, 0.78, 0.74), mancha * 0.65);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86, 0.78, 0.74), mancha * 0.95);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(1.06, 0.80, 0.74), maca * 0.7);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.52, 0.50, 0.52), queixo * (0.45 + 0.5 * fino));
   float suor = mix(0.25, 1.0, uMolhado) * smoothstep(0.35, 0.75, mancha + 0.2 * rosto);`,
