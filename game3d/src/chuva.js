@@ -41,11 +41,11 @@ void main() {
   vec3 dir = V / vel, olho = p - cameraPosition;
   float d = length(olho);
   vec3 lado = normalize(cross(dir, olho));
-  float larg = 0.12 + 0.2 * gr, minimo = d * uPx * 0.5, w = max(larg, minimo);
-  p += lado * position.x * w - dir * position.y * (9.0 + 27.0 * gr);
+  float larg = 0.05 + 0.08 * gr, minimo = d * uPx * 0.42, w = max(larg, minimo);
+  p += lado * position.x * w - dir * position.y * (8.0 + 20.0 * gr);
   // no temporal a chuva vem em cortinas que passam com o vento
   float cortina = 0.5 + 0.5 * sin(dot(p.xz - uWindDeslF * 150.0, uWindDir) * 0.011 + sin(p.x * 0.004 + p.z * 0.003) * 2.0);
-  vA = smoothstep(gr, gr + 0.04, uChuva * 1.04) * (larg / w) * smoothstep(90.0, 300.0, d) * smoothstep(750.0, 480.0, d) * (0.35 + 0.65 * position.y);
+  vA = smoothstep(gr, gr + 0.04, uChuva * 1.04) * sqrt(larg / w) * smoothstep(110.0, 340.0, d) * smoothstep(750.0, 480.0, d) * (0.35 + 0.65 * position.y);
   vA *= mix(1.0, 0.55 + 0.75 * cortina, smoothstep(0.6, 1.0, uChuva));
   vX = position.x;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);

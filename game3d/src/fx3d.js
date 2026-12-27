@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { windAt, windUniforms, WIND_GLSL } from './wind.js';
 import { CLIMA, climaUniforms } from './clima.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
 import { toon } from './toon.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
@@ -86,20 +87,7 @@ export class WindTrails {
 }
 
 // ---------- fogueira com fumaça ----------
-const PUFFS = 46;
-
-function puffTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)');
-  gr.addColorStop(0.55, 'rgba(255,255,255,0.55)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
+const PUFFS = 40;
 
 export class Campfire {
   constructor(scene, world, x, y) {
@@ -126,26 +114,68 @@ export class Campfire {
       m.position.set(0, 9, 0);
       this.group.add(m);
     }
-    // chama: um painel que gira para a câmera, com línguas de fogo feitas de ruído
+    // chama: três painéis em profundidades diferentes, cada um com as suas línguas de fogo
     this.fogo = { ...windUniforms, uVivo: { value: 1 }, uDeita: { value: 0 } };
-    this.chama = new THREE.Mesh(new THREE.PlaneGeometry(46, 74).translate(0, 37, 0), new THREE.ShaderMaterial({
+    const paineis = [];
+    for (const [px, pz, esc, fase] of [[-7, -6, 0.78, 11.3], [8, -2, 0.66, 23.9], [0, 5, 1, 3.1]]) {
+      const pg = new THREE.PlaneGeometry(56 * esc, 92 * esc).translate(px, 46 * esc, pz);
+      pg.setAttribute('aFase', new THREE.Float32BufferAttribute([fase, fase, fase, fase], 1));
+      paineis.push(pg);
+    }
+    this.chama = new THREE.Mesh(mergeGeometries(paineis), new THREE.ShaderMaterial({
       uniforms: this.fogo, transparent: true, depthWrite: false, // soma a luz sem mexer no alfa: a camada 2 é composta depois sobre a imagem
       blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide,
-      vertexShader: `varying vec2 vUv; uniform float uDeita; void main(){ vUv = uv; vec3 p = position; p.x += uDeita * uv.y * uv.y * 26.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-      fragmentShader: `varying vec2 vUv; uniform float uVivo; ${WIND_GLSL}
+      vertexShader: 'attribute float aFase; varying vec2 vUv; varying float vF; uniform float uDeita; void main(){ vUv = uv; vF = aFase; vec3 p = position; p.x += uDeita * uv.y * uv.y * 30.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+      fragmentShader: `varying vec2 vUv; varying float vF; uniform float uVivo; ${WIND_GLSL}
         void main() {
-          float x = (vUv.x - 0.5) * 2.0, y = vUv.y / max(uVivo, 0.15);
-          float n = wNoise(vec2(x * 1.7, y * 2.0 - uTime * 2.1)) * 0.6 + wNoise(vec2(x * 3.9 + 7.0, y * 4.2 - uTime * 3.6)) * 0.4;
-          x += n * 0.42 * y;
-          float corpo = (1.0 - y) * 0.95 - abs(x) * (1.15 + y * 0.9) + n * 0.42 * (0.25 + y);
-          float f = smoothstep(0.0, 0.55, corpo) * smoothstep(0.0, 0.07, vUv.y);
-          vec3 c = mix(vec3(0.75, 0.10, 0.01), vec3(1.0, 0.45, 0.06), smoothstep(0.05, 0.45, f));
-          c = mix(c, vec3(1.0, 0.86, 0.48), smoothstep(0.5, 1.0, f));
-          gl_FragColor = vec4(c * c * f * 3.0, 1.0);
+          float x = (vUv.x - 0.5) * 2.0, y = vUv.y / max(uVivo, 0.15), t = uTime + vF;
+          // o ar quente sobe torcendo a chama: quanto mais alto, mais ela serpenteia
+          float g = wNoise(vec2(x * 1.3 + vF, y * 1.5 - t * 1.7)), m = wNoise(vec2(x * 3.4 - vF, y * 3.0 - t * 3.1)), p = wNoise(vec2(x * 7.5, y * 5.5 - t * 4.6));
+          x += (g * 0.55 + m * 0.24) * smoothstep(0.03, 0.75, y);
+          // línguas: gotas estreitas que crescem e encolhem cada uma no seu ritmo
+          float f = 0.0;
+          for (int i = 0; i < 4; i++) {
+            float fi = float(i), alt = 0.60 + 0.34 * wNoise(vec2(fi * 5.7 + vF, t * 1.15)) - 0.11 * abs(fi - 1.5);
+            float h = y / max(alt, 0.12), cx = (fi - 1.5) * 0.30 * (1.0 - 0.45 * h);
+            float larg = 0.40 * pow(max(1.0 - h, 0.0), 0.72) * smoothstep(-0.12, 0.22, h) + 0.001;
+            f = max(f, (1.0 - abs(x - cx) / larg) * step(h, 1.0));
+          }
+          // buracos e pontas soltas: a borda se rasga para cima
+          f -= (0.5 - 0.5 * m) * 0.42 * y + max(0.0, p) * 0.38 * (0.25 + y);
+          f = clamp(f, 0.0, 1.0) * smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.86, abs(vUv.x - 0.5) * 2.0);
+          // miolo quase branco embaixo, amarelo, laranja e vermelho escuro na ponta que esfria
+          float q = f * (1.18 - 0.62 * y);
+          vec3 c = mix(vec3(0.45, 0.035, 0.002), vec3(1.0, 0.22, 0.015), smoothstep(0.04, 0.34, q));
+          c = mix(c, vec3(1.0, 0.56, 0.10), smoothstep(0.28, 0.62, q));
+          c = mix(c, vec3(1.0, 0.86, 0.50), smoothstep(0.58, 0.95, q));
+          gl_FragColor = vec4(c * smoothstep(0.0, 0.22, f) * (0.10 + 1.9 * q * q), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     }));
+    this.chama.frustumCulled = false;
+    // fagulhas: a conta inteira na placa, cada uma nasce de novo no seu tempo
+    const FAG = 26, fg = new THREE.BufferGeometry(), semente = new Float32Array(FAG * 3);
+    for (let i = 0; i < semente.length; i++) semente[i] = Math.random();
+    fg.setAttribute('position', new THREE.BufferAttribute(semente, 3));
+    this.fagulhas = new THREE.Points(fg, new THREE.ShaderMaterial({
+      uniforms: { ...windUniforms, uVivo: this.fogo.uVivo, uScale: { value: 600 } }, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      vertexShader: `uniform float uScale, uVivo; varying float vB; ${WIND_GLSL}
+        void main() {
+          float k = fract(uTime * (0.32 + 0.30 * position.y) + position.x * 7.0), c = floor(uTime * (0.32 + 0.30 * position.y) + position.x * 7.0);
+          float a = fract(position.z + c * 0.618) * 6.2831853;
+          vec3 p = vec3(cos(a) * 9.0, 22.0 + k * (70.0 + 80.0 * position.z), sin(a) * 9.0);
+          p.x += sin(k * 9.0 + position.x * 20.0) * 9.0 * k; p.z += cos(k * 7.0 + position.y * 20.0) * 9.0 * k;
+          p.xz += uWindDir * uWindStr * k * k * 60.0;
+          vB = (1.0 - k) * smoothstep(0.0, 0.06, k) * step(position.y, uVivo) * (0.6 + 0.4 * sin(uTime * 31.0 + position.x * 40.0));
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = max(1.5, 1.5 * uScale / -mv.z); gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: 'varying float vB; void main() { gl_FragColor = vec4(vec3(1.0, 0.36, 0.05) * vB * 1.6 * smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)), 1.0); }',
+    }));
+    this.fagulhas.frustumCulled = false; this.fagulhas.layers.set(2);
+    this.group.add(this.fagulhas);
     this.chama.position.y = 4;
     this.group.add(this.chama);
     this.light = new THREE.PointLight('#ff8f45', 700, 900, 1.6);
@@ -166,17 +196,25 @@ export class Campfire {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { ...LUZ, ...windUniforms, uPe: { value: z + 30 }, uBrasa: this.fogo.uVivo, uNoite: climaUniforms.uNoite, uTex: { value: puffTexture() }, uScale: { value: 600 } },
+      uniforms: { ...LUZ, ...windUniforms, uPe: { value: z + 30 }, uBrasa: this.fogo.uVivo, uNoite: climaUniforms.uNoite, uScale: { value: 600 } },
       vertexShader: 'attribute float aSize; attribute float aAlpha; attribute vec2 aGiro; uniform float uScale; varying float vA; varying vec4 vG; void main(){ vA = aAlpha; vG = vec4(cos(aGiro.x), sin(aGiro.x), aGiro.y, position.y); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `uniform sampler2D uTex; uniform float uPe, uBrasa, uNoite; varying float vA; varying vec4 vG; ${LUZ_GLSL} ${WIND_GLSL}
-        void main(){
-        vec2 q = gl_PointCoord - 0.5; q = vec2(q.x * vG.x - q.y * vG.y, q.x * vG.y + q.y * vG.x);
-        float r = length(q) * 2.0, n = wNoise(q * 3.2 + vG.z) * 0.6 + wNoise(q * 7.5 + vG.z * 1.7) * 0.4; // volutas e buracos
-        float a = smoothstep(1.0, 0.15, r + n * 0.55) * smoothstep(-0.55, 0.45, n + 0.25);
-        vec3 c = vec3(0.27, 0.262, 0.245) * luzDifusa(vec3(0.0, 1.0, 0.0)) * mix(1.0, 0.45, uNoite) + vec3(0.30, 0.10, 0.025) * (1.0 + 1.5 * uNoite) * uBrasa * exp(-max(0.0, vG.w - uPe) / 45.0);
-        gl_FragColor = vec4(c, a * vA);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+      fragmentShader: `uniform float uPe, uBrasa, uNoite; varying float vA; varying vec4 vG; ${LUZ_GLSL} ${WIND_GLSL}
+        float fumo(vec2 p) { return wNoise(p) * 0.55 + wNoise(p * 2.1 + 3.7) * 0.29 + wNoise(p * 4.6 - 1.9) * 0.16; }
+        void main() {
+          vec2 s = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y) * 2.0, q = vec2(s.x * vG.x - s.y * vG.y, s.x * vG.y + s.y * vG.x);
+          float r = length(s); if (r > 1.0) discard;
+          // rolos: o ruído é torcido por ele mesmo, e a borda se desfaz em fiapos
+          vec2 d = q * 1.35 + vG.z; d += 0.55 * vec2(wNoise(d * 1.2 + 9.0), wNoise(d * 1.2 - 5.0));
+          float n = fumo(d), e = 0.09, dens = smoothstep(0.05, 0.75, 1.0 - r * r + n * 1.15 - 0.42);
+          // volume falso: bola mais o relevo dos rolos, para um lado pegar luz e o outro ficar na sombra
+          vec2 gr = (vec2(fumo(d + vec2(e, 0.0)), fumo(d + vec2(0.0, e))) - n) / e;
+          gr = vec2(gr.x * vG.x + gr.y * vG.y, -gr.x * vG.y + gr.y * vG.x);
+          vec3 v = normalize(vec3(s * 0.8 - gr * 0.42, 0.55)), N = normalize((vec4(v, 0.0) * viewMatrix).xyz);
+          vec3 luz = luzDifusa(N) * mix(1.0, 0.45, uNoite) * (0.62 + 0.38 * smoothstep(-0.5, 0.4, n));
+          float brasa = exp(-max(0.0, vG.w - uPe) / 42.0) * (0.45 + 0.55 * max(0.0, -N.y));
+          gl_FragColor = vec4(vec3(0.33, 0.32, 0.30) * luz + vec3(0.34, 0.10, 0.02) * (1.0 + 1.5 * uNoite) * uBrasa * brasa, dens * vA);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
     });
     this.smoke = new THREE.Points(g, mat);
@@ -195,11 +233,11 @@ export class Campfire {
     const [wx, wy] = windAt(this.x, this.y, t), c = Math.cos(this.chama.rotation.y), s = Math.sin(this.chama.rotation.y);
     this.fogo.uDeita.value = wx * c - wy * s;
     this.light.intensity = (700 + 5300 * CLIMA.noite) * (1 + noise.noise(t * 7, 4.2) * 0.22) * this.vivo;
-    this.smoke.material.uniforms.uScale.value = sh / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    this.fagulhas.material.uniforms.uScale.value = this.smoke.material.uniforms.uScale.value = sh / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     // emite e move a fumaça: sobe, cresce, esmaece e é levada pelo vento
     this.acc += dt;
-    while (this.acc > 0.11 && this.puffs.length < PUFFS) {
-      this.acc -= 0.11;
+    while (this.acc > 0.14 && this.puffs.length < PUFFS) {
+      this.acc -= 0.14;
       this.puffs.push({ x: this.x + (Math.random() - 0.5) * 8, y: this.y + (Math.random() - 0.5) * 8, z: this.z + 30, age: 0, life: 4 + Math.random() * 2, s: Math.random() * 10 });
     }
     let n = 0;
@@ -210,8 +248,8 @@ export class Campfire {
       const [wx, wy] = windAt(p.x, p.y, t);
       const turb = noise.noise(p.s + p.age * 0.8, t * 0.3);
       const push = THREE.MathUtils.smoothstep(p.age, 0.5, 3.2); // perto da chama sobe reto, depois o vento leva
-      p.x += (wx * 110 * push + turb * 18) * dt;
-      p.y += (wy * 110 * push + noise.noise(p.s + 5, p.age) * 18) * dt;
+      p.x += (wx * 110 * push + turb * 30) * dt;
+      p.y += (wy * 110 * push + noise.noise(p.s + 5, p.age) * 30) * dt;
       p.z += (55 - 18 * push) * dt;
     }
     for (const p of this.puffs) {
@@ -221,8 +259,8 @@ export class Campfire {
       this.ppos[n * 3 + 2] = p.y;
       this.pgiro[n * 2] = p.s * 3 + p.age * (p.s > 5 ? 0.35 : -0.35);
       this.pgiro[n * 2 + 1] = p.s * 7;
-      this.psize[n] = 20 + k * 105;
-      this.palpha[n] = Math.min(1, p.age / 0.4) * (1 - k) * 0.34;
+      this.psize[n] = 17 + 118 * Math.pow(k, 0.85);
+      this.palpha[n] = Math.min(1, p.age / 0.4) * Math.pow(1 - k, 1.4) * 0.5;
       n++;
     }
     const g = this.smoke.geometry;
