@@ -3,17 +3,18 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGlb } from './assets.js';
 import { afinaMaterial } from './real.js';
 import { veste } from './veste.js';
+import { Esqueleto } from './esqueleto.js';
+import { Passo } from './passo.js';
 
 // Personagem de verdade: malha com esqueleto, roupa e gestos (modelos MakeHuman, CC0, preparados no
 // Blender por tools/blender/exporta.py). As pernas e o tronco tocam clipes separados, para golpear
-// andando. Quem manda no movimento continua sendo o Player; aqui só se desenha.
+// andando. Andar, trotar e correr não vêm de clipe: saem da ficha de marcha.js e do chão, em passo.js.
+// Quem manda no movimento continua sendo o Player; aqui só se desenha.
 // Coordenadas do jogo (x, y sul, z cima) → three (x, z, y). 1 m = 48 unidades.
 
 const METRO = 48;
 export const CORPOS = { m: 'assets/pessoa-m.glb', f: 'assets/pessoa-f.glb' };
 const FERRAMENTAS = 'assets/ferramentas.glb';
-// velocidade (m/s) em que o pé de apoio não escorrega, medida nos clipes
-const V_ANDAR = 1.54, V_CORRER = 2.5;
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const suave = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b);
 
@@ -107,7 +108,29 @@ export class PersonMesh {
         a[k].setEffectiveWeight(0);
       }
     }
+    // o corpo em pé, de braços soltos, é a referência dos eixos de cada junta
+    this.poe('parado', 0.17, 1, 1);
+    this.mixer.update(0);
+    this.group.updateMatrixWorld(true);
+    const esq = new Esqueleto(raiz);
+    this.passo = new Passo(esq, METRO, this.sola(raiz, esq));
     this.pronto = true;
+  }
+
+  // altura do tornozelo e distância até o calcanhar, medidas na bota
+  sola(raiz, esq) {
+    const inv = raiz.matrixWorld.clone().invert(), v = new THREE.Vector3(), pe = esq.o.LeftFoot, t = pe.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
+    const ponta = esq.o.LeftToeBase.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).sub(t).setY(0).normalize();
+    let baixo = 1e9, tras = 0;
+    raiz.traverse((o) => {
+      if (!o.isSkinnedMesh || !/bota/.test(o.material.name)) return;
+      o.skeleton.update();
+      const p = [];
+      for (let i = 0; i < o.geometry.attributes.position.count; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (v.x > 0) p.push([v.y, v.sub(t).dot(ponta)]); }
+      baixo = Math.min(...p.map((q) => q[0]));
+      tras = Math.min(...p.filter((q) => q[0] < baixo + 0.015).map((q) => q[1]));
+    });
+    return baixo < 1 ? { alto: t.y - baixo, calcanhar: -tras } : { alto: 0.085, calcanhar: 0.075 };
   }
 
   // gesto avulso: 'coletar' ou 'tiro'
@@ -127,16 +150,16 @@ export class PersonMesh {
     if (!this.pronto) return;
     const g = this.group;
     g.position.set(p.x, p.z, p.y);
-    g.rotation.y = Math.PI / 2 - p.angle; // o modelo olha para +Z
+    // o corpo gira no máximo a 11 rad/s: mais que isso o quadril não acompanha o pé que está no chão
+    const falta = Math.atan2(Math.sin(p.angle - (this.giro ?? p.angle)), Math.cos(p.angle - (this.giro ?? p.angle)));
+    this.giro = p.angle - (Math.abs(falta) < 11 * dt ? 0 : falta - Math.sign(falta) * 11 * dt);
+    g.rotation.y = Math.PI / 2 - this.giro; // o modelo olha para +Z
     const v = Math.hypot(p.vx, p.vy) / METRO;
     this.t = (this.t || 0) + dt;
     const passa = (nome, alvo, vel) => (this[nome] = lerp(this[nome] || 0, alvo, 1 - Math.exp(-dt * vel)));
     const nada = passa('nada', p.swimming ? 1 : 0, 6);
     const ar = passa('ar', !p.swimming && p.grounded === false && p.vz !== 0 ? 1 : 0, 14);
-    const anda = passa('anda', suave(0.15, 0.9, v), 14), corre = passa('corre', suave(2.6, 4.2, v), 9);
-    // passo: os dois clipes na mesma fase, no ritmo que casa o pé com o chão
-    const a = this.acoes, veloc = clamp(v / lerp(V_ANDAR, V_CORRER, corre), 0.4, 1.75);
-    this.fase = (this.fase + (dt * veloc) / lerp(a.andar.dura, a.correr.dura, corre)) % 1;
+    const a = this.acoes, anda = passa('anda', suave(0.15, 0.9, v), 14);
     const chao = (1 - nada) * (1 - ar);
     // gesto do momento: golpe do Player, tiro de arco ou coleta
     let gesto = null, onde = 0, forca = 0;
@@ -161,13 +184,14 @@ export class PersonMesh {
     }
     const fc = forca * (1 - nada), fb = fc * (1 - anda) * (1 - ar);
     const w = (x) => [x * (1 - fc), x * (1 - fb)];
-    this.poe('parado', (this.t / a.parado.dura) % 1, ...w(chao * (1 - anda)));
-    this.poe('andar', this.fase, ...w(chao * anda * (1 - corre)));
-    this.poe('correr', (this.fase + 0.45) % 1, ...w(chao * anda * corre)); // os clipes começam em pés diferentes
+    this.poe('parado', (this.t / a.parado.dura) % 1, ...w(chao)); // andando, passo.js põe a marcha por cima
     this.poe('nadar', (this.t * (0.5 + v * 0.35) / a.nadar.dura) % 1, ...w(nada));
     this.poe('pular', lerp(0.42, 0.72, clamp(0.5 - (p.vz || 0) / 720, 0, 1)), ...w(ar * (1 - nada)));
     for (const n of ['machado', 'espada', 'arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
+    this.passo.devolve();
     this.mixer.update(0);
+    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.grounded !== false && !p.swimming ? nada < 0.4 : chao > 0.62, agua: nada > 0.2, arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar'), peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
+    this.fase = this.passo.fase; // 0 = pé esquerdo toca o chão, 0,5 = o direito
     // nadando: deita mais o corpo, girando em volta do quadril (que fica na linha d'água)
     const deita = 0.3 * nada;
     this.raiz.rotation.x = deita;

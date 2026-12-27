@@ -88,7 +88,7 @@ export class Som {
     v(this.queda, 0.75 * perto * perto * (1 - 0.8 * o.gruta));
     if (this.queda) this.queda.pan.pan.setTargetAtTime(o.queda[1] * 0.7, t, 0.2);
     // um pé a cada meia volta do ciclo da passada
-    const m = Math.floor(o.fase * 2 + 0.35) % 2;
+    const m = Math.floor(o.fase * 2 + 1.96) % 2;
     if (o.andando && m !== this.meioPasso) {
       const n = { lama: 5, agua: 5, folha: 6 }[o.piso];
       this.toca(`passo_${o.piso}_${1 + ((Math.random() * n) | 0)}`, (o.correndo ? 0.6 : 0.36) * (0.85 + Math.random() * 0.3), 0.93 + Math.random() * 0.14);

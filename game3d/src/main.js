@@ -164,6 +164,7 @@ const fireSpot = world.findSpawn(spawn[0] - 220, spawn[1] + 120);
 const campfire = new Campfire(scene, world, fireSpot[0], fireSpot[1]);
 const playerMesh = new PersonMesh(scene, window.__ASSET_BASE || '');
 if (params.corpo !== 'f') params.corpo = 'm';
+playerMesh.chao = (x, y, z) => world.groundAt(x, y, z); // onde cada pé pisa
 const vestePessoa = () => playerMesh.carrega(params.corpo).catch((e) => console.error('personagem não carregou', e));
 cargas.push(vestePessoa());
 const capyMesh = new CapybaraMesh(scene, window.__ASSET_BASE || '');
@@ -414,7 +415,7 @@ function update(dt) {
   }
 
   // câmera 3/4 a 45° (sudeste olhando para noroeste), segue suave
-  gameCam.corpo(dt, { fase: playerMesh.fase || 0, veloc: player.swimming ? 0 : Math.hypot(player.vx || 0, player.vy || 0), vz: player.vz || 0, chao: player.grounded !== false });
+  gameCam.corpo(dt, { fase: (playerMesh.fase || 0) + 0.15, veloc: player.swimming ? 0 : Math.hypot(player.vx || 0, player.vy || 0), vz: player.vz || 0, chao: player.grounded !== false });
   const fov = gameCam.mode === 'terceira' ? gameCam.fov : 32;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   gameCam.follow(dt, player.angle, Math.hypot(player.vx || 0, player.vy || 0) > 20);
