@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGlb } from './assets.js';
 import { afinaMaterial } from './real.js';
+import { veste } from './veste.js';
 
 // Personagem de verdade: malha com esqueleto, roupa e gestos (modelos MakeHuman, CC0, preparados no
 // Blender por tools/blender/exporta.py). As pernas e o tronco tocam clipes separados, para golpear
@@ -70,6 +71,10 @@ export class PersonMesh {
       o.receiveShadow = true;
       o.frustumCulled = false; // a pose sai da caixa original
     });
+    const corpo = [];
+    raiz.traverse((o) => { if (o.isSkinnedMesh) corpo.push(o); });
+    const topo = corpo.reduce((t, o) => (o.material.name === 'corpo' ? o.skeleton.boneInverses[0].elements[14] + o.skeleton.boneInverses[0].elements[6] : t), 1.78);
+    for (const o of corpo) veste(o, topo, this.pedido !== 'f');
     // ferramentas presas aos ossos de pega (Y = cabo, Z = gume)
     this.armas = {};
     for (const [nome, mao, ponta] of [['facao', 'pega_d', 0.57], ['machado', 'pega_d', 0.6], ['espada', 'pega_d', 0.82], ['arco', 'pega_e', 0]]) {

@@ -6,7 +6,8 @@ import * as THREE from 'three';
 const pele = [];
 /** Roupa, couro e pelo encharcados: mais escuros e mais lisos. */
 export function molha(f) {
-  for (const [m, r, c] of pele) { m.roughness = r * (1 - 0.42 * f); m.color.copy(c).multiplyScalar(1 - 0.24 * f); }
+  for (const [m, r, c] of pele) { if (m.userData.veste) continue; // a roupa e a pele cuidam do próprio molhado (veste.js)
+    m.roughness = r * (1 - 0.42 * f); m.color.copy(c).multiplyScalar(1 - 0.24 * f); }
 }
 
 /** Ajusta o material que veio do .glb. 'recorte' > 0 = fios e bordas recortados pelo alfa. */
