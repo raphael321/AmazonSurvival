@@ -237,7 +237,7 @@ void main() {
   float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45 + 0.42 * uQueda.w * exp(-dq * 0.75) * smoothstep(0.35, 0.65, grumo), 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   espuma = max(espuma, coroa * 0.55);
-  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
+  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz * mix(1.0, 1.35, queda) + solLuz * mix(0.9, 0.50, queda))), espuma * 0.86);
 
   // a água acaba em nada na linha da margem
   float raso = smoothstep(0.0, 1.6, prof);

@@ -23,7 +23,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 // bate = alturas (fração da queda) das pedras em que a água cai no caminho; torto = quanto serpenteia
 const FIOS = [
   { c: -30, w: 50, h: -12, bate: [], torto: 2 },
-  { c: 39, w: 3.4, h: -3, bate: [0.62, 0.22], torto: 1.6 }, { c: 48, w: 2.4, h: 0, bate: [0.44], torto: 1.4 }, { c: 70, w: 15, h: -9, bate: [0.20], torto: 4 },
+  { c: 39, w: 3.4, h: -13, bate: [], torto: 1.6 }, { c: 48, w: 2.4, h: -12, bate: [], torto: 1.4 }, { c: 70, w: 15, h: -9, bate: [0.20], torto: 4 },
 ];
 const V0 = 50, SALTO = 30, SAI = 42, CAI = 24; // velocidade na beirada; empurrão, saída e queda depois de bater
 // o caminho de cada fio: trechos de queda livre entre uma pedra e outra
@@ -119,7 +119,7 @@ void main() {
   float branco = clamp(rasga * smoothstep(0.26, 0.98, agua * 0.98 + 0.42 * ar - 0.04) + estouro * 0.7, 0.0, 1.0);
   float a;
   if (uCamada < 0.5) {
-    a = smoothstep(0.02 + 0.10 * ar, 0.10 + 0.34 * ar, agua * 0.8 + meio * 0.30); // abre vãos só embaixo
+    a = smoothstep(0.02 + 0.16 * ar, 0.10 + 0.46 * ar, agua * 0.85 + meio * 0.24); // abre vãos só embaixo
     float solta = vBate < 0.0 ? 0.0 : 0.55, franja = beirada + (g2 - 0.5) * 0.8 * solta;
     a *= smoothstep(0.0, 0.14 + 0.24 * ar + 0.35 * solta, meio - franja * (0.08 + 0.42 * ar + 0.40 * solta));
     a = mix(a * mix(0.80, 0.97, branco), a, estouro);
@@ -129,16 +129,16 @@ void main() {
     branco = 1.0;
   }
   float pe = smoothstep(48.0, 4.0, vY + 22.0 * (g1 - 0.5));
-  if (uCamada > 0.5) a *= smoothstep(-2.0, 20.0, vY);
+  a *= smoothstep(-3.0, mix(15.0, 20.0, uCamada), vY + 7.0 * (g2 - 0.5));
   a *= smoothstep(-0.62, -0.40, vTempo);
   if (a < mix(0.14 + 0.34 * n(vec2(s * 1.7, t * 16.0)) * (1.0 - pe), 0.004, uCamada)) discard;
   // água de igarapé, cor de chá: fina deixa passar o âmbar, com ar vira creme
-  vec3 cor = mix(mix(vec3(0.085, 0.052, 0.022), vec3(0.30, 0.195, 0.092), smoothstep(0.15, 0.62, agua)), vec3(0.74, 0.665, 0.54), branco);
+  vec3 cor = mix(mix(vec3(0.085, 0.052, 0.022), vec3(0.30, 0.195, 0.092), smoothstep(0.15, 0.62, agua)), mix(vec3(0.68, 0.585, 0.44), vec3(0.84, 0.81, 0.74), smoothstep(0.10, 0.75, ar)), branco);
   cor = mix(cor, vec3(0.86, 0.83, 0.76), clamp(pe * 0.85 + 0.30 * ar * ar * agua, 0.0, 1.0));
   cor = mix(cor, vec3(0.76, 0.72, 0.64), max(estouro * 0.6, uCamada * 0.7));
   // relevo da lâmina: a cabeça do bloco pega o céu, o vão entre dois fica na sombra
   float lado = b1 - bloco(s + 1.5, t, 0.24, 7.5) + (g2 - n(vec2((s + 1.0) * 0.36 + 5.0, t * 5.0)));
-  float sombra = clamp(0.22 + 0.92 * agua + lado * 0.60 * rasga + 0.10 * estouro, 0.20, 1.20);
+  float sombra = clamp(0.10 + 1.08 * agua + lado * 0.60 * rasga + 0.10 * estouro, 0.20, 1.20);
   vec3 nl = normalize(vec3(uFrente.x, 0.9, uFrente.y));
   vec3 luz = luzDifusa(nl) * sombra + uSunCol * 0.05 * max(0.0, -dot(nl.xz, uSunDir.xz)) * (1.0 - branco); // sol por trás atravessa a parte fina
   gl_FragColor = vec4(cor * luz + uSkyCol * 0.040 * g2 * g2 * (1.0 - rasga), a); // a curva da beirada espelha o céu
@@ -535,7 +535,7 @@ export class Waterfall {
     this.uAlt = { value: 900 };
     this.gotas = new THREE.Points(gg, new THREE.ShaderMaterial({ vertexShader: GOTA_VERT, fragmentShader: GOTA_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { uTime: windUniforms.uTime, uAlt: this.uAlt, uFrente: frente, ...LUZ, ...fog } }));
     // respingo: jatos brancos curtos que estouram onde cada fio entra na água
-    const rg = new THREE.InstancedBufferGeometry(), NJ = 210, jo = new Float32Array(NJ * 4), peso = pes.reduce((a, q) => a + q[3] + 5, 0);
+    const rg = new THREE.InstancedBufferGeometry(), NJ = 130, jo = new Float32Array(NJ * 4), peso = pes.reduce((a, q) => a + q[3] + 5, 0);
     for (let i = 0; i < NJ; i++) { let r = ((i + 0.5) / NJ) * peso, k = 0; while (r > pes[k][3] + 5) r -= pes[k++][3] + 5; const q = pes[k]; jo.set([q[0], 0, q[2] - tPe, q[3]], i * 4); }
     rg.index = placa.index; rg.setAttribute('position', placa.attributes.position); rg.setAttribute('uv', placa.attributes.uv);
     rg.setAttribute('aSemente', new THREE.InstancedBufferAttribute(sementes(NJ), 4)); rg.setAttribute('aOnde', new THREE.InstancedBufferAttribute(jo, 4));
