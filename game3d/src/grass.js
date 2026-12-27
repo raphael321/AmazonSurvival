@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
+import { CLIMA } from './clima.js';
 import { rng } from '../../game/src/engine/math.js';
 
 // Gramado em volta do personagem (como na referência): folhas presas ao mundo em células;
@@ -60,13 +61,15 @@ const FRAG = /* glsl */ `
 #include <fog_pars_fragment>
 ${LUZ_GLSL}
 uniform vec3 uBase, uTip, uTip2;
+uniform float uMolhado;
 varying float vH;
 varying float vVar;
 varying vec3 vN;
 void main() {
   // lâmina escura embaixo (sombra das vizinhas), ponta clara; algumas secas
   vec3 col = mix(uBase, mix(uTip, uTip2, vVar * vVar), smoothstep(0.0, 0.9, vH));
-  col *= luzDifusa(normalize(vN)) * (0.35 + 0.75 * vH);
+  col *= luzDifusa(normalize(vN)) * (0.35 + 0.75 * vH) * mix(1.0, 0.74, uMolhado);
+  col += uSkyCol * 0.05 * uMolhado * pow(vH, 3.0) * (0.3 + vVar); // ponta molhada pega o céu
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -102,6 +105,7 @@ export class Grass {
     this.uniforms = {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       ...LUZ,
+      uMolhado: CLIMA.uMolhado,
       ...windUniforms, // mesmas referências: o vento atualiza tudo junto
       uPlayer: { value: new THREE.Vector3() },
       uRadius: { value: grassSettings.radius },
@@ -148,6 +152,8 @@ export class Grass {
       if (k >= n) continue;
       const h = f.H(x, y);
       if (h < 5 || h > rockH) continue; // nada de grama na água, na lama da margem nem na rocha
+      // trilha e poças: barro limpo no meio, capim ralo na borda
+      if (f.trilha !== null) { const b = f.trilha.peso(x, y); if (b > 0.02 && (b > 0.55 || b * 1.6 + 0.25 > tint)) continue; }
       const hab = f.habitat(x, y);
       if (hab === 'praia' || hab === 'serra') continue;
       // sub-bosque da terra firme tem só 2–15% da luz: quase nada de capim, chão de folhas

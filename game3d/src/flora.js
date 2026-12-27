@@ -4,6 +4,7 @@ import { LUZ, LUZ_GLSL } from './luz.js';
 import { VISTA } from './vista.js';
 import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
+import { CLIMA_GLSL, uniformesClima } from './clima.js';
 
 // Flora amazônica: modelos feitos no Blender (tools/blender/flora.py) em metros; 48 unidades = 1 m.
 // Perto: malha com folhas fotografadas. Longe: uma foto da própria planta num cartão que gira
@@ -106,7 +107,9 @@ export function planta(world, ci, cj, soDossel, out) {
     const s = 0.7 + r1 * 0.75;
     out.push({ id: 'j' + id, kind: 'tree', sp, x, y, z: h - 4, s, rot: r2 * 6.283, collider: 8 * s });
   });
-  if (soDossel) return;
+  // trilha: a mata que fecha o corredor (escolhida em trilha.js)
+  const beira = () => { if (f.trilha) for (const q of f.trilha.plantasEm(ci, cj)) if (!soDossel || q.kind === 'tree') out.push(q); };
+  if (soDossel) return beira();
   camada(8, MEIO, 1201, p.bush, 0.95, (sp, x, y, r1, r2, id) => {
     const h = f.H(x, y);
     if (h > (sp === 'mamorana' ? -8 : 3) && f.slope(x, y) < 0.9) out.push({ id: 'm' + id, kind: 'planta', sp: sp === 'mamorana' && r1 > 0.5 ? 'mamorana2' : sp, x, y, z: h - 2, s: 0.75 + r1 * 0.55, rot: r2 * 6.283 });
@@ -128,6 +131,7 @@ export function planta(world, ci, cj, soDossel, out) {
       if (mata && r2 < p.deco) out.push({ id: 't' + id, kind: 'planta', sp: r1 < 0.55 ? 'tronco_a' : 'tronco_b', x, y, z: h - 4, s: 0.8 + r1 * 0.5, rot: r1 * 60 });
       else if (r2 > 1 - (hab === 'varzea' || hab === 'buritizal' ? 0.13 : 0.02) * (p.camu / 0.1)) out.push({ id: 'k' + id, kind: 'bush', fruit: true, variant: 0, x, y });
     }
+  beira();
 }
 
 // ---------- materiais ----------
@@ -140,9 +144,9 @@ const NEAR_FADE = /* glsl */ `
   }`;
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false } = {}) {
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, VISTA);
+    Object.assign(sh.uniforms, windUniforms, VISTA, uniformesClima);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform vec4 uAlvo;\nuniform vec3 uAlvoW;\nvarying vec3 vTom;\nvarying float vCamD, vVista;')
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform float uChuva;\nuniform vec4 uAlvo;\nuniform vec3 uAlvoW;\nvarying vec3 vTom;\nvarying float vCamD, vVista;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -157,20 +161,22 @@ vec2 swW = windAt(worg.xz);
 float swF = sin(uTime * 1.7 + worg.x * 0.02 + wpos.y * 0.013) * 0.5 + sin(uTime * 2.9 + wpos.x * 0.03 + wpos.z * 0.027) * ${folha ? '0.5' : '0.0'};
 float swK = min(swH, 420.0);
 wpos.xz += swW * (9.0 * swK * swK / 90000.0 + 0.012 * min(swH, 900.0)) * (1.0 + 0.35 * swF);
-${folha ? 'wpos.y += sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindStr * min(2.2, swH * 0.012);' : ''}`}
+${folha ? 'wpos.y += (sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindStr + uChuva * 0.8 * sin(uTime * 13.0 + wpos.x * 0.21 + worg.z) * sin(uTime * 3.1 + worg.x + wpos.z * 0.09)) * min(2.2, swH * 0.012);' : ''}`}
 vec4 mvPosition = viewMatrix * wpos;
 gl_Position = projectionMatrix * mvPosition;
 vCamD = -mvPosition.z;
 // planta enraizada no corredor câmera → personagem some inteira
 vec2 cr = uAlvoW.xz - cameraPosition.xz;
 float ct = dot(worg.xz - cameraPosition.xz, cr) / max(dot(cr, cr), 1.0);
-vVista = uAlvo.w > 0.0 && ct < 0.93 ? smoothstep(70.0, 150.0, distance(worg.xz, cameraPosition.xz + cr * max(ct, 0.0))) : 1.0;
+vVista = uAlvo.w > 0.0 && ct < 0.93 ? smoothstep(104.0, 114.0, distance(worg.xz, cameraPosition.xz + cr * max(ct, 0.0))) : 1.0;
 float t1 = fract(sin(dot(floor(worg.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
 vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
 `);
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uAlvo;\nvarying vec3 vTom;\nvarying float vCamD, vVista;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CLIMA_GLSL + '\nuniform vec4 uAlvo;\nvarying vec3 vTom;\nvarying float vCamD, vVista;');
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
   diffuseColor.rgb *= vTom;
+  float claro = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+  diffuseColor.rgb *= mix(1.0, ${folha ? '0.80' : '0.62'}, uMolhado);
   ${folha ? 'vec2 mm = fwidth(vMapUv * vec2(textureSize(map, 0))); diffuseColor.a *= 1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.28; // folhas não "somem" de longe' : ''}
   ${fade ? NEAR_FADE : ''}`);
     if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0;');
@@ -184,6 +190,18 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
     reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (0.22 * contra + 0.30 * olho) * RECIPROCAL_PI * 2.0;
   #endif`);
     }
+    // película de chuva: o céu brilha nas folhas viradas para cima, com nervuras e pingos quebrando o reflexo
+    fs = fs.replace('#include <opaque_fragment>', `
+  if (uMolhado > 0.01 && vCamD < 2600.0) {
+    vec3 Vv = normalize(vViewPosition), cima = normalize(viewMatrix[1].xyz);
+    vec3 Nn = normalize(normal + (vec3(dFdx(claro), dFdy(claro), 0.0)) * ${folha ? '2.2' : '3.5'});
+    ${folha ? 'if (dot(Nn, Vv) < 0.0) Nn = -Nn;' : ''}
+    vec3 Rr = reflect(-Vv, Nn);
+    float cimaR = dot(Rr, cima), fr = 0.035 + 0.75 * pow(1.0 - max(0.0, dot(Nn, Vv)), 4.5);
+    float pele = ${folha ? '0.75 + 0.5 * smoothstep(0.02, 0.10, claro)' : '0.8'};
+    outgoingLight += ceuLinear(vec3(0.3, 0.8, 0.3)) * fr * smoothstep(0.25, 0.95, cimaR) * 1.3 * pele * uMolhado * smoothstep(2600.0, 900.0, vCamD);
+  }
+  #include <opaque_fragment>`);
     sh.fragmentShader = fs;
   };
   m.customProgramCacheKey = () => ['flora', folha, cor3, fade, rigido].join();

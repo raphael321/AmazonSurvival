@@ -1,8 +1,11 @@
-import { Field, T } from './field.js';
+import { Field, T, DEFAULTS3D } from './field.js';
 import { TerrainStreamer } from './terrain3d.js';
 import { PropPool } from './props3d.js';
 import { Bridges } from './bridges3d.js';
 import { Physics } from './physics3d.js';
+
+// ajustes que não mexem no relevo: a trilha continua valendo quando só eles mudam
+const SEM_RELEVO = new Set(['forestTrees', 'bush', 'deco', 'camu', 'rock', 'bridges', 'bridgeSpan', 'cliffs', 'build', 'blackWater', 'forestAmount', 'forestScale', 'corpo', 'aguaReal']);
 
 // Mundo 3D com a MESMA interface que o Player e a Capybara do 2D usam
 // (resolve, isFree, groundZ, findSpawn): a lógica deles roda aqui sem mudanças.
@@ -25,6 +28,19 @@ export class World3D {
   setParams(params) {
     this.field = new Field(params);
     this.params = this.field.p;
+    // relevo novo não combina com a trilha antiga (ela volta ao recarregar a página)
+    const relevo = JSON.stringify(Object.keys(DEFAULTS3D).filter((k) => !SEM_RELEVO.has(k)).map((k) => this.params[k]));
+    if (this.trilha && relevo === this.relevoTrilha) this.field.trilha = this.trilha;
+    this.relevo = relevo;
+    if (this.malhaPocas) this.malhaPocas.visible = this.field.trilha !== null;
+    this.bridges.clear();
+    this.streamer.clear();
+  }
+
+  // liga a trilha (altera H e o chão): refaz o que já tiver sido gerado
+  setTrilha(trilha) {
+    this.trilha = this.field.trilha = trilha;
+    this.relevoTrilha = this.relevo;
     this.bridges.clear();
     this.streamer.clear();
   }
@@ -124,8 +140,12 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
   // o: objeto que quer nascer ali (árvore grande precisa de mais folga por causa da copa)
   inClearZone(x, y, o) {
     const k = o && o.kind === 'tree' ? (o.sp === 'sumauma' ? 420 : o.sp.startsWith('arvoreta') ? 50 : 170) : o && o.kind === 'planta' && o.sp === 'capim' ? -70 : 0;
-    for (const z of this.clearZones) if (Math.hypot(x - z.x, y - z.y) < z.r + k) return true;
-    return false;
+    for (const z of this.clearZones) {
+      // zona de vista: só tira o que é alto (tronco e copa jovem) da frente da cachoeira
+      if (z.vista) { if (o && (o.kind === 'tree' || o.sp === 'muda') && Math.hypot(x - z.x, y - z.y) < z.r + (o.collider || 0) + (o.sp.startsWith('arvoreta') || o.sp === 'matamata' ? 150 : 0)) return true; continue; }
+      if (Math.hypot(x - z.x, y - z.y) < z.r + k) return true;
+    }
+    return this.field.trilha !== null && this.field.trilha.ocupa(x, y, o);
   }
 
   setModels(models) {

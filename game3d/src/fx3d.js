@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { windAt, windUniforms } from './wind.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
 import { toon } from './toon.js';
+import { LUZ } from './luz.js';
+import { CLIMA } from './clima.js';
 
 // Efeitos que o vento carrega: traços brancos estilizados no ar e a fumaça da fogueira.
 // Ambos leem o mesmo campo de vento (Perlin) que a grama e as árvores.
@@ -153,9 +155,9 @@ export class Campfire {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uTex: { value: puffTexture() }, uScale: { value: 600 } },
+      uniforms: { uTex: { value: puffTexture() }, uScale: { value: 600 }, uSkyCol: LUZ.uSkyCol, uChuva: CLIMA.uChuva },
       vertexShader: 'attribute float aSize; attribute float aAlpha; uniform float uScale; varying float vA; void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform sampler2D uTex; varying float vA; void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vec3(0.82, 0.83, 0.8), t.a * vA); }',
+      fragmentShader: 'uniform sampler2D uTex; uniform vec3 uSkyCol; uniform float uChuva; varying float vA; void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(uSkyCol * 0.2, t.a * vA * (1.0 - 0.55 * uChuva)); }',
     });
     this.smoke = new THREE.Points(g, mat);
     this.smoke.frustumCulled = false;
