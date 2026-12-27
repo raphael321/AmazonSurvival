@@ -22,7 +22,7 @@ export const grassSettings = { radius: 820, density: 1, height: 1 };
 function lamina() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -0.9, 0.35, 0, 0.9, 0.35, 0, -0.55, 0.72, 0, 0.55, 0.72, 0, 0, 1, 0], 3));
-  g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6]);
+  g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6, /* média */ 0, 1, 4, 4, 1, 5, 4, 5, 6, /* longe */ 0, 1, 6]);
   return g;
 }
 
@@ -76,7 +76,7 @@ diffuseColor.rgb = verde * (0.10 + 0.92 * smoothstep(0.0, 0.95, vCap.x)) * mix(1
   reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.2, 1.25, 0.5) * (0.08 + 0.42 * olho) * vCap.x * RECIPROCAL_PI;
 #endif`);
     };
-    this.tapete = new Tapete(scene, { geo: lamina(), mat, cel: CELL, porCel: Math.round(TOUCEIRAS * FOLHAS * 1.0), raioMax: 1200 });
+    this.tapete = new Tapete(scene, { geo: lamina(), mat, cel: CELL, porCel: Math.round(TOUCEIRAS * FOLHAS * 1.0), raioMax: 1200, niveis: [[0, 0, 15], [150, 15, 9], [380, 24, 3]] });
     this.mesh = this.tapete.mesh;
     this.folhas = new Serrapilheira(scene, world);
   }

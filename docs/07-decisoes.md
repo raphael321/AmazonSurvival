@@ -230,9 +230,12 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Mata em camadas:** sororoca, helicônia, filodendro, cipós e raízes feitos por código (`mudas.js`). Raízes e cipós não nascem na trilha.
 - **Desempenho:** capim e folhas caídas em blocos recortados pela câmera (`tapete.js`); planta fora da vista entra só no mapa de sombra (`props3d.js`). Quadro inteiro a 1080p na RTX 4050, mediana e p95: trilha 8,4 e 10,4 ms; rio 6,8 e 8,8; campo 7,0 e 9,8. Triângulos: 1,54, 0,93 e 1,00 milhão; a trilha ainda passa do limite de 1,3.
 - **Comparação cega em 390 px** (crítico sem saber qual era a nova): diferença óbvia nos quatro pontos; a nova ganhou em trilha, campo e retrato e perdeu no rio.
-- **2ª comparação cega** (antes de os últimos ajustes entrarem): diferença óbvia e versão nova preferida nos quatro pontos. Notas de 4,5 a 6,5; ainda longe de Green Hell.
-- **Última medida** (1080p, quadro inteiro, mediana e p95): trilha 8,5 e 12,5 ms; rio 7,3 e 11,9; campo 7,3 e 11,5; retrato 7,4 e 14,2. Base bec6f81 na mesma rodada: trilha 5,7 e 6,8; rio 5,3 e 6,7. A diferença inclui o pós-processamento, a água e os animais. Sol no chão com `FUROS` 0,63: 23,6% em 20 m.
-- **Falta:** trilha e retrato com 1,43 e 1,50 milhão de triângulos (limite 1,3); no ponto rio uma planta alta ainda tapa parte da água, mesmo com a regra `vaoDoRio`; folha pontilhada perto da câmera.
+- **2ª comparação cega** (antes de os últimos ajustes entrarem): diferença óbvia e versão nova preferida nos quatro pontos. Notas da nova de 5 a 6,5; ainda longe de Green Hell.
+- **3ª comparação cega:** nova preferida nos quatro pontos, com notas de 5 a 7 contra 3 a 4,5 da antiga. As folhas caídas mudaram de tom e tamanho depois dela.
+- **Última medida** (1080p, quadro inteiro, mediana e p95; milhões de triângulos): trilha 8,3 e 12,7 ms (1,24); rio 7,6 e 10,5 (1,16); campo 7,0 e 17,5 (1,06); retrato 7,5 e 15,5 (1,20); cachoeira 7,3 e 16,3 (1,11). Limite de triângulos: 1,3. Sol no chão: 23,2% em 20 m.
+- **Capim e folhas caídas:** bloco afastado usa a peça com menos triângulos (`niveis` em `tapete.js`), e o tapete fica fora do espelho d'água (`semReflexo`).
+- **Margem:** `vaoDoRio` (`flora.js`) tira planta alta a 1,5 m de água funda, menos em moitas espaçadas; vale também para as plantas da trilha.
+- **Falta:** folha grande sem espessura, folhas caídas ainda parecidas entre si, pedra da margem com aresta dura, galhos claros e nus nas árvores do fundo.
 
 ## 2026-12-27 — Águas no navegador (rios e cachoeira)
 

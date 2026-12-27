@@ -73,7 +73,7 @@ function jovem({ seed, H, larg, galhos, ini, cel, cor, inclina, raio, folha, cai
     if (i > 1 && R() < 0.16) continue; // galho perdido: a copa não fica em andares certinhos
     const t = ini + (1 - ini) * ((i + 0.6) / galhos), a = 2.4 * i + (R() - 0.5) * 0.5, L = larg * (1.12 - 0.72 * ((t - ini) / (1 - ini)) ** 1.4) * (0.75 + 0.45 * R()), b = tronco(t);
     const e = b.clone().add(V(Math.cos(a) * L * 0.62, L * (0.10 + 0.25 * t), Math.sin(a) * L * 0.62));
-    galho(T, b, e, V((R() - 0.5) * 0.10 * L, 0.10 * L, (R() - 0.5) * 0.10 * L), raio * 0.24, raio * 0.08, 3, 4, () => [0.72, 0.7, 0.55]);
+    galho(T, b, e, V((R() - 0.5) * 0.10 * L, 0.10 * L, (R() - 0.5) * 0.10 * L), raio * 0.24, raio * 0.08, 4, 9, () => [0.72, 0.7, 0.55]);
     const luz = 0.62 + 0.45 * t, c = () => tinta(R, cor.map((x) => x * luz));
     if (folha) {
       leque(F, R, e, a, folha, folha * 0.3, cai, cor.map((x) => x * luz), 4);
