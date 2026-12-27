@@ -205,5 +205,5 @@ export class Tempo {
     if (this.versao !== this.sky.versao) { this.versao = this.sky.versao; this.scene.environment = this.ambiente.faz(); }
   }
 }
-const luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, MATA = new THREE.Color('#b9c49c');
+const luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, MATA = new THREE.Color('#e2e4d2');
 const _c = new THREE.Color(), _v = new THREE.Vector3();
