@@ -60,7 +60,7 @@ export class Contato {
     this.toques = Array.from({ length: TOQUES }, () => new THREE.Vector4());
     this.espuma = new Float32Array(TOQUES);
     this.resto = 0;
-    this.ativo = 0; // segundos que ainda vale a pena simular
+    this.ativo = 0.1; // segundos que ainda vale a pena simular; os primeiros são o ensaio na abertura
     this.mat = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { uAntes: { value: null }, uDesl: { value: new THREE.Vector2() }, uOrig: { value: this.origem }, uT: { value: this.toques }, uE: { value: this.espuma }, uN: { value: 0 }, uPerto: { value: null }, uPertoO: { value: null }, uFase: { value: 0 } },

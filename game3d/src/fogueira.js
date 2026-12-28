@@ -363,7 +363,7 @@ void main() {
     so.needsUpdate = true;
     mapa.render = (luzes, cena, camera) => {
       todas(luzes.filter((l) => l !== this.light), cena, camera);
-      if (!this.pede) return;
+      if (!this.pede || !luzes.includes(this.light)) return; // só no desenho da cena: dentro de outro passe (onda, céu) o three compilava uma segunda versão destes shaders
       this.pede = false;
       const antes = mapa.needsUpdate;
       mapa.needsUpdate = so.needsUpdate = true;
@@ -403,7 +403,7 @@ void main() {
     const breu = Math.max(CLIMA.noite, 0.55 * CLIMA.chuva); // na tempestade o dia escurece e o fogo volta a aparecer no chão
     this.light.intensity = (170 + 4600 * breu) * treme * vivo;
     this.light.position.set(noise.noise(t * 2.3, 1.1) * 5 + wx * 5, 44 + noise.noise(t * 2.9, 6.1) * 6, noise.noise(t * 2.3, 11.1) * 5 + wy * 5);
-    this.pede = (this.vez = !this.vez) && Math.hypot(camera.position.x - this.x, camera.position.z - this.y) < 2200;
+    this.pede = this.ensaio || (this.vez = !this.vez) && Math.hypot(camera.position.x - this.x, camera.position.z - this.y) < 2200;
     this.halo.material.uniforms.uForca.value = 0.030 * CLIMA.noite * (1 + 0.5 * CLIMA.nevoa) * treme * vivo;
     this.halo.visible = CLIMA.noite > 0.02;
     this.smoke.material.uniforms.uFogo.value.set(this.x, this.z + 40, this.y, (0.02 + 0.30 * CLIMA.noite) * treme * vivo);

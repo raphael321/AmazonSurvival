@@ -607,7 +607,7 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
-abertura({ renderer, scene, camera, alvo: () => pos.rt, cargas }).then(() => { aberto = true; });
+abertura({ renderer, scene, camera, alvo: () => pos.rt, cargas, ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; return world.pool.ensaiados; } }).then(() => { aberto = true; });
 
 window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)

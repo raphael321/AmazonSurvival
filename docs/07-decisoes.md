@@ -445,6 +445,19 @@ Um avaliador que não fez nada do jogo filmou 19 cenas e deu 5,5 de 10 contra o 
 
 ### 2026-12-28 · Mata fechada não esconde mais o personagem
 
-Fora da trilha, as folhas entre a câmera e o personagem o tapavam por inteiro. Apagar planta está fora de questão (reclamação do raphael em 27/12), e chegar a câmera perto piorou, porque as folhas estão em volta dele. A saída foi curvar: na faixa da vista, a planta do chão se deita e o ramo que pende se ergue (`curvaVista` em `src/vista.js`, só no vértice). O movimento é para cima e para baixo, nunca para os lados, para a folha não saltar quando a câmera gira. Tronco, raiz e cipó não se curvam. Custo na placa ainda não medido.
+Fora da trilha, as folhas entre a câmera e o personagem o tapavam por inteiro. Apagar planta está fora de questão (reclamação do raphael em 27/12), e chegar a câmera perto piorou, porque as folhas estão em volta dele. A saída foi curvar: na faixa da vista, a planta do chão se deita e o ramo que pende se ergue (`curvaVista` em `src/vista.js`, só no vértice). O movimento é para cima e para baixo, nunca para os lados, para a folha não saltar quando a câmera gira. Tronco, raiz e cipó não se curvam. Medido na RTX 4050 (1080p, qualidade 4): sem custo claro.
 
 O PR 18 (raízes, pegadas, folhas que cedem a cada pé) entrou no mesmo dia.
+
+### 2026-12-28 · Nada novo é preparado com o jogo rodando
+
+Havia travadas isoladas perto da cachoeira (de 82 a 415 ms na placa do raphael), algumas junto de um shader compilado no meio do jogo. Comparando a lista de shaders antes e depois de cada lugar, apareceram quatro causas:
+
+- **Rastro de movimento dos bichos** (`src/movimento.js`): quando o último sumia, o shader era descartado, e o próximo o compilava de novo. Agora dois moldes o seguram.
+- **Plantas e modelos ainda não vistos** (`src/props3d.js`): a malha, o material e a sombra só subiam para a placa ao aparecer. Agora a abertura desenha um grão de cada peça (`ensaio`).
+- **Sombra da fogueira** (`src/fogueira.js`): às vezes era desenhada dentro de outro passe (onda, céu), e o three compilava uma segunda versão. Agora só entra no desenho da cena.
+- **Ondas na água** (`src/ondas.js`): o shader nascia no primeiro toque na água. Agora roda uma vez na abertura.
+
+Conferido na nuvem: 109 shaders ao abrir e os mesmos 109 depois de andar, nadar e ir à cachoeira. O tempo das travadas precisa ser medido na placa; pode haver outra causa além dos shaders.
+
+Também em `src/vista.js`: o ramo erguido agora redistribui a altura toda, em vez de apertar só a parte de baixo. Antes os ramos viravam um teto reto e a folha da borda esticava.

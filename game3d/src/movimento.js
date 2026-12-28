@@ -37,7 +37,21 @@ export class Movimento {
     this.gemeas = new Map();
     this.uVP = { value: new THREE.Matrix4() };
     this.uVPAnt = { value: new THREE.Matrix4() };
+    // um molde com ossos e um sem, nunca descartados: sem eles, quando o último bicho sumia o shader ia junto, e o próximo parava o jogo compilando
+    const g = new THREE.BufferGeometry(), zero = (n) => new THREE.Float32BufferAttribute(new Float32Array(3 * n), n);
+    g.setAttribute('position', zero(3)); g.setAttribute('skinIndex', zero(4)); g.setAttribute('skinWeight', zero(4));
+    const pele = new THREE.SkinnedMesh(g, this.material(new THREE.Matrix4()));
+    pele.bind(new THREE.Skeleton([new THREE.Bone()]), new THREE.Matrix4());
+    this.moldes = [pele, new THREE.Mesh(g, this.material(new THREE.Matrix4()))];
+    for (const o of this.moldes) { o.frustumCulled = false; this.cena.add(o); }
     this.n = 0;
+  }
+
+  material(antes) {
+    return new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: THREE.DoubleSide, blending: THREE.NoBlending,
+      uniforms: { uVP: this.uVP, uVPAnt: this.uVPAnt, uMAnt: { value: antes }, uOssosAnt: { value: null }, uBIAnt: { value: new THREE.Matrix4() } },
+    });
   }
 
   procura(scene) {
@@ -46,10 +60,7 @@ export class Movimento {
       if (!o.isMesh || o.isInstancedMesh || !(o.isSkinnedMesh || o.userData.move) || o.userData.pelo) return; // pelo: vale a velocidade do corpo
       vivas.add(o);
       if (this.gemeas.has(o)) return;
-      const m = new THREE.ShaderMaterial({
-        vertexShader: VERT, fragmentShader: FRAG, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: THREE.DoubleSide, blending: THREE.NoBlending,
-        uniforms: { uVP: this.uVP, uVPAnt: this.uVPAnt, uMAnt: { value: o.matrixWorld.clone() }, uOssosAnt: { value: null }, uBIAnt: { value: new THREE.Matrix4() } },
-      });
+      const m = this.material(o.matrixWorld.clone());
       const g = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, m) : new THREE.Mesh(o.geometry, m);
       g.frustumCulled = false; g.matrixAutoUpdate = false;
       if (o.isSkinnedMesh) { g.skeleton = o.skeleton; g.bindMode = o.bindMode; }

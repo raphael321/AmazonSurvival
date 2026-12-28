@@ -14,10 +14,14 @@ float curvaVista(vec3 p, float pende) {
   vec3 eixo = uVista.xyz - cameraPosition; float L = length(eixo); eixo /= L;
   vec3 q = p - cameraPosition; vec2 h = normalize(eixo.xz);
   float t = dot(q.xz, h) / max(length(eixo.xz), 0.2), lado = abs(q.x * h.y - q.z * h.x);
-  float k = uVista.w * (1.0 - smoothstep(24.0, 78.0, lado)) * smoothstep(-20.0, 30.0, t) * (1.0 - smoothstep(L - 34.0, L - 6.0, t));
-  if (k <= 0.0) return 0.0;
   float vista = cameraPosition.y + eixo.y * t, perto = clamp(t / L, 0.0, 1.0);
-  if (pende > 0.5) { float y = vista + 26.0 + 22.0 * perto - p.y; return k * 0.85 * max(0.0, y) * (1.0 - smoothstep(110.0, 190.0, y)); }
+  if (pende > 0.5) {
+    // a altura toda se redistribui: apertar só o que estava baixo fazia dos ramos um teto reto, e faixa estreita esticava a folha da borda
+    float k = uVista.w * (1.0 - smoothstep(20.0, 135.0, lado)) * smoothstep(-90.0, 10.0, t) * (1.0 - smoothstep(L - 60.0, L + 40.0, t));
+    float y = p.y - vista - 26.0 - 22.0 * perto; // acima (+) ou abaixo (-) do que precisa ficar livre
+    return k * (y > -110.0 ? 110.0 * (1.0 - smoothstep(-110.0, 260.0, y)) : 110.0 * smoothstep(-290.0, -110.0, y));
+  }
+  float k = uVista.w * (1.0 - smoothstep(24.0, 90.0, lado)) * smoothstep(-20.0, 30.0, t) * (1.0 - smoothstep(L - 34.0, L - 6.0, t));
   return -k * 0.85 * max(0.0, p.y - (vista - 26.0 - 44.0 * perto));
 }
 `;

@@ -97,6 +97,7 @@ export class PropPool {
     this.models = null;
     this.flora = {}; // malhas da flora que entram na física (pedras, troncos)
     this.especies = null;
+    this.ensaio = this.ensaiados = 0; // só na abertura: 1 = cria a malha de toda peça · 2 = desenha
     this.dirty = true; // refaz já (algo foi colhido, cortado, trocado)
     this.velho = false; // refaz aos poucos (entrou ou saiu um pedaço do mapa); até lá vale a lista anterior
     this.obra = null;
@@ -252,14 +253,16 @@ export class PropPool {
     const an = this.camAntes ||= c.clone(); this.move = c.distanceTo(an) > 30 * dt ? 0.25 : this.move - dt; an.copy(c);
     const quer = this.move > 0 ? LARGA : 0.002, fx = this.faixa; this.faixa += Math.max(-dt * 0.4, Math.min(dt * 0.4, quer - fx));
     const FAIXA = 1 - this.faixa;
-    if (fx === this.faixa && Math.abs(c.x - V.x) + Math.abs(c.y - V.y) + Math.abs(c.z - V.z) < 6 && Math.abs(q.x * V.qx + q.y * V.qy + q.z * V.qz + q.w * V.qw) > 0.99996 && V.k === this.detalhe) return;
+    if (fx === this.faixa && !this.ensaio && Math.abs(c.x - V.x) + Math.abs(c.y - V.y) + Math.abs(c.z - V.z) < 6 && Math.abs(q.x * V.qx + q.y * V.qy + q.z * V.qz + q.w * V.qw) > 0.99996 && V.k === this.detalhe) return;
     Object.assign(V, { x: c.x, y: c.y, z: c.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w, k: this.detalhe });
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(_m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const pl = this.frustum.planes, k = this.detalhe;
+    if (this.ensaio === 2) this.ensaiados++;
     for (const e of this.entries.values()) {
-      if (!e.n && !e.mesh) continue;
+      if (!e.n && !e.mesh && !this.ensaio) continue;
       if (e.n > e.cap) this.grow(e, Math.max(32, Math.ceil(e.n * 1.4)));
+      else if (!e.mesh) this.grow(e, 32);
       const P = e.pos, S = e.src, D = e.mesh.instanceMatrix.array, A = e.troca.array;
       let out = 0;
       _so.length = 0;
@@ -281,6 +284,8 @@ export class PropPool {
         else if (d2 < near * near) A[out] = -Math.max(0.001, (Math.sqrt(d2) / near - FAIXA) / (1 - FAIXA));
         out++;
       }
+      // ensaio da abertura: um grão de cada peça que não está à vista, para a placa receber já a malha, o material e a sombra
+      if (this.ensaio === 2 && !out && !_so.length) { D.set(GRAO, 0); D[12] = c.x; D[13] = c.y - 60; D[14] = c.z; A[0] = 0; out = 1; }
       // fora da vista mas perto: vai no fim da lista, e só o mapa de sombra desenha
       const vistas = out;
       for (const i of _so) { A[out] = 0; D.set(S.subarray(i * 16, i * 16 + 16), out * 16); out++; }
@@ -321,7 +326,7 @@ export class PropPool {
   }
 }
 
-const _so = [];
+const _so = [], GRAO = new THREE.Matrix4().makeScale(1e-5, 1e-5, 1e-5).elements;
 function comSombra() { this.count = this.userData.todas; }
 function semSombra() { this.count = this.userData.vistas; }
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _frente = new THREE.Vector3(0, 0, 1), _q2 = new THREE.Quaternion(), _m4 = new THREE.Matrix4();

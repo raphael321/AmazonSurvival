@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // texturas. Sem isto o primeiro bicho ou planta que entra na vista trava a imagem por quase um segundo.
 const ESPERA_MAX = 45000;
 
-export function abertura({ renderer, scene, camera, alvo, cargas }) {
+export function abertura({ renderer, scene, camera, alvo, cargas, ensaio = () => 9 }) {
   const d = document.createElement('div');
   d.innerHTML = '<b>Amazon Survival</b><span>Preparando a mata</span><i><u></u></i>';
   d.style.cssText = 'position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0d140f;color:#dfe6d6;font:15px system-ui,sans-serif;transition:opacity .7s;pointer-events:none';
@@ -17,6 +17,7 @@ export function abertura({ renderer, scene, camera, alvo, cargas }) {
   for (const c of cargas) c.finally(() => { barra.style.width = `${4 + (76 * ++n) / cargas.length}%`; });
 
   const prepara = async () => {
+    ensaio(1); await quadros(3); // toda peça passa a existir, ainda sem aparecer
     const vistas = new Set();
     scene.traverse((o) => {
       for (const m of o.material ? [o.material].flat() : []) for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map((u) => u?.value)]) if (v?.isTexture && !v.isRenderTargetTexture && v.image && !vistas.has(v)) { vistas.add(v); renderer.initTexture(v); }
@@ -29,6 +30,10 @@ export function abertura({ renderer, scene, camera, alvo, cargas }) {
     renderer.setRenderTarget(antes);
     for (const o of escondidos) o.visible = false;
     await feito;
+    // desenha de verdade o que ainda não apareceu: as sombras e as malhas só sobem para a placa assim
+    ensaio(2);
+    while (ensaio(2) < 5) await quadros(1);
+    ensaio(0);
   };
   const limite = new Promise((r) => setTimeout(r, ESPERA_MAX));
   const quadros = (k) => new Promise((r) => { const f = () => (k-- > 0 ? setTimeout(f, 16) : r()); f(); });
