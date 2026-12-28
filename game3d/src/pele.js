@@ -120,6 +120,16 @@ export function pele(mesh, { D, k, len }, { tam = 6, forca = 0.5, rugas = 0.25, 
   return m;
 }
 
+// ---------- unha ----------
+const materialUnha = new THREE.MeshStandardMaterial({ color: '#4a3d2e', roughness: 0.68, envMapIntensity: 0.5 });
+/** Casco curto e arredondado na beira do pé. p e fora no espaço do modelo, em pose de descanso. */
+export function unha(osso, p, fora, raio) {
+  const o = globo(osso, p, fora, raio, { material: materialUnha });
+  o.scale.multiply(new THREE.Vector3(1.05, 0.95, 0.7));
+  o.castShadow = o.receiveShadow = true;
+  return o;
+}
+
 // ---------- olho ----------
 const bola = new THREE.SphereGeometry(1, 20, 14), olhos = new Map();
 function materialOlho(cor, fenda) {
@@ -147,8 +157,8 @@ function materialOlho(cor, fenda) {
   return m;
 }
 /** Globo do olho preso a um osso. p = centro no espaço do modelo (mundo, na pose de descanso); fora = para onde olha. */
-export function globo(osso, p, fora, raio, { cor = '#b98a2e', fenda = false } = {}) {
-  const o = new THREE.Mesh(bola, materialOlho(cor, fenda));
+export function globo(osso, p, fora, raio, { cor = '#b98a2e', fenda = false, material = null } = {}) {
+  const o = new THREE.Mesh(bola, material || materialOlho(cor, fenda));
   const e = new THREE.Vector3(), q = new THREE.Quaternion(), t = new THREE.Vector3();
   osso.matrixWorld.decompose(t, q, e);
   const z = fora.clone().normalize(), x = new THREE.Vector3(0, 1, 0).cross(z).normalize();

@@ -165,7 +165,7 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
     }
     // instâncias refeitas quando chunks mudam ou o jogador anda um pouco (distância de desenho)
     const c0 = this.pool.center;
-    if (this.pool.dirty || !c0) {
+    if (this.pool.dirty || !c0 || (this.pool.velho && !this.pool.obra)) {
       const all = [];
       for (const c of this.streamer.chunks.values()) for (const p of c.props.list) if (!this.cut.has(p.id)) all.push(p);
       all.push(...this.extras);
@@ -175,8 +175,10 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
         const b = this.bridges.forChunk(c.i, c.j);
         if (b) all.push(b.prop || (b.prop = { id: b.id, kind: 'bridge', x: b.x, y: b.y, z: b.deckZ, bridge: b }));
       }
-      this.pool.rebuild(all, x, y);
+      if (this.pool.dirty || !c0) this.pool.rebuild(all, x, y);
+      else { this.pool.velho = false; this.pool.obra = this.pool.junta(all); }
     }
+    this.pool.avanca(this.streamer.gasto > 2 ? 0.5 : 2.5);
   }
 
   nearestFruitBush(x, y, maxD) {

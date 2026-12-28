@@ -20,9 +20,10 @@ const NU_ONCA = [[-0.039, 0.354, 0.448, 0.026], [0.039, 0.354, 0.448, 0.026], [0
 export const SPECIES = {
   // onça-pintada: só existe com o modelo rigado (bicho-onca.glb); ~2,4 m com a cauda
   onca: {
-    nome: 'Onça-pintada', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15,
+    nome: 'Onça-pintada', marcha: 'onca', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15,
     bodyW: 16, bodyH: 20, galopa: true, onda: 25,
-    tinta: [0.8, 0.74, 0.7], pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
+    deita: 0.4, virilha: [-0.15, 0.2, 0.19], olhos: { raio: 0.0125, fundo: 0.38, frente: 1.5, cor: '#8a7426', em: [[-0.049, 0.35, 0.441, 1], [0.044, 0.348, 0.441, -1]] },
+    tinta: [0.66, 0.74, 0.88], pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
   },
   pycno: {
     nome: 'Pycnonemosaurus', biped: true, rig: 'pycno', length: 430, bodyW: 40, bodyH: 52,
@@ -34,7 +35,7 @@ export const SPECIES = {
   },
   amazon: {
     nome: 'Amazonssauro', biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
-    walk: 55, run: 130, aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 2.2, forca: 0.55, estica: 1, vinco: 0.4 }, pele: { tam: 26, forca: 0.5, rugas: 0.45 },
+    walk: 55, run: 130, marcha: 'amazon', aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 1.5, forca: 0.7, estica: 1, vinco: 0.3, roseta: { passo: 4.2, quantos: 0.5, lama: 34 }, cabeca: [26, 2] }, unhas: { T: [-38, 0, 38] }, pele: { tam: 30, forca: 0.7, rugas: 0.5 },
     olhos: { raio: 0.0068, fundo: 0.62, cor: '#4a2f12', em: OLHO_AMAZON },
   },
 };
@@ -365,7 +366,29 @@ export class Dinos {
     return out;
   }
 
+  // Um corpo de cada espécie, que nunca é descartado: segura os shaders na placa. Sem ele, o primeiro bicho a
+  // aparecer (e todo o que voltava depois de o último sumir) parava o jogo por 0,2 a 0,3 s compilando.
+  // Nos primeiros quadros, ainda atrás da tela de abertura, os moldes são desenhados minúsculos junto do jogador.
+  aquece(player) {
+    if (!this.moldes) {
+      this.moldes = { n: 0, corpos: [] };
+      for (const [kind, sp] of Object.entries(SPECIES)) {
+        const rig = this.rigs[sp.rig]; if (!rig) continue;
+        const d = new Dino(kind, player.x, player.y, this.world), b = sp.makeBody ? sp.makeBody(this.scene, rig, d) : new RigBody(this.scene, rig, sp);
+        this.moldes.corpos.push([d, b]);
+      }
+    }
+    const M = this.moldes; if (M.n > 12) return;
+    M.n++;
+    for (const [d, b] of M.corpos) {
+      d.x = player.x; d.y = player.y; d.z = player.z || 0; d.scale = 0.004; d.t += 0.016;
+      b.update(d, this.world, true, 0.016);
+      if (M.n > 12) { b.group.visible = false; b.group.updateMatrixWorld(true); b.group.matrixWorldAutoUpdate = false; }
+    }
+  }
+
   update(dt, player, events) {
+    if (this.rigs) this.aquece(player);
     for (const d of this.todos) if (d.body && !this.enabled) d.body.update(d, this.world, false, dt);
     if (!this.enabled) return;
     // longe demais: some; população repõe longe da vista

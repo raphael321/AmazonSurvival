@@ -42,6 +42,7 @@ export class GameMap {
     this.bigWrap.addEventListener('click', (e) => { if (e.target === this.bigWrap) this.toggle(false); });
     document.body.appendChild(this.bigWrap);
     this.layers = { mini: null, big: null };
+    this.obras = {}; // imagem do relevo sendo refeita
     this.timer = 0;
     addEventListener('keydown', (e) => { if (e.code === 'KeyM') this.toggle(); });
   }
@@ -55,17 +56,19 @@ export class GameMap {
 
   toggle(v) {
     this.bigWrap.hidden = v === undefined ? !this.bigWrap.hidden : !v;
-    if (!this.bigWrap.hidden) this.layers.big = null; // refaz ao abrir
+    if (!this.bigWrap.hidden) this.layers.big = this.obras.big = null; // refaz ao abrir
   }
 
   // relevo em ImageData: cor por altitude/bioma + sombreamento pela inclinação (luz do noroeste)
-  terrainImage(cfg, cx, cy) {
+  // gerador: uma fileira por passo, para o minimapa não parar o jogo ao ser refeito
+  *terrainImage(cfg, cx, cy) {
     const f = this.world.field, n = cfg.samples, step = cfg.step;
     const img = new ImageData(n, n);
     const x0 = cx - (n / 2) * step, y0 = cy - (n / 2) * step;
     const H = new Float32Array((n + 1) * (n + 1));
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = f.H(x0 + i * step, y0 + j * step);
-    for (let j = 1; j <= n; j++)
+    for (let j = 0; j <= n; j++) { for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = f.H(x0 + i * step, y0 + j * step); yield; }
+    for (let j = 1; j <= n; j++) {
+      yield;
       for (let i = 1; i <= n; i++) {
         const h = H[j * (n + 1) + i], x = x0 + i * step, y = y0 + j * step, hab = f.habitat(x, y);
         let c = COR[hab];
@@ -82,6 +85,7 @@ export class GameMap {
         img.data[o + 2] = c[2];
         img.data[o + 3] = 255;
       }
+    }
     const layer = document.createElement('canvas');
     layer.width = n;
     layer.height = n;
@@ -95,7 +99,10 @@ export class GameMap {
     const S = canvas.width;
     // relevo: refeito quando o jogador se afasta de 1/6 do mapa do centro da última imagem
     if (!L || Math.hypot(player.x - L.cx, player.y - L.cy) > L.w / 6) {
-      this.layers[layerKey] = this.terrainImage(cfg, player.x, player.y);
+      const o = (this.obras[layerKey] ||= this.terrainImage(cfg, player.x, player.y)), longe = !L || Math.hypot(player.x - L.cx, player.y - L.cy) > L.w / 3;
+      const t0 = performance.now(); let p;
+      do p = o.next(); while (!p.done && (longe || performance.now() - t0 < 1.5)); // sem imagem que sirva (abriu, saltou de lugar): inteira já
+      if (p.done) { this.layers[layerKey] = p.value; this.obras[layerKey] = null; }
     }
     const lay = this.layers[layerKey];
     const sc = S / lay.w; // px por unidade do mundo
@@ -137,7 +144,7 @@ export class GameMap {
   update(dt, player) {
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer = 0.25;
+    this.timer = this.obras.mini ? 0.05 : 0.25;
     this.draw(this.mini, MINI, 'mini', player, 2);
     if (!this.bigWrap.hidden) this.draw(this.big, BIG, 'big', player, 6);
   }
