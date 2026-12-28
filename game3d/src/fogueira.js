@@ -262,13 +262,14 @@ export class Campfire {
     this.chama.position.y = 3; this.chama.renderOrder = 3;
     this.group.add(this.chama);
 
-    // clarão no ar úmido em volta
+    // clarão no ar úmido em volta: oito fatias em profundidade. Uma só cortava o chão em linha; sem teste
+    // de profundidade ela acendia por cima da folha que esconde o fogo
     this.halo = new THREE.Mesh(quad(), new THREE.ShaderMaterial({
-      ...SOMA, depthTest: false, uniforms: { ...this.fogo, uForca: { value: 0 } }, // sem corte no chão: o ar da frente também acende
-      vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; vec4 mv = modelViewMatrix * vec4(0.0, 34.0, 0.0, 1.0); mv.xy += position.xy * 230.0; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying vec2 vQ; uniform float uForca; void main() { float r = length(vQ * vec2(1.0, 0.9)); float g = max(0.0, 1.0 - r); g *= g; gl_FragColor = vec4(vec3(1.0, 0.27, 0.045) * uForca * (0.16 * g + 0.75 * g * g * g * g), 0.0); }',
+      ...SOMA, uniforms: { ...this.fogo, uForca: { value: 0 } },
+      vertexShader: 'varying vec2 vQ; varying float vF; void main() { vQ = position.xy; vec4 mv = modelViewMatrix * vec4(0.0, 34.0, 0.0, 1.0); float f = (float(gl_InstanceID) - 3.5) / 3.5; vF = 0.1875 * (1.0 - 0.75 * f * f) ; mv.z += f * 110.0; mv.xy += position.xy * 230.0; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec2 vQ; varying float vF; uniform float uForca; void main() { float r = length(vQ * vec2(1.0, 0.9)); float g = max(0.0, 1.0 - r); g *= g; gl_FragColor = vec4(vec3(1.0, 0.27, 0.045) * uForca * vF * (0.16 * g + 0.75 * g * g * g * g), 0.0); }',
     }));
-    this.halo.geometry.instanceCount = 1; this.halo.frustumCulled = false; this.halo.renderOrder = 1;
+    this.halo.geometry.instanceCount = 8; this.halo.frustumCulled = false; this.halo.renderOrder = 1;
     this.group.add(this.halo);
 
     // fagulhas: riscos que esfriam subindo; a conta toda na placa
@@ -377,6 +378,7 @@ void main() {
     this.light.intensity = (170 + 4600 * breu) * treme * vivo;
     this.light.position.set(noise.noise(t * 2.3, 1.1) * 5 + wx * 5, 44 + noise.noise(t * 2.9, 6.1) * 6, noise.noise(t * 2.3, 11.1) * 5 + wy * 5);
     this.halo.material.uniforms.uForca.value = 0.030 * CLIMA.noite * (1 + 0.5 * CLIMA.nevoa) * treme * vivo;
+    this.halo.visible = CLIMA.noite > 0.02;
     this.smoke.material.uniforms.uFogo.value.set(this.x, this.z + 40, this.y, (0.02 + 0.30 * CLIMA.noite) * treme * vivo);
     this.fumo(passo, t);
     // de trás para a frente, para um novelo tapar o outro direito

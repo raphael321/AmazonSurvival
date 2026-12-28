@@ -344,4 +344,4 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 - **Céu:** crepúsculo com azul em cima e brasa no poente; na chuva o teto é cinza, com barriga de nuvem escura; à noite o horizonte é mais claro que o morro.
 - **Chuva:** véu de riscos ao longe e respingos menores, que somem com a distância. O sorteio das gotas usa `flat varying`, senão o respingo quebra em listras.
 - **Brilho da noite:** as 28 capturas oficiais do Green Hell têm mediana de 21 a 59 nas cenas de noite com fogo. As nossas ficam perto de 27 a 37, então o brilho geral não mudou.
-- **Fica em aberto:** o fogo não projeta sombra (seriam seis desenhos da mata por quadro); o clarão ainda passa um pouco na frente do personagem; os anéis da chuva no rio são discretos.
+- **Fica em aberto:** o fogo não projeta sombra (seriam seis desenhos da mata por quadro); os anéis da chuva no rio são discretos.
