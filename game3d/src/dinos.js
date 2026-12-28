@@ -220,16 +220,23 @@ export class Dino {
   }
 
   steer(dt, ang, speed, world) {
-    // olha à frente: se for barranco ou água (para quem não nada), contorna
-    let best = ang;
-    for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) {
-      const a = ang + off, look = 140 * this.scale;
-      if (this.okGround(world, this.x + Math.cos(a) * look, this.y + Math.sin(a) * look)) { best = a; break; }
-      best = null;
+    // olha à frente: se for barranco ou água (para quem não nada), contorna. O caminho todo conta, não só a ponta,
+    // e o lado do desvio fica escolhido por um tempo: trocando a cada quadro o bicho tremia parado na margem
+    const livre = (a, look) => [0.3, 0.65, 1].every((k) => this.okGround(world, this.x + Math.cos(a) * look * k, this.y + Math.sin(a) * look * k));
+    const l = this.lado || 1;
+    let best = null;
+    busca: for (const look of [140 * this.scale, 45 * this.scale]) for (const off of [0, 0.5, 1, 1.6, 2.2, 2.8, -0.5, -1, -1.6, -2.2, -2.8]) {
+      if (!livre(ang + off * l, look)) continue;
+      best = ang + off * l;
+      if (off < 0) this.lado = -l;
+      break busca;
     }
-    if (best === null) { this.want = 0; this.timer = Math.min(this.timer, 0.5); return; }
-    const turn = (this.sp.turn || (this.sp.biped ? 2.2 : 1.1)) * (this.state === 'charge' ? this.turnBoost || 1 : 1) * dt;
+    // sem saída: gira no lugar para o lado escolhido até achar uma
+    const semSaida = best === null, travado = this.travado > 0.2;
+    if (semSaida) best = this.a + l;
+    const turn = (this.sp.turn || (this.sp.biped ? 2.2 : 1.1)) * (this.state === 'charge' ? this.turnBoost || 1 : 1) * (travado ? 1.8 : 1) * dt;
     this.a += clamp(angDiff(this.a, best), -turn, turn);
+    if (semSaida) { this.want = 0; return; }
     this.want = speed * this.scale;
   }
 
@@ -272,8 +279,20 @@ export class Dino {
     const fx = Math.cos(this.a), fy = Math.sin(this.a);
     const eraAgua = this.naAgua, noAr = this.jz > 4;
     const nx = this.x + fx * this.speed * dt, ny = this.y + fy * this.speed * dt;
-    if (this.speed > 1 && this.okGround(world, nx, ny)) { this.x = nx; this.y = ny; }
+    // quem já está em lugar proibido (empurrado, barranco) pode sair dele
+    if (this.speed > 1 && (this.okGround(world, nx, ny) || (!sp.cave && !this.okGround(world, this.x, this.y) && world.field.H(nx, ny) > world.field.H(this.x, this.y) - 4))) { this.x = nx; this.y = ny; }
     else if (this.speed > 1) this.speed *= 0.5;
+    // quer andar e não sai do lugar: larga o que fazia (a caça do outro lado do rio, o passeio sem caminho)
+    const anda = this.state === 'walk' || this.state === 'stalk' || this.state === 'charge' || this.state === 'retreat';
+    this.travado = anda && this.speed < 8 ? (this.travado || 0) + dt : Math.max(0, (this.travado || 0) - dt * 2);
+    if (this.travado > 1.6) {
+      this.travado = 0; this.lado = -(this.lado || 1);
+      if (this.state !== 'walk' && !(this.angry > 0)) this.medo = 4;
+      // procura um lugar com o caminho livre na saída
+      this.target = null;
+      for (let k = 0; k < 6 && !this.target; k++) { const p = this.pickTarget(world), a = p && Math.atan2(p[1] - this.y, p[0] - this.x); if (p && [30, 80, 140].every((m) => this.okGround(world, this.x + Math.cos(a) * m, this.y + Math.sin(a) * m))) this.target = p; }
+      this.setState(this.target ? 'walk' : 'idle', this.target ? 8 : 1.5);
+    }
     // nadando: corpo afunda até as costas ficarem na linha d'água
     const h = world.field.H(this.x, this.y);
     this.naAgua = !sp.cave && h < -2;
@@ -284,7 +303,7 @@ export class Dino {
     this.swim += (swimT - this.swim) * (1 - Math.exp(-dt * 2));
     // chão: terreno (água rasa = superfície) ou, na caverna, o piso dela
     const g = sp.cave ? world.floorAt(this.x, this.y, this.z) : Math.max(0, h);
-    if (isFinite(g)) this.z += (g - this.z) * (1 - Math.exp(-dt * 12));
+    if (isFinite(g)) this.z += (g - this.z) * (1 - Math.exp(-dt * 30)); // rápido: na encosta, correndo, o corpo ficava meio metro no ar
     // mordida
     if ((sp.aggressive || this.angry > 0) && (this.state === 'charge' || this.state === 'leap') && this.biteCd <= 0 && this.mouth) {
       // terópode morde (boca perto); saurópode pisoteia/empurra com o peito (cabeça fica no alto)
