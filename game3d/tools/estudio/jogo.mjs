@@ -219,6 +219,24 @@ try {
       await p.evaluate(() => { __game.ponto('cachoeira'); __E.liga = true; }); await p.waitForTimeout(3500); await conta('cachoeira, primeiros 3,5 s');
       await p.evaluate(() => { __E.liga = true; }); await p.waitForTimeout(8000); await conta('cachoeira, 8 s seguintes');
     }
+    if (c === 'joga') {
+      // do começo até a cachoeira só com teclado e câmera, sem saltar: desvia quando fica preso
+      const onde = () => p.evaluate(() => ({ x: Math.round(__game.player.x), y: Math.round(__game.player.y), vida: __game.player.hp ?? null }));
+      await p.evaluate(() => { window.__J = []; let a = performance.now(); (function r() { const b = performance.now(); __J.push(b - a); a = b; requestAnimationFrame(r); })(); });
+      const alvos = [[555, 1010], [1000, 1330]], ini = await onde(); let ant = ini, preso = 0, desvio = 0, n = 0; const t0 = Date.now(); console.log('começo', JSON.stringify(ini));
+      await p.keyboard.down('Shift'); await p.keyboard.down('w');
+      while (alvos.length && Date.now() - t0 < 80000) {
+        const [ax, ay] = alvos[0];
+        await p.evaluate(([x, y, d]) => { __game.gameCam.yaw = Math.atan2(y - __game.player.y, x - __game.player.x) + d; }, [ax, ay, desvio]);
+        await p.waitForTimeout(500); const o = await onde();
+        if (Math.hypot(ax - o.x, ay - o.y) < 90) { console.log('chegou', JSON.stringify(o), ((Date.now() - t0) / 1000).toFixed(0) + ' s'); alvos.shift(); }
+        if (Math.hypot(o.x - ant.x, o.y - ant.y) < 12) { preso++; desvio = (preso % 2 ? 1 : -1) * Math.min(1.6, 0.5 + 0.3 * preso); } else if (preso) { preso = Math.max(0, preso - 1); if (!preso) desvio = 0; }
+        ant = o; if (n++ % 6 === 0) await foto(`joga-${String(n / 6 | 0).padStart(2, '0')}`);
+      }
+      await p.keyboard.up('w'); await p.keyboard.up('Shift'); await foto('joga-fim');
+      const r = await p.evaluate(() => { const L = __J.slice(5).sort((a, b) => a - b); return { quadros: L.length, mediana: +L[L.length >> 1].toFixed(1), p99: +L[Math.floor(L.length * 0.99)].toFixed(1), acima50ms: L.filter((x) => x > 50).length, max: +L.at(-1).toFixed(0) }; });
+      console.log('## joga', alvos.length ? 'NÃO chegou' : 'chegou à cachoeira', JSON.stringify(await onde()), JSON.stringify(r));
+    }
     if (c === 'some') {
       // nada pode sumir nem trocar à vista: corre reto e gira, contando por quadro as peças carregadas e as desenhadas
       await p.evaluate(() => {
