@@ -52,3 +52,30 @@ RTX 4050 do notebook, 1920 x 1080, qualidade 4, sem limite de quadros. Ordem: ba
 - As paradas longas na cachoeira aparecem na base nas três medidas feitas e em nenhuma das três da junção. Não sabemos qual mudança as tirou.
 - O valor de 17,2 ms visto antes foi com a placa a 85 °C e não se repetiu.
 - Com a placa quente e as fotos em sequência, o contador da tela já marcou 39 FPS na cachoeira.
+
+## Placa quente: dez minutos de jogo seguido
+
+Provas: cenas `longo` e `perfil` de `tools/estudio/jogo.mjs`. Mesma placa, Unity parado, 1920 x 1080.
+
+- **Estabiliza em 67 a 72 FPS**, com a placa entre 82 e 87 °C. Não cai com o tempo.
+- **Quem segura é o código, não a placa:** 13,5 ms de código contra 9 ms de placa por quadro. Os 39 a 60 FPS vistos nas fotos eram do contador logo depois de saltar de lugar, com o mapa sendo montado.
+- **Defeito na resolução automática (`qualidade.js`):** com o código no limite, ela baixava a imagem até 921 x 518 e o FPS quase não subia. Esse é o modo ligado para quem joga.
+
+Mudanças propostas, já nesta branch, todas sem mudar a imagem:
+
+| Arquivo | Mudança | Dona |
+|---|---|---|
+| `qualidade.js`, `main.js` | Mede o tempo da placa e só baixa a resolução quando é ela que segura | integradora |
+| `pos.js` | As luzes entram na passada da chuva; sem isso o three refazia a chave de todos os materiais a cada quadro | integradora |
+| `main.js`, `props3d.js` | Matrizes de quem está parado não são refeitas | integradora |
+| `terrain3d.js` | Busca de plantas vizinhas por casas de 8 x 8 | terreno |
+| `physics3d.js` | Lista de sólidos por perto guardada por 0,25 s | terreno |
+
+| Andando, 1 minuto, alternado | Antes (f583717) | Depois |
+|---|---|---|
+| FPS | 72 a 76 | 85 a 89 |
+| Código por quadro | 12,4 a 12,8 ms | 10,6 a 10,7 ms |
+
+Com a resolução automática corrigida, quatro minutos a 1920 x 1080 ficaram entre 88 e 92 FPS, sem baixar a imagem. `tools/estudio/vizinhos.mjs` confere que a busca nova devolve as mesmas plantas: 3000 buscas, nenhuma diferença.
+
+Falta conferir: jogar em navegador sem o relógio da placa (Firefox, Safari), onde vale o caminho reserva da resolução automática.
