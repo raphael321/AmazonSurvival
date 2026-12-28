@@ -9,7 +9,7 @@ const FOLGA = 0.035; // ar entre a lâmina e a roupa (m)
 // cápsulas do corpo: osso, osso seguinte (ou altura acima dele) e raio medido na malha vestida
 const CORPO = [['Hips', 'Spine1', 0.155], ['Spine1', 'Neck', 0.17], ['Neck', 'Head', 0.075], ['Head', 0.16, 0.105], ['LeftUpLeg', 'LeftLeg', 0.107], ['RightUpLeg', 'RightLeg', 0.107], ['LeftLeg', 'LeftFoot', 0.076], ['RightLeg', 'RightFoot', 0.076]];
 const OUTRO = [['Arm', 'ForeArm', 0.068], ['ForeArm', 'Hand', 0.045], ['Hand', 0, 0.045]];
-const LAMINA = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], espada: [-0.13, 0.82], arco: [-0.75, 0.75] }; // trecho no eixo do cabo, a partir da mão (m)
+const LAMINA = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], espada: [-0.13, 0.82], arco: [-0.75, 0.75], lanca: [-0.62, 1.38] }; // trecho no eixo do cabo, a partir da mão (m)
 const TORCE = 65 * G, PUNHO = 22 * G, RITMO = 7; // quanto antebraço e punho cedem e a pressa deles (1/s)
 
 const pondo = new V(), ea = new V(), eb = new V(), dir = new V(), quer = new V(), t1 = new V(), t2 = new V(), n1 = new V(), n2 = new V();
@@ -40,8 +40,8 @@ export class Empunha {
     this.punho = new Q();
   }
 
-  /** nome: arma na mão; grupo: objeto preso à pega; guarda: 0 no golpe, 1 fora dele; corre: 0 parado, 1 correndo. */
-  atualiza(nome, grupo, guarda, corre, dt) {
+  /** nome: arma na mão; grupo: objeto preso à pega; guarda: 0 no golpe, 1 fora dele; corre: 0 parado, 1 correndo; gesto: golpe em curso (gesto.js), que diz para onde a lâmina aponta. */
+  atualiza(nome, grupo, guarda, corre, dt, gesto) {
     const lado = nome === 'arco' ? 'Left' : 'Right', outro = lado === 'Left' ? 'Right' : 'Left', fora = nome === 'arco' ? 1 : -1;
     const o = this.o, mao = o[lado + 'Hand'], ante = o[lado + 'ForeArm'], pega = grupo.parent, k = 1 - Math.exp(-dt * RITMO);
     if (lado !== this.lado) { this.lado = lado; this.torce = 0; this.punho.identity(); }
@@ -54,7 +54,7 @@ export class Empunha {
     // guarda: ponta à frente e aberta para fora; na corrida ela sobe e desce um pouco com o antebraço
     this.eixo(pega, dir);
     const braco = this.ponto(mao, new V()).sub(this.ponto(ante, new V())).normalize(), sobe = Math.asin(clamp(braco.y, -1, 1)) / G + 55;
-    const alto = nome === 'arco' ? clamp(sobe * 0.3, -15, 15) : lerp(-38, clamp(sobe * 0.4 - 8, -25, 24), corre), giro = (nome === 'arco' ? 4 : 20) * G * fora;
+    const alto = nome === 'arco' ? clamp(sobe * 0.3, -15, 15) : nome === 'lanca' ? lerp(64, 14, corre) : lerp(-38, clamp(sobe * 0.4 - 8, -25, 24), corre), giro = (nome === 'arco' ? 4 : 20) * G * fora;
     quer.set(Math.sin(giro) * Math.cos(alto * G), Math.sin(alto * G), Math.cos(giro) * Math.cos(alto * G));
     if (nome === 'arco') this.vira = (this.vira ?? (dir.z < 0 ? -1 : 1)), quer.multiplyScalar(this.vira); // o arco não tem ponta: vale o lado que já estava à frente
     const alvo = dir.clone().applyQuaternion(UM.clone().slerp(q1.setFromUnitVectors(dir, quer), guarda));
@@ -68,9 +68,10 @@ export class Empunha {
     const ang = 2 * Math.acos(clamp(Math.abs(q1.w), 0, 1));
     this.punho.slerp(UM.clone().slerp(q1, Math.min(0.6, PUNHO / Math.max(ang, 1e-6)) * guarda), k);
     this.gira(mao, this.punho);
+    if (gesto && gesto.peso > 0 && nome !== 'arco') alvo.lerp(gesto.mira, gesto.peso).normalize();
     // afasta a lâmina do corpo
     this.ponto(pega, pondo);
-    const partes = [...CORPO, ...OUTRO.map(([p, q, r]) => [outro + p, q ? outro + q : 0, r])].map(([p, q, raio]) => {
+    const partes = [...CORPO, ...(gesto && gesto.cabo > 0.3 ? [] : OUTRO).map(([p, q, r]) => [outro + p, q ? outro + q : 0, r])].map(([p, q, raio]) => {
       const A = this.ponto(o[p], new V());
       return [A, typeof q === 'string' ? this.ponto(o[q], new V()) : this.eixo(o[p], new V()).multiplyScalar(q).add(A), raio + FOLGA];
     });
@@ -96,6 +97,8 @@ export class Empunha {
     this.gira(grupo, q1.clone());
   }
 
+  /** Onde a mão segura e para onde o cabo aponta, no espaço do corpo. */
+  cabo(grupo) { grupo.updateWorldMatrix(true, false); return [this.ponto(grupo.parent, new V()), this.eixo(grupo, new V())]; }
   ponto(osso, v) { return v.setFromMatrixPosition(osso.matrixWorld).applyMatrix4(inv); }
   eixo(o, v) { return v.copy(Y).transformDirection(o.matrixWorld).transformDirection(inv); }
 

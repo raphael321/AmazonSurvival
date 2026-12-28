@@ -46,6 +46,9 @@ export class GameCamera {
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  // pancada: empurrão curto que volta sozinho
+  tranco(forca) { this.vy -= 46 * forca; this.sacode = Math.min(1, (this.sacode || 0) + forca); }
+
   // andando para frente, sem mexer o mouse: a câmera volta devagar para trás do personagem
   follow(dt, heading, moving) {
     this.idle += dt;
@@ -69,7 +72,9 @@ export class GameCamera {
     this.yawAnt = this.yaw;
     this.giro += (gira * 0.008 - this.giro) * k(4);
     const p = this.peso * (1 + 0.7 * corre), a = fase * Math.PI * 2;
-    this.bal = { y: -Math.abs(Math.sin(a)) * 2.3 * p + this.baixa + Math.sin(this.t * 0.9) * 0.35, x: Math.sin(a) * 1.3 * p + Math.sin(this.t * 0.53) * 0.4, r: Math.sin(a) * 0.0022 * p + this.giro };
+    this.sacode = (this.sacode || 0) * Math.exp(-dt * 11);
+    const s = this.sacode;
+    this.bal = { y: -Math.abs(Math.sin(a)) * 2.3 * p + this.baixa + Math.sin(this.t * 0.9) * 0.35, x: Math.sin(a) * 1.3 * p + Math.sin(this.t * 0.53) * 0.4 + Math.sin(this.t * 71) * 1.1 * s, r: Math.sin(a) * 0.0022 * p + this.giro + Math.sin(this.t * 58) * 0.005 * s };
   }
 
   toggle() {

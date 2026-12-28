@@ -9,7 +9,7 @@ import path from 'node:path';
 import { deslize, tranco, emenda } from './verifica.mjs';
 
 const novo = existsSync(path.join(raiz, 'src/passo.js'));
-const M = await abre(`export { PersonMesh } from './pessoa3d.js';${novo ? " export { Esqueleto, LIMITES, angulos, nomeDaJunta, ladoDoOsso, PAI } from './esqueleto.js'; export { ficha } from './marcha.js';" : ''}`);
+const M = await abre(`export { PersonMesh } from './pessoa3d.js'; ${existsSync(path.join(raiz, 'src/golpes.js')) ? "export { GOLPES } from './golpes.js';" : ''}${novo ? " export { Esqueleto, LIMITES, angulos, nomeDaJunta, ladoDoOsso, PAI } from './esqueleto.js'; export { ficha } from './marcha.js';" : ''}`);
 const { THREE, PersonMesh } = M, METRO = 48, tudo = process.argv.includes('--tudo'), so = process.argv.find((a) => a.startsWith('--so='))?.slice(5);
 const JUNTAS = ['Hips', 'Spine', 'Spine2', 'Neck', 'Head', ...['Left', 'Right'].flatMap((L) => ['UpLeg', 'Leg', 'Foot', 'ToeBase', 'Arm', 'ForeArm', 'Hand'].map((n) => L + n))];
 // combinado: centímetros por apoio, graus por quadro de 1/60 s
@@ -39,7 +39,11 @@ async function pessoa(corpo) {
 
 const plano = () => 0, perto = (t, a) => Math.abs(t - a) < 1 / 121;
 // um golpe por segundo, trocando de arma
-const golpes = (P, p, t) => { const s = (t - 0.5) % 1.2, n = Math.floor((t - 0.5) / 1.2); if (t > 0.5) { p.weapon = ['facao', 'machado', 'espada'][n % 3]; p.attack = s < 0.6 ? { t: s } : null; } };
+const golpes = (P, p, t) => { // cada golpe de cada arma, emendando os da mesma arma
+  if (t < 0.5) { P.fila = Object.entries(M.GOLPES).flatMap(([a, L]) => [...L.slice(0, 2).map((g) => [a, g]), null]); p.attack = null; return; }
+  if (p.attack && (p.attack.t += 1 / 60) > (P.fila[0] ? p.attack.golpe.solta : p.attack.golpe.dura)) p.attack = null;
+  if (!p.attack && P.fila.length) { const g = P.fila.shift(); if (g) { p.weapon = g[0]; p.attack = { t: 0, golpe: g[1] }; } }
+};
 // 'teto' da cena: virando parado, o pé gira no lugar sobre a sola, e isso conta como deslize
 // cenas: v(t) em m/s, giro(t) em rad, chão em unidades do jogo; 'desde' ignora o começo
 // morro de 31 graus: mais que o tornozelo dobra. O calcanhar ou a ponta entra alguns centímetros no barro
@@ -53,7 +57,8 @@ const cenas = {
   'desce morro': { v: () => 2.4, chao: (x) => -0.6 * x, desde: 1.5, solto: true, teto: morro }, 'desce morro correndo': { v: () => 4.8, chao: (x) => -0.6 * x, desde: 1.5, solto: true, teto: morro },
   'sobe morro': { v: () => 2.4, chao: (x) => 0.6 * x, desde: 1.5, solto: true, teto: morro }, 'terreno ondulado': { v: () => 3.5, chao: (x, y) => 9 * Math.sin(x / 55) + 5 * Math.sin(y / 31), desde: 1, solto: true, teto: { muda: 20 } },
   'vai e volta': { v: () => 4.8, giro: (t) => (Math.floor(t / 0.4) % 2 ? 3.1 : 0), solto: true, teto: { muda: 42, fundo: 10 } }, 'pulo parado': { v: () => 0, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } },
-  'golpes parado': { v: () => 0, solto: true, faz: golpes, teto: { muda: 30 } }, 'golpes trotando': { v: () => 2.4, solto: true, faz: golpes, teto: { muda: 30 } },
+  // golpe: a mão para de repente quando a lâmina chega, por isso o tranco maior; o pé de trás gira na bola e a ponta anda junto
+  'golpes parado': { v: () => 0, solto: true, faz: golpes, teto: { muda: 55, meio: 8 } }, 'golpes trotando': { v: () => 2.4, solto: true, faz: golpes, teto: { muda: 55 } },
   'arco e coleta': { v: () => 0, solto: true, faz: (P, p, t) => { p.weapon = 'arco'; if (perto(t, 1)) P.faz('tiro'); if (perto(t, 2.5)) P.faz('coletar'); }, teto: { muda: 32 } },
   'pulo correndo': { v: () => 4.8, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } }, // o pulo do jogo cai a 7 m/s: as pernas dobram depressa
   'nada': { v: () => 1.3, solto: true, faz: (P, p, t) => { p.swimming = t > 1 && t < 4.5; p.grounded = !p.swimming; }, teto: { muda: 25 }, semPe: true },

@@ -117,6 +117,7 @@ export class Esqueleto {
     this.W = {}; this.P = {}; this.D = {}; this.local = {};
     for (const n of OSSOS) { this.W[n] = new Q(); this.P[n] = new V(); this.D[n] = new Q(); this.local[n] = new Q(); }
     this.posBacia = new V();
+    this.torcao = { Left: 0, Right: 0 }; this.dobra = {}; this.punho = {};
     this.pega = {}; // onde a mão segura um cabo, visto do osso da mão
     for (const [L, n] of [['Left', 'pega_e'], ['Right', 'pega_d']]) { const o = raiz.getObjectByName(n); if (o) this.pega[L] = { p: o.position.clone(), q: o.quaternion.clone() }; }
   }
@@ -173,19 +174,26 @@ export class Esqueleto {
     this.poe(L + 'ToeBase', pe.clone().multiply(gira(-dedo)));
   }
 
-  /** Braço: põe o punho em 'alvo' com o cotovelo apontando para 'polo' (só ombro e cotovelo). prona: graus que a palma vira para baixo. */
+  /** Braço: põe o punho em 'alvo' com o cotovelo apontando para 'polo' (só ombro e cotovelo). Sem polo, o cotovelo cai para trás, para baixo e um pouco para fora. prona: graus que a palma vira para baixo. */
   braco(L, alvo, polo, prona = 0) {
     const l = ladoDoOsso(L), o = this.P[L + 'Arm'], a = alvo.clone().sub(o), l1 = this.desvio[L + 'ForeArm'].length(), l2 = this.desvio[L + 'Hand'].length();
     const d = U.clamp(a.length(), Math.abs(l1 - l2) + 0.09, (l1 + l2) * 0.985);
     a.normalize();
-    const eixo = new V().crossVectors(a, polo).normalize(), A = Math.acos(U.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+    const eixo = polo ? new V().crossVectors(a, polo) : new V(1, l * 0.6, 0).applyQuaternion(this.D.Spine2).cross(a).cross(a).negate(), A = Math.acos(U.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+    // braço quase apontando para o polo: o cotovelo não tem lado certo. Ele roda em volta do braço no máximo 9 graus por conta, nunca de estalo
+    const antes = this.dobra[L];
+    if (antes) {
+      antes.addScaledVector(a, -antes.dot(a));
+      if (antes.lengthSq() > 0.02) { eixo.addScaledVector(antes.normalize(), 0.12).normalize(); const r = antes.angleTo(eixo) / G; if (r > 9) eixo.copy(antes.lerp(eixo, 9 / r)); }
+    }
+    this.dobra[L] = eixo.normalize().clone();
     const cima = a.clone().applyAxisAngle(eixo, A), ante = a.multiplyScalar(d).addScaledVector(cima, -l1).normalize();
     const base = (dir) => { const y = dir.clone().negate(); return new Q().setFromRotationMatrix(new M().makeBasis(eixo, y, new V().crossVectors(eixo, y))); };
     this.poe(L + 'Arm', base(cima)); this.limita(L + 'Arm');
     this.poe(L + 'ForeArm', base(ante).multiply(gira(0, -l * prona, 0))); this.limita(L + 'ForeArm');
   }
-  /** Mão fechada num cabo: ponto da pega, direção do cabo e, se houver, para onde vai o gume. Sem gume, a palma fica como for mais natural. */
-  agarra(L, ponto, dir, polo, gume = null) {
+  /** Mão fechada num cabo: ponto da pega, direção do cabo e, se houver, para onde vai o gume. Sem gume, a palma fica como for mais natural; polegar: 1 para o lado da ponta, -1 para o pé do cabo. */
+  agarra(L, ponto, dir, polo, gume = null, polegar = 1) {
     const r = this.pega[L], N = this.N[L + 'Hand'], mao = L + 'Hand', W = new Q();
     if (gume) {
       const z = gume.clone().addScaledVector(dir, -gume.dot(dir)).normalize();
@@ -196,15 +204,21 @@ export class Esqueleto {
       for (let i = 0; i < 2; i++) {
         W.copy(this.D[L + 'ForeArm']).multiply(N);
         const y = new V(0, 1, 0).applyQuaternion(r.q).applyQuaternion(W);
-        W.premultiply(new Q().setFromUnitVectors(y, dir.clone().multiplyScalar(y.dot(dir) < 0 ? -1 : 1)));
+        W.premultiply(new Q().setFromUnitVectors(y, dir.clone().multiplyScalar(polegar)));
         this.braco(L, ponto.clone().sub(r.p.clone().applyQuaternion(W)), polo, 45);
       }
     }
     // o antebraço faz o giro da palma; o punho completa
     const D = W.clone().multiply(N.clone().invert()), f = this.D[L + 'ForeArm'].clone(), j = f.clone().invert().multiply(D);
-    let t = 2 * Math.atan2(j.y, j.w) / G; if (t > 180) t -= 360; if (t < -180) t += 360;
+    // giro contínuo: segue o lado em que já vinha e muda no máximo 16 graus por quadro, senão a palma vira de estalo
+    const de = this.torcao[L]; let t = 2 * Math.atan2(j.y, j.w) / G;
+    t -= 360 * Math.round((t - de) / 360);
+    this.torcao[L] = t = de + U.clamp(U.clamp(t, -84, 84) - de, -16, 16);
     this.poe(L + 'ForeArm', f.multiply(gira(0, t, 0))); this.limita(L + 'ForeArm');
     this.poe(mao, D); this.limita(mao);
+    const p = this.punho[L]; // o punho também não vira de estalo
+    if (p) { const a = p.angleTo(this.local[mao]) / G; if (a > 17) { this.local[mao].copy(p.slerp(this.local[mao], 17 / a)); this.anda([mao]); } }
+    this.punho[L] = this.local[mao].clone();
   }
 
   /** Escreve a pose nos ossos. */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ARREMESSO } from './golpes.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
 import { Player } from '../../game/src/entities/player.js';
@@ -195,6 +196,12 @@ if (cave.ready) populateCave(dinos, cave);
 // inventário (1–4: facão, machado, espada, arco) e combate
 const inv = new Inventory();
 const combat = new Combat(scene, world, dinos, inv);
+player.escolheGolpe = (p, a) => combat.escolhe(p, a);
+combat.aoBater = (tipo, longe) => {
+  const v = longe ? Math.max(0.1, 1 - longe.distanceTo(camera.position) / 1800) : 1;
+  som.toca(tipo === 'carne' ? 'carne' : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
+  if (!longe) gameCam.tranco(tipo === 'carne' ? 0.45 : 0.7);
+};
 // animais com esqueleto (onça, amazonssauro): trocam o corpo assim que o arquivo chega
 cargas.push(loadRigs(window.__ASSET_BASE || '').then((r) => { dinos.rigs = r; }));
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
@@ -317,6 +324,7 @@ function aimAtMouse() {
 function onStrike(p) {
   const fx = Math.cos(p.angle), fy = Math.sin(p.angle);
   // golpe com a arma da mão: animal à frente ou árvore (o machado derruba rápido)
+  if (p.attack && p.attack.golpe === ARREMESSO) { combat.arremessa(p, camera, playerMesh.armas.lanca); return; }
   combat.strike(p);
   const dx = capy.x - p.x, dy = capy.y - p.y, d = Math.hypot(dx, dy);
   if (d < 75 && (dx * fx + dy * fy) / (d || 1) > 0.2) {
@@ -358,7 +366,7 @@ let hint = '', fps = 60, fpsAcc = 0, fpsN = 0, last = performance.now(), last0 =
 const wrapInput = {
   get mouse() { return input.mouse; },
   // o clique só vira golpe com arma de mão; com o arco ele atira (veja update)
-  get clicked() { return input.clicked && inv.atual.melee; },
+  get clicked() { return input.clicked && inv.atual.melee && !player.semArma && !player.swimming && !player.salta; },
   down: (...c) => input.down(...c),
   hit: (...c) => input.hit(...c),
   // WASD relativo à câmera: W anda para onde a câmera olha. O Player converte "direção de tela"
@@ -421,18 +429,27 @@ function update(dt) {
   inv.update(input);
   player.weapon = inv.id;
   if (input.clicked && !inv.atual.melee && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
-  if (input.hit('KeyC')) {
+  // lança: botão direito (com o mouse preso) ou F arremessa; quem fica sem ela faz outra com madeira ou vai buscar
+  player.semArma = inv.id === 'lanca' && inv.lancas <= 0 && !(player.attack && player.attack.golpe === ARREMESSO && !player.attack.hit);
+  if (inv.id === 'lanca' && inv.lancas > 0 && !player.attack && !player.swimming && (input.hit('KeyF') || (input.clicked2 && gameCam.locked))) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
+  const at = player.attack;
+  if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
+  if (input.hit('KeyC') && inv.id === 'lanca') {
+    const s = toScreen(player.x, player.y, player.z + 100);
+    if (inv.madeira > 0) { inv.madeira--; inv.lancas++; popups.add(s[0], s[1], '+1 lança', { color: '#d8c9a0' }); }
+    else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
+  } else if (input.hit('KeyC')) {
     const s = toScreen(player.x, player.y, player.z + 100);
     if (inv.madeira > 0) { inv.madeira--; inv.flechas += 5; popups.add(s[0], s[1], '+5 flechas', { color: '#d8c9a0' }); }
     else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
   }
-  combat.update(dt);
+  combat.update(dt, player);
   for (const ev of combat.events) { const s = toScreen(ev.x, ev.y, ev.z); popups.add(s[0], s[1], ev.texto, { color: ev.cor }); }
   combat.events.length = 0;
   popups.update(dt);
 
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
-  hint = '';
+  hint = player.semArma ? 'Recolha a lança (chegue perto) ou C — fazer outra com 1 madeira' : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : '';
   if (dCapy < 85 && capy.state !== 'flee') hint = capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)';
   else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
@@ -451,7 +468,7 @@ function update(dt) {
   const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
   gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : troncoNaFrente;
   gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
-  gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y));
+  gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => Math.max(0, world.groundZ(x, y))); // por cima do rio, a câmera fica fora d'água
   molha(CLIMA.molhado * (1 - caveLight));
   tempo.update(dt, player, camera, caveLight);
   caveLight = cave.update(dt, player, lightRefs);

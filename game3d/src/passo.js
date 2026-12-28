@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ficha, perna, bacia, tronco, rolamento, PE, PERNA_REF, TROCA } from './marcha.js';
+import { Gesto } from './gesto.js';
 import { Nado } from './nado.js';
 import { LADOS, LIMITES, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
 
@@ -10,7 +11,7 @@ import { LADOS, LIMITES, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esquele
 const { Quaternion: Q, Vector3: V, MathUtils: U } = THREE, G = Math.PI / 180;
 const clamp = U.clamp, lerp = U.lerp, suave = (a, b, v) => U.smoothstep(v, a, b), aprox = (dt, vel) => 1 - Math.exp(-dt * vel);
 const angulo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const CIMA = OSSOS.filter((n) => !/Leg|Foot|Toe|Hips/.test(n)), PERNAS = OSSOS.filter((n) => /Leg|Foot|Toe/.test(n));
+const CIMA = OSSOS.filter((n) => !/Leg|Foot|Toe|Hips/.test(n)), PERNAS = OSSOS.filter((n) => /Leg|Foot|Toe/.test(n)), BRACOS = OSSOS.filter((n) => /Shoulder|Arm|Hand/.test(n));
 const PARA_FORA = 6 * G; // ponta do pé virada para fora
 
 export class Passo {
@@ -23,7 +24,7 @@ export class Passo {
     this.u = new V(0, 0, 1); this.rumo = 0; // direção do passo, vista do corpo
     this.degrau = 0; // o que falta o corpo subir ou descer depois de um degrau (m)
     this.pes = LADOS.map((L) => ({ L, lado: ladoDoOsso(L), ancora: new V(), giro: 0, inclina: 0, cor: new V(), modo: 'novo', t: 0, rampa: 0, rampaDe: 0, de: new V(), giroDe: 0, onde: new V(), dedo: 0, noChao: false }));
-    this.voa = 0; this.nado = new Nado(esq);
+    this.voa = 0; this.nado = new Nado(esq); this.gesto = new Gesto(esq);
     this.solta = 0; this.ultima = {}; // no ar: quanto a perna já é a do clipe, e a última pose no chão
     for (const n of PERNAS) this.ultima[n] = new Q();
     this.passou = {}; // maior excesso de limite por junta, para o verificador
@@ -71,12 +72,43 @@ export class Passo {
 
     const b = bacia(f, this.fase), t = tronco(f, this.fase);
     this.corpo(f, b, t, peso, est.arma);
+    this.gesto.avanca(dt, est.ataque, est.armaNome, this.anda);
+    this.gesto.cabo = 0;
+    const wg = this.gesto.peso * (1 - (est.nada || 0)) * (est.semGesto ? 0 : 1);
+    if (wg > 0) {
+      const parado = wg * (1 - this.anda);
+      this.gesto.aplica(wg, this.anda);
+      this.pes.forEach((p, i) => { // o golpe escolhe onde cada pé fica; quem dá o passo até lá é parado()
+        const c = pesClipe[i], [x, z, g] = this.gesto.pe(p.L);
+        c.pos.lerp(new V(x, e.tornozelo, z), parado); c.D.slerp(gira(0, p.lado * g, 0), parado);
+      });
+    }
     this.pernas(est, f, pesClipe, dt);
     const sup = -this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
     if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
     for (const n of CIMA) this.nota(n, e.limita(n));
     if (est.nada > 0.001) this.nado.mistura(est.nada, dt, sup, this.v, est.pressa);
     e.grava();
+  }
+
+  /** Última conta: a mão esquerda vai para onde o cabo ficou de verdade. ponto e dir no espaço do corpo. */
+  seguraCabo(ponto, dir) {
+    const e = this.e, g = this.gesto, w = g.cabo, nomes = ['LeftArm', 'LeftForeArm', 'LeftHand'];
+    e.le();
+    const antes = nomes.map((n) => e.local[n].clone());
+    e.agarra('Left', ponto.clone().addScaledVector(dir, g.pega('k', 1)), dir, g.arma === 'machado' ? null : _polo, null, g.arma === 'lanca' ? -1 : 1);
+    nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], w)); e.o[n].quaternion.copy(e.local[n]); });
+  }
+
+  /** Trocou de arma: os braços saem de onde estavam e chegam à pose nova em um quarto de segundo. Roda por último. */
+  amacia(dt, arma) {
+    const f = (this.finais ||= BRACOS.map((n) => this.e.o[n].quaternion.clone()));
+    if (arma !== this.armaFinal) { this.troca = this.armaFinal === undefined ? 0 : 1; this.armaFinal = arma; this.deTroca = f.map((q) => q.clone()); }
+    if (this.troca > 0) {
+      this.troca = Math.max(0, this.troca - dt / 0.28);
+      BRACOS.forEach((n, i) => this.e.o[n].quaternion.slerp(this.deTroca[i], U.smootherstep(this.troca, 0, 1)));
+    }
+    BRACOS.forEach((n, i) => f[i].copy(this.e.o[n].quaternion));
   }
 
   /** Devolve aos ossos a pose do clipe. O mixer só escreve o que mudou desde o quadro anterior; sem isto ele deixaria a nossa pose lá. */
@@ -166,7 +198,7 @@ export class Passo {
     // morro forte: anda mais agachado, com os joelhos prontos para a subida ou a descida
     this.morro = lerp(this.morro || 0, this.anda * Math.max(...pes.map((p) => Math.abs(p.rampa))), aprox(dt, 6));
     falta = clamp(Math.max(falta, 0.075 * suave(14, 36, this.morro)), 0, 0.32);
-    this.baixa = lerp(this.baixa, falta, aprox(dt, falta > this.baixa ? 28 : 9));
+    this.baixa = lerp(this.baixa, falta, aprox(dt, falta > this.baixa ? (this.gesto.peso > 0 ? 90 : 28) : 9));
     // agachado: a bacia não desce além do que o joelho dobra
     const minimo = Math.sqrt(e.coxa ** 2 + e.canela ** 2 + 2 * e.coxa * e.canela * Math.cos((LIMITES.Leg.x[1] - 9) * G));
     let sobra = 0;
@@ -193,7 +225,7 @@ export class Passo {
         };
         let quer = Math.max(0, poe(0));
         if (quer > 0.1) quer += Math.max(0, poe(quer));
-        const max = dt * 260;
+        const max = dt * (this.gesto.peso > 0 ? 600 : 260);
         p.erguido = clamp(quer, (p.erguido || 0) - max, (p.erguido || 0) + max);
         if (p.erguido > 0.05 || quer > 0.05) poe(p.erguido);
         p.onde.copy(a.ergue(p.erguido).pos);
@@ -363,7 +395,7 @@ export class Passo {
       p.inclina = lerp(p.inclina, alto, aprox(dt, 14)); p.dedo = Math.max(0, -p.inclina);
       const longe = Math.hypot(alvo.x - p.ancora.x, alvo.z - p.ancora.z), torto = Math.abs(angulo(giroClipe - p.giro - p.lado * PARA_FORA));
       // corpo virou muito depressa: o pé gira no lugar até caber no quadril
-      const sobra = angulo(giroClipe - p.lado * PARA_FORA - p.giro), cabe = 0.6;
+      const sobra = angulo(giroClipe - p.lado * PARA_FORA - p.giro), cabe = this.gesto.peso > 0 ? 1.1 : 0.6;
       if (Math.abs(sobra) > cabe) p.giro += sobra - Math.sign(sobra) * cabe;
       if ((longe > 0.05 || torto > 0.3 || erguido > 0.05) && outro.modo !== 'passo') {
         p.modo = 'passo'; p.t = 0; p.de.copy(p.onde); p.giroDe = p.giro; p.quina = false; p.inclDe = p.inclina - (p.erguido || 0); p.dedoDe = p.dedo + (p.erguido || 0); p.erguido = 0; p.rampaDe = p.rampa; p.dura = 0.24;
@@ -389,4 +421,4 @@ export class Passo {
     return { pos, giro: p.giro, inclina: p.inclina + p.rampa, dedo: p.dedo, ergue };
   }
 }
-const V_Y = new V(0, 1, 0);
+const V_Y = new V(0, 1, 0), _polo = new V(0.55, -0.45, -0.7).normalize();

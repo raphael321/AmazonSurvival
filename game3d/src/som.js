@@ -32,6 +32,12 @@ export class Som {
       }
     });
     this.pingos = this.laco(pingos, [['lowpass', 5200]]);
+    // golpes: vento da lâmina, madeira, carne e pancada surda, também criados na hora
+    const S = Math.sin, E = Math.exp, r = () => Math.random() * 2 - 1;
+    this.buf.vento = this.faz(0.32, 1, (d, sr) => { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length, w = r(), c = 0.05 + 0.24 * S(Math.PI * t); a += c * (w - a); b += 0.03 * (a - b); d[i] = (a - b) * S(Math.PI * t) ** 2 * 1.5; } });
+    this.buf.madeira = this.faz(0.42, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.35 * (r() - a); d[i] = a * E(-t * 70) * 1.3 + S(6.283 * 188 * t) * E(-t * 26) * 0.55 + S(6.283 * 431 * t + 1) * E(-t * 44) * 0.35 + S(6.283 * 905 * t) * E(-t * 80) * 0.22 + (t > 0.05 && Math.random() < 0.012 * E(-t * 9) ? r() * 0.4 : 0); } });
+    this.buf.carne = this.faz(0.3, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.12 * (r() - a); d[i] = a * E(-t * 22) * 1.9 + S(6.283 * (92 - 90 * t) * t) * E(-t * 20) * 0.7; } });
+    this.buf.baque = this.faz(0.35, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.05 * (r() - a); d[i] = a * E(-t * 18) * 2.2 + S(6.283 * (70 - 60 * t) * t) * E(-t * 16) * 0.6; } });
     for (const n of NOMES) this.busca(n);
     this.aoIniciar?.(ac, this.geral);
   }

@@ -4,11 +4,11 @@
 // gira de um quadro para o outro. Sai com erro se passar de TETO centímetros ou de TRANCO graus por quadro (60 por segundo).
 import { abre, modelo } from './cru.mjs';
 
-const M = await abre("export { PersonMesh } from './pessoa3d.js';"), { THREE, PersonMesh } = M, V = THREE.Vector3;
+const M = await abre("export { PersonMesh } from './pessoa3d.js'; export { GOLPES, ARREMESSO } from './golpes.js';"), { THREE, PersonMesh } = M, V = THREE.Vector3;
 const METRO = 48, TETO = 1.5, TRANCO = 25, so = process.argv.find((a) => a.startsWith('--so='))?.slice(5), tudo = process.argv.includes('--tudo');
 const PARTES = [['Hips', 'Spine1', 'quadril'], ['Spine1', 'Neck', 'peito'], ['Neck', 'Head', 'pescoço'], ['Head', null, 'cabeça'],
   ...['Left', 'Right'].flatMap((L) => [[L + 'UpLeg', L + 'Leg', 'coxa'], [L + 'Leg', L + 'Foot', 'canela']]), ['LeftArm', 'LeftForeArm', 'braço esq.'], ['LeftForeArm', 'LeftHand', 'antebraço esq.'], ['LeftHand', null, 'mão esq.']];
-const COMP = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], espada: [-0.13, 0.82], arco: [-0.75, 0.75] }; // trecho da arma no eixo do cabo (m)
+const COMP = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], espada: [-0.13, 0.82], arco: [-0.75, 0.75], lanca: [-0.62, 1.38] }; // trecho da arma no eixo do cabo (m)
 
 async function pessoa(corpo) {
   const P = new PersonMesh(new THREE.Scene()), g = await modelo(M, `assets/pessoa-${corpo}.glb`), itens = new THREE.Group();
@@ -38,7 +38,11 @@ async function pessoa(corpo) {
 const _l = new THREE.Line3(), _q = new V(), _p = new V();
 function dist(a, b, c, d) { let m = 1e9; _l.set(c, d); const ponto = c.distanceToSquared(d) < 1e-6; for (let i = 0; i <= 12; i++) { _p.lerpVectors(a, b, i / 12); m = Math.min(m, ponto ? c.distanceTo(_p) : _l.closestPointToPoint(_p, true, _q).distanceTo(_p)); } return m; }
 
-const perto = (t, a) => Math.abs(t - a) < 1 / 121, golpe = (P, p, t) => { const s = (t - 1) % 1; p.attack = t > 1 && s < 0.56 ? { t: s } : null; };
+const perto = (t, a) => Math.abs(t - a) < 1 / 121, golpe = (P, p, t) => { // todos os golpes da arma em seguida, emendados e com um respiro no fim
+  if (t < 1) { P.fila = [...M.GOLPES[p.weapon], ...(p.weapon === 'lanca' ? [M.ARREMESSO] : []), null, M.GOLPES[p.weapon][0]]; p.attack = null; return; }
+  if (p.attack && (p.attack.t += 1 / 60) > (P.fila[0] ? p.attack.golpe.solta : p.attack.golpe.dura)) p.attack = null;
+  if (!p.attack && P.fila.length) { const g = P.fila.shift(); if (g) p.attack = { t: 0, golpe: g }; }
+};
 const cenas = {
   parado: { v: () => 0 }, 'andar 0,8': { v: () => 0.8 }, 'andar 1,3': { v: () => 1.3 }, 'trote 2,4': { v: () => 2.4 }, 'corrida 4,8': { v: () => 4.8 }, 'arranca e para': { v: (t) => (t < 1.5 ? 0 : t < 3 ? 4.8 : 0) },
   curvas: { v: () => 2.4, giro: (t) => Math.sin(t * 2) * 1.4 }, 'golpe parado': { v: () => 0, faz: golpe }, 'golpe trotando': { v: () => 2.4, faz: golpe }, 'golpe correndo': { v: () => 4.8, faz: golpe },
@@ -46,12 +50,13 @@ const cenas = {
 };
 let ruim = 0;
 const corpos = process.argv.slice(2).filter((a) => /^[mf]$/.test(a));
-for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['facao', 'machado', 'espada', 'arco']) for (const [nome, c] of Object.entries(cenas)) {
-  if ((so && !nome.includes(so)) || (arma === 'arco' && c.faz === golpe)) continue;
+const soArma = process.argv.slice(2).find((a) => /^--arma=/.test(a))?.slice(7);
+for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['facao', 'machado', 'espada', 'lanca', 'arco']) for (const [nome, c] of Object.entries(cenas)) {
+  if ((soArma && arma !== soArma) || (so && !nome.includes(so)) || (arma === 'arco' && c.faz === golpe)) continue;
   const { P, partes, osso } = await (pessoa[corpo] ||= pessoa(corpo)), p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, grounded: true, weapon: arma }, dt = 1 / 60, pior = {};
   let n = 0, fora = 0, gira = 0, cede = 0, antes = null;
   P.attack = null;
-  for (let t = 0; t < 4; t += dt) {
+  for (let t = 0; t < 5; t += dt) {
     const v = c.v(t) * METRO, g = c.giro ? c.giro(t) : 0, k = 1 - Math.exp(-dt * 14);
     p.vx += (Math.cos(g) * v - p.vx) * k; p.vy += (Math.sin(g) * v - p.vy) * k; p.angle += Math.atan2(Math.sin(g - p.angle), Math.cos(g - p.angle)) * (1 - Math.exp(-dt * 12));
     p.x += p.vx * dt; p.y += p.vy * dt; c.faz?.(P, p, t); P.update(p, dt);
@@ -63,7 +68,9 @@ for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['fa
     antes = eixo;
     cede = Math.max(cede, P.empunha.cede);
     let q = 0;
-    for (const s of partes) {
+    const solta = p.attack?.golpe === M.ARREMESSO && p.attack.t > M.ARREMESSO.toca; // a lança já saiu da mão
+    for (const s of solta ? [] : partes) {
+      if (P.passo.gesto.cabo > 0.3 && /esq/.test(s.nome) && !/coxa|canela/.test(s.nome)) continue; // a mão que segura o cabo encosta nele
       const a = osso(s.a).getWorldPosition(new V()), b = s.b ? osso(s.b).getWorldPosition(new V()) : s.alto ? osso(s.a).localToWorld(s.alto.clone()) : a;
       const e = 100 * (s.raio - dist(A, B, a, b) / METRO);
       if (e > (pior[s.nome]?.[0] || 0)) pior[s.nome] = [e, t, P.fase];
@@ -73,7 +80,7 @@ for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['fa
   }
   const L = Object.entries(pior).sort((a, b) => b[1][0] - a[1][0]), mau = (L.length && L[0][1][0] > TETO) || gira > TRANCO;
   if (mau) ruim++;
-  if (mau || tudo) console.log(`${mau ? 'FALHOU' : 'ok    '} ${corpo} ${arma.padEnd(8)} ${nome.padEnd(16)} gira até ${gira.toFixed(0)}°/quadro, ${cede.toFixed(0)}° dentro da mão · ${mau ? `${((100 * fora) / n).toFixed(0)}% dos quadros · ` : ''}${L.slice(0, 4).map(([k, [e, t, f]]) => `${k} ${e.toFixed(1)} cm (fase ${f.toFixed(2)})`).join(', ')}`);
+  if (mau || tudo) console.log(`${mau ? 'FALHOU' : 'ok    '} ${corpo} ${arma.padEnd(8)} ${nome.padEnd(16)} gira até ${gira.toFixed(0)}°/quadro, ${cede.toFixed(0)}° dentro da mão · ${mau ? `${((100 * fora) / n).toFixed(0)}% dos quadros · ` : ''}${L.slice(0, 4).map(([k, [e, t, f]]) => `${k} ${e.toFixed(1)} cm (t ${t.toFixed(2)} s, fase ${f.toFixed(2)})`).join(', ')}`);
 }
 console.log(ruim ? `${ruim} situações com a arma dentro do corpo` : 'nenhuma arma entra no corpo');
 process.exitCode = ruim ? 1 : 0;

@@ -70,22 +70,28 @@ export class Player {
     this.vx += (ax * speed - this.vx) * k;
     this.vy += (ay * speed - this.vy) * k;
 
-    if (input.clicked && (!this.attack || this.attack.t > T_ANTIC + T_STRIKE + T_HOLD)) {
+    // escolheGolpe (jogo 3D) devolve a ficha do golpe: { toca, solta, dura }; sem ela valem os tempos do piloto 2D
+    const G = this.attack && this.attack.golpe, solta = G ? G.solta : T_ANTIC + T_STRIKE + T_HOLD;
+    if (input.clicked && this.attack && this.attack.t <= solta && this.attack.t > solta * 0.4) this.attack.fila = true; // clique adiantado vale para o próximo
+    if ((input.clicked && !this.attack) || (this.attack && this.attack.t > solta && (input.clicked || this.attack.fila))) {
       this.attack = { t: 0, hit: false, aim: Math.atan2(aim[1] - this.y, aim[0] - this.x) };
+      if (this.escolheGolpe) this.attack.golpe = this.escolheGolpe(this, this.attack);
     }
 
     if (this.attack) {
       const a = this.attack;
-      this.angle = angleLerp(this.angle, a.aim, 1 - Math.exp(-dt * 30));
-      a.t += dt;
-      if (!a.hit && a.t >= T_ANTIC) {
+      this.angle = angleLerp(this.angle, a.aim, 1 - Math.exp(-dt * (a.golpe ? 14 : 30)));
+      const para = Math.min(dt, a.para || 0); // pausa curta quando a lâmina bate em algo
+      a.para = (a.para || 0) - para;
+      a.t += dt - para;
+      if (a.golpe) this.avancaGolpe(a, dt);
+      if (!a.hit && a.t >= (a.golpe ? a.golpe.toca : T_ANTIC)) {
         a.hit = true;
         // pequeno avanço no golpe
-        this.vx += Math.cos(a.aim) * 170;
-        this.vy += Math.sin(a.aim) * 170;
+        if (!a.golpe) { this.vx += Math.cos(a.aim) * 170; this.vy += Math.sin(a.aim) * 170; }
         onStrike && onStrike(this);
       }
-      if (a.t >= T_TOTAL) this.attack = null;
+      if (a.t >= (a.golpe ? a.golpe.dura : T_TOTAL)) this.attack = null;
     } else if (Math.hypot(this.vx, this.vy) > 10) {
       this.angle = angleLerp(this.angle, Math.atan2(this.vy, this.vx), 1 - Math.exp(-dt * 12));
     }
@@ -105,6 +111,14 @@ export class Player {
     });
     this.bobZ = this.rig.bob * 1.8 - (this.running ? 2.5 : 0);
     this.computePose(dt);
+  }
+
+  // o corpo chega à distância certa do alvo enquanto arma o golpe, em vez de ser empurrado na hora da batida
+  avancaGolpe(a, dt) {
+    const de = a.golpe.toca * 0.45, ate = a.golpe.toca * 1.05;
+    if (a.t < de || a.t > ate || !a.anda) return;
+    const v = (a.anda / (ate - de)) * Math.min(1, (this.speedMul || 1) * 1.2);
+    this.vx = Math.cos(a.aim) * v; this.vy = Math.sin(a.aim) * v;
   }
 
   attackKey() {

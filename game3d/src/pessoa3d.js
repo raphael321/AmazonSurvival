@@ -5,6 +5,7 @@ import { afinaMaterial } from './real.js';
 import { veste } from './veste.js';
 import { Esqueleto } from './esqueleto.js';
 import { Empunha } from './empunha.js';
+import { fazLanca } from './lanca.js';
 import { Passo } from './passo.js';
 
 // Personagem de verdade: malha com esqueleto, roupa e gestos (modelos MakeHuman, CC0, preparados no
@@ -19,21 +20,9 @@ const FERRAMENTAS = 'assets/ferramentas.glb';
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const suave = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b);
 
-// Golpe: instantes do Player (antecipa 0,17 s, golpeia 0,08 s, segura 0,07 s, volta 0,24 s) ligados ao
-// ponto do clipe (0 a 1) em que a mão está armada, acerta e descansa.
-const T = [0, 0.17, 0.25, 0.32, 0.56];
-const GOLPE = {
-  machado: { clipe: 'espada', em: [0, 0.14, 0.66, 0.74, 1] }, // o clipe 'machado' passa o cabo por dentro do peito
-  espada: { clipe: 'espada', em: [0, 0.14, 0.66, 0.74, 1] },
-  facao: { clipe: 'espada', em: [0, 0.14, 0.66, 0.74, 1] },
-};
 const TIRO = { clipe: 'arco', dura: 0.5, em: [0.72, 0.9] }; // corda puxada → solta
 
-function noClipe(em, t) {
-  let k = 0;
-  while (k < T.length - 2 && t > T[k + 1]) k++;
-  return lerp(em[k], em[k + 1], clamp((t - T[k]) / (T[k + 1] - T[k]), 0, 1));
-}
+const _X = new THREE.Vector3(1, 0, 0), _dobra = new THREE.Quaternion();
 
 export class PersonMesh {
   constructor(scene, base = '') {
@@ -45,13 +34,6 @@ export class PersonMesh {
     this.pronto = false;
     this.fase = 0;
     this.gesto = null;
-    // rastro da lâmina: faixa curta, quase transparente
-    this.rastro = [];
-    this.trailGeo = new THREE.BufferGeometry();
-    this.trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 6 * 3), 3));
-    this.trail = new THREE.Mesh(this.trailGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.09, 0.085, 0.075), transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
-    this.trail.frustumCulled = false;
-    scene.add(this.trail);
   }
 
   async carrega(corpo = 'm') {
@@ -79,8 +61,8 @@ export class PersonMesh {
     for (const o of corpo) veste(o, topo, this.pedido !== 'f');
     // ferramentas presas aos ossos de pega (Y = cabo, Z = gume)
     this.armas = {};
-    for (const [nome, mao, ponta] of [['facao', 'pega_d', 0.57], ['machado', 'pega_d', 0.6], ['espada', 'pega_d', 0.82], ['arco', 'pega_e', 0]]) {
-      const o = itens.scene.getObjectByName(nome).clone();
+    for (const [nome, mao, ponta] of [['facao', 'pega_d', 0.57], ['machado', 'pega_d', 0.6], ['espada', 'pega_d', 0.82], ['arco', 'pega_e', 0], ['lanca', 'pega_d', 1.38]]) {
+      const o = nome === 'lanca' ? fazLanca(itens.scene) : itens.scene.getObjectByName(nome).clone();
       o.traverse((m) => { if (m.isMesh) { afinaMaterial(m.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
       const g = new THREE.Group();
       g.add(o);
@@ -99,7 +81,7 @@ export class PersonMesh {
       for (const t of c.tracks) {
         const p = t.name.lastIndexOf('.'), osso = t.name.slice(0, p), tipo = t.name.slice(p + 1);
         // só o quadril se desloca; no pulo quem sobe é o Player
-        if (tipo === 'scale' || (tipo === 'position' && (osso !== 'Hips' || c.name === 'pular'))) continue;
+        if (tipo === 'scale' || /Hand(Index|Middle|Ring|Pinky|Thumb)/.test(osso) /* dedos: quem fecha a mão é fecha() */ || (tipo === 'position' && (osso !== 'Hips' || c.name === 'pular'))) continue;
         partes[cima.has(osso) ? 'cima' : 'baixo'].push(t);
       }
       const a = (this.acoes[c.name] = { dura: c.duration, peso: { cima: 0, baixo: 0 } });
@@ -116,6 +98,7 @@ export class PersonMesh {
     const esq = new Esqueleto(raiz);
     this.passo = new Passo(esq, METRO, this.sola(raiz, esq));
     this.empunha = new Empunha(raiz);
+    this.dedos = null;
     this.pronto = true;
   }
 
@@ -133,6 +116,18 @@ export class PersonMesh {
       tras = Math.min(...p.filter((q) => q[0] < baixo + 0.015).map((q) => q[1]));
     });
     return baixo < 1 ? { alto: t.y - baixo, calcanhar: -tras } : { alto: 0.085, calcanhar: 0.075 };
+  }
+
+  // dedos: a pose do modelo é de mão solta; segurando um cabo eles fecham em volta dele
+  fecha(L, quanto, dt) {
+    const d = (this.dedos ||= {}), m = (d[L] ||= { k: 0, ossos: ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'].flatMap((f, i) => [1, 2, 3].map((j) => {
+      const o = this.raiz.getObjectByName(`${L}Hand${f}${j}`);
+      return o && { o, base: o.quaternion.clone(), ang: (f === 'Thumb' ? [6, 16, 26] : [36 + i * 2, 62, 44])[j - 1] };
+    }).filter(Boolean)) });
+    const k = lerp(m.k, quanto, 1 - Math.exp(-dt * 14));
+    if (Math.abs(k - m.k) < 1e-4) return;
+    m.k = k;
+    for (const { o, base, ang } of m.ossos) o.quaternion.copy(base).multiply(_dobra.setFromAxisAngle(_X, (ang * k * Math.PI) / 180));
   }
 
   // gesto avulso: 'coletar' ou 'tiro'
@@ -165,12 +160,8 @@ export class PersonMesh {
     const chao = 1 - ar;
     // gesto do momento: golpe do Player, tiro de arco ou coleta
     let gesto = null, onde = 0, forca = 0;
-    if (p.attack && GOLPE[p.weapon || 'facao']) {
-      const t = p.attack.t, G = GOLPE[p.weapon || 'facao'];
-      gesto = G.clipe; onde = noClipe(G.em, t);
-      forca = suave(0, 0.08, t) * (1 - suave(0.38, 0.56, t));
-      this.gesto = null;
-    } else if (this.gesto) {
+    if (p.attack) this.gesto = null; // golpe: quem anima é gesto.js, dentro de passo.js
+    else if (this.gesto) {
       const s = this.gesto;
       s.t += dt;
       if (s.nome === 'tiro') {
@@ -188,31 +179,18 @@ export class PersonMesh {
     const w = (x) => [x * (1 - fc), x * (1 - fb)];
     this.poe('parado', (this.t / a.parado.dura) % 1, ...w(chao)); // andando, passo.js põe a marcha por cima
     this.poe('pular', lerp(0.42, 0.72, clamp(0.5 - (p.vz || 0) / 720, 0, 1)), ...w(ar));
-    for (const n of ['machado', 'espada', 'arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
+    for (const n of ['arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
     this.passo.devolve();
     this.mixer.update(0);
-    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
+    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, ataque: p.attack, armaNome: p.weapon || 'facao', semGesto: !!this.gesto || p.weapon === 'arco', arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
     this.fase = this.passo.fase; // 0 = pé esquerdo toca o chão, 0,5 = o direito
     // arma na mão (guardada ao nadar e ao colher)
-    const arma = nada > 0.5 || (this.gesto && this.gesto.nome === 'coletar') ? null : p.weapon || 'facao';
+    const arma = nada > 0.5 || (this.gesto && this.gesto.nome === 'coletar') || p.semArma ? null : p.weapon || 'facao';
     for (const [n, o] of Object.entries(this.armas)) o.visible = n === arma;
-    if (arma) this.empunha.atualiza(arma, this.armas[arma], (1 - fc) * (1 - nada), this.passo.corre * this.passo.anda, dt);
-    this.rastreia(p, dt, this.armas[arma]);
-  }
-
-  rastreia(p, dt, arma) {
-    for (const r of this.rastro) r.age += dt;
-    this.rastro = this.rastro.filter((r) => r.age < 0.12);
-    if (arma && p.attack && p.attack.t > 0.16 && p.attack.t < 0.33) {
-      this.group.updateMatrixWorld(true);
-      const y = arma.userData.ponta;
-      this.rastro.unshift({ age: 0, a: arma.localToWorld(new THREE.Vector3(0, y, 0)), b: arma.localToWorld(new THREE.Vector3(0, y * 0.55, 0)) });
-    }
-    const pos = this.trailGeo.attributes.position, r = this.rastro;
-    let n = 0;
-    for (let k = 0; k < r.length - 1 && k < 24; k++) for (const q of [r[k].a, r[k + 1].a, r[k + 1].b, r[k].a, r[k + 1].b, r[k].b]) pos.setXYZ(n++, q.x, q.y, q.z);
-    this.trailGeo.setDrawRange(0, n);
-    this.trail.visible = n > 0;
-    if (n) pos.needsUpdate = true;
+    if (arma) this.empunha.atualiza(arma, this.armas[arma], (1 - fc) * (1 - nada) * (1 - this.passo.gesto.peso), this.passo.corre * this.passo.anda, dt, this.passo.gesto);
+    const cabo = arma ? this.passo.gesto.cabo : 0;
+    if (cabo > 0.01) this.passo.seguraCabo(...this.empunha.cabo(this.armas[arma]));
+    this.passo.amacia(dt, arma);
+    this.fecha('Right', arma && arma !== 'arco' ? 1 : 0, dt); this.fecha('Left', arma === 'arco' ? 1 : cabo, dt);
   }
 }
