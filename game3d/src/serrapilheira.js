@@ -4,6 +4,7 @@ import { Tapete } from './tapete.js';
 import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO } from './materia.js';
 import { climaUniforms } from './clima.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
+import { rastroUniforms, RASTRO_GLSL } from './rastro.js';
 import { rng } from '../../game/src/engine/math.js';
 
 // Serrapilheira: folhas secas curvadas, gravetos e brotos no chão da mata, em volta do personagem.
@@ -36,10 +37,10 @@ export class Serrapilheira {
     this.u = { uPe: { value: new THREE.Vector3() }, uRaio: { value: folhasSettings.radius } };
     const mat = new THREE.MeshStandardMaterial({ map: TEX.folhagem, normalMap: TEX.folhagem_nr, normalScale: new THREE.Vector2(0.9, -0.9), alphaTest: 0.4, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.u, { uMolhado: climaUniforms.uMolhado }, windUniforms);
+      Object.assign(sh.uniforms, this.u, { uMolhado: climaUniforms.uMolhado }, windUniforms, rastroUniforms);
       // aB: comprimento, inclinação, tom, tipo (0 folha seca, 1 broto, 2 graveto)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-${WIND_GLSL}
+${WIND_GLSL}${RASTRO_GLSL}
 attribute vec4 aA, aB;
 uniform vec3 uPe;
 uniform float uRaio, uMolhado;
@@ -56,7 +57,7 @@ some *= smoothstep(45.0, 95.0, distance(aA.xyz, cameraPosition)); // câmera ren
 float larg = aB.w > 1.5 ? 0.022 : aB.w > 0.5 ? 0.42 : 0.16 + 0.24 * fract(aB.z * 17.0);
 vec3 lp = vec3(position.x, position.y * (aB.w > 1.5 ? 0.12 * sin(aB.z * 40.0) : aB.w > 0.5 ? 1.0 : 1.0 - 0.75 * uMolhado), position.z * larg) * aB.x * some;
 vec3 transformed = aA.xyz + eX * lp.x + eY * lp.y + eZ * lp.z;
-if (aB.w > 0.5 && aB.w < 1.5) transformed.xz += windAt(aA.xz) * position.x * position.x * 1.6 * (1.0 + 0.5 * sin(uTime * 2.6 + aA.x));`);
+if (aB.w > 0.5 && aB.w < 1.5) transformed.xz += windAt(aA.xz) * position.x * position.x * 1.6 * (1.0 + 0.5 * sin(uTime * 2.6 + aA.x)) + cede(aA.xyz + vec3(0.0, 20.0, 0.0), aA.xyz, 2.0).xz * 0.8 * position.x;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uMolhado;
 varying vec2 vTT;`).replace('#include <map_fragment>', /* glsl */ `
