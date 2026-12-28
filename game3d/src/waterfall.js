@@ -177,7 +177,7 @@ void main() {
   float g = c1 * 0.34 + mix(0.5, c2, 1.0 - smoothstep(0.10, 0.30, px)) * 0.38 + mix(0.5, c3, 1.0 - smoothstep(0.05, 0.15, px)) * 0.28;
   float borda = smoothstep(0.0, 0.30, 1.0 - abs(vFio) + (c1 - 0.5) * 0.5);
   float claro = smoothstep(0.52, 0.80, g + (massa - 0.5) * 0.34), escuro = smoothstep(0.42, 0.22, g) * 0.30;
-  float a = max(claro, escuro) * perto * borda * smoothstep(0.03, 0.40, ar) * (0.20 + 0.22 * ar) * smoothstep(2.0, 16.0, vY) * (vBate < 0.0 ? 1.0 : 0.35);
+  float a = max(claro, escuro) * perto * borda * mix(0.30, 1.0, smoothstep(0.12, 0.50, 1.0 - abs(vFio))) * smoothstep(0.03, 0.40, ar) * (0.20 + 0.22 * ar) * smoothstep(2.0, 16.0, vY) * (vBate < 0.0 ? 1.0 : 0.35);
   if (a < 0.01) discard;
   vec3 cor = mix(vec3(0.30, 0.25, 0.18), vec3(0.92, 0.90, 0.85), step(escuro, claro));
   gl_FragColor = vec4(cor * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
@@ -220,7 +220,7 @@ varying vec2 vUv; varying float vA, vG; varying vec3 vLuz;
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
   float a = smoothstep(1.0, 0.1, length(q)) * vA * 0.046;
-  if (a < 0.006) discard;
+  if (a < 0.0015) discard;
   a *= 0.35 + 0.65 * n(q * 2.2 + vG * 50.0);
   gl_FragColor = vec4(vLuz, a);
   #include <tonemapping_fragment>
@@ -647,7 +647,7 @@ export class Waterfall {
 
   // o turbilhão no pé é desenhado pela água
   update(dt, water) {
-    if (water && this.base && !this.ligada) { this.ligada = true; water.queda(this.base[0], this.base[1], 175, -this.site.dx, -this.site.dy); }
+    if (water && this.base && !this.ligada) { this.ligada = true; water.queda(this.base[0], this.base[1], 140, -this.site.dx, -this.site.dy); }
   }
 
   // ponto de vista para começar o jogo: em terra, de frente para a queda

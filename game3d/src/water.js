@@ -259,6 +259,8 @@ void main() {
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   // longe do impacto a espuma abre vãos por onde aparece a água escura
   espuma *= mix(1.0, smoothstep(0.24, 0.52, miudo), 0.7 * junto * ferve * (1.0 - exp(-dq * dq * 3.0)));
+  // fora do fervedouro o tapete se rasga em renda e a água de chá aparece no meio
+  espuma *= mix(1.0, smoothstep(0.36, 0.62, grumo * 0.55 + miudo * 0.45), 0.9 * smoothstep(0.30, 0.95, dq) * ferve);
   espuma = max(espuma, coroa * 0.55);
   col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz * mix(1.0, 1.35, queda) + mix(solLuz, uSunCol * max(0.0, uSunDir.y) * 0.318309886, 0.30) * mix(0.9, 0.50, queda))), espuma * 0.86);
 
