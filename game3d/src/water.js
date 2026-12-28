@@ -120,7 +120,11 @@ void main() {
   // turbilhão da cachoeira: a água sai do pé em leque
   float queda = 0.0, dq = 1e5;
   if (uQueda.w > 0.0) {
-    vec2 q = xz - uQueda.xy; dq = length(q) / uQueda.z;
+    vec2 q = xz - uQueda.xy; 
+    // a espuma escorre em línguas correnteza abaixo e quase não sobe
+    float al = dot(q, uQuedaDir), la = dot(q, vec2(-uQuedaDir.y, uQuedaDir.x));
+    dq = length(vec2(la, al > 0.0 ? al * 0.60 : al * 1.25)) / uQueda.z;
+    dq = max(0.0, dq + (texture2D(uOndas, vec2(la / 310.0, al / 1500.0 - uTime * 0.004)).b - 0.5) * 1.3 * smoothstep(0.35, 1.2, dq));
     queda = uQueda.w * exp(-dq * dq * 1.4);
     flow = mix(flow, 0.30 * normalize(q / (length(q) + 1.0) + uQuedaDir * 0.6), clamp(1.6 * exp(-dq * 0.9), 0.0, 1.0) * step(dq, 5.0));
   }
@@ -178,7 +182,7 @@ void main() {
   float sombra = getShadowMask();
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
   vec3 luz = ceuLuz + solLuz;
-  vec3 corpo = mix(uBarro * (1.0 - 0.25 * uChuva), uClara, clara) * (ceuLuz * 0.8 + solLuz);
+  vec3 corpo = mix(uBarro * (1.0 - 0.25 * uChuva), uClara, clara) * (ceuLuz * 0.8 + mix(uSunCol * max(0.0, uSunDir.y) * 0.318309886, solLuz, mix(0.55, 0.85, clara))); // na água turva a luz se espalha e a sombra chega desbotada
   // onda contra o sol deixa a luz atravessar a crista
   corpo *= 1.0 + 1.6 * clamp(dot(incl, normalize(uSunDir.xz)) + 0.02, 0.0, 0.25);
   vec3 fundo;
@@ -227,7 +231,7 @@ void main() {
   float dd = nh * nh * (a2 - 1.0) + 1.0;
   float vis = 0.5 / max(1e-4, nl * sqrt(cosv * cosv * (1.0 - a2) + a2) + cosv * sqrt(nl * nl * (1.0 - a2) + a2));
   float esp = min(14.0, a2 / (3.14159265 * dd * dd) * vis * (0.0204 + 0.9796 * pow(1.0 - max(0.0, dot(V, Hs)), 5.0)) * nl);
-  col += naTela(min(uSunCol * esp, vec3(0.22)) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
+  col += naTela(uSunCol * esp / (1.0 + uSunCol * esp / 0.22) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
 
   // ---- espuma ----
   vec2 ea = a / 210.0, eb = b / 210.0;
@@ -256,7 +260,7 @@ void main() {
   // longe do impacto a espuma abre vãos por onde aparece a água escura
   espuma *= mix(1.0, smoothstep(0.24, 0.52, miudo), 0.7 * junto * ferve * (1.0 - exp(-dq * dq * 3.0)));
   espuma = max(espuma, coroa * 0.55);
-  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz * mix(1.0, 1.35, queda) + solLuz * mix(0.9, 0.50, queda))), espuma * 0.86);
+  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz * mix(1.0, 1.35, queda) + mix(solLuz, uSunCol * max(0.0, uSunDir.y) * 0.318309886, 0.30) * mix(0.9, 0.50, queda))), espuma * 0.86);
 
   // a água acaba em nada na linha da margem
   float raso = smoothstep(0.0, 1.6, prof);

@@ -45,11 +45,11 @@ const blocos = (x, k) => { const u = x + 0.35 * Math.sin(x * 1.7 + k * 2.1), q =
 // quanto a pedra avança sob cada fio que bate nela: tampo quase plano, que some para baixo
 const quina = (p, s) => p.z + (s - p.c) * p.pende + ruido.noise(s / 7, p.z) * 9;
 // recorte da beirada: a água passa mais funda aqui, mais rasa ali
-const labio = (s) => ruido.noise(s / 13, 6.6) * 9 + ruido.noise(s / 5, 1.3) * 3 - 3;
+const labio = (s) => ruido.noise(s / 13, 6.6) * 5 + ruido.noise(s / 5, 1.3) * 1.6 - 2;
 const saliencia = (s, z) => {
   let a = 0;
   for (const f of FIOS) for (const p of f.pedras) {
-    const m = f.w + 7, zl = quina(p, s), l = passo(m * 2.1, m * 0.8, Math.abs(s - f.c + ruido.noise(z / 15, f.c) * 14));
+    const m = f.w + 7, zl = quina(p, s), l = passo(m * 1.2, m * 0.65, Math.abs(s - f.c + ruido.noise(z / 15, f.c) * 8));
     a = Math.max(a, p.av * l * (z > zl ? 1 - passo(zl - 5, zl + 13, z) : 1 - 0.75 * passo(0, 1, (zl - z) / 62)) + l * ruido.noise(s / 8, z / 8) * 7);
   }
   return a;
@@ -107,7 +107,7 @@ void main() {
   #endif
   float cai = max(0.0, vTempo), t = vTempo - uTime, s = vLado * 88.0 + uCamada * 31.0;
   float ar = clamp(cai / max(0.3, uFim), 0.0, 1.0);
-  s += (n(vec2(s * 0.06, t * 1.6)) - 0.5) * (2.0 + 7.0 * ar) + (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 4.6 * ar;
+  s += (n(vec2(s * 0.06, t * 1.6)) - 0.5) * (1.6 + 2.6 * ar) + (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 2.8 * ar;
   float estouro = vBate < 0.0 ? 0.0 : exp(-vBate * 15.0);
   // desenho em três tamanhos; o fino some de longe, onde só cintilaria
   float fino = 1.0 - smoothstep(0.35, 1.1, fwidth(vLado) * 88.0);
@@ -119,7 +119,7 @@ void main() {
     float sg = s + (n(vec2(s * 0.5, t * 22.0)) - 0.5) * 3.0 * ar;
     grao = mix(0.5, n(vec2(sg * 0.9, t * 46.0)), fino);
   }
-  float rasga = smoothstep(0.03, 0.34, ar + (g1 - 0.5) * 0.22);
+  float rasga = smoothstep(0.0, 0.25, ar + (g1 - 0.5) * 0.20);
   if (vBate >= 0.0) agua = agua * 1.15 - 0.10;
   agua = mix(0.10 + 0.34 * g1 + 0.20 * g2, agua, rasga);
   agua += rasga * (0.35 + 0.65 * ar) * (grao - 0.5) * 0.70;
@@ -131,7 +131,7 @@ void main() {
     a = smoothstep(0.02 + 0.16 * ar, 0.10 + (0.46 + 0.16 * fino) * ar, agua * 0.85 + meio * 0.24); // abre vãos só embaixo
     float solta = vBate < 0.0 ? 0.0 : 0.55, franja = beirada + (g2 - 0.5) * 0.8 * solta + (grao - 0.5) * 1.1 * ar;
     a *= smoothstep(0.0, 0.14 + (0.24 + 0.22 * fino) * ar + 0.35 * solta, meio - franja * (0.08 + 0.42 * ar + 0.40 * solta));
-    a = mix(a * mix(0.80, 0.97, branco), a, estouro);
+    a = mix(a * mix(0.92, 0.98, branco), a, estouro);
   } else {
     // véu: borrifo macio que o ar da queda arranca da massa; dá volume e desfaz a silhueta
     a = smoothstep(0.32, 0.95, g1 * 0.55 + g2 * 0.55) * smoothstep(0.10, 0.95, meio + (g2 - 0.5) * 0.4) * (0.05 + 0.30 * ar + 0.40 * estouro);
@@ -142,14 +142,14 @@ void main() {
   a *= smoothstep(-0.62, -0.40, vTempo);
   if (a < mix(mix(0.14 + 0.34 * n(vec2(s * 1.7, t * 16.0)) * (1.0 - pe), 0.05, fino), 0.004, uCamada)) discard;
   // água de igarapé, cor de chá: fina deixa passar o âmbar, com ar vira creme
-  vec3 cor = mix(mix(vec3(0.085, 0.052, 0.022), vec3(0.30, 0.195, 0.092), smoothstep(0.15, 0.62, agua)), mix(vec3(0.68, 0.585, 0.44), vec3(0.84, 0.81, 0.74), smoothstep(0.10, 0.75, ar)), branco);
-  cor = mix(cor, vec3(0.86, 0.83, 0.76), clamp(pe * 0.85 + 0.30 * ar * ar * agua, 0.0, 1.0));
+  vec3 cor = mix(mix(vec3(0.085, 0.052, 0.022), vec3(0.30, 0.195, 0.092), smoothstep(0.15, 0.62, agua)), mix(vec3(0.68, 0.585, 0.44), vec3(0.94, 0.92, 0.87), smoothstep(0.08, 0.60, ar)), branco);
+  cor = mix(cor, vec3(0.93, 0.91, 0.86), clamp(pe * 0.85 + 0.30 * ar * ar * agua, 0.0, 1.0));
   cor = mix(cor, vec3(0.76, 0.72, 0.64), max(estouro * 0.6, uCamada * 0.7));
   // onde a lâmina se desfaz só resta ar e gota: clara, nunca um contorno escuro
   cor = mix(cor, vec3(0.74, 0.70, 0.62), (1.0 - smoothstep(0.10, 0.75, a)) * rasga * (0.35 + 0.65 * ar) * (1.0 - uCamada));
   // relevo da lâmina: a cabeça do bloco pega o céu, o vão entre dois fica na sombra
   float lado = b1 - bloco(s + 1.5, t, 0.24, 7.5) + (g2 - n(vec2((s + 1.0) * 0.36 + 5.0, t * 5.0)));
-  float sombra = clamp(0.10 + 1.08 * agua + lado * 0.60 * rasga + 0.10 * estouro, 0.20, 1.20);
+  float sombra = clamp(0.10 + 1.08 * agua + lado * 0.60 * rasga + 0.10 * estouro, mix(0.20, 0.52, branco), 1.20);
   vec3 nl = normalize(vec3(uFrente.x, 0.9, uFrente.y));
   vec3 luz = luzDifusa(nl) * sombra + uSunCol * 0.05 * max(0.0, -dot(nl.xz, uSunDir.xz)) * (1.0 - branco); // sol por trás atravessa a parte fina
   gl_FragColor = vec4(cor * luz + uSkyCol * 0.040 * g2 * g2 * (1.0 - rasga), a); // a curva da beirada espelha o céu
@@ -171,15 +171,15 @@ void main() {
   float px = fwidth(vLado) * 88.0, perto = 1.0 - smoothstep(0.16, 0.50, px);
   if (perto < 0.02 || vTempo < 0.04) discard;
   float t = vTempo - uTime, s = vLado * 88.0, ar = clamp(vTempo / max(0.3, uFim), 0.0, 1.0);
-  s += (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 4.6 * ar + (n(vec2(s * 0.7, t * 19.0)) - 0.5) * 2.2 * ar;
+  s += (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 2.6 * ar + (n(vec2(s * 0.7, t * 19.0)) - 0.5) * 1.5 * ar;
   float massa = n(vec2(s * 0.36 + 5.0, t * 5.0)) * 0.6 + n(vec2(s * 0.11, t * 2.4)) * 0.4;
   float c1 = n(vec2(s * 1.5, t * 48.0)), c2 = n(vec2(s * 3.1 + 7.0, t * 92.0)), c3 = n(vec2(s * 6.0, t * 150.0));
   float g = c1 * 0.34 + mix(0.5, c2, 1.0 - smoothstep(0.10, 0.30, px)) * 0.38 + mix(0.5, c3, 1.0 - smoothstep(0.05, 0.15, px)) * 0.28;
   float borda = smoothstep(0.0, 0.30, 1.0 - abs(vFio) + (c1 - 0.5) * 0.5);
   float claro = smoothstep(0.52, 0.80, g + (massa - 0.5) * 0.34), escuro = smoothstep(0.42, 0.22, g) * 0.30;
-  float a = max(claro, escuro) * perto * borda * smoothstep(0.03, 0.40, ar) * (0.30 + 0.28 * ar) * smoothstep(2.0, 16.0, vY) * (vBate < 0.0 ? 1.0 : 0.35);
+  float a = max(claro, escuro) * perto * borda * smoothstep(0.03, 0.40, ar) * (0.20 + 0.22 * ar) * smoothstep(2.0, 16.0, vY) * (vBate < 0.0 ? 1.0 : 0.35);
   if (a < 0.01) discard;
-  vec3 cor = mix(vec3(0.30, 0.25, 0.18), vec3(0.86, 0.84, 0.79), step(escuro, claro));
+  vec3 cor = mix(vec3(0.30, 0.25, 0.18), vec3(0.92, 0.90, 0.85), step(escuro, claro));
   gl_FragColor = vec4(cor * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -219,7 +219,7 @@ ${RUIDO_GLSL}
 varying vec2 vUv; varying float vA, vG; varying vec3 vLuz;
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
-  float a = smoothstep(1.0, 0.1, length(q)) * vA * 0.068;
+  float a = smoothstep(1.0, 0.1, length(q)) * vA * 0.046;
   if (a < 0.006) discard;
   a *= 0.35 + 0.65 * n(q * 2.2 + vG * 50.0);
   gl_FragColor = vec4(vLuz, a);
@@ -239,11 +239,11 @@ void main() {
   float vida = 0.55 + aSemente.w * 0.55, k = fract(uTime / vida + aSemente.x * 5.0), t = k * vida, cheio = min(1.0, 0.45 + aOnde.w / 16.0);
   vec2 lado = vec2(-uFrente.y, uFrente.x);
   vec3 c = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  c.xz += lado * (aOnde.x + (aSemente.y * 2.0 - 1.0) * (aOnde.w * 1.12 + 16.0 * t)) + uFrente * (aOnde.z + (aSemente.z - 0.15) * (12.0 + 52.0 * t));
+  c.xz += lado * (aOnde.x + (aSemente.y * 2.0 - 1.0) * (aOnde.w * 0.92 + 11.0 * t)) + uFrente * (aOnde.z + (aSemente.z - 0.15) * (12.0 + 52.0 * t));
   float forte = 0.55 + 1.1 * aSemente.x * aSemente.x;
   c.y += -2.0 + cheio * forte * (72.0 * t - 84.0 * t * t);
   vec4 mvPosition = viewMatrix * vec4(c, 1.0);
-  float r = (8.5 + 14.0 * k) * cheio * (0.6 + 0.8 * aSemente.z), g = aSemente.x * 6.283;
+  float r = (6.0 + 10.0 * k) * cheio * (0.6 + 0.8 * aSemente.z), g = aSemente.x * 6.283;
   vec2 pq = mat2(cos(g), -sin(g), sin(g), cos(g)) * (position.xy * vec2(1.0, 0.86)) * r;
   mvPosition.xy += pq; vH = c.y + pq.y;
   gl_Position = projectionMatrix * mvPosition;
@@ -348,24 +348,24 @@ ${BEIRA_GLSL}
   r = mix(r, mu * vec3(0.52, 0.66, 0.40), 0.94 * smoothstep(uAltura + 1.0, uAltura + 13.0, vW.y + 9.0 * n(vec2(vLado, vW.y) * 0.09)));
   r *= 1.0 - 0.50 * perto * smoothstep(uAltura + 2.0, uAltura - 18.0, vW.y);
   float molh = max(max(perto, molhaBeira(vW, uTime)), uMolhado * 0.8);
-  r *= mix(vec3(1.0), vec3(0.46, 0.40, 0.33), molh);
+  r *= mix(vec3(1.0), vec3(0.36, 0.31, 0.26), molh);
   // filetes que escorrem pela pedra, por trás e ao lado da cortina
   float fil = smoothstep(0.60, 0.86, n(vec2(vLado * 0.16, vW.y * 0.012 + uTime * 1.3)) * 0.55 + n(vec2(vLado * 0.55, vW.y * 0.03 + uTime * 2.6)) * 0.45);
   r = mix(r, vec3(0.62, 0.64, 0.61), fil * perto * 0.10 * smoothstep(uAltura + 4.0, uAltura - 14.0, vW.y) * smoothstep(0.9, 0.5, normalize(vWN).y));
   diffuseColor.rgb *= r;
   float relevo = dot(r, vec3(0.33)) / mix(1.0, 0.42, molh);`).replace('#include <roughnessmap_fragment>', `
-  float roughnessFactor = mix(0.92, mix(0.58, 0.70, verde), molh);`).replace('#include <normal_fragment_maps>', `
+  float roughnessFactor = mix(0.92, mix(0.40, 0.62, verde), molh);`).replace('#include <normal_fragment_maps>', `
   { // relevo tirado do claro e escuro da própria pedra
     vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
     float det = dot(dx, r1), amp = 10.0 * smoothstep(1500.0, 300.0, length(vViewPosition));
-    amp *= mix(1.0, 0.30, molh); // a película d'água arredonda o grão
+    amp *= mix(1.0, 0.62, molh); // a película d'água arredonda o grão
     normal = normalize(abs(det) * normal - sign(det) * (dFdx(relevo) * r1 + dFdy(relevo) * r2) * amp);
     // relevo menor que o pixel vira rugosidade: sem isso a pedra molhada cintila
     vec3 nx = dFdx(normal), ny = dFdy(normal);
     roughnessFactor = sqrt(min(1.0, roughnessFactor * roughnessFactor + min(0.45, dot(nx, nx) + dot(ny, ny))));
   }`).replace('#include <opaque_fragment>', `
   // brilho de pedra molhada contra o céu
-  { float fr = 0.02 + 0.98 * pow(1.0 - max(0.12, abs(dot(normalize(normal), normalize(vViewPosition)))), 5.0) * (1.0 - roughnessFactor) * (1.0 - roughnessFactor); outgoingLight += vec3(dot(uSkyCol, vec3(0.33))) * vec3(0.026, 0.026, 0.024) * fr * molh * smoothstep(-0.2, 0.7, (vec4(normal, 0.0) * viewMatrix).y); }
+  { float fr = 0.02 + 0.98 * pow(1.0 - max(0.12, abs(dot(normalize(normal), normalize(vViewPosition)))), 5.0) * (1.0 - roughnessFactor) * (1.0 - roughnessFactor); outgoingLight += vec3(dot(uSkyCol, vec3(0.33))) * vec3(0.060, 0.060, 0.056) * fr * molh * smoothstep(-0.2, 0.7, (vec4(normal, 0.0) * viewMatrix).y); }
   #include <opaque_fragment>`);
   };
   return m;
@@ -507,7 +507,7 @@ export class Waterfall {
     // cortina: riacho na laje e depois queda livre
     const meio = beira(6, Math.round(((6 / L + 1) / 2) * C)), z0 = meio.z + 5, fim = Math.sqrt((2 * z0) / G) * 1.04;
     const frente = { value: new THREE.Vector2(fx, fy) }, fog = THREE.UniformsUtils.clone(THREE.UniformsLib.fog);
-    const NR = 56, RI = 8, batidas = [], pes = [];
+    const NR = 88, RI = 8, batidas = [], pes = [];
     this.cortinas = [0, 1].map((camada) => {
       const p = [], la = [], te = [], fi = [], ba = [], ix = [];
       for (const f of FIOS) {
@@ -519,7 +519,7 @@ export class Waterfall {
             let t, z, tau, d = 0, k = 0, bt = -1, meia = f.w * (camada ? 1.75 : 1.2) + (camada ? 5 : 0), eixo = f.c;
             if (j <= RI) { tau = (j / RI - 1) * 0.6; t = 5 + tau * 200; z = altoFio + f.h - 3 * (j / RI) ** 3 + 2 + labio(f.c + u * f.w) * (j / RI) ** 2; }
             else {
-              tau = ((j - RI) / (NR - RI)) * f.total;
+              const e = (j - RI) / (NR - RI); tau = (e + Math.sqrt(e)) * 0.5 * f.total; // metade por tempo, metade por altura: sem quina no pé
               k = f.trechos.length - 1; while (k && f.trechos[k].tau > tau) k--;
               const r = f.trechos[k]; d = tau - r.tau;
               t = r.t + r.v * d + desvio * Math.min(1, tau * 3); z = r.z - r.vz * d - (G / 2) * d * d + (k ? 0 : (labio(f.c + u * f.w) - 1) * (1 - passo(0, r.dura * 0.6, d)));
@@ -529,8 +529,8 @@ export class Waterfall {
               if (k) { bt = d; t -= SALTO * (1 - passo(0, 0.09, d)); }
               // estreita ao cair, abre em leque quando bate, e o eixo serpenteia pela pedra
               const cheio = 1 + 0.16 * k + (k ? 0.22 * passo(0, 0.10, d) * (1 - 0.5 * passo(0.1, 0.5, d)) : 0);
-              meia *= cheio * (0.86 + 0.30 * (ruido.noise(z / 34, f.c) + 0.5) * Math.min(1, 18 / f.w));
-              eixo += (sorte(k, f.c) - 0.5) * f.torto * 1.6 * passo(0, 0.12, d) + (k ? (sorte(k - 1, f.c) - 0.5) * f.torto * 1.6 * (1 - passo(0, 0.12, d)) : 0) + ruido.noise(z / 40, f.c + 9) * f.torto * 0.35;
+              meia *= cheio * (0.95 + 0.10 * (ruido.noise(z / 34, f.c) + 0.5) * Math.min(1, 18 / f.w));
+              eixo += (sorte(k, f.c) - 0.5) * f.torto * 1.6 * passo(0, 0.12, d) + (k ? (sorte(k - 1, f.c) - 0.5) * f.torto * 1.6 * (1 - passo(0, 0.12, d)) : 0) + ruido.noise(z / 40, f.c + 9) * f.torto * 0.10;
             }
             const [x, y] = P(eixo + u * meia, bc.T + t);
             p.push(x, z, y); la.push((f.c + u * f.w) / VAO); te.push(tau); fi.push(u); ba.push(bt);
@@ -585,7 +585,7 @@ export class Waterfall {
     this.uAlt = { value: 900 };
     this.gotas = new THREE.Points(gg, new THREE.ShaderMaterial({ vertexShader: GOTA_VERT, fragmentShader: GOTA_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { uTime: windUniforms.uTime, uAlt: this.uAlt, uFrente: frente, ...LUZ, ...fog } }));
     // respingo: jatos brancos curtos que estouram onde cada fio entra na água
-    const rg = new THREE.InstancedBufferGeometry(), NJ = 130, jo = new Float32Array(NJ * 4), peso = pes.reduce((a, q) => a + q[3] + 5, 0);
+    const rg = new THREE.InstancedBufferGeometry(), NJ = 200, jo = new Float32Array(NJ * 4), peso = pes.reduce((a, q) => a + q[3] + 5, 0);
     for (let i = 0; i < NJ; i++) { let r = ((i + 0.5) / NJ) * peso, k = 0; while (r > pes[k][3] + 5) r -= pes[k++][3] + 5; const q = pes[k]; jo.set([q[0], 0, q[2] - tPe, q[3]], i * 4); }
     rg.index = placa.index; rg.setAttribute('position', placa.attributes.position); rg.setAttribute('uv', placa.attributes.uv);
     rg.setAttribute('aSemente', new THREE.InstancedBufferAttribute(sementes(NJ), 4)); rg.setAttribute('aOnde', new THREE.InstancedBufferAttribute(jo, 4));
