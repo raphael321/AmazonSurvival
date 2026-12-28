@@ -65,7 +65,7 @@ export function lamina(M, p, dir, L, W, ang0, ang1, cor, segs = 10) {
 export const tinta = (R, b, v = 0.16) => { const k = 1 + (R() * 2 - 1) * v, w = R() * 0.14 - 0.05; return [b[0] * k * (1 + w), b[1] * k, b[2] * k * (1 - w)]; };
 
 function jovem({ seed, H, larg, galhos, ini, cel, cor, inclina, raio, folha, cai = 0.45 }) {
-  const R = sorteio(seed), T = new Malha(), F = new Malha(), casca = (t) => { const k = 0.5 + 0.5 * Math.min(1, t * 5); return [0.56 * k, 0.56 * k, 0.44 * k]; };
+  const R = sorteio(seed), T = new Malha(), F = new Malha(), casca = (t) => { const k = 0.5 + 0.5 * Math.min(1, t * 5); return [0.86 * k, 0.83 * k, 0.66 * k]; };
   const tronco = galho(T, V(0, -0.3, 0), V(inclina, H, inclina * 0.4), V(-inclina * 0.4, 0, 0.12), raio, raio * 0.16, 6, 6, casca);
   const Rr = sorteio(seed + 5); // o pé alarga e segura o chão com raízes curtas
   for (let k = 0; k < 5; k++) { const a = k * 1.257 + Rr() * 0.6, l = raio * (3.5 + 3.5 * Rr()); galho(T, V(Math.cos(a) * raio * 0.3, raio * (3.2 + 2 * Rr()), Math.sin(a) * raio * 0.3), V(Math.cos(a) * l, -raio * 1.1, Math.sin(a) * l), V(-Math.cos(a) * raio * 0.5, -raio * 0.5, -Math.sin(a) * raio * 0.5), raio * 0.62, raio * 0.22, 4, 3, () => [0.5, 0.5, 0.4]); }
@@ -168,7 +168,7 @@ function cipos(seed, n, H) {
   for (let i = 0; i < n; i++) {
     const a = 6.283 * R(), d = 0.5 + 1.3 * R(), g = 0.012 + 0.022 * R(), solto = R() < 0.35, fase = R() * 6.283, amp = 0.05 + 0.16 * R();
     const pt = (t) => { const y = solto ? H * (1 - 2.4 * t * (1 - t)) : H * (1 - t) - 0.1 * t; return V(Math.cos(a) * d + (solto ? (t - 0.5) * 4.6 : 0) + Math.sin(t * 5.3 + fase) * amp * 1.6 + Math.sin(t * 13 + fase * 2) * amp * 0.35, y, Math.sin(a) * d + Math.cos(t * 4.1 + fase) * amp * 1.6); };
-    const S = 20, gr = (k) => g * (0.85 + 0.35 * Math.sin(k * 1.7 + fase)), tomC = 0.75 + 0.5 * R(); for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), gr(k), gr(k + 1), 4, 1, () => [0.40 * tomC, 0.40 * tomC, 0.27 * tomC]);
+    const S = 20, gr = (k) => g * (0.85 + 0.35 * Math.sin(k * 1.7 + fase)), tomC = 0.75 + 0.5 * R(); for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), gr(k), gr(k + 1), 4, 1, () => [0.62 * tomC, 0.58 * tomC, 0.40 * tomC]);
     if (R() < 0.6) for (let k = 0; k < 7; k++) ramo(F, pt(0.1 + 0.8 * R()), R() * 6.283, 0.26, 0.075, 0.02, 0.16, tinta(R, [0.85, 0.98, 0.7], 0.25), LARGA, 2);
   }
   return { T: T.geo(), F: F.geo() };
@@ -178,9 +178,9 @@ function cipos(seed, n, H) {
 function barranco(seed, n) {
   const R = sorteio(seed), T = new Malha(), F = new Malha();
   for (let i = 0; i < n; i++) {
-    const z0 = (R() - 0.5) * 2.6, L = 0.7 + 1.5 * R() * R(), g = 0.008 + 0.030 * R() ** 3, fase = R() * 6.283, vai = (R() - 0.5) * 0.9, S = 6, k0 = 0.55 + 0.5 * R();
+    const z0 = (R() - 0.5) * 2.6, L = 0.7 + 1.5 * R() * R(), g = 0.008 + 0.030 * R() ** 3, fase = R() * 6.283, vai = (R() - 0.5) * 0.9, S = 10, k0 = 0.55 + 0.5 * R();
     const pt = (t) => V(-0.35 + L * t, -0.05 + 0.10 * Math.sin(Math.min(1, t * 1.6) * 3.1) + 0.03 * Math.sin(t * 9 + fase), z0 + vai * t * t + 0.07 * Math.sin(t * 7 + fase));
-    for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), g * (1 - 0.75 * k / S), g * (1 - 0.75 * (k + 1) / S), 4, 1, () => [0.62 * k0, 0.52 * k0, 0.40 * k0]);
+    for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), g * (1 - 0.75 * k / S), g * (1 - 0.75 * (k + 1) / S), 4, 1, () => [1.15 * k0, 0.92 * k0, 0.68 * k0]);
   }
   for (let i = 0; i < 9; i++) ramo(F, V(-0.3 + 0.9 * R(), 0.02, (R() - 0.5) * 2.4), (R() - 0.5) * 2.2, 0.30 + 0.35 * R(), 0.07 + 0.04 * R(), 0.16, 0.22 + 0.2 * R(), tinta(R, [0.85, 1.0, 0.62], 0.25), PINADA, 3);
   return { T: T.geo(), F: F.geo() };
@@ -189,9 +189,9 @@ function barranco(seed, n) {
 function debruca(seed, n, L, cel, cor) {
   const R = sorteio(seed), T = new Malha(), F = new Malha();
   for (let i = 0; i < n; i++) {
-    const a = ((i + 0.5) / n - 0.5) * 2.5 + (R() - 0.5) * 0.4, l = L * (0.55 + 0.5 * R()) * (1 - 0.25 * Math.abs(a)), alto = 0.30 + 0.30 * R(), cai = 0.45 + 0.45 * R(), S = 7;
+    const a = ((i + 0.5) / n - 0.5) * 2.5 + (R() - 0.5) * 0.4, l = L * (0.55 + 0.5 * R()) * (1 - 0.25 * Math.abs(a)), alto = 0.30 + 0.30 * R(), cai = 0.45 + 0.45 * R(), S = 10;
     const pt = (t) => V(Math.cos(a) * l * t * (1 - 0.1 * t), -0.1 + l * (alto * Math.sin(t * 2.0) - cai * t * t * t) , Math.sin(a) * l * t);
-    for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), 0.032 * (1 - 0.85 * k / S), 0.032 * (1 - 0.85 * (k + 1) / S), 4, 1, () => [0.50, 0.46, 0.34]);
+    for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), 0.032 * (1 - 0.85 * k / S), 0.032 * (1 - 0.85 * (k + 1) / S), 4, 1, () => [0.95, 0.86, 0.64]);
     const N = 9; for (let j = 0; j < N; j++) {
       const t = 0.22 + 0.78 * (j / (N - 1)), luz = 0.55 + 0.5 * t, lado = j === N - 1 ? 0 : (j % 2 ? 1 : -1) * (0.75 + 0.5 * R());
       ramo(F, pt(t), a + lado, l * (0.20 + 0.12 * R()), 0.07 + 0.035 * l, 0.05, l * (0.10 + 0.14 * R()), tinta(R, cor.map((x) => x * luz), 0.22), cel, 3);
@@ -202,8 +202,8 @@ function debruca(seed, n, L, cel, cor) {
 // toco coberto de trepadeira: a cortina verde da beira do rio, com vãos escuros entre os panos de folha
 function cortina(seed, H) {
   const R = sorteio(seed), T = new Malha(), F = new Malha(), inc = (R() - 0.5) * 0.9;
-  const tr = galho(T, V(0, -0.4, 0), V(inc * 1.6, H, 0.5), V(0.35, 0, -0.25), 0.17, 0.035, 7, 7, () => [0.42, 0.40, 0.30]), pontas = [];
-  for (let i = 0; i < 6; i++) { const a = i * 1.7 + R() * 1.5, l = 0.3 + 0.75 * R() * R() + 0.2 * R(), b = tr(0.42 + 0.1 * i), e = b.clone().add(V(Math.cos(a) * l, (0.5 + 0.8 * R()) * l, Math.sin(a) * l)); galho(T, b, e, V(Math.cos(a) * 0.1, -0.12, Math.sin(a) * 0.1), 0.035, 0.008, 4, 3, () => [0.42, 0.40, 0.30]); pontas.push([b, e, a]); }
+  const tr = galho(T, V(0, -0.4, 0), V(inc * 1.6, H, 0.5), V(0.35, 0, -0.25), 0.17, 0.035, 7, 7, () => [0.72, 0.67, 0.50]), pontas = [];
+  for (let i = 0; i < 6; i++) { const a = i * 1.7 + R() * 1.5, l = 0.3 + 0.75 * R() * R() + 0.2 * R(), b = tr(0.42 + 0.1 * i), e = b.clone().add(V(Math.cos(a) * l, (0.5 + 0.8 * R()) * l, Math.sin(a) * l)); galho(T, b, e, V(Math.cos(a) * 0.1, -0.12, Math.sin(a) * 0.1), 0.035, 0.008, 4, 3, () => [0.72, 0.67, 0.50]); pontas.push([b, e, a]); }
   // o grosso da trepadeira sobe abraçado ao tronco, em espiral, e cobre o topo
   for (let i = 0; i < 110; i++) { const t = 0.10 + 0.92 * (i / 110), a = i * 2.4 + R(), r = 0.16 + 0.16 * R() + 0.10 * Math.sin(t * 9 + seed), c = tr(Math.min(1, t)), k = 0.55 + 0.6 * R(); ramo(F, V(c.x + Math.cos(a) * r * 0.6, c.y, c.z + Math.sin(a) * r * 0.6), a + (R() - 0.5) * 0.8, 0.2 + 0.16 * R(), 0.065 + 0.05 * R(), 0.05, 0.16 + 0.12 * R(), tinta(R, [0.86 * k, 1.0 * k, 0.62 * k], 0.2), LARGA, 2); }
   for (let i = 0; i < 13; i++) {
@@ -218,9 +218,9 @@ function cortina(seed, H) {
 function raizes(seed, n, L) {
   const R = sorteio(seed), T = new Malha();
   for (let i = 0; i < n; i++) {
-    const a = (6.283 * (i + 0.5 * R())) / n, S = 5, comp = L * (0.6 + 0.6 * R()), curva = (R() - 0.5) * 1.3, g = 0.085 + 0.05 * R();
-    const pt = (t) => { const b = a + curva * t * t, d = 0.25 + comp * t; return V(Math.cos(b) * d, 0.34 * (1 - t) ** 3 + 0.05 * Math.sin(t * 11 + i) - 0.10 * t, Math.sin(b) * d); };
-    for (let k = 0; k < S; k++) { const r0 = g * (1 - 0.8 * (k / S)), r1 = g * (1 - 0.8 * ((k + 1) / S)); galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), r0, r1, 6, 1, () => [0.62, 0.58, 0.48]); }
+    const a = (6.283 * (i + 0.5 * R())) / n, S = 11, comp = L * (0.6 + 0.6 * R()), curva = (R() - 0.5) * 1.7, g = 0.085 + 0.05 * R();
+    const pt = (t) => { const b = a + curva * t * t, d = 0.25 + comp * t; return V(Math.cos(b) * d, 0.34 * (1 - t) ** 3 + 0.035 * Math.sin(t * 8 + i) - 0.10 * t, Math.sin(b) * d); };
+    for (let k = 0; k < S; k++) { const r0 = g * (1 - 0.8 * (k / S)), r1 = g * (1 - 0.8 * ((k + 1) / S)); galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), r0, r1, 6, 1, () => [1.05, 0.96, 0.78]); }
   }
   return { T: T.geo() };
 }

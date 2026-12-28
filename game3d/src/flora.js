@@ -8,6 +8,7 @@ import { CHAO_NR, CAMADAS } from './texturas.js';
 import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO, sombraFurada } from './materia.js';
 import { mudas } from './mudas.js';
 import { copas } from './copas.js';
+import { palmeiras } from './palmeiras.js';
 import { BEIRA_GLSL } from './beira.js';
 
 // Flora amazônica: modelos feitos no Blender (tools/blender/flora.py) em metros; 48 unidades = 1 m.
@@ -346,7 +347,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   gMusgo = smoothstep(0.35, 0.75, 0.95 - vPe / 330.0 + 0.42 * mr - 0.25 * vNW.z) * smoothstep(0.02, 0.10, ml + 0.05);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.47, 0.13) * (0.10 + ml * 1.35), gMusgo * 0.72);` : ''}
   diffuseColor.rgb *= mix(1.0, ${folha ? '0.52' : '0.46'}, gMolha);
-  ${folha ? 'vec2 mm = fwidth(vMapUv * vec2(textureSize(map, 0))); diffuseColor.a *= 1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.28; // folhas não "somem" de longe' : ''}
+  ${folha ? 'vec2 mm = fwidth(vMapUv * vec2(textureSize(map, 0))); diffuseColor.a *= 1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.19; // folhas não "somem" de longe' : ''}
   ${fade ? NEAR_FADE : ''}`);
     if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0;');
     if (folha) {
@@ -391,7 +392,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora15', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora16', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -509,7 +510,7 @@ export function registra(pool, partes) {
     const k = lado(tb.geometry) / lado(ta.geometry);
     partes = { ...partes, tronco_b__R: { ...ta, geometry: ta.geometry.clone().scale(k, k, k).rotateY(2.1) } };
   }
-  partes = { ...partes, ...mudas(), ...copas() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
+  partes = { ...partes, ...mudas(), ...copas(), ...palmeiras() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
   for (const [nome, { geometry, matName }] of Object.entries(partes)) {
     const [sp, tag] = nome.split('__'), arv = !!ARVORES[sp];
     geometry.computeBoundingBox();

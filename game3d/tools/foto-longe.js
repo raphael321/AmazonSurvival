@@ -3,15 +3,16 @@
 import * as THREE from 'three';
 import { copas } from '../src/copas.js';
 import { mudas } from '../src/mudas.js';
+import { palmeiras } from '../src/palmeiras.js';
 
-const LADRILHOS = { sumauma: [0, 2], castanheira: [2, 2], angelim: [4, 2], matamata: [6, 2], ipe: [8, 2], igapo: [10, 2], embauba: [15, 1], muda: [23, 1], arvoreta: [24, 2], arvoreta2: [26, 2], angelim2: [28, 2], matamata2: [30, 2], heliconia: [21, 1], cortina: [34, 2], capim: [36, 1], sororoca: [37, 1], filodendro: [38, 1], arvoreta3: [39, 1] };
+const LADRILHOS = { acai: [12, 1], paxiuba: [14, 1], sumauma: [0, 2], castanheira: [2, 2], angelim: [4, 2], matamata: [6, 2], ipe: [8, 2], igapo: [10, 2], embauba: [15, 1], muda: [23, 1], arvoreta: [24, 2], arvoreta2: [26, 2], angelim2: [28, 2], matamata2: [30, 2], heliconia: [21, 1], cortina: [34, 2], capim: [36, 1], sororoca: [37, 1], filodendro: [38, 1], arvoreta3: [39, 1] };
 const K = 4, W = 256, H = 512, srgb = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
 const tex = (n) => new Promise((k, e) => new THREE.TextureLoader().load(`assets/tex/${n}.webp`, (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (n !== 'folhagem') t.wrapS = t.wrapT = THREE.RepeatWrapping; k(t); }, undefined, e));
 window.fotografa = async () => {
-  const r = new THREE.WebGLRenderer({ antialias: false }), partes = { ...mudas(), ...copas() }, mats = {}, saida = { tam: {}, tris: {}, fotos: [] };
+  const r = new THREE.WebGLRenderer({ antialias: false }), partes = { ...mudas(), ...copas(), ...palmeiras() }, mats = {}, saida = { tam: {}, tris: {}, fotos: [] };
   const rt = new THREE.WebGLRenderTarget(W * K, H * K, { type: THREE.FloatType }), px = new Float32Array(W * K * H * K * 4);
   r.setClearColor(0, 0);
-  for (const n of ['folhagem', 'casca_clara', 'casca_rugosa', 'casca_escura', 'casca_palmeira']) { const m = (mats[n] = new THREE.MeshBasicMaterial({ map: await tex(n), vertexColors: true, side: THREE.DoubleSide, alphaTest: n === 'folhagem' ? 0.42 : 0, toneMapped: false })); m.color.setRGB(3, 3, 3); }
+  for (const n of ['folhagem', 'casca_clara', 'casca_rugosa', 'casca_escura', 'casca_palmeira', 'casca_anel']) { const m = (mats[n] = new THREE.MeshBasicMaterial({ map: await tex(n), vertexColors: true, side: THREE.DoubleSide, alphaTest: n === 'folhagem' ? 0.42 : 0, toneMapped: false })); m.color.setRGB(3, 3, 3); }
   for (const [sp, [lad, vistas]] of Object.entries(LADRILHOS)) {
     const g = new THREE.Group(); let alt = 0, raio = 0, tris = 0;
     for (const t of ['T', 'F']) { const p = partes[`${sp}__${t}`]; if (!p) continue; p.geometry.computeBoundingBox(); const b = p.geometry.boundingBox; alt = Math.max(alt, b.max.y); raio = Math.max(raio, b.max.x, -b.min.x, b.max.z, -b.min.z); tris += p.geometry.index.count / 3; g.add(new THREE.Mesh(p.geometry, mats[p.matName])); }
