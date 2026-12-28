@@ -262,6 +262,12 @@ void main() {
 }`);
   }
 
+  ajusta() {
+    const b = this.renderer.getDrawingBufferSize(this._b ||= new THREE.Vector2());
+    this.tamanho(b.x, b.y);
+    return this.rt;
+  }
+
   tamanho(w, h) {
     if (w === this.w && h === this.h) return;
     this.w = w; this.h = h;
@@ -281,6 +287,13 @@ void main() {
     this.novo = true;
   }
 
+  /** Para a abertura: [cena, câmera, alvo] de cada passe, para os shaders deles serem pedidos junto com os da mata. */
+  passes(camera) {
+    const cheias = new THREE.Scene(), fim = new THREE.Scene();
+    for (const m of Object.values(this)) if (m?.isShaderMaterial) (m === this.mFim ? fim : cheias).add(new THREE.Mesh(this.quad.geometry, m));
+    return [[cheias, this.cam, this.luz], [this.mov.cena, camera, this.movRT], [fim, this.cam, null]];
+  }
+
   desenha(mat, dest) {
     this.quad.material = mat;
     this.renderer.setRenderTarget(dest);
@@ -288,8 +301,8 @@ void main() {
   }
 
   render(scene, camera, { dt, t, chao, nevoa, vento, gruta, nivel }) {
-    const R = this.renderer, U = this.u, buf = R.getDrawingBufferSize(this._b ||= new THREE.Vector2()), rico = nivel >= 1;
-    this.tamanho(buf.x, buf.y);
+    const R = this.renderer, U = this.u, rico = nivel >= 1;
+    this.ajusta();
     R.info.autoReset = false; R.info.reset();
     const P = camera.projectionMatrix.elements, i = (this.q = (this.q + 1) % 4096), temp = imagem.temporal;
     this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

@@ -34,7 +34,7 @@ export class Trovao {
     ouveClima('trovao', ({ dist, forca, x, y }) => {
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running') return;
-      this.sons ||= { perto: [amostra(ctx, true), amostra(ctx, true)], longe: [amostra(ctx, false), amostra(ctx, false)] };
+      this.prepara();
       const tipo = this.sons[dist < 900 ? 'perto' : 'longe'], s = ctx.createBufferSource();
       s.buffer = tipo[Math.floor(Math.random() * tipo.length)];
       s.playbackRate.value = 0.85 + Math.random() * 0.3;
@@ -46,5 +46,11 @@ export class Trovao {
       s.connect(f).connect(g).connect(p).connect(this.saida || ctx.destination);
       s.start();
     });
+  }
+
+  /** Cria as amostras (uns 200 ms): chamado na abertura, para o primeiro trovão não parar o jogo. */
+  prepara() {
+    const c = this.ctx;
+    this.sons ||= { perto: [amostra(c, true), amostra(c, true)], longe: [amostra(c, false), amostra(c, false)] };
   }
 }

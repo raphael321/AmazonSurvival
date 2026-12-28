@@ -401,7 +401,7 @@ export class Dinos {
       }
     }
     const M = this.moldes; if (M.n > 12) return;
-    M.n++;
+    if (M.n < 12 || !this.segura) M.n++; // durante a abertura ficam em cena até o ensaio desenhá-los
     for (const [d, b] of M.corpos) {
       d.x = player.x; d.y = player.y; d.z = player.z || 0; d.scale = 0.004; d.t += 0.016;
       b.update(d, this.world, true, 0.016);

@@ -362,7 +362,9 @@ void main() {
     this.sombra.children.push(...corpos);
     so.needsUpdate = true;
     mapa.render = (luzes, cena, camera) => {
-      todas(luzes.filter((l) => l !== this.light), cena, camera);
+      const outras = luzes.filter((l) => l !== this.light);
+      if (this.ensaio && !this.ensaiada && luzes.includes(this.light)) { this.ensaiada = true; this.ensaia(mapa, todas, outras, cena, camera); }
+      todas(outras, cena, camera);
       if (!this.pede || !luzes.includes(this.light)) return; // só no desenho da cena: dentro de outro passe (onda, céu) o three compilava uma segunda versão destes shaders
       this.pede = false;
       const antes = mapa.needsUpdate;
@@ -370,6 +372,22 @@ void main() {
       todas([this.light], this.sombra, camera);
       mapa.needsUpdate = antes;
     };
+  }
+
+  // Abertura: desenha uma vez a sombra de tudo o que existe na cena, à vista ou não. O three só compila o shader de
+  // sombra ao usá-lo, e a primeira raiz ou pedra de gruta a entrar na sombra parava o jogo.
+  ensaia(mapa, todas, outras, cena, camera) {
+    const roda = (luzes, raizes) => {
+      const L = [];
+      for (const r of raizes) r.traverse((o) => { if (o.isMesh && o.castShadow) L.push([o, o.visible, o.frustumCulled]); });
+      for (const [o] of L) { o.visible = true; o.frustumCulled = false; }
+      for (const l of luzes) l.shadow.needsUpdate = true;
+      mapa.needsUpdate = true;
+      todas(luzes, { visible: true, layers: cena.layers, children: L.map(([o]) => o) }, camera);
+      for (const [o, v, f] of L) { o.visible = v; o.frustumCulled = f; }
+    };
+    roda(outras, [cena]); roda([this.light], this.sombra.children);
+    mapa.needsUpdate = true;
   }
 
   // sobe rápido enquanto está quente, desacelera, engorda e é levada pelo vento

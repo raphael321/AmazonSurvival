@@ -7,7 +7,8 @@ const NOMES = ['amb_fundo', 'amb_corredeira', ...[1, 2, 3, 4, 5].flatMap((i) => 
 export class Som {
   constructor(base = '') {
     this.base = base; this.buf = {}; this.volume = 0.8; this.meioPasso = 0;
-    const liga = () => { this.inicia(); removeEventListener('pointerdown', liga); removeEventListener('keydown', liga); };
+    // tudo é montado na abertura (inicia), com o áudio suspenso; o primeiro toque só o libera
+    const liga = () => { this.inicia(); this.ac?.resume(); removeEventListener('pointerdown', liga); removeEventListener('keydown', liga); };
     addEventListener('pointerdown', liga);
     addEventListener('keydown', liga);
     document.addEventListener('visibilitychange', () => { if (this.ac) document.hidden ? this.ac.suspend() : this.ac.resume(); });
@@ -76,7 +77,7 @@ export class Som {
 
   toca(nome, vol, tom = 1) {
     const b = this.buf[nome];
-    if (!b) return;
+    if (!b || this.ac.state !== 'running') return; // suspenso, os sons se juntariam e sairiam todos de uma vez
     const s = this.ac.createBufferSource(), g = this.ac.createGain();
     s.buffer = b; s.playbackRate.value = tom; g.gain.value = vol;
     s.connect(g).connect(this.geral);

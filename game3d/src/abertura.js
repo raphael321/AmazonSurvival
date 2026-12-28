@@ -4,7 +4,8 @@ import * as THREE from 'three';
 // texturas. Sem isto o primeiro bicho ou planta que entra na vista trava a imagem por quase um segundo.
 const ESPERA_MAX = 45000;
 
-export function abertura({ renderer, scene, camera, alvo, cargas, ensaio = () => 9 }) {
+export function abertura({ renderer, scene, camera, alvo, cargas, passes = () => [], ensaio = () => 9 }) {
+  const t0 = performance.now(), tempos = (window.__abertura = {}), marca = (n) => { tempos[n] = Math.round(performance.now() - t0); };
   const d = document.createElement('div');
   d.innerHTML = '<b>Amazon Survival</b><span>Preparando a mata</span><i><u></u></i>';
   d.style.cssText = 'position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0d140f;color:#dfe6d6;font:15px system-ui,sans-serif;transition:opacity .7s;pointer-events:none';
@@ -26,18 +27,24 @@ export function abertura({ renderer, scene, camera, alvo, cargas, ensaio = () =>
     const antes = renderer.getRenderTarget(), escondidos = [];
     scene.traverse((o) => { if (!o.visible && o.isMesh) { o.visible = true; escondidos.push(o); } });
     renderer.setRenderTarget(alvo());
-    const feito = renderer.compileAsync(scene, camera);
+    marca('texturas');
+    const feito = [renderer.compileAsync(scene, camera)];
+    for (const [cena, cam, rt] of passes()) { renderer.setRenderTarget(rt); feito.push(renderer.compileAsync(cena, cam)); }
     renderer.setRenderTarget(antes);
     for (const o of escondidos) o.visible = false;
-    await feito;
+    marca('pedidos');
+    await Promise.all(feito);
+    marca('shaders');
     // desenha de verdade o que ainda não apareceu: as sombras e as malhas só sobem para a placa assim
     ensaio(2);
     while (ensaio(2) < 5) await quadros(1);
     ensaio(0);
+    marca('ensaio');
   };
   const limite = new Promise((r) => setTimeout(r, ESPERA_MAX));
   const quadros = (k) => new Promise((r) => { const f = () => (k-- > 0 ? setTimeout(f, 16) : r()); f(); });
-  return Promise.race([limite, Promise.allSettled(cargas).then(() => quadros(30)).then(prepara).then(() => { barra.style.width = '100%'; return quadros(20); })])
+  return Promise.race([limite, Promise.allSettled(cargas).then(() => { marca('cargas'); return quadros(30); }).then(prepara).then(() => { barra.style.width = '100%'; return quadros(20); })])
     .catch((e) => console.warn('abertura', e))
-    .finally(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 750); });
+    
+    .finally(() => { marca('fim'); d.style.opacity = 0; setTimeout(() => d.remove(), 750); });
 }

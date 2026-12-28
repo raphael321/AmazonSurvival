@@ -139,6 +139,15 @@ export function* raizesDoPedaco(field, ci, cj, lado, lista, buraco) {
   return mesh;
 }
 
+/** Um grão de raiz que fica sempre na cena: na abertura, segura o material e a sombra mesmo sem pedaço com raiz por perto. */
+export function moldeDeRaiz() {
+  const g = new THREE.BufferGeometry();
+  for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(3 * n), n));
+  const m = new THREE.Mesh(g, casca());
+  m.castShadow = m.receiveShadow = true; m.visible = false; m.name = 'molde-raiz';
+  return m;
+}
+
 let mat = null;
 function casca() {
   if (mat) return mat;

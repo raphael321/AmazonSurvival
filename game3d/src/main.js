@@ -1,5 +1,6 @@
 import { filtroDaSombra, MAPA, LARGURA } from './sombra.js';
 import * as THREE from 'three';
+import { moldeDeRaiz } from './raizes.js';
 import { ARREMESSO } from './golpes.js';
 import { avanca, tenta } from './transpor.js';
 import { encosta } from './rastro.js';
@@ -582,7 +583,7 @@ function drawOverlay() {
   inv.draw(hctx, sw, sh);
 }
 
-let aberto = false;
+let aberto = false, pinta = false; // na abertura nada é desenhado até os shaders ficarem prontos: desenhar antes os compilava um por um, com o jogo parado
 function frame(now) {
   requestAnimationFrame(frame);
   if (!sw || !sh) { last = now; return; }
@@ -596,6 +597,7 @@ function frame(now) {
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
     update(dt);
+    if (!pinta) { scene.updateMatrixWorld(); input.endFrame(); return; }
     qualidade.inicio();
     pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
     qualidade.fim();
@@ -607,7 +609,13 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
-abertura({ renderer, scene, camera, alvo: () => pos.rt, cargas, ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; return world.pool.ensaiados; } }).then(() => { aberto = true; });
+dinos.segura = true;
+scene.add(moldeDeRaiz());
+cargas.push(new Promise((r) => setTimeout(r, 0)).then(() => { som.inicia(); if (tempo.trovao.ctx) tempo.trovao.prepara(); }));
+abertura({
+  renderer, scene, camera, alvo: () => pos.ajusta(), cargas, passes: () => pos.passes(camera),
+  ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return world.pool.ensaiados; },
+}).then(() => { aberto = pinta = true; dinos.segura = false; });
 
 window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
