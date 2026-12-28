@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ficha, perna, bacia, tronco, rolamento, PE, PERNA_REF, TROCA } from './marcha.js';
 import { Gesto } from './gesto.js';
 import { Nado } from './nado.js';
+import { Salto, planeja } from './salto.js';
 import { LADOS, LIMITES, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
 
 // Locomoção em cima do esqueleto: junta a ficha da marcha (marcha.js) com o chão de verdade.
@@ -24,7 +25,7 @@ export class Passo {
     this.u = new V(0, 0, 1); this.rumo = 0; // direção do passo, vista do corpo
     this.degrau = 0; // o que falta o corpo subir ou descer depois de um degrau (m)
     this.pes = LADOS.map((L) => ({ L, lado: ladoDoOsso(L), ancora: new V(), giro: 0, inclina: 0, cor: new V(), modo: 'novo', t: 0, rampa: 0, rampaDe: 0, de: new V(), giroDe: 0, onde: new V(), dedo: 0, noChao: false }));
-    this.voa = 0; this.nado = new Nado(esq); this.gesto = new Gesto(esq);
+    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.gesto = new Gesto(esq);
     this.solta = 0; this.ultima = {}; // no ar: quanto a perna já é a do clipe, e a última pose no chão
     for (const n of PERNAS) this.ultima[n] = new Q();
     this.passou = {}; // maior excesso de limite por junta, para o verificador
@@ -72,6 +73,8 @@ export class Passo {
 
     const b = bacia(f, this.fase), t = tronco(f, this.fase);
     this.corpo(f, b, t, peso, est.arma);
+    if (est.salta) { this.emSalto(est, dt); return; }
+    this.plano = null;
     this.gesto.avanca(dt, est.ataque, est.armaNome, this.anda);
     this.gesto.cabo = 0;
     const wg = this.gesto.peso * (1 - (est.nada || 0)) * (est.semGesto ? 0 : 1);
@@ -88,6 +91,27 @@ export class Passo {
     if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
     for (const n of CIMA) this.nota(n, e.limita(n));
     if (est.nada > 0.001) this.nado.mistura(est.nada, dt, sup, this.v, est.pressa);
+    e.grava();
+  }
+
+  /** Passando por cima de um tronco. est.salta (do jogo, em metros): { modo, t (0 a 1), dura, s, s0, perto, longe, topo, chao0, chao1, fim, mao, livre }. */
+  emSalto(est, dt) {
+    const e = this.e, S = est.salta;
+    this.gesto.avanca(dt, null, est.armaNome, 1); this.gesto.cabo = 0;
+    if (this.plano?.de !== S.id) {
+      const pes = {};
+      for (const p of this.pes) { const c = this.paraCorpo(p.modo === 'novo' ? this.paraMundo(e.P[p.L + 'Foot']) : p.onde); pes[p.L] = { s: c.z + S.s, x: c.x, y: c.y + this.pos.y }; }
+      this.plano = planeja({ ...S, de: S.id, pes, coxa0: this.pos.y + e.P.LeftUpLeg.y }, e.tornozelo);
+      this.plano.saiu = Object.fromEntries(PERNAS.map((n) => [n, this.ultima[n].clone()])); this.faseSai = this.fase; e.dobra = {};
+    }
+    this.baixa = lerp(this.baixa, 0, aprox(dt, 14)); this.alta = 0; this.degrau = 0;
+    e.posBacia.y -= this.baixa; e.anda();
+    this.salto.aplica(this.plano, S.t, dt, S.s, this.pos.y);
+    for (const n of PERNAS) this.ultima[n].copy(e.local[n]);
+    this.guardaPes(); this.solta = 1; this.voa = 0;
+    // sai com o primeiro pé já no chão e o outro passando
+    const meio = ficha(this.v, this.corre, e.pernaToda), k = meio.pisa / meio.passada, apoio = S.modo === 'anda' ? this.plano.fica : this.plano.passa;
+    this.fase = S.t < 0.5 ? this.faseSai : apoio === 'Right' ? 0.5 + k : k;
     e.grava();
   }
 
@@ -252,7 +276,12 @@ export class Passo {
       if (pos.y > y + 0.001) e.perna(p.L, this.paraCorpo(pos), new V(0, 0, 1).applyQuaternion(e.D.Hips).setY(0).normalize(), e.D[p.L + 'Foot'].clone(), p.dedo);
     }
     for (const n of PERNAS) this.nota(n, e.limita(n));
-    for (const p of this.pes) { // guarda onde o pé está, para o pouso partir daqui
+    this.guardaPes();
+  }
+  /** Guarda onde cada pé está, para o pouso partir daqui. */
+  guardaPes() {
+    const e = this.e;
+    for (const p of this.pes) {
       // rumo do pé tirado também do peito dele: com a ponta para baixo (nadando), a sola sozinha apontaria para trás
       const z = new V(0, 0, 1).applyQuaternion(e.D[p.L + 'Foot']), h = new V(0, 1, 0).applyQuaternion(e.D[p.L + 'Foot']).multiplyScalar(Math.max(0, -z.y)).add(z).setY(0).normalize();
       p.onde.copy(this.paraMundo(e.P[p.L + 'Foot']));

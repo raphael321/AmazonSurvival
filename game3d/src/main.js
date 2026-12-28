@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ARREMESSO } from './golpes.js';
+import { avanca, tenta } from './transpor.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
 import { Player } from '../../game/src/entities/player.js';
@@ -403,7 +404,17 @@ function update(dt) {
   player.speedMul = view.fly ? 4 : Math.min(1, teto / solta);
   world.update(dt, player.x, player.y);
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
-  player.update(dt, wrapInput, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
+  // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
+  if (!player.salta && !view.fly) {
+    const [ax, ay] = input.axis(), { fwd, right } = gameCam.basis();
+    tenta(world, player, dt, [fwd[0] * -ay + right[0] * ax, fwd[1] * -ay + right[1] * ax], input.hit('Space'));
+  }
+  if (player.salta) {
+    player.time += dt; if (player.running) player.lastRun = player.time;
+    const fez = avanca(player, dt);
+    if (fez === 'mao') { som.toca('baque', 0.3, 1.5); gameCam.tranco(0.12); }
+    if (fez === 'pousa') { som.toca('baque', 0.42, 1.05); gameCam.tranco(0.3); }
+  } else player.update(dt, wrapInput, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
   capy.update(dt, world, player);
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);

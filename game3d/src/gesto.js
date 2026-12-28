@@ -11,7 +11,7 @@ const N = Object.values(CAMPOS).reduce((a, b) => a + b, 0), ONDE = {};
 const lista = (q, base) => { const v = base ? base.slice() : new Array(N).fill(0); for (const k in CAMPOS) if (q[k]) q[k].forEach((x, i) => (v[ONDE[k] + i] = x)); return v; };
 
 /** Curva por todas as poses, sem quina e sem passar do ponto. quadros: [[t, números]] */
-function curva(quadros) {
+export function curva(quadros) {
   const n = quadros.length, T = (i) => quadros[i][0], P = (i) => quadros[i][1];
   const incl = quadros.map((_, i) => P(0).map((_, k) => {
     if (i === 0 || i === n - 1) return 0;

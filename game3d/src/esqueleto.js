@@ -15,6 +15,7 @@ export const PAI = { Spine: 'Hips', Spine1: 'Spine', Spine2: 'Spine1', Neck: 'Sp
 for (const L of LADOS) Object.assign(PAI, { [L + 'UpLeg']: 'Hips', [L + 'Leg']: L + 'UpLeg', [L + 'Foot']: L + 'Leg', [L + 'ToeBase']: L + 'Foot', [L + 'Shoulder']: 'Spine2', [L + 'Arm']: L + 'Shoulder', [L + 'ForeArm']: L + 'Arm', [L + 'Hand']: L + 'ForeArm' });
 export const OSSOS = ['Hips', ...Object.keys(PAI)]; // pai sempre antes do filho? a ordem abaixo garante
 OSSOS.sort((a, b) => fundo(a) - fundo(b));
+export const CIMA_DO_CORPO = OSSOS.filter((n) => !/Leg|Foot|Toe|Hips/.test(n));
 function fundo(n) { let k = 0; while ((n = PAI[n])) k++; return k; }
 
 // Limites em graus, por eixo do lado esquerdo (o direito é espelhado): [mín, máx]. x = flexão com o sinal do eixo X,
