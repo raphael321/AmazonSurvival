@@ -94,11 +94,15 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     float ond = vW.y + 5.0 * (texture2D(tMusgo, P / 210.0).g - 0.2) * 8.0, cam = 0.5 + 0.5 * sin(ond * 0.95 + 2.0 * sin(ond * 0.37));
     vec3 barro = deLado(tLama, 120.0, mL) * mix(vec3(0.92, 0.70, 0.50), vec3(1.42, 1.04, 0.70), cam) * (0.55 + 2.6 * torrao);
     barro = mix(barro, deLado(tFolhas, 90.0, mL) * vec3(0.55, 0.47, 0.38), 0.75 * smoothstep(20.0, 30.0, ond));
-    solo = mix(solo, barro, 0.85 * corte);
+    // raízes e raminhos que escorrem da beirada, limo nas saliências: quebram o bloco liso visto do outro lado do rio
+    float fio = texture2D(tFolhas, vec2((vW.x + vW.z) / 47.0, vW.y / 420.0)).g, pano = texture2D(tMusgo, vec2((vW.x - vW.z) / 210.0, vW.y / 330.0 + 0.3)).g;
+    barro *= mix(0.42, 1.0, smoothstep(0.07, 0.17, fio));
+    barro = mix(barro, deLado(tMusgo, 140.0, mL) * vec3(0.60, 0.82, 0.42), 0.85 * smoothstep(0.17, 0.27, pano + 0.006 * (vW.y - 14.0)));
+    solo = mix(solo, barro * 0.80, 0.90 * corte);
   }
   solo *= mix(1.0, 0.58, smoothstep(8.5, 3.0, vW.y + 9.0 * (macro - 0.18))); // marca da cheia: terra escura rente ao rio
   // barranco da outra margem: o capim e as moitas que o cobrem são miúdos demais para desenhar de longe
-  solo = mix(solo, deLado(tMusgo, 260.0, mL) * vec3(0.55, 0.78, 0.42), 0.8 * smoothstep(1100.0, 2100.0, dist) * smoothstep(5.0, 13.0, vW.y + 14.0 * (macro - 0.18)) * smoothstep(0.995, 0.96, an.y));
+  solo = mix(solo, deLado(tMusgo, 260.0, mL) * vec3(0.55, 0.78, 0.42), 0.8 * smoothstep(550.0, 1500.0, dist) * smoothstep(5.0, 13.0, vW.y + 14.0 * (macro - 0.18)) * smoothstep(0.995, 0.96, an.y));
   solo *= 0.78 + 0.5 * macro / 0.35 * 0.55;
   // terra úmida e escura nas dobras, clara e seca nos altos: manchas de poucos metros
   float mancha = texture2D(tMusgo, P / 640.0 + 0.21).g;
@@ -196,9 +200,9 @@ function buildChunkGeometry(field, cx, cy, SEG) {
       solo[k * 4] = g.capim; solo[k * 4 + 1] = g.lama; solo[k * 4 + 2] = g.areia; solo[k * 4 + 3] = g.rocha;
       som[k] = g.sombra;
       // laterita: barranco de terra avermelhada
-      col[k * 3] = 1 + 0.75 * g.laterita;
+      col[k * 3] = 1 + 0.30 * g.laterita;
       col[k * 3 + 1] = 1 + 0.02 * g.laterita;
-      col[k * 3 + 2] = 1 - 0.38 * g.laterita;
+      col[k * 3 + 2] = 1 - 0.20 * g.laterita;
     }
   // saias: uma borda vertical abaixo dos quatro lados esconde frestas entre níveis de detalhe
   const edge = [];
