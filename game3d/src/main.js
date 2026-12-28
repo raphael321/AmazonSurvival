@@ -445,6 +445,10 @@ function update(dt) {
   capy.update(dt, world, player);
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);
+  for (const d of dinos.list) { // rosnado de quem se encolhe para o bote: o aviso que dá tempo de sair do caminho
+    if (d.state === 'arma' && !d.sp.cave && !d.rosnou) som.toca('rosnado', 0.75, 0.95 + Math.random() * 0.12);
+    d.rosnou = d.state === 'arma';
+  }
   for (const ev of dinoEvents) {
     // mordida: dano e empurrão; sem vida, acorda de volta no acampamento
     const d = ev.dino, s = toScreen(player.x, player.y, player.z + 95);
@@ -499,7 +503,7 @@ function update(dt) {
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = dinos.nearest(player.x, player.y, 700, player.z);
-    if (d) hint = d.state === 'charge' || d.state === 'leap' ? `${d.sp.nome} vai dar o bote — corra!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
+    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
   }
 
   // câmera 3/4 a 45° (sudeste olhando para noroeste), segue suave

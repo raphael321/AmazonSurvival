@@ -491,3 +491,9 @@ Quem desmaia agora vê a tela escurecer: a mudança de lugar refaz água, capim 
 - **Medido na RTX 4050 (1080p, qualidade 4), parado na beira:** 9,8 e 10,3 ms em média nos dois lugares, contra 9,5 e 9,9 ms antes.
 
 **Fica em aberto:** o pé do jogador entra um pouco na beirada ao descer para a água (a altura não muda); torrões ainda com cara de pedra bem de perto; tronco grosso na margem entra reto na terra, sem raiz alargada; barranco sem colisão própria.
+
+### 2026-12-28 · Barranco (PR 19) e bote da onça (PR 20) juntos, com ajustes
+
+- **Bote com aviso.** Com a mira corrigida, a onça passou a acertar sempre, até quem corria. O raphael não pediu um jogo mais difícil: agora ela para, se encolhe e rosna por 0,55 s (estado `arma`), e a mira trava quando salta. Na simulação (`tools/estudio/bote.mjs`): parado, acerta 100%; andando, 42%; quem sai de lado ao ver o aviso, 5%; correndo de verdade, 0 de 6 (os outros casos eram o corredor preso num obstáculo).
+- **Tronco na beira.** Afunda até o ponto mais baixo do chão em volta dele; antes acabava num corte reto, no ar.
+- **Paredão do acampamento.** A face quase a pique era lisa e pelada, vista do rio. As plantas pendentes agora são distribuídas pela área da face, e não pela área no mapa. Montar cada pedaço continua custando o mesmo (cerca de 9 ms em média, na nuvem).

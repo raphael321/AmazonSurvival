@@ -102,7 +102,11 @@ const sobe = (f, x, y) => { // planta que nasceria na parede do barranco vai par
   for (let k = 0; k < 6 && f.H(x, y) < 34 && f.slope(x, y) > 0.5; k++) { const a = f.H(x + 14, y) - f.H(x - 14, y), b = f.H(x, y + 14) - f.H(x, y - 14), m = Math.hypot(a, b) || 1; x += (a / m) * 7; y += (b / m) * 7; }
   return [x, y];
 };
-const pende = (f, x, y, r) => Math.min(34, Math.max(0, f.slope(x, y) - 0.15) * r * 1.25);
+const pende = (f, x, y, r) => {
+  const h = f.H(x, y); let m = h;
+  if (f.slope(x, y) > 0.15 || h < 40) for (let k = 0; k < 8; k++) m = Math.min(m, f.H(x + Math.cos(k * 0.785) * r * 1.3, y + Math.sin(k * 0.785) * r * 1.3)); // na beira o centro é plano e o lado de fora já cai
+  return Math.min(75, h - m);
+};
 // direção e ângulo da descida do terreno: o que nasce no barranco deita com ele, virado para a água
 export function descida(f, x, y) {
   const gx = f.H(x - 14, y) - f.H(x + 14, y), gy = f.H(x, y - 14) - f.H(x, y + 14);
@@ -243,6 +247,21 @@ export function planta(world, ci, cj, soDossel, out) {
       if (sl > 0.28 && r < 0.8 * 0.85 * barrancoNu(x, y) && sp !== 'barranco') continue; // trechos em que a terra e a beirada ficam à mostra
       let hp = h; if (sl > 0.5 && !deitado) { [x, y] = sobe(f, x, y); hp = f.H(x, y); }
       out.push({ id: 'z' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'capim' || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: hp - (deitado ? 1 : 3), s: (sp === 'capim' ? 1 : 0.8) + 0.5 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.8 });
+    }
+  // paredão alto (o do acampamento, visto do rio): a face íngreme ficava lisa e pelada. Quanto mais a pique, mais moitas por
+  // metro de mapa, porque a face é maior do que a sua sombra no chão. Casas grossas acham o paredão; as finas só existem dentro delas
+  const G = 13, F = 3, canto = [];
+  for (let b = 0; b <= G; b++) for (let a = 0; a <= G; a++) canto.push(f.H((ci + a / G) * B, (cj + b / G) * B));
+  for (let b = 0; b < G * F; b++)
+    for (let a = 0; a < G * F; a++) {
+      const k = ((b / F) | 0) * (G + 1) + ((a / F) | 0), c0 = canto[k], c1 = canto[k + 1], c2 = canto[k + G + 1], c3 = canto[k + G + 2], alto = Math.max(c0, c1, c2, c3);
+      if (alto < 45 || alto - Math.min(c0, c1, c2, c3) < 45) { a |= F - 1; continue; }
+      const i = ci * G * F + a, j = cj * G * F + b, r = hash2(i, j, seed + 1461); if (r > 0.8) continue;
+      const x = (i + hash2(i, j, seed + 1462)) * (B / (G * F)), y = (j + hash2(i, j, seed + 1463)) * (B / (G * F)), h = f.H(x, y); if (h < 34) continue;
+      if (r > 0.34 * ((alto - Math.min(c0, c1, c2, c3)) * G / B) ** 2 * 3) continue; // ladeira mansa na casa grossa: nem mede a inclinação exata
+      const sl = f.slope(x, y); if (sl < 0.75 || r > 0.2 * sl * sl * (1 + 0.7 * f.amz.n2.noise(x / 60 + 9.1, y / 60 - h / 50)) || !longeDaQueda(x, y) || naTrilha(f, x, y, 14)) continue;
+      const r1 = hash2(i, j, seed + 1464), r2 = hash2(i, j, seed + 1465), sp = escolhe({ barranco: 4, debruca: 1.2, feto: 1.6, filodendro: 1.4 }, r1), d = descida(f, x, y), deitado = sp === 'barranco' || sp === 'debruca';
+      out.push({ id: 'y' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: h - (deitado ? 1 : 4), s: 0.75 + 0.6 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.85 });
     }
   // vitória-régia nos lagos, pedras no leito e na serra, troncos caídos, camu-camu na beira
   for (let b = 0; b < 16; b++)

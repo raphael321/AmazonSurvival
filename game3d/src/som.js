@@ -39,6 +39,17 @@ export class Som {
     this.buf.madeira = this.faz(0.42, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.35 * (r() - a); d[i] = a * E(-t * 70) * 1.3 + S(6.283 * 188 * t) * E(-t * 26) * 0.55 + S(6.283 * 431 * t + 1) * E(-t * 44) * 0.35 + S(6.283 * 905 * t) * E(-t * 80) * 0.22 + (t > 0.05 && Math.random() < 0.012 * E(-t * 9) ? r() * 0.4 : 0); } });
     this.buf.carne = this.faz(0.3, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.12 * (r() - a); d[i] = a * E(-t * 22) * 1.9 + S(6.283 * (92 - 90 * t) * t) * E(-t * 20) * 0.7; } });
     this.buf.baque = this.faz(0.35, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.05 * (r() - a); d[i] = a * E(-t * 18) * 2.2 + S(6.283 * (70 - 60 * t) * t) * E(-t * 16) * 0.6; } });
+    // rosnado: pulsos graves e irregulares da garganta, com sopro por cima
+    this.buf.rosnado = this.faz(0.85, 1, (d, sr) => {
+      let fase = 0, a = 0, b = 0, forca = 1;
+      for (let i = 0; i < d.length; i++) {
+        const t = i / d.length, w = r(); fase += (46 + 26 * S(Math.PI * t)) / sr;
+        if (fase >= 1) { fase -= 1; forca = 0.65 + 0.35 * Math.random(); }
+        a += 0.16 * (w - a); b += 0.035 * (a - b);
+        const pulso = E(-fase * 5) * forca, corpo = S(6.283 * 3 * fase) * 0.5 + S(6.283 * 5 * fase + 0.7) * 0.32 + S(6.283 * 8 * fase + 2) * 0.16;
+        d[i] = Math.tanh((corpo + (a - b) * 2.4) * pulso * 1.9) * Math.min(1, t * 9) * Math.min(1, (1 - t) * 3.2) * 0.8;
+      }
+    });
     for (const n of NOMES) this.busca(n);
     this.aoIniciar?.(ac, this.geral);
   }

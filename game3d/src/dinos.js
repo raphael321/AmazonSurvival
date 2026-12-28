@@ -44,6 +44,8 @@ export const SPECIES = {
 
 // ---------- um dinossauro ----------
 let NEXT = 1;
+const ARMA = 0.55; // s de aviso antes do bote
+
 export class Dino {
   constructor(kind, x, y, world) {
     this.id = NEXT++;
@@ -129,7 +131,7 @@ export class Dino {
     this.angry = Math.max(0, (this.angry || 0) - Math.max(0, dt));
     this.medo = Math.max(0, (this.medo || 0) - Math.max(0, dt));
     const hostile = (sp.aggressive && !this.medo) || this.angry > 0.5;
-    const hunting = ['roar', 'stalk', 'charge', 'leap', 'retreat'].includes(this.state);
+    const hunting = ['roar', 'stalk', 'charge', 'arma', 'leap', 'retreat'].includes(this.state);
     // bicho da caverna só percebe quem está lá dentro (e vice-versa)
     const sameSpace = !sp.cave || (world.cave && world.cave.inside(player.x, player.y, player.z));
     // chuva forte abafa cheiro e som; de noite a onça enxerga melhor que você
@@ -200,8 +202,19 @@ export class Dino {
         this.turnBoost = perto ? (sp.leap ? 1.5 : 2.2) : 1;
         // quem salta e ainda está de lado, da ronda, quase para e se vira: só depois dispara
         this.steer(dt, rumo, (perto ? sp.run * 0.55 : sp.run) * (sp.leap && perto ? clamp(1.5 * Math.cos(erro) - 0.35, 0.2, 1) : 1), world);
-        if (sp.leap && dp < 230 * this.scale && dp > 90 && erro < 0.35 && this.caminhoLivre(world, rumo, dp)) this.salta(dp - 0.35 * (sp.length || 40) * this.scale); // cai com as patas no jogador, não o corpo por dentro dele
+        if (sp.leap && dp < 230 * this.scale && dp > 90 && erro < 0.35 && this.caminhoLivre(world, rumo, dp)) this.setState('arma', ARMA);
         else if (this.timer <= 0) this.setState('retreat', 1.5);
+        break;
+      }
+      case 'arma': {
+        // o aviso: para, se encolhe e rosna, ainda acompanhando com o corpo. A mira trava no salto, então quem
+        // corre de lado enquanto ela está no ar escapa; quem fica parado ou só anda, não
+        const rumo = Math.atan2(dy, dx);
+        this.want = 0;
+        this.a += clamp(angDiff(this.a, rumo), -2.6 * dt, 2.6 * dt);
+        if (this.timer > 0) break;
+        if (dp < 300 * this.scale && Math.abs(angDiff(this.a, rumo)) < 0.6 && this.caminhoLivre(world, this.a, dp)) this.salta(dp - 0.35 * (sp.length || 40) * this.scale); // cai com as patas no jogador, não o corpo por dentro dele
+        else this.setState('retreat', 1.2);
         break;
       }
       case 'leap':
@@ -220,7 +233,7 @@ export class Dino {
     this.rest += (restT - this.rest) * (1 - Math.exp(-dt * 1.2));
     const rearT = this.state === 'eat' ? 1 : this.state === 'roar' && this.timer > 0.3 ? 0.35 : 0;
     this.rear += (rearT - this.rear) * (1 - Math.exp(-dt * 2));
-    const jawT = this.state === 'roar' && this.timer > 0.2 && this.timer < 1.4 ? 1 : (this.state === 'charge' || this.state === 'leap') && dp < 260 ? 0.8 : this.state === 'eat' ? 0.3 * (Math.sin(this.t * 6) > 0 ? 1 : 0) : 0;
+    const jawT = this.state === 'roar' && this.timer > 0.2 && this.timer < 1.4 ? 1 : (this.state === 'charge' || this.state === 'arma' || this.state === 'leap') && dp < 260 ? 0.8 : this.state === 'eat' ? 0.3 * (Math.sin(this.t * 6) > 0 ? 1 : 0) : 0;
     this.jaw += (jawT - this.jaw) * (1 - Math.exp(-dt * 10));
   }
 
@@ -229,6 +242,7 @@ export class Dino {
     const teto = this.sp.run * 1.15 * this.scale, ar = clamp(dist / (this.sp.run * 0.85), 0.42, 0.69);
     this.vz = 750 * ar; this.jz = this.jz || 0.01; // metade do tempo subindo, contra a gravidade de 1500
     this.impulso = Math.min(teto, dist / ar);
+    this.speed = Math.max(this.speed, this.impulso * 0.6); // sai do lugar de uma vez: encolhida, não vinha com embalo e caía curto
     this.setState('leap', 2);
   }
 
@@ -300,10 +314,10 @@ export class Dino {
       this.jz = Math.max(0, (this.jz || 0) + this.vz * dt);
       if (this.jz === 0) this.vz = 0;
     }
-    const crouchT = this.sp.crouch && (this.state === 'stalk' || this.state === 'roar') ? 1 : 0;
-    this.crouch = (this.crouch || 0) + (crouchT - (this.crouch || 0)) * (1 - Math.exp(-dt * 4));
+    const crouchT = this.sp.crouch && (this.state === 'stalk' || this.state === 'roar') ? 1 : this.state === 'arma' ? 1.5 : 0; // antes do bote, bem mais baixa
+    this.crouch = (this.crouch || 0) + (crouchT - (this.crouch || 0)) * (1 - Math.exp(-dt * (this.state === 'arma' ? 9 : this.state === 'leap' ? 14 : 4)));
     const sp = this.sp;
-    const acc = this.state === 'leap' ? 1600 : this.want > this.speed ? 260 : 380; // no bote o impulso das patas traseiras vem de uma vez
+    const acc = this.state === 'leap' ? 2600 : this.state === 'arma' ? 700 : this.want > this.speed ? 260 : 380; // no bote o impulso das patas traseiras vem de uma vez
     this.speed += clamp(this.want - this.speed, -acc * dt, acc * dt);
     const fx = Math.cos(this.a), fy = Math.sin(this.a);
     const eraAgua = this.naAgua, noAr = this.jz > 4;
@@ -341,7 +355,7 @@ export class Dino {
       // terópode morde (boca perto); saurópode pisoteia/empurra com o peito (cabeça fica no alto)
       const hit = sp.biped
         ? Math.hypot(player.x - this.mouth[0], player.y - this.mouth[1]) < 90 * this.scale && Math.abs((player.z || 0) + 40 - this.mouth[2]) < 200
-        : this.chest && Math.hypot(player.x - this.chest[0], player.y - this.chest[1]) < (this.bodyR || 60) + 70;
+        : this.chest && Math.hypot(player.x - this.chest[0], player.y - this.chest[1]) < (this.bodyR || 60) + (this.state === 'leap' ? 45 : 70); // no ar só pega quem está mesmo embaixo
       if (hit) {
         this.biteCd = 1.6;
         this.bit = true;
