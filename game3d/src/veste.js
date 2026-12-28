@@ -75,7 +75,8 @@ const COURO = {
  * H = pontos do cabelo em metros, corpo em pé de frente para +Z.
  */
 export function fios(malha, H, topo, cabeca) {
-  const idx = malha.geometry.index.array, N = 1500, p = [], nor = [], cor = [], ind = [];
+  const preso = /rabo/.test(malha.material.name), idx = malha.geometry.index.array, N = preso ? 600 : 1500, // cabelo preso: poucos fios, puxados para trás
+     p = [], nor = [], cor = [], ind = [];
   let s = 7; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const V = (...a) => new THREE.Vector3(...a), eixo = V(0, topo - 0.115, 0); eixo.z = H.reduce((t, v) => t + v.z, 0) / H.length;
   const A = [0]; const tri = idx.length / 3;
@@ -86,8 +87,8 @@ export function fios(malha, H, topo, cabeca) {
     const [a, b, c] = [0, 1, 2].map((j) => H[idx[lo * 3 + j]]), o = a.clone().addScaledVector(b.clone().sub(a), u).addScaledVector(c.clone().sub(a), w);
     const n = o.clone().sub(eixo).normalize();
     // cai para trás e para baixo, com redemoinho; perto da testa o fio sobe e vai para a frente
-    const frente = THREE.MathUtils.smoothstep(n.z, 0.15, 0.75), dir = V((R() - 0.5) * 0.9 + n.x * 0.4, -0.75 + 1.0 * frente * n.y, -0.55 + 1.15 * frente).addScaledVector(n, 0.05); dir.addScaledVector(n, -dir.dot(n)).normalize();
-    const longe = 0.012 + 0.017 * R() * (0.5 + 0.5 * Math.max(0, n.y)), alto = 0.18 + 0.42 * R(), larg = 0.0011 + 0.0012 * R(), lado = dir.clone().cross(n).normalize(), t0 = 0.55 + 0.75 * R(), base = p.length / 3;
+    const frente = THREE.MathUtils.smoothstep(n.z, 0.15, 0.75), dir = (preso ? V((R() - 0.5) * 0.3 - n.x * 0.3, 0.1, -1) : V((R() - 0.5) * 0.9 + n.x * 0.4, -0.75 + 1.0 * frente * n.y, -0.55 + 1.15 * frente)).addScaledVector(n, 0.05); dir.addScaledVector(n, -dir.dot(n)).normalize();
+    const longe = 0.012 + 0.017 * R() * (0.5 + 0.5 * Math.max(0, n.y)), alto = (0.18 + 0.42 * R()) * (preso ? 0.35 : 1), larg = 0.0011 + 0.0012 * R(), lado = dir.clone().cross(n).normalize(), t0 = 0.55 + 0.75 * R(), base = p.length / 3;
     for (let i = 0; i <= 3; i++) {
       const t = i / 3, c0 = o.clone().addScaledVector(dir, longe * t).addScaledVector(n, longe * alto * Math.sin(t * 2.2) - 0.0012), l = larg * (1 - t * 0.85);
       for (const m of [-1, 1]) { const v = c0.clone().addScaledVector(lado, m * l); p.push(v.x, v.y, v.z); nor.push(n.x + lado.x * m * 0.5, n.y + lado.y * m * 0.5, n.z + lado.z * m * 0.5); const g = t0 * (0.75 + 0.6 * t); cor.push(0.030 * g, 0.021 * g, 0.015 * g); }
