@@ -76,7 +76,7 @@ diffuseColor.rgb = verde * (0.10 + 0.92 * smoothstep(0.0, 0.95, vCap.x)) * mix(1
   reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.2, 1.25, 0.5) * (0.08 + 0.42 * olho) * vCap.x * RECIPROCAL_PI;
 #endif`);
     };
-    this.tapete = new Tapete(scene, { geo: lamina(), mat, cel: CELL, porCel: Math.round(TOUCEIRAS * FOLHAS * 1.0), raioMax: 1200, niveis: [[0, 0, 15], [150, 15, 9], [380, 24, 3]] });
+    this.tapete = new Tapete(scene, { geo: lamina(), mat, cel: CELL, porCel: Math.round(TOUCEIRAS * FOLHAS * 1.0), raioMax: 1200, lado: 2, niveis: [[0, 0, 15], [120, 15, 9], [340, 24, 3]] });
     this.mesh = this.tapete.mesh;
     this.folhas = new Serrapilheira(scene, world);
   }

@@ -68,7 +68,7 @@ seca = mix(seca, vec3(dot(seca, vec3(0.33))) * vec3(1.0, 0.93, 0.84), 0.75 * ste
 seca *= mix(1.0, 0.34, step(0.80, fract(vTT.x * 23.9)));
 if (t1 > 0.985) seca = vec3(0.85, 0.56, 0.13);          // recém-caída, amarela
 vec3 cor = vTT.y > 1.5 ? vec3(0.085, 0.058, 0.036) * (0.6 + 0.9 * t1) : vTT.y > 0.5 ? ft.rgb * mix(vec3(0.85, 0.95, 0.8), vec3(1.5, 1.35, 0.9), t1 * t1) : seca * (fl * 3.2 + 0.05);
-if (vTT.y < 0.5) cor /= 1.0 + 2.6 * dot(cor, vec3(0.3, 0.6, 0.1)); // folha seca de verdade não passa de um terço de claridade
+if (vTT.y < 0.5) cor /= 1.0 + 4.5 * dot(cor, vec3(0.3, 0.6, 0.1)); // folha seca de verdade não passa de um terço de claridade
 diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMolhado), ft.a);`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   { float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1)); reflectedLight.directSpecular *= min(1.0, 0.4 * dD / max(dS, 1e-5)); } // sem folha branca ao sol`)
