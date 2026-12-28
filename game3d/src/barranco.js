@@ -41,13 +41,13 @@ function bloco(x, y, BLOCO = 46) {
 }
 
 // linhas da margem (altura NIVEL) em volta do pedaço, terra sempre do mesmo lado
-function linhas(chao, i0, j0, n) {
+function* linhas(chao, i0, j0, n) {
   const seg = new Map(), pt = new Map(), alto = (i, j) => chao.v(i, j) > NIVEL;
   const nota = (i, j, v) => { // cruzamento na aresta que sai de (i, j): v = 0 para leste, 1 para sul
     const k = (i * 1e5 + j) * 2 + v; if (!pt.has(k)) { const a = chao.v(i, j), b = v ? chao.v(i, j + 1) : chao.v(i + 1, j), t = (NIVEL - a) / (b - a); pt.set(k, [(i + (v ? 0 : t)) * MALHA, (j + (v ? t : 0)) * MALHA]); }
     return k;
   };
-  for (let J = Math.floor(j0 / GROSSO); J <= (j0 + n) / GROSSO; J++) for (let I = Math.floor(i0 / GROSSO); I <= (i0 + n) / GROSSO; I++) {
+  for (let J = Math.floor(j0 / GROSSO); J <= (j0 + n) / GROSSO; J++) { yield; for (let I = Math.floor(i0 / GROSSO); I <= (i0 + n) / GROSSO; I++) {
     let mn = 1e9, mx = -1e9;
     for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const h = chao.v((I + a) * GROSSO, (J + b) * GROSSO); mn = Math.min(mn, h); mx = Math.max(mx, h); }
     if (mn > NIVEL + 22 || mx < NIVEL - 16) continue;
@@ -61,9 +61,9 @@ function linhas(chao, i0, j0, n) {
       else if (m === 9) liga(N(), S()); else if (m === 10) { liga(L(), N()); liga(O(), S()); } else if (m === 11) liga(L(), S()); else if (m === 12) liga(O(), L());
       else if (m === 13) liga(N(), L()); else liga(O(), N());
     }
-  }
+  } }
   const chega = new Set(seg.values()), out = [], usado = new Set();
-  const segue = (k) => { const l = []; while (k !== undefined && !usado.has(k)) { usado.add(k); l.push(pt.get(k)); k = seg.get(k); } if (l.length > 6) out.push(l); };
+  const segue = (k) => { const l = []; while (k !== undefined && !usado.has(k)) { usado.add(k); l.push(pt.get(k)); k = seg.get(k); } l.fecha = k !== undefined && l.length > 6 && pt.get(k) === l[0]; if (l.length > 6) out.push(l); };
   for (const k of seg.keys()) if (!chega.has(k)) segue(k);
   for (const k of seg.keys()) if (!usado.has(k)) segue(k);
   return out;
@@ -72,8 +72,8 @@ function linhas(chao, i0, j0, n) {
 const CAMADAS = 11, g0 = {};
 /** Malha do barranco do pedaço (ci, cj), em fatias. Anota em chao a altura da beirada. Devolve { geo, beiras } ou null. */
 export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
-  const V = { p: [], n: [], c: [], s: [], m: [], i: [] }, x0 = ci * lado, y0 = cj * lado, dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado, beiras = [];
-  const casas = Math.round(lado / MALHA), ls = linhas(chao, ci * casas - SOBRA, cj * casas - SOBRA, casas + 2 * SOBRA);
+  const V = { p: [], n: [], c: [], s: [], m: [], i: [], j: [] }, x0 = ci * lado, y0 = cj * lado, dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado, beiras = [];
+  const casas = Math.round(lado / MALHA), ls = yield* linhas(chao, ci * casas - SOBRA, cj * casas - SOBRA, casas + 2 * SOBRA);
   yield;
   for (const l of ls) {
     // rumo da água e beirada de cada ponto da margem
@@ -88,9 +88,10 @@ export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
       if (k % 24 === 23) yield;
     }
     // alisa ao longo da margem; meio passo entre um ponto e outro
-    const n = l.length, W = [1, 2, 3, 2, 1], est = [];
-    const S = E.map((e, k) => { const o = { x: 0, y: 0, ox: 0, oy: 0, dc: 0, f: 0 }; let sw = 0; for (let q = -2; q <= 2; q++) { const a = E[Math.max(0, Math.min(n - 1, k + q))], w = W[q + 2]; sw += w; for (const c in o) o[c] += a[c] * w; } for (const c in o) o[c] /= sw; return o; });
-    for (let k = 0; k < n; k++) for (let q = 0; q < 2; q++) { if (q && k === n - 1) break; const a = S[k], b = S[Math.min(n - 1, k + 1)], t = q / 2, o = {}; for (const c in a) o[c] = a[c] + (b[c] - a[c]) * t; const m = Math.hypot(o.ox, o.oy) || 1; o.ox /= m; o.oy /= m; est.push(o); }
+    const n = l.length, W = [1, 2, 3, 2, 1], est = [], de = (k) => (l.fecha ? (k + n) % n : Math.max(0, Math.min(n - 1, k))); // ilha ou lagoa: a volta fecha
+    const S = E.map((e, k) => { const o = { x: 0, y: 0, ox: 0, oy: 0, dc: 0, f: 0 }; let sw = 0; for (let q = -2; q <= 2; q++) { const a = E[de(k + q)], w = W[q + 2]; sw += w; for (const c in o) o[c] += a[c] * w; } for (const c in o) o[c] /= sw; return o; });
+    for (let k = 0; k < n; k++) for (let q = 0; q < 2; q++) { if (q && k === n - 1 && !l.fecha) break; const a = S[k], b = S[de(k + 1)], t = q / 2, o = {}; for (const c in a) o[c] = a[c] + (b[c] - a[c]) * t; const m = Math.hypot(o.ox, o.oy) || 1; o.ox /= m; o.oy /= m; est.push(o); }
+    if (l.fecha) est.push(est[0]);
     // corte de cada ponto: [afastamento da beirada, altura, claridade, topo 0..1]
     const PTS = 9 + CAMADAS, linha = [];
     for (let k = 0; k < est.length; k++) {
@@ -100,7 +101,7 @@ export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
       const cx = e.x - e.ox * e.dc, cy = e.y - e.oy * e.dc, b = bloco(cx, cy), zc = chao.terra(cx, cy), G = (d) => chao.terra(cx + e.ox * d, cy + e.oy * d);
       const ralo = barrancoNu(cx, cy), caiu = b.r < 0.24, inteiro = smooth(0.5, 6, b.fenda);
       const a = Math.min((caiu ? 4 : 11 + 13 * b.r2) * (0.60 + 0.40 * inteiro) * (0.45 + 0.55 * ralo), e.dc * 0.95) * e.f, esp = (4 + 5 * b.r3) * (0.6 + 0.4 * inteiro), baixa = (1 - e.f) * 12 + (1 - inteiro) * 1.6 + (caiu ? 3.5 : 3 * b.r3 * b.r3);
-      const P = [[-20, G(-20) - 4, 1, 1], [-12, G(-12) - 1 - 0.8 * baixa, 1, 1], [-5, G(-5) + 0.6 - baixa, 1, 1], [0.35 * a, zc + 0.4 - baixa, 1, 1], [0.78 * a, zc - 1 - 0.05 * a - baixa, 0.96, 0.95], [0.97 * a, zc - 2.4 - 0.08 * a - baixa, 0.9, 0.6], [a + 0.8, zc - 3.5 - 0.5 * esp - baixa, 0.74, 0.1], [0.95 * a, zc - 5.5 - esp - baixa, 0.42, 0], [0.66 * a, zc - 7.5 - esp - baixa, 0.24, 0]];
+      const P = [[-20, G(-20) - 4, 1, 1], [-11, G(-11) - 0.5 - 0.8 * baixa, 1, 1], [-4, G(-4) + 0.35 - 0.9 * baixa, 1, 1], [0.35 * a, zc + 0.2 - baixa, 1, 1], [0.78 * a, zc - 1 - 0.05 * a - baixa, 0.96, 0.95], [0.97 * a, zc - 2.4 - 0.08 * a - baixa, 0.9, 0.6], [a + 0.8, zc - 3.5 - 0.5 * esp - baixa, 0.74, 0.1], [0.95 * a, zc - 5.5 - esp - baixa, 0.60, 0], [0.66 * a, zc - 7.5 - esp - baixa, 0.46, 0]];
       // parede: segue o terreno para baixo, com camadas duras que sobram e moles que a água comeu
       const z0 = Math.min(zc - 9 - esp - baixa, zc * 0.72); let d = 0;
       for (let q = 0; q < CAMADAS; q++) {
@@ -108,7 +109,7 @@ export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
         // cada camada tem a sua dureza e as suas próprias rachaduras: o que sobra são blocos, não almofadas
         const w = (z + 7 * ruido(cx / 85, cy / 85, 3, 23) + 1.6 * ruido(cx / 17, cy / 17, 5, 27)) / 6.5, li = Math.floor(w), c = bloco(cx + li * 131, cy + li * 77, 21), some = smooth(-4, -11, z);
         const dura = (0.25 + 0.75 * acaso(li, Math.round(cx / 400), 29)) * (0.35 + 0.65 * c.r) * smooth(0, 0.22, w - li) * smooth(0.3, 2.6, c.fenda);
-        P.push([d + (0.4 + 9 * dura * (0.5 + 0.5 * inteiro)) * e.f - (1 - e.f) * 7 - 7 * some, z, (0.34 + 0.56 * smooth(0, 0.55, t)) * (0.62 + 0.38 * dura) * (0.55 + 0.45 * inteiro), 0]);
+        P.push([d + (0.4 + 9 * dura * (0.5 + 0.5 * inteiro)) * e.f - (1 - e.f) * 7 - 7 * some, z, (0.62 + 0.48 * smooth(0, 0.5, t)) * (0.72 + 0.38 * dura) * (0.70 + 0.30 * inteiro), 0]);
       }
       const v = [];
       for (let q = 0; q < PTS; q++) {
@@ -117,6 +118,7 @@ export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
         v.push([px + e.ox * n1 * forca, z + n2 * forca * 0.8, py + e.oy * n1 * forca, luz, topo]);
       }
       linha.push(v);
+      for (let q = 2; q < 6; q++) chao.marca(v[q][0], v[q][2], v[q][1]);
       if (q0(e, dentro)) beiras.push({ x: cx + e.ox * a * 0.8, y: cy + e.oy * a * 0.8, z: zc - 6 - esp - baixa, a, ox: e.ox, oy: e.oy, f: e.f });
     }
     faixa(V, linha, PTS, est, dentro, field, chao);
@@ -125,18 +127,22 @@ export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
     for (let k = 0; k < est.length; k++) {
       const e = est[k], r = acaso(Math.round(e.x * 2), Math.round(e.y * 2), 41), b = bloco(e.x - e.ox * e.dc, e.y - e.oy * e.dc);
       if (e.f < 0.5 || !dentro(e.x, e.y) || r > (b.r < 0.24 ? 0.55 : 0.13)) continue;
-      const R = rng(Math.imul(Math.round(e.x * 2), 73856093) ^ Math.imul(Math.round(e.y * 2), 19349663)), t = b.r < 0.24 && R() < 0.4 ? 9 + 8 * R() : 3 + 6 * R() * R(), lon = -6 + 20 * R();
-      torrao(V, e.x + e.ox * lon, e.y + e.oy * lon, chao, t, Math.atan2(e.oy, e.ox), R);
+      const R = rng(Math.imul(Math.round(e.x * 2), 73856093) ^ Math.imul(Math.round(e.y * 2), 19349663)), t = b.r < 0.24 && R() < 0.4 ? 9 + 8 * R() : 3 + 6 * R() * R(), lon = t > 5 ? 0.5 * t + 14 * R() : -6 + 16 * R();
+      const tx = e.x + e.ox * lon, ty = e.y + e.oy * lon;
+      torrao(V, tx, ty, chao, t, Math.atan2(e.oy, e.ox), R);
+      if (t > 5) for (let m = 0, nm = 6 + 10 * R(); m < nm; m++) { const an = R() * 6.283, dd = t * (0.9 + 1.3 * R()); const mx = tx + Math.cos(an) * dd - e.ox * 3, my = ty + Math.sin(an) * dd - e.oy * 3; if (chao.terra(mx, my) < 7) torrao(V, mx, my, chao, 0.6 + 2.2 * R() * R(), an, R, true); } // esfarelado em volta
       if (k % 12 === 11) yield;
     }
   }
   if (!V.i.length) return null;
-  const geo = new THREE.BufferGeometry(), nv = V.p.length / 3;
-  for (const [k, a, t] of [['position', V.p, 3], ['normal', V.n, 3], ['color', V.c, 3], ['aSolo', V.s, 4], ['aSombra', V.m, 1]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, t));
-  geo.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(V.i, 1) : new THREE.Uint16BufferAttribute(V.i, 1));
-  geo.computeBoundingSphere();
-  return { geo, beiras };
+  const geo = new THREE.BufferGeometry(), longe = new THREE.BufferGeometry(), nv = V.p.length / 3;
+  for (const [k, a, t] of [['position', V.p, 3], ['normal', V.n, 3], ['color', V.c, 3], ['aSolo', V.s, 4], ['aSombra', V.m, 1]]) { const at = new THREE.Float32BufferAttribute(a, t); geo.setAttribute(k, at); longe.setAttribute(k, at); }
+  for (const [g, i] of [[geo, V.i], [longe, V.j]]) g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(i, 1) : new THREE.Uint16BufferAttribute(i, 1));
+  geo.computeBoundingSphere(); longe.boundingSphere = geo.boundingSphere;
+  return { geo, longe, beiras };
 }
+const RALAS = [0, 2, 4, 6, 8, 10, 13, 16, 19]; // fileiras do corte que ficam de longe
+const N0 = new THREE.Vector3();
 const q0 = (e, dentro) => e.f > 0.6 && dentro(e.x, e.y);
 
 function faixa(V, linha, PTS, est, dentro, field, chao) {
@@ -147,32 +153,39 @@ function faixa(V, linha, PTS, est, dentro, field, chao) {
   }));
   const ponto = (k, q) => {
     const c = k * PTS + q; let i = id.get(c); if (i !== undefined) return i;
-    const [x, z, y, luz, topo] = linha[k][q], [nx, ny, nz] = nor[k][q]; id.set(c, i = V.p.length / 3);
-    if (q === 0 || !linha[k].solo) linha[k].solo = { ...field.ground(x, y, 0.2, g0) };
+    const [x, z, y, luz, topo] = linha[k][q]; let [nx, ny, nz] = nor[k][q]; id.set(c, i = V.p.length / 3);
+    // as fileiras de trás usam o chão e a luz do próprio terreno: a emenda some
+    if (q < 3 || !linha[k].solo) { const u = chao.terra(x + 12, y) - chao.terra(x - 12, y), w = chao.terra(x, y + 12) - chao.terra(x, y - 12), m = Math.hypot(u, 24, w); linha[k].solo = { ...field.ground(x, y, Math.hypot(u, w) / 24, g0) }; if (q < 3) { const p = [1, 1, 0.6][q]; N0.set(nx + (-u / m - nx) * p, ny + (24 / m - ny) * p, nz + (-w / m - nz) * p).normalize(); nx = N0.x; ny = N0.y; nz = N0.z; } }
     const g = linha[k].solo, L = topo;
     V.p.push(x, z, y); V.n.push(nx, ny, nz); V.m.push(g.sombra * (0.4 + 0.6 * topo));
     V.s.push(g.capim * L, g.lama * L + (1 - L), g.areia * L, 0);
     const lat = smooth(8, 24, z) * (1 - topo); V.c.push(luz * (1 + 0.22 * lat), luz * (1 + 0.01 * lat), luz * (1 - 0.15 * lat));
-    if (topo > 0.4 && q > 1) chao.marca(x, y, z);
     return i;
   };
   for (let k = 0; k + 1 < linha.length; k++) {
     if (!linha[k] || !linha[k + 1] || !dentro((est[k].x + est[k + 1].x) / 2, (est[k].y + est[k + 1].y) / 2)) continue;
     for (let q = 0; q + 1 < PTS; q++) { const a = ponto(k, q), b = ponto(k + 1, q), c = ponto(k, q + 1), d = ponto(k + 1, q + 1); V.i.push(a, b, c, b, d, c); }
   }
+  // de longe: um quarto das faces, sobre os mesmos pontos
+  for (let k = 0; k + 2 < linha.length; k += 2) {
+    if (!linha[k] || !linha[k + 1] || !linha[k + 2] || !dentro(est[k + 1].x, est[k + 1].y)) continue;
+    for (let m = 0; m + 1 < RALAS.length; m++) { const a = ponto(k, RALAS[m]), b = ponto(k + 2, RALAS[m]), c = ponto(k, RALAS[m + 1]), d = ponto(k + 2, RALAS[m + 1]); V.j.push(a, b, c, b, d, c); }
+  }
 }
 
 // bloco de terra caído: caixa arredondada e roída, tombada, meio dentro d'água, às vezes com o tapete de folhas em cima
-const CUBO = (() => { const g = new THREE.BoxGeometry(2, 2, 2, 4, 3, 4), p = g.attributes.position, m = new Map(), v = [], de = []; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((c) => c.toFixed(3)).join(); if (!m.has(k)) { m.set(k, v.length); v.push([p.getX(i), p.getY(i), p.getZ(i)]); } de.push(m.get(k)); } return { v, i: [...g.index.array].map((i) => de[i]) }; })();
+const cubo = (A, B, C) => { const g = new THREE.BoxGeometry(2, 2, 2, A, B, C), p = g.attributes.position, m = new Map(), v = [], de = []; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((c) => c.toFixed(3)).join(); if (!m.has(k)) { m.set(k, v.length); v.push([p.getX(i), p.getY(i), p.getZ(i)]); } de.push(m.get(k)); } return { v, i: [...g.index.array].map((i) => de[i]) }; };
+const GRANDE = cubo(5, 4, 5), MIUDO = cubo(2, 1, 2);
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), Q = new THREE.Quaternion(), EU = new THREE.Euler();
-function torrao(V, x, y, chao, t, ang, R) {
-  const sx = t * (0.8 + 0.6 * R()), sy = t * (0.45 + 0.3 * R()), sz = t * (0.8 + 0.7 * R()), o = V.p.length / 3, chaoZ = Math.max(-9, chao.terra(x, y)), s = (R() * 1000) | 0, relva = t > 8 && R() < 0.6;
+function torrao(V, x, y, chao, t, ang, R, miudo = false) {
+  const CUBO = miudo ? MIUDO : GRANDE;
+  const sx = t * (0.8 + 0.6 * R()), sy = Math.min(11, t * (0.45 + 0.3 * R())), sz = t * (0.8 + 0.7 * R()), o = V.p.length / 3, chaoZ = Math.max(-9, chao.terra(x, y)), s = (R() * 1000) | 0, relva = t > 8 && R() < 0.3;
   Q.setFromEuler(EU.set((R() - 0.5) * 0.7, -ang + (R() - 0.5) * 1.2, -0.15 - 0.5 * R(), 'YXZ'));
   const pos = CUBO.v.map(([a, b, c]) => {
-    const l = Math.hypot(a, b, c), k = 1 / Math.pow((Math.abs(a) ** 5 + Math.abs(b) ** 5 + Math.abs(c) ** 5), 0.2) * (1 + 0.17 * ruido(a * 1.7 + s, b * 1.7, c * 1.7, 51) + 0.08 * ruido(a * 4 + s, b * 4, c * 4, 53)) * (0.86 + 0.14 * (1.4 / l));
+    const l = Math.hypot(a, b, c), k = 1 / Math.pow((Math.abs(a) ** 6 + Math.abs(b) ** 6 + Math.abs(c) ** 6), 1 / 6) * (1 + 0.20 * ruido(a * 1.3 + s, b * 1.3, c * 1.3, 51) + 0.13 * ruido(a * 3.1 + s, b * 3.1, c * 3.1, 53)) * (0.86 + 0.14 * (1.4 / l));
     return new THREE.Vector3(a * k * sx, b * k * sy, c * k * sz).applyQuaternion(Q).add(A.set(x, chaoZ + sy * 0.35, y));
   });
   const nor = pos.map(() => new THREE.Vector3());
   for (let i = 0; i < CUBO.i.length; i += 3) { const [a, b, c] = [CUBO.i[i], CUBO.i[i + 1], CUBO.i[i + 2]]; B.subVectors(pos[b], pos[a]); C.subVectors(pos[c], pos[a]); B.cross(C); nor[a].add(B); nor[b].add(B); nor[c].add(B); V.i.push(o + a, o + b, o + c); }
-  pos.forEach((p, i) => { const n = nor[i].normalize(), topo = relva && CUBO.v[i][1] > 0.9 ? 1 : 0, luz = 0.55 + 0.35 * Math.max(0, n.y); V.p.push(p.x, p.y, p.z); V.n.push(n.x, n.y, n.z); V.c.push(luz, luz, luz); V.s.push(0.55 * topo, 1 - topo, 0, 0); V.m.push(0.4); });
+  pos.forEach((p, i) => { const n = nor[i].normalize(), topo = relva && CUBO.v[i][1] > 0.9 ? 1 : 0, luz = 0.72 + 0.35 * Math.max(0, n.y); V.p.push(p.x, p.y, p.z); V.n.push(n.x, n.y, n.z); V.c.push(luz * (0.86 + 0.14 * topo), luz * (0.72 + 0.28 * topo), luz * (0.58 + 0.42 * topo)); V.s.push(0.55 * topo, 1 - topo, 0, 0); V.m.push(0.4); });
 }

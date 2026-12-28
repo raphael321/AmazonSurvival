@@ -98,6 +98,10 @@ export function trecho(f, x, y) {
   return BEIRA[Math.abs(a) < 0.10 ? 0 : a > 0 ? (b > 0 ? 1 : 2) : b > 0 ? 3 : 4];
 }
 // quanto o chão desce sob o lado de baixo do tronco: o pé, que é reto, aparecia cortado na beira do barranco
+const sobe = (f, x, y) => { // planta que nasceria na parede do barranco vai para a beirada, de onde pende
+  for (let k = 0; k < 6 && f.H(x, y) < 34 && f.slope(x, y) > 0.5; k++) { const a = f.H(x + 14, y) - f.H(x - 14, y), b = f.H(x, y + 14) - f.H(x, y - 14), m = Math.hypot(a, b) || 1; x += (a / m) * 7; y += (b / m) * 7; }
+  return [x, y];
+};
 const pende = (f, x, y, r) => Math.min(34, Math.max(0, f.slope(x, y) - 0.15) * r * 1.25);
 // direção e ângulo da descida do terreno: o que nasce no barranco deita com ele, virado para a água
 export function descida(f, x, y) {
@@ -229,7 +233,7 @@ export function planta(world, ci, cj, soDossel, out) {
     for (let a = 0; a < 24; a++) {
       const i = ci * 24 + a, j = cj * 24 + b, r = hash2(i, j, seed + 1451);
       if (r > 0.8) continue;
-      const x = (i + hash2(i, j, seed + 1452)) * (B / 24), y = (j + hash2(i, j, seed + 1453)) * (B / 24), o = f.amz.at(x, y);
+      let x = (i + hash2(i, j, seed + 1452)) * (B / 24), y = (j + hash2(i, j, seed + 1453)) * (B / 24), o = f.amz.at(x, y);
       if (Math.min(o.e0, o.d1, o.d2) > 95) continue;
       const h = f.H(x, y), sl = f.slope(x, y);
       if (h < 2 || h > 40 || !longeDaQueda(x, y) || naTrilha(f, x, y, 30)) continue;
@@ -237,7 +241,8 @@ export function planta(world, ci, cj, soDossel, out) {
       if (praia && (r > 0.56 || h < 5)) continue; // na praia, só capim e raiz lá no alto
       const sp = escolhe(praia ? { capim: 4, barranco: 1, debruca: 0.5 } : sl > 0.28 ? { barranco: 3, capim: 2.6, feto: 2, debruca: dono === BEIRA[0] ? 0.6 : 1.8, filodendro: 1 } : { capim: 4, feto: 1.5, taja: 1.2, debruca: 0.8 }, r1), d = descida(f, x, y), deitado = sp === 'barranco' || sp === 'debruca';
       if (sl > 0.28 && r < 0.8 * 0.85 * barrancoNu(x, y) && sp !== 'barranco') continue; // trechos em que a terra e a beirada ficam à mostra
-      out.push({ id: 'z' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'capim' || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: h - (deitado ? 1 : 3), s: (sp === 'capim' ? 1 : 0.8) + 0.5 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.8 });
+      let hp = h; if (sl > 0.5 && !deitado) { [x, y] = sobe(f, x, y); hp = f.H(x, y); }
+      out.push({ id: 'z' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'capim' || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: hp - (deitado ? 1 : 3), s: (sp === 'capim' ? 1 : 0.8) + 0.5 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.8 });
     }
   // vitória-régia nos lagos, pedras no leito e na serra, troncos caídos, camu-camu na beira
   for (let b = 0; b < 16; b++)
@@ -252,8 +257,8 @@ export function planta(world, ci, cj, soDossel, out) {
       // barranco da margem: plantas que se agarram e caem sobre a água, no lugar da faixa de terra lisa
       if (h > 2 && h < 34 && hab !== 'praia' && f.slope(x, y) > 0.3) {
         if (hash2(i, j, seed + 1409) < 0.8 * barrancoNu(x, y)) continue;
-        const sp = r1 < 0.4 ? 'feto' : r1 < 0.7 ? 'filodendro' : r1 < 0.88 || vaoDoRio(f, x, y) ? 'taja' : 'sororoca';
-        out.push({ id: 'b' + id, kind: 'planta', sp, forma: sp === 'sororoca' ? 'sororoca2' : null, x, y, z: h - 5, s: 0.8 + 0.6 * hash2(i, j, seed + 1408), rot: r1 * 50, luz: 0.8 });
+        const sp = r1 < 0.4 ? 'feto' : r1 < 0.7 ? 'filodendro' : r1 < 0.88 || vaoDoRio(f, x, y) ? 'taja' : 'sororoca', [bx, by] = sobe(f, x, y);
+        out.push({ id: 'b' + id, kind: 'planta', sp, forma: sp === 'sororoca' ? 'sororoca2' : null, x: bx, y: by, z: f.H(bx, by) - 5, s: 0.8 + 0.6 * hash2(i, j, seed + 1408), rot: r1 * 50, luz: 0.8 });
         continue;
       }
       if (h < 4) continue;

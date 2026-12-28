@@ -135,7 +135,8 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     barro = mix(barro, deLado(tMusgo, 140.0, mL) * vec3(0.60, 0.82, 0.42), 0.85 * smoothstep(0.17, 0.27, pano + 0.006 * (vW.y - 14.0)));
     solo = mix(solo, barro * 0.80, 0.90 * corte);
   }
-  solo *= mix(1.0, 0.58, smoothstep(8.5, 3.0, vW.y + 9.0 * (macro - 0.18))); // marca da cheia: terra escura rente ao rio
+  // no barranco as três sombras (cheia, beira, dobra) se somavam e o barro virava carvão
+  solo *= mix(1.0, mix(0.58, 0.82, lado), smoothstep(8.5, 3.0, vW.y + 9.0 * (macro - 0.18))); // marca da cheia: terra escura rente ao rio
   // barranco da outra margem: o capim e as moitas que o cobrem são miúdos demais para desenhar de longe
   solo = mix(solo, deLado(tMusgo, 260.0, mL) * vec3(0.55, 0.78, 0.42), 0.8 * smoothstep(550.0, 1500.0, dist) * smoothstep(5.0, 13.0, vW.y + 14.0 * (macro - 0.18)) * smoothstep(0.995, 0.96, an.y));
   solo *= 0.78 + 0.5 * macro / 0.35 * 0.55;
@@ -144,7 +145,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   solo *= mix(vec3(0.70, 0.66, 0.62), vec3(1.12, 1.08, 1.0), smoothstep(0.06, 0.30, mancha));
   float alturaSolo = dot(solo, vec3(0.3, 0.55, 0.15));
   float molhado = molhaBeira(vW, uTime); // onde a água acabou de passar
-  solo *= mix(1.0, 0.52, molhado);
+  solo *= mix(vec3(1.0), mix(vec3(0.52), vec3(0.74, 0.66, 0.58), lado), molhado);
   // chuva: terra encharcada escurece; no barro a água junta nos pontos baixos da textura
   float plano = smoothstep(0.90, 0.985, an.y), barroso = clamp(vSolo.y * 1.3, 0.0, 1.0), alt = dot(texture2D(tLama, P / 190.0, 3.5).rgb, vec3(0.4, 0.5, 0.1)); // média de um palmo: a água junta em manchas, não em pontinhos
   float manchaA = texture2D(tMusgo, P / 260.0 + 0.3).g + 0.5 * texture2D(tFolhas, P / 83.0, 3.0).g;
@@ -190,7 +191,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   wn.xz -= gMarca.xy;
   wn = normalize(wn);
   // encharcado: a terra alisa, mais no barro plano; na poça vira espelho
-  asp *= mix(1.0, mix(mix(0.62, 0.5, vSolo.z), 0.40, barroso * plano), uMolhado) * mix(1.0, 0.45, molhado * (1.0 - uMolhado));
+  asp *= mix(1.0, mix(mix(0.62, 0.5, vSolo.z), 0.40, barroso * plano), uMolhado) * mix(1.0, mix(0.45, 0.72, lado), molhado * (1.0 - uMolhado));
   float roughnessFactor = clamp(mix(asp, 0.07, gAgua), 0.07, 1.0);`).replace('#include <normal_fragment_maps>', `
   wn = normalize(mix(wn, vec3(0.0, 1.0, 0.0), gAgua * 0.93));
   if (gAgua > 0.05 && dist < 900.0) wn = normalize(wn + vec3(aneis(P, 17.0, uTime * 1.6) * 0.09 * gAgua * uChuva * smoothstep(900.0, 250.0, dist), 0.0).xzy);
@@ -366,7 +367,7 @@ export class TerrainStreamer {
       // a cachoeira, a chegada da trilha e a boca da caverna ficam como estão
       const livre = (x, y) => (noBuraco(x, y) ? 0 : !tr ? 1 : smooth(440, 540, Math.hypot(x - tr.queda[0], y - tr.queda[1])) * smooth(20, 90, tr.margem(x, y)));
       const bar = yield* barrancoDoPedaco(field, i, j, CHUNK, chao, livre);
-      if (bar) { const b = new THREE.Mesh(bar.geo, terrainMat); b.name = 'barranco'; b.castShadow = b.receiveShadow = true; b.renderOrder = -1; /* antes do chão que ele tapa: o material é caro */ soltas.push(b); }
+      if (bar) for (const g of [bar.geo, bar.longe]) { const b = new THREE.Mesh(g, terrainMat); b.name = g === bar.geo ? 'barranco' : 'barranco-longe'; b.castShadow = g === bar.geo; b.receiveShadow = true; b.renderOrder = -1; /* antes do chão que ele tapa: o material é caro */ soltas.push(b); }
       const m = yield* raizesDoPedaco(field, i, j, CHUNK, props.list, noBuraco, chao, bar ? bar.beiras : []);
       if (m) soltas.push(m);
       if (soltas.length) { props.group.add(...soltas); props.dispose = () => { for (const s of soltas) s.geometry.dispose(); }; }
@@ -376,7 +377,7 @@ export class TerrainStreamer {
     mesh.receiveShadow = lod < 2;
     group.add(mesh);
     group.add(props.group);
-    for (const m of props.group.children) if (m.name === 'raizes' || m.name === 'barranco') m.visible = lod === 0; // seguem os triângulos de perto
+    for (const m of props.group.children) { if (m.name === 'raizes' || m.name === 'barranco') m.visible = lod === 0; if (m.name === 'barranco-longe') m.visible = lod === 1; } // seguem os triângulos de perto
     if (this.chunks.has(k)) this.dispose(k, mesmas); // troca de nível de detalhe
     this.scene.add(group);
     this.chunks.set(k, { i, j, group, mesh, props, lod });

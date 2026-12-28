@@ -91,6 +91,7 @@ diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMol
       // no barro da trilha sobram poucas folhas, mais nas bordas
       if (f.trilha !== null && f.trilha.peso(x, y) * 0.8 > r()) return;
       const h = H(x, y), k = Math.max(4, tam * 0.6);
+      if (h < 45 && Math.hypot(H(x + 9, y) - h, H(x, y + 9) - h) > 5.4) return; // barranco do rio: a parede avança sobre este ponto e a folha ficava parada no ar
       const sub = Math.atan2(H(x + Math.cos(giro) * k, y + Math.sin(giro) * k) - h, k); // deita na encosta
       poe(x, h + (tipo === 1 ? 0 : 0.7 + r() * 0.8), y, giro, tam, tipo === 1 ? inc : sub + inc, r(), tipo);
     };

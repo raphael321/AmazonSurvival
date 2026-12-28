@@ -470,3 +470,16 @@ Medido na RTX 4050 depois da mudança anterior: ainda travavam a sombra das raí
 - **Sombra de tudo o que existe na cena, à vista ou não**, desenhada uma vez no ensaio (`ensaia` em `fogueira.js`), com um grão de raiz sempre em cena (`moldeDeRaiz`).
 - **Som montado na abertura, com o áudio suspenso**; o primeiro toque só o libera. O Chrome avisa no console que o áudio espera um gesto: é esperado.
 - **Galho sobe com as folhas dele** quando sai da frente da câmera, só longe do tronco e acima de uns 2 m. Sem esse limite, raiz-escora e tronco saíam do chão.
+
+### 2026-12-28 · Barranco do rio com volume
+
+- **O volume é malha por cima do terreno** (`src/barranco.js`), não mudança de relevo: a altura em que se anda continua igual. Uma tira segue a linha da água e desenha beirada, vão por baixo, parede em camadas e o pé dentro d'água; torrões caídos entram na mesma malha.
+- **Tudo sai da posição no mundo**, nunca do comprimento da linha, para dois pedaços vizinhos se encontrarem sem emenda.
+- **Usa o material do próprio chão**, então não há shader novo para preparar na abertura, e chuva, faixa molhada e textura já combinam.
+- **De longe entra uma versão com um quarto das faces.** Só de perto, a margem aparecia de repente a 36 m.
+- **As plantas da margem abrem vãos** onde a beirada avança mais (`barrancoNu`). Sem isso o barranco ficava escondido.
+- **Raízes passam pela beirada e pendem**, afinando, em vez de colar na parede.
+- **Revisão independente:** barranco de 3,5 para 5,5, antes das correções; a versão final não recebeu nota nova.
+- **Medido na RTX 4050 (1080p, qualidade 4), parado na beira:** 9,8 e 10,3 ms em média nos dois lugares, contra 9,5 e 9,9 ms antes.
+
+**Fica em aberto:** o pé do jogador entra um pouco na beirada ao descer para a água (a altura não muda); torrões ainda com cara de pedra bem de perto; tronco grosso na margem entra reto na terra, sem raiz alargada; barranco sem colisão própria.

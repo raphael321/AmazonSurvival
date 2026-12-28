@@ -8,7 +8,7 @@ import { rng } from '../../game/src/engine/math.js';
 // Uma malha só por pedaço do mapa, calculada sobre os mesmos triângulos do terreno de perto: assentada na
 // altura exata do campo, a raiz boiava ou sumia no meio de cada triângulo.
 
-const T = new THREE.Vector3(), L = new THREE.Vector3(), N = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const T = new THREE.Vector3(), L = new THREE.Vector3(), N = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), LESTE = new THREE.Vector3(1, 0, 0);
 // pts: [x, altura, y, raio, exposta 0..1]
 function tubo(M, pts, tom) {
   const n = pts.length;
@@ -23,7 +23,8 @@ function tubo(M, pts, tom) {
   for (let i = 0; i < n; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], c = pts[i];
     T.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-    L.crossVectors(T, UP).normalize(); N.crossVectors(L, T);
+    if (i === 0) L.crossVectors(T, Math.abs(T.y) > 0.95 ? LESTE : UP); else L.addScaledVector(T, -L.dot(T)); // o lado de um anel segue o do anterior: tubo a prumo não torce
+    L.normalize(); N.crossVectors(L, T);
     if (i) comp += Math.hypot(c[0] - pts[i - 1][0], c[1] - pts[i - 1][1], c[2] - pts[i - 1][2]);
     for (let k = 0; k <= LADOS; k++) {
       const an = (k / LADOS) * 6.283, cs = Math.cos(an), sn = Math.sin(an), r = c[3] * (1 + 0.10 * Math.sin(comp * 0.13 + k * 1.8) + 0.13 * Math.sin(comp * 0.071 + n));
@@ -32,7 +33,7 @@ function tubo(M, pts, tom) {
       M.n.push(nx, ny, nz);
       M.u.push((k / LADOS) * 0.5, comp / 75);
       // barro grudado embaixo e onde ela mergulha; em cima, gasta de tanto pisarem
-      const luz = (0.30 + 0.70 * Math.max(0, 0.35 + 0.65 * sn)) * (0.45 + 0.55 * c[4]);
+      const luz = (0.30 + 0.70 * Math.max(0, 0.35 + 0.65 * ny)) * (0.45 + 0.55 * c[4]);
       M.c.push(tom[0] * luz, tom[1] * luz, tom[2] * luz);
     }
   }
@@ -43,10 +44,14 @@ function tubo(M, pts, tom) {
 // caminha pelo chão a partir de (x, y): guia(px, py, t) devolve o rumo desejado
 function corre(chao, r, x, y, ang, comp, r0, r1, guia, solta = 0, some = 0.55) {
   const pts = [], passo = 9, n = Math.max(4, Math.round(comp / passo)), f1 = 5 + r() * 5, f2 = r() * 6.28, f3 = r() * 6.28;
+  let antes = 0, cai = false;
   for (let i = 0; i <= n; i++) {
     const t = i / n, raio = (r0 + (r1 - r0) * Math.pow(t, 0.8)) * Math.min(1, 0.3 + i * 0.12), /* o começo também sai fino de dentro da terra */ onda = 0.5 + 0.5 * Math.sin(t * f1 + f2);
     // mergulha e volta a aparecer; as pontas ficam enterradas
-    const fora = Math.min(1, t * 6 + (i ? 0.2 : 0)) * Math.min(1, (1 - t) * 5) * (1 - some + some * onda), z = chao.z(x, y);
+    const fora = Math.min(1, t * 6 + (i ? 0.2 : 0)) * Math.min(1, (1 - t) * 5) * (1 - some + some * onda); let z = chao.z(x, y);
+    if (solta && i) z = Math.min(z, antes + 4); // quem vem por baixo da beirada não salta para cima dela
+    if (solta && i > 2 && z < antes - 8) { cai = true; break; }
+    antes = z;
     pts.push([x, z - raio * 0.95 + fora * raio * 1.5 + solta * Math.sin(Math.min(1, t * 1.3) * 3.14) * (0.4 + 0.6 * onda), y, raio, fora]);
     const alvo = guia(x, y, t, z);
     if (alvo === null) { // poça, água ou fogueira no caminho: a ponta afina e mergulha, em vez de acabar num toco
@@ -55,6 +60,12 @@ function corre(chao, r, x, y, ang, comp, r0, r1, guia, solta = 0, some = 0.55) {
     }
     ang += Math.atan2(Math.sin(alvo - ang), Math.cos(alvo - ang)) * 0.28 + 0.22 * Math.sin(t * 13 + f3) + (r() - 0.5) * 0.30;
     x += Math.cos(ang) * passo; y += Math.sin(ang) * passo;
+  }
+  if (cai) { // passou da beirada: pende solta, afinando, até perto da água
+    const q = pts[pts.length - 1], g = q[3], R = 3 + 3 * g, l = R + Math.min(Math.max(2, q[1] + 3 - R), 2 + 34 * r() * r()), m = Math.max(8, Math.round(l / 2.6)), arco = R * 1.571, todo = arco + l - R, c = Math.cos(ang), s = Math.sin(ang), vai = 1 + 4 * r();
+    for (let k = 1; k <= m; k++) { const t = k / m, w = t * todo, a = Math.min(w / R, 1.571), h = Math.max(0, w - arco) , fora = R * Math.sin(a) + vai * 0.12 * h * Math.sin(f2) * 0.6, d = 0.16 * h * Math.sin(t * f1 + f2); pts.push([q[0] + c * fora - s * d, q[1] - R * (1 - Math.cos(a)) - h, q[2] + s * fora + c * d, Math.max(0.2, g * Math.pow(1 - t, 0.8)), 0.9]); }
+    pts[0][1] = Math.min(pts[0][1], chao.z(pts[0][0], pts[0][2]) - pts[0][3] * 2.5 - 9); pts[1][1] -= pts[1][3] * 1.6;
+    return pts;
   }
   // as duas pontas mergulham de vez: em barranco íngreme a boca do tubo aparecia
   for (const q of [pts[0], pts[pts.length - 1]]) q[1] = Math.min(q[1], chao.z(q[0], q[2]) - q[3] * 2.5 - (solta ? 9 : 2));
@@ -99,21 +110,21 @@ export function* raizesDoPedaco(field, ci, cj, lado, lista, buraco, chao = new C
     yield;
     for (let i = 0; i < lado / G; i++) {
       const x = x0 + (i + r()) * G, y = y0 + (j + r()) * G, s = r(), h = field.H(x, y);
-      if (h < 13 || h > 66 || s < 0.25 || (queda && Math.hypot(x - queda[0], y - queda[1]) < 440)) continue;
+      if (h < 13 || h > 66 || s < 0.42 || (queda && Math.hypot(x - queda[0], y - queda[1]) < 440)) continue;
       let gx = field.H(x + 26, y) - field.H(x - 26, y), gy = field.H(x, y + 26) - field.H(x, y - 26); const g = Math.hypot(gx, gy);
       if (g < 12) continue;
       gx /= -g; gy /= -g; // para onde desce
       if (field.H(x + gx * 62, y + gy * 62) > 1 || (tr && tr.margem(x, y) < 30)) continue;
-      const n = 3 + ((r() * 4) | 0), tom = TONS[(r() * 4) | 0], desce = (px, py, t, z) => {
+      const n = 3 + ((r() * 5) | 0), tom = TONS[(r() * 4) | 0], desce = (px, py, t, z) => {
         if (z < -14) return null;
         const a = chao.z(px + 12, py) - chao.z(px - 12, py), b = chao.z(px, py + 12) - chao.z(px, py - 12);
         return Math.hypot(a, b) < 1.5 ? Math.atan2(gy, gx) : Math.atan2(-b, -a);
       };
       for (let m = 0; m < n; m++) {
-        const lt = (m - (n - 1) / 2) * 11 + (r() - 0.5) * 9, tr0 = 12 + 26 * r(), a = Math.atan2(gy, gx) + (r() - 0.5) * 1.3, r0 = 2.4 + 3.4 * r() * r() + (m === 0 ? 2.6 : 0);
-        const pts = corre(chao, r, x - gx * tr0 - gy * lt, y - gy * tr0 + gx * lt, a, 95 + 70 * r(), r0, 0.6, desce, 1 + 3 * r() * r(), 0.25);
+        const lt = (r() - 0.5) * 46, tr0 = 10 + 44 * r(), a = Math.atan2(gy, gx) + (r() - 0.5) * 2.2, r0 = 0.7 + 2.3 * r() * r() + (m === 0 ? 1.6 * r() : 0);
+        const pts = corre(chao, r, x - gx * tr0 - gy * lt, y - gy * tr0 + gx * lt, a, 95 + 70 * r(), r0, Math.min(0.6, r0 * 0.6), desce, 1 + 3 * r() * r(), 0.25);
         tubo(M, pts, tom);
-        if (pts.length > 8 && r() < 0.6) { const q = pts[(pts.length * 0.4) | 0]; tubo(M, corre(chao, r, q[0], q[2], a + (r() < 0.5 ? 0.9 : -0.9), 50 + 40 * r(), q[3] * 0.6, 0.35, desce, 1, 0.25), tom); }
+        if (pts.length > 6 && r() < 0.7) { const q = pts[(pts.length * 0.4) | 0]; tubo(M, corre(chao, r, q[0], q[2], a + (r() < 0.5 ? 0.9 : -0.9), 50 + 40 * r(), q[3] * 0.6, 0.35, desce, 1, 0.25), tom); }
       }
     }
   }
@@ -121,8 +132,8 @@ export function* raizesDoPedaco(field, ci, cj, lado, lista, buraco, chao = new C
   for (const b of beiras) {
     if (b.a < 9 || r() > 0.16) continue;
     for (let m = 0, n = 2 + ((r() * 5) | 0); m < n; m++) {
-      const l = 4 + 17 * r() * r(), x = b.x + (r() - 0.7) * b.a * 0.4 * b.ox + (r() - 0.5) * 7, y = b.y + (r() - 0.7) * b.a * 0.4 * b.oy + (r() - 0.5) * 7, f = r() * 6.3, g = 0.18 + 0.4 * r() * r(), pts = [];
-      for (let k = 0; k < 6; k++) { const t = k / 5; pts.push([x + Math.sin(f + t * 4) * l * 0.2 * t, b.z + 4 - (l + 4) * t, y + Math.cos(f * 1.7 + t * 3) * l * 0.2 * t, g * (1 - 0.7 * t), 0.8]); }
+      const l = 4 + 17 * r() * r(), rc = (r() - 0.8) * b.a * 0.35, la = (r() - 0.5) * 5, x = b.x + rc * b.ox - la * b.oy, y = b.y + rc * b.oy + la * b.ox, f = r() * 6.3, g = 0.18 + 0.4 * r() * r(), pts = [];
+      for (let k = 0; k < 6; k++) { const t = k / 5; pts.push([x + Math.sin(f + t * 4) * l * 0.2 * t, b.z + 3 - (l + 3) * t, y + Math.cos(f * 1.7 + t * 3) * l * 0.2 * t, g * (1 - 0.7 * t), 0.8]); }
       tubo(M, pts, [0.42, 0.32, 0.22]);
     }
   }
