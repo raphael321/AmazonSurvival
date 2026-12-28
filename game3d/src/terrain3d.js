@@ -71,9 +71,15 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   float torrao = dot(deLado(tFolhas, 62.0, mL), vec3(0.3, 0.55, 0.15));
   terraNua *= 0.45 + 4.2 * torrao;
   terraNua = mix(terraNua, folhas, 0.55 * smoothstep(0.10, 0.24, torrao));
+  // de longe o barranco é visto pela vegetação que o cobre, não pela terra
+  terraNua = mix(terraNua, deLado(tMusgo, 300.0, mL) * vec3(0.62, 0.86, 0.50), 0.8 * smoothstep(800.0, 2000.0, dist));
   folhas = mix(folhas, terraNua, smoothstep(0.74, 0.54, an.y));
   vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lamaT = texture2D(tLama, P / 190.0).rgb, lama = mix(lamaT, texture2D(tLama, P.yx / 71.0).rgb, 0.4) * vec3(1.34, 1.08, 0.80);
-  vec3 areia = texture2D(tAreia, P / 330.0).rgb * vec3(0.98, 0.86, 0.66);
+  // praia de rio barrento: areia fina e escura, com lodo e folhiço que a cheia deixou em manchas
+  vec3 areia = texture2D(tAreia, P / 330.0).rgb * vec3(0.66, 0.56, 0.42);
+  float lodo = texture2D(tMusgo, P / 520.0 + 0.47).g + 0.6 * texture2D(tFolhas, P / 190.0).g;
+  areia = mix(areia, lama * 0.9, 0.80 * smoothstep(0.10, 0.24, lodo));
+  areia = mix(areia, folhas, 0.75 * smoothstep(0.20, 0.30, lodo + 0.05 * an.y));
   vec3 rocha = texture2D(tRocha, an.y > 0.62 ? P / 420.0 : PL / 420.0).rgb;
   // mistura pela "altura" da textura (o claro fica por cima): transição recortada, não esfumada
   float w0 = max(0.0, 1.0 - vSolo.x - vSolo.y - vSolo.z - vSolo.w);
@@ -82,6 +88,8 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   w *= vec4(0.25 + 2.4 * dot(capim, lum), 0.35 + 2.4 * dot(lama, lum), 0.4 + dot(areia, lum), 0.3 + 2.0 * dot(rocha, lum));
   f0 = f0 * f0; w = w * w;
   vec3 solo = (folhas * f0 + capim * w.x + lama * w.y + areia * w.z + rocha * w.w) / max(1e-4, f0 + w.x + w.y + w.z + w.w);
+  // barranco da outra margem: o capim e as moitas que o cobrem são miúdos demais para desenhar de longe
+  solo = mix(solo, deLado(tMusgo, 260.0, mL) * vec3(0.55, 0.78, 0.42), 0.8 * smoothstep(1100.0, 2100.0, dist) * smoothstep(5.0, 13.0, vW.y + 14.0 * (macro - 0.18)) * smoothstep(0.995, 0.96, an.y));
   solo *= 0.78 + 0.5 * macro / 0.35 * 0.55;
   // terra úmida e escura nas dobras, clara e seca nos altos: manchas de poucos metros
   float mancha = texture2D(tMusgo, P / 640.0 + 0.21).g;
@@ -90,9 +98,9 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   float molhado = molhaBeira(vW, uTime); // onde a água acabou de passar
   solo *= mix(1.0, 0.52, molhado);
   // chuva: terra encharcada escurece; no barro a água junta nos pontos baixos da textura
-  float plano = smoothstep(0.90, 0.985, an.y), barroso = clamp(vSolo.y * 1.3, 0.0, 1.0), alt = dot(lamaT, vec3(0.4, 0.5, 0.1));
-  float manchaA = texture2D(tMusgo, P / 260.0 + 0.3).g + 0.5 * texture2D(tFolhas, P / 83.0).g;
-  gAgua = uMolhado * barroso * plano * smoothstep(0.118, 0.080, alt + 0.45 * (manchaA - 0.075));
+  float plano = smoothstep(0.90, 0.985, an.y), barroso = clamp(vSolo.y * 1.3, 0.0, 1.0), alt = dot(texture2D(tLama, P / 190.0, 3.5).rgb, vec3(0.4, 0.5, 0.1)); // média de um palmo: a água junta em manchas, não em pontinhos
+  float manchaA = texture2D(tMusgo, P / 260.0 + 0.3).g + 0.5 * texture2D(tFolhas, P / 83.0, 3.0).g;
+  gAgua = uMolhado * barroso * plano * smoothstep(0.112, 0.088, alt + 0.45 * (manchaA - 0.075));
   vec3 encharca = mix(vec3(0.66, 0.64, 0.62), vec3(0.52, 0.48, 0.44), max(barroso, 0.8 * vSolo.z)); // a areia escurece quase como o barro
   solo *= mix(vec3(1.0), encharca, uMolhado * (1.0 - 0.7 * molhado));
   // sob o dossel, além do alcance da sombra em tempo real
@@ -111,7 +119,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
       if (pM > 0.02) r += pM * relevo(1.0, P, dx, dy, 150.0);
       if (p.x > 0.02) r += p.x * relevo(2.0, P, dx, dy, 150.0);
       if (p.y > 0.02) r += p.y * (0.65 * relevo(3.0, P, dx, dy, 190.0) + 0.35 * relevo(3.0, P.yx, dx.yx, dy.yx, 71.0).yxz * vec3(-1.0, -1.0, 1.0));
-      if (p.z > 0.02) r += p.z * relevo(4.0, P, dx, dy, 330.0) * vec3(0.6, 0.6, 1.0);
+      if (p.z > 0.02) r += p.z * relevo(4.0, P, dx, dy, 330.0) * vec3(0.38, 0.38, 1.0);
       if (p.w > 0.02) r += p.w * relevo(5.0, P, dx, dy, 420.0) * vec3(1.3, 1.3, 1.0);
       wn += vec3(r.x, 0.0, -r.y) * chao * pertoN * 1.05;
       rel += r * chao;
@@ -133,10 +141,14 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   // relevo tirado da própria foto (lama, areia, barranco): o claro sobe, o escuro afunda
   {
     vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
-    float a = alturaSolo * mix(6.0, 18.0, lado) * (1.0 - gAgua) * exp(-dist / 380.0), ax = dFdx(a), ay = dFdy(a);
+    float a = alturaSolo * mix(6.0, 18.0, lado) * (1.0 - 0.7 * vSolo.z) * (1.0 - gAgua) * exp(-dist / 380.0), ax = dFdx(a), ay = dFdy(a);
     vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
     normal = normalize(abs(det) * normal - sign(det) * clamp(vec2(ax, ay), -abs(det), abs(det)).x * r1 - sign(det) * clamp(ay, -abs(det), abs(det)) * r2);
   }`)
+    // grão molhado não é espelho: o brilho do sol não passa de parte da luz que o chão recebe (a areia virava chuvisco branco)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  { float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
+    reflectedLight.directSpecular *= min(1.0, mix(0.35, 1.1, gAgua * gAgua) * dD / max(dS, 1e-5)); } // poça miúda ao sol também tem teto: virava papel picado branco`)
     // o céu só chega onde a copa deixa; na poça quem reflete é o bloco abaixo, com a mata de verdade
     .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.42, 0.20, vSombra) * (1.0 - gAgua)'))
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, 0.58, vSombra); // a copa fecha o céu').replace('#include <opaque_fragment>', `

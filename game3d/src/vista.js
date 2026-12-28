@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Recorte da vista: um BICHO entre a câmera e o personagem some em pontilhado, num círculo em volta
 // dele na tela. uAlvo = x, y, raio (px) e profundidade. Planta não some mais (a câmera é que desvia).
 // uQuadro muda a cada quadro: somado ao pontilhado, o antisserrilhado temporal o desfaz.
-export const VISTA = { uAlvo: { value: new THREE.Vector4(0, 0, 0, 1) }, uQuadro: { value: 0 } };
+export const VISTA = { uAlvo: { value: new THREE.Vector4(0, 0, 0, 1) }, uQuadro: { value: 0 }, uBoca: { value: new THREE.Vector4(1e9, 1e9, 1, 0) }, uBocaAlto: { value: -1e9 } }; // uBoca: boca da caverna e para onde ela olha
 
 // Troca de detalhe sem salto: cada instância traz aTroca = quanto dela já deu lugar à outra versão.
 // 0 = inteira · positivo t = saindo (perde a fração t dos pixels) · negativo t = entrando (ganha essa mesma fração).

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { trecho, descida } from './flora.js';
 import { smooth } from './amazonia.js';
 
 // Trilha de barro do ponto inicial até a beira d'água diante da cachoeira, com uma bifurcação
@@ -31,7 +32,7 @@ function escolhe(tab, r) {
 }
 
 // cipós, raízes e copas baixas que pendem longe do tronco (unidades): não podem cair na trilha
-const PENDE = { sumauma: 385, matamata: 215, igapo: 145, arvoreta: 105, arvoreta2: 115, arvoreta3: 115, arvoreta4: 115 };
+const PENDE = { sumauma: 385, matamata: 215, matamata2: 215, igapo: 145, arvoreta: 105, arvoreta2: 115, arvoreta3: 115, arvoreta4: 115 };
 
 // lista de poças da trilha em uso: { x, y, r, nivel }
 export const pocas = [];
@@ -142,6 +143,7 @@ export class Trilha {
     this.montaGrade();
     this.escolhePocas();
     this.montaGrade(); // de novo, agora com as poças
+    this.queda = queda;
     this.plantaBeira(olhar, queda);
   }
 
@@ -352,6 +354,13 @@ export class Trilha {
     for (let k = 0; k < 900; k++) {
       const lat = (hash(k, 201) * 2 - 1) * 1000, fr = -120 + hash(k, 202) * 620, x = pe[0] + ux * fr - uy * lat, y = pe[1] + uy * fr + ux * lat;
       if (Math.abs(lat) < 130) continue; // a queda e a vista ficam livres
+      if (Math.abs(lat) > 380) { // fora da rocha: um dono por trecho, com vãos escuros, para não virar cerca viva
+        const t = trecho(this.f, x, y), r = hash(k, 206), jov = Object.keys(t.jovem).length;
+        if (hash(k, 210) > t.dens) continue;
+        if (jov && r < 0.16) { const sp = escolhe(t.jovem, hash(k, 204)); arvore(sp, x, y, (sp.startsWith('arvoreta') ? 0.6 : 0.8) + 0.5 * hash(k, 205), sp.startsWith('arvoreta') ? 6 : 12); }
+        else if (jov || r < 0.7) { const sp = escolhe(t.meio, hash(k, 207)), d = descida(this.f, x, y), v = hash(k, 211); planta(sp, x, y, 0.8 + 0.6 * hash(k, 208), { ingreme: 2.2, funda: 6, forma: /^(cortina|debruca|capim|sororoca|muda)$/.test(sp) && v > 0.5 ? sp + '2' : null, ...(sp === 'debruca' ? { rot: d.rot + (v - 0.5) * 0.9, inc: d.inc * 0.3 } : {}) }); }
+        continue;
+      }
       if (hash(k, 203) < 0.10 && fr > cl * 0.8 && Math.abs(lat) > 230) { const sp = escolhe({ acai: 1.4, paxiuba: 1, arvoreta: 2, arvoreta2: 2 }, hash(k, 204)); arvore(sp, x, y, 0.8 + 0.4 * hash(k, 205), 10); }
       else if (hash(k, 206) < 0.34) this.poe({ id: 'tr' + id++, kind: 'tree', sp: hash(k, 207) < 0.5 ? 'arvoreta' : 'arvoreta2', x, y, s: 0.28 + 0.3 * hash(k, 208), rot: hash(k, 209) * 6.283, collider: 4, funda: 10, ingreme: 2.2 });
       else planta(escolhe({ feto: 1, heliconia: 2, muda: 3, ubim: 2 }, hash(k, 207)), x, y, 1 + 0.8 * hash(k, 208), { ingreme: 2.2, funda: 6 });
@@ -380,7 +389,7 @@ export class Trilha {
           // andar do meio: árvores jovens e palmeiras
           if (hash(q, 80) < 0.3) { const sp = escolhe({ arvoreta: 2.2, arvoreta2: 2, acai: 0.9, paxiuba: 0.9 }, hash(q, 81)), pal = sp === 'acai' || sp === 'paxiuba'; arvore(sp, ...no(i, l * (w + 120 + 240 * hash(q, 82))), 0.8 + 0.45 * hash(q, 83), pal ? 30 : 8); }
           // pedras com musgo e troncos caídos na beira
-          if (hash(q, 90) < 0.11) { const s = 0.4 + 0.5 * hash(q, 91); planta(['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(hash(q, 92) * 4) | 0], ...no(i, l * (w + 40 + 45 * s)), s, { funda: 7 }); }
+          if (hash(q, 90) < 0.11) { const s = 0.4 + 0.5 * hash(q, 91); planta(['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(hash(q, 92) * 4) | 0], ...no(i, l * (w + 40 + 45 * s)), s, { funda: 7 + 15 * s }); }
           if (hash(q, 95) < 0.055 && !some) planta(hash(q, 96) < 0.55 ? 'tronco_a' : 'tronco_b', ...no(i, l * (w + 135)), 0.85 + 0.3 * hash(q, 97), { funda: 4, folga: 100, rot: -Math.atan2(p[i].ty, p[i].tx) + (hash(q, 98) - 0.5) * 0.7 });
         }
       }
