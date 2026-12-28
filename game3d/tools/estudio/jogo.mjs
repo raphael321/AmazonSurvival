@@ -578,6 +578,38 @@ try {
         await p.keyboard.up('w'); console.log('andando', n, some ? 'SEM barranco' : '', JSON.stringify(r)); const k = some ? 'sem' : 'com'; (tot[k] ||= []).push(r); }
       for (const [k, v] of Object.entries(tot)) { const m = (c) => (v.reduce((s, r) => s + r[c], 0) / v.length).toFixed(1); console.log('MÉDIA', k, 'barranco: fps', m('fps'), 'mediana', m('mediana'), 'p99', m('p99'), 'js', m('jsMedia'), 'placa', m('placa'), 'maior', Math.max(...v.map((r) => r.maior))); }
     }
+    if (c === 'troca') {
+      // andando pela margem: dá para ver o barranco trocar de detalhe? Guarda os quadros em volta de cada troca e, no mesmo ponto e parado, compara os dois detalhes
+      const { writeFile } = await import('node:fs/promises'), grava = (n, u) => writeFile(`${saida}/${n}.jpg`, Buffer.from(u.split(',')[1], 'base64'));
+      await p.evaluate(() => { const g = __game, R = (window.__R = { k: 0, liga: false, anel: [], ev: [], M: new Map() }); g.ponto('trilha'); g.ponto(); g.tempo.pula('sol', 14);
+        const o = document.createElement('canvas'); o.width = 1920; o.height = 1080; const c = o.getContext('2d'); window.__url = (b) => { c.drawImage(b, 0, 0, 1920, 1080); return o.toDataURL('image/jpeg', 0.93); };
+        const w_ = (v) => v.tela[0] > 0 && v.tela[0] < 1920 && v.tela[1] > 0 && v.tela[1] < 1080, f = g.pos.render; window.__vigia = () => g.scene.traverse((m) => { if (m.name !== 'barranco' || !m.userData.faixas || R.M.has(m)) return; const h = m.onBeforeRender, F = m.userData.faixas; R.M.set(m, -1); m.onBeforeRender = function (r, s, cam, ...x) { h.call(this, r, s, cam, ...x); if (cam !== g.camera) return; const n = F.findIndex((q) => q[1] === m.geometry.drawRange.start && q[2] === m.geometry.drawRange.count), v = R.M.get(m); if (v >= 0 && n >= 0 && n !== v && R.liga) { const s = m.geometry.boundingSphere, w = s.center.clone().applyMatrix4(m.matrixWorld), d = w.distanceTo(g.camera.position) - s.radius; w.project(g.camera); R.ev.push({ k: R.k, de: v, para: n, d: Math.round(d), tela: [Math.round((w.x + 1) * 960), Math.round((1 - w.y) * 540)], frente: w.z < 1, m, x: g.player.x, y: g.player.y, yaw: g.gameCam.yaw, pitch: g.gameCam.pitch }); } if (n >= 0) R.M.set(m, n); }; });
+        g.pos.render = function (...x) { R.k++; const v = f.apply(this, x); if (R.liga) { const e = { k: R.k, b: createImageBitmap(g.renderer.domElement) }; R.anel.push(e); while (R.anel.length > 14) { const q = R.anel.shift(); if (!q.usa) q.b.then((b) => b.close()); } for (const q of R.anel) if (R.ev.some((v) => v.ok && q.k >= v.k - 3 && q.k <= v.k + 6)) { if (!q.usa) { q.usa = true; (R.guarda ||= []).push(q); } } for (const v of R.ev) if (v.ok === undefined) v.ok = v.frente && R.ev.filter((q) => q.ok).length < 8 && w_(v); } return v; }; });
+      const L = [['margem1', 520, 960, 2.3], ['margem2', 80, 760, 0.2], ['paredao', 420, 860, 3.9], ['cachoeira', 555, 1010, 0.6], ['campo', 470, 262, 3.2], ['volta1', 520, 960, 5.4], ['volta2', 80, 760, 3.3]].concat(await p.evaluate(() => { // pelo rio, de frente e de viés para o barranco, sem mato no meio
+        const F = __game.world.field, R = []; for (let x = -700; x <= 1500; x += 50) for (let y = -300; y <= 1700; y += 50) { const h = F.H(x, y); if (h < 25 || h > 70 || F.slope(x, y) > 0.8) continue; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, c = Math.cos(a), s = Math.sin(a); let r = 110; while (r < 1200 && F.H(x + c * r, y + s * r) < -3) r += 20; if (r > 450) R.push([x + c * (r - 40), y + s * (r - 40), a + Math.PI, r]); } }
+        R.sort((a, b) => b[3] - a[3]); const o = []; for (const q of R) if (o.length < 6 && o.every((z) => Math.hypot(z[0] - q[0], z[1] - q[1]) > 300)) o.push(q); return o.map((q, i) => ['rio' + i, Math.round(q[0]), Math.round(q[1]), +q[2].toFixed(2), Math.round(q[3])]); })).filter((l) => !process.env.LUGAR || process.env.LUGAR.split(' ').includes(l[0]));
+      for (const [n, x, y, yaw] of L) {
+        await p.evaluate(([x, y, yaw]) => { const g = __game; g.dinos.todos = g.dinos.todos.filter((d) => (d.body?.dispose(), false)); Object.assign(g.player, { x, y, z: Math.max(0, g.world.groundZ(x, y)), vx: 0, vy: 0, hp: 100 }); g.gameCam.yaw = yaw; g.gameCam.pitch = 0.25; g.gameCam.idle = 0; }, [x, y, yaw]); await p.waitForTimeout(3500);
+        await p.evaluate(() => { __vigia(); }); await p.waitForTimeout(400); await p.evaluate(() => { __R.ev = []; __R.anel = []; __R.guarda = []; __R.liga = true; }); const t0 = Date.now(), k0 = await p.evaluate(() => __R.k); await p.keyboard.down('w'); await p.waitForTimeout(9000); await p.keyboard.up('w');
+        const r = await p.evaluate(async () => { __R.liga = false; const Q = []; for (const q of __R.guarda) Q.push([q.k, __url(await q.b)]); return { k: __R.k, ev: __R.ev.map((v, i) => ({ ...v, m: undefined, i })), Q }; });
+        await foto(`fim-${n}`); console.log('troca', n, x, y, yaw, 'fps com captura', Math.round((r.k - k0) / (Date.now() - t0) * 1000), 'trocas', r.ev.length, '|', r.ev.map((v) => `k${v.k} ${v.de}>${v.para} a ${v.d} u, tela ${v.tela}${v.ok ? ' GUARDADA' : ''}`).join(' ; '));
+        for (const [k, u] of r.Q) await grava(`troca-${n}-${k}`, u);
+        // parado no lugar da troca: detalhe fino, simples e fino de novo
+        for (const v of r.ev.filter((v) => v.ok)) {
+          await p.evaluate((v) => { const g = __game; Object.assign(g.player, { x: v.x, y: v.y, z: Math.max(0, g.world.groundZ(v.x, v.y)), vx: 0, vy: 0 }); g.gameCam.yaw = v.yaw; g.gameCam.pitch = v.pitch; g.gameCam.idle = 0; }, v); await p.waitForTimeout(2500);
+          const U = await p.evaluate(async (v) => { const m = __R.ev[v.i].m, F = m.userData.faixas, a = Math.min(v.de, v.para), antes = F.map((q) => q[0]), quadro = () => new Promise(requestAnimationFrame), R = [], o = document.createElement('canvas'); o.width = 1920; o.height = 1080; const c = o.getContext('2d');
+            // o mesmo instante desenhado de novo, sem o tempo andar: só o detalhe do barranco muda
+            const g = __game, f = g.pos.render; let feito = false; const T = [];
+            g.pos.render = function (s, cam, x) { const v = f.call(this, s, cam, x); if (feito) return v; feito = true; const y = { ...x, dt: 0 };
+              for (const fino of [1, 0, 1]) { for (let i = 0; i < F.length - 1; i++) F[i][0] = i < a ? -1e9 : i === a ? (fino ? 1e9 : -1e9) : 1e9; for (let i = 0; i < 40; i++) f.call(this, s, cam, y); c.drawImage(g.renderer.domElement, 0, 0); R.push(o.toDataURL('image/jpeg', 0.95)); T.push(m.geometry.drawRange.count / 3); }
+              m.layers.disable(0); for (let i = 0; i < 40; i++) f.call(this, s, cam, y); m.layers.enable(0); c.drawImage(g.renderer.domElement, 0, 0); R.push(o.toDataURL('image/jpeg', 0.95)); // controle: sem a malha
+              return v; };
+            while (!feito) await quadro(); g.pos.render = f;
+            F.forEach((q, i) => { q[0] = antes[i]; }); return { R, T: T.join(' / ') + (m.parent ? '' : ' FORA DA CENA') + (m.visible ? '' : ' invisível') }; }, { i: v.i, de: v.de, para: v.para });
+          console.log('parado', n, v.k, v.de + '>' + v.para, 'triângulos', U.T); for (const [i, u] of U.R.entries()) await grava(`parado-${n}-${v.k}-${v.de}${v.para}-${['fino', 'simples', 'fino2', 'sem'][i]}`, u);
+        }
+      }
+    }
     if (c === 'cerco') {
       // onças livres, nascidas onde o jogo as poria, caçando quem está em volta da cachoeira: entram na rocha? ficam presas?
       await p.evaluate(() => { const g = __game; g.ponto('cachoeira'); g.ponto(); g.tempo.pula('sol', 14); });
