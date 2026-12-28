@@ -54,7 +54,7 @@ vec3 gp = vec3(position.x * gc, 0.0, position.x * gs) * aB.y * (1.0 + 0.9 * ralo
 vec2 gw = windAt(aA.xz);
 float onda = wNoise(aA.xz * 0.0035 - ${ANDOU} * 0.6), trem = wNoise(aA.xz * 0.02 + vec2(uTime * 0.9, uTime * 0.7)) * 0.12;
 vec2 dobra = gw * (0.55 + 0.45 * onda + trem) * gh * 0.38 * gt * gt;
-dobra += cede(aA.xyz + vec3(0.0, 22.0, 0.0), aA.xyz, 2.0).xz * 1.25 * gt; // abre para quem passa e volta balançando
+dobra += cede(aA.xyz + vec3(0.0, 22.0, 0.0)) * 1.25 * gt; // abre para quem passa e volta balançando
 dobra += vec2(-gs, gc) * gt * gt * gh * (0.30 + 0.55 * fract(aB.z * 13.7)) * (1.0 + 0.25 * uMolhado); // cada folha arqueia para fora
 vec3 transformed = aA.xyz + gp + vec3(dobra.x, gt * gh - length(dobra) * 0.42 * gt, dobra.y);`)
         .replace('uniform vec3 uPlayer;', 'uniform float uMolhado;\nuniform vec3 uPlayer;');

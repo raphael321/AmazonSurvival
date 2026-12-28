@@ -17,30 +17,71 @@ tex.needsUpdate = true;
 
 export const rastroUniforms = { uRastro: { value: tex }, uRastroC: { value: new THREE.Vector2(1e9, 1e9) } };
 
-// deslocamento de um ponto da planta (p, no mundo) que nasce em o.
-// mole: 0 não cede (árvore), 1 a planta inteira se inclina, 2 só cede onde encosta (cipó, raiz, ramo do barranco)
+// Cada folha se move inteira: se cada vértice fosse afastado por conta própria, folha e flor inchavam.
+// Altura do corpo: a copa em cima da cabeça e a mata em cima da caverna ficam paradas.
 export const RASTRO_GLSL = /* glsl */ `
 uniform sampler2D uRastro;
 uniform vec2 uRastroC;
-vec3 cede(vec3 p, vec3 o, float mole) {
-  float perto = 1.0 - smoothstep(${ALCANCE - 50}.0, ${ALCANCE}.0, distance(p.xz, uRastroC));
-  if (mole < 0.5 || perto <= 0.0) return vec3(0.0);
-  vec4 c = textureLod(uRastro, p.xz / ${LADO}.0, 0.0);
-  float h = max(0.0, p.y - o.y), a = p.y - c.z;
-  // só na altura do corpo: a copa em cima da cabeça e a mata em cima da caverna ficam paradas
-  float gl = smoothstep(-45.0, -12.0, a) * (1.0 - smoothstep(80.0, 150.0, a)) * (mole > 1.5 ? 1.0 : min(h / 22.0, 1.0));
-  vec2 d = c.xy * gl;
-  float treme = c.w * gl;
-  if (mole < 1.5) {
-    vec4 r = textureLod(uRastro, o.xz / ${LADO}.0, 0.0);
-    float b = o.y - r.z, gb = smoothstep(-75.0, -40.0, b) * (1.0 - smoothstep(40.0, 70.0, b)) * min(h / 55.0, 1.6);
-    d += r.xy * gb * (1.0 - 0.65 * gl);
-    treme = max(treme, r.w * gb * 0.7);
-  }
-  d += treme * vec2(sin(uTime * 21.0 + p.x * 0.13 + p.y * 0.05), sin(uTime * 18.0 + p.z * 0.15 + p.y * 0.04));
-  return vec3(d.x, -0.42 * length(d) * min(h / 40.0, 1.0), d.y) * perto;
+float rPerto(vec3 p) { return 1.0 - smoothstep(${ALCANCE - 50}.0, ${ALCANCE}.0, distance(p.xz, uRastroC)); }
+vec4 rLe(vec3 p) { return textureLod(uRastro, p.xz / ${LADO}.0, 0.0); }
+// empurrão no ponto p, para o que está solto na altura do corpo
+vec2 cede(vec3 p) {
+  float perto = rPerto(p);
+  if (perto <= 0.0) return vec2(0.0);
+  vec4 c = rLe(p);
+  float a = p.y - c.z, k = perto * smoothstep(-45.0, -12.0, a) * (1.0 - smoothstep(80.0, 150.0, a));
+  return (c.xy + c.w * vec2(sin(uTime * 21.0 + p.x * 0.05), sin(uTime * 18.0 + p.z * 0.05))) * k;
+}
+// haste: pé do talo; h: altura em que esta parte se prende ao talo; meio: centro da folha; t: 0 no cabo, 1 na ponta
+vec3 cedePlanta(vec3 haste, float h, vec3 meio, float t) {
+  float perto = rPerto(haste);
+  if (perto <= 0.0) return vec3(0.0);
+  vec4 r = rLe(haste);
+  float b = haste.y - r.z, k = perto * smoothstep(-75.0, -40.0, b) * (1.0 - smoothstep(40.0, 70.0, b)) * min(h / 55.0, 1.5);
+  vec2 d = (r.xy + r.w * vec2(sin(uTime * 21.0 + haste.x), sin(uTime * 18.0 + haste.z))) * k;
+  vec2 f = t > 0.0 ? cede(meio) * t : vec2(0.0);
+  return vec3(d.x + f.x, -0.40 * length(d) * min(h / 40.0, 1.0) - 0.45 * length(f), d.y + f.y);
 }
 `;
+
+/** Marca em cada vértice a que talo e a que folha ele pertence. talos e folhas: geometrias da mesma planta (em metros). */
+export function prende(talos, folhas) {
+  const peca = (g) => { // pedaços ligados da malha
+    const P = g.attributes.position, n = P.count, pai = new Int32Array(n).map((_, i) => i), I = g.index ? g.index.array : null, m = I ? I.length : n, mesmo = new Map();
+    const raiz = (a) => { while (pai[a] !== a) a = pai[a] = pai[pai[a]]; return a; };
+    for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 2e3)},${Math.round(P.getY(i) * 2e3)},${Math.round(P.getZ(i) * 2e3)}`; if (mesmo.has(k)) pai[raiz(i)] = raiz(mesmo.get(k)); else mesmo.set(k, i); }
+    for (let i = 0; i < m; i += 3) { const a = raiz(I ? I[i] : i); pai[raiz(I ? I[i + 1] : i + 1)] = a; pai[raiz(I ? I[i + 2] : i + 2)] = a; }
+    const out = new Map();
+    for (let i = 0; i < n; i++) { const r = raiz(i); let c = out.get(r); if (!c) out.set(r, c = { g, v: [], baixo: i }); c.v.push(i); if (P.getY(i) < P.getY(c.baixo)) c.baixo = i; }
+    for (const c of out.values()) c.y = P.getY(c.baixo);
+    return [...out.values()];
+  };
+  const p = (g, i) => { const P = g.attributes.position; return [P.getX(i), P.getY(i), P.getZ(i)]; }, presos = []; // [x, y, z, pé]
+  const junto = (c) => { // vértice do pedaço mais perto de um talo já preso
+    let d = 1e9, r = null;
+    for (const i of c.v) { const [x, y, z] = p(c.g, i); for (const q of presos) { const e = (q[0] - x) ** 2 + (q[1] - y) ** 2 + (q[2] - z) ** 2; if (e < d) { d = e; r = [i, q[3]]; } } }
+    return r;
+  };
+  for (const g of [...talos, ...folhas]) { const n = g.attributes.position.count; g.setAttribute('aHaste', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aMeio', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aPega', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); }
+  for (const c of talos.flatMap(peca).sort((a, b) => a.y - b.y)) {
+    const [x, y, z] = p(c.g, c.baixo), pe = y < 0.12 || !presos.length ? [x, Math.min(y, 0), z] : junto(c)[1], { aHaste, aPega } = c.g.attributes;
+    for (const i of c.v) { const q = p(c.g, i); aHaste.setXYZ(i, ...pe); aPega.setXY(i, 0, q[1]); }
+    for (const i of c.v) presos.push([...p(c.g, i), pe]);
+  }
+  for (const c of folhas.flatMap(peca)) {
+    const { aHaste, aPega, aMeio } = c.g.attributes, m = [0, 0, 0];
+    let cabo = c.baixo, pe;
+    if (presos.length) [cabo, pe] = junto(c);
+    else { // sem talo: a folha nasce no ponto mais perto do pé da planta
+      let d = 1e9; for (const i of c.v) { const q = p(c.g, i), e = q[0] ** 2 + q[1] ** 2 + q[2] ** 2; if (e < d) { d = e; cabo = i; } }
+      const q = p(c.g, cabo); pe = [q[0], 0, q[2]];
+    }
+    const o = p(c.g, cabo); let L = 1e-3;
+    for (const i of c.v) { const q = p(c.g, i); for (let k = 0; k < 3; k++) m[k] += q[k] / c.v.length; L = Math.max(L, Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2])); }
+    const solta = Math.min(1, L / 0.6) / L; // folhinha e pétala só acompanham o talo: dobradas sozinhas, esticavam
+    for (const i of c.v) { const q = p(c.g, i); aHaste.setXYZ(i, ...pe); aMeio.setXYZ(i, ...m); aPega.setXY(i, Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) * solta, o[1]); }
+  }
+}
 
 const corpos = [];
 /** Um corpo no meio das plantas neste quadro (coordenadas do jogo). r: meia largura. Vale até o próximo passo. */

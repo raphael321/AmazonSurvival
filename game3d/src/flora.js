@@ -3,7 +3,7 @@ import { TEX } from './texturas.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
 import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
-import { rastroUniforms, RASTRO_GLSL } from './rastro.js';
+import { rastroUniforms, RASTRO_GLSL, prende } from './rastro.js';
 import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { CHAO_NR, CAMADAS } from './texturas.js';
 import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO, sombraFurada } from './materia.js';
@@ -306,7 +306,7 @@ function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, m
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, windUniforms, rastroUniforms, uniformesReflexo, { uMole: { value: mole } }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + '\nuniform float uChuva, uMole;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -323,7 +323,15 @@ float swF = sin(uTime * 1.7 + worg.x * 0.02 + wpos.y * 0.013) * 0.5 + sin(uTime 
 float swK = min(swH, 420.0);
 wpos.xz += swW * (9.0 * swK * swK / 90000.0 + 0.012 * min(swH, 900.0)) * (1.0 + 0.35 * swF);
 ${folha ? 'wpos.y += (sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindStr + uChuva * 0.8 * sin(uTime * 13.0 + wpos.x * 0.21 + worg.z) * sin(uTime * 3.1 + worg.x + wpos.z * 0.09)) * min(2.2, swH * 0.012);' : ''}
-wpos.xyz += cede(wpos.xyz, worg.xyz, uMole);`}
+if (uMole > 0.5 && distance(worg.xz, uRastroC) < 700.0) {
+  mat4 mP = modelMatrix;
+  #ifdef USE_INSTANCING
+    mP = modelMatrix * instanceMatrix;
+  #endif
+  vec3 fM = (mP * vec4(aMeio, 1.0)).xyz;
+  if (uMole < 1.5) { vec3 fH = (mP * vec4(aHaste, 1.0)).xyz; wpos.xyz += cedePlanta(fH, max(0.0, aPega.y * length(mP[1].xyz)), fM, aPega.x); }
+  else { vec2 f = cede(${folha ? 'fM' : 'wpos.xyz'}); wpos.xz += f; }
+}`}
 ${fade ? `{ // planta rente à câmera se abaixa e abre caminho, em vez de tapar a tela ou virar pontilhado
   vec3 dc = wpos.xyz - cameraPosition; float longe = length(dc), aperta = 1.0 - smoothstep(48.0, 135.0, longe);
   wpos.y -= aperta * min(max(0.0, wpos.y - worg.y) * 0.8, 70.0); }` : ''}
@@ -394,7 +402,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora17', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora18', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -520,6 +528,10 @@ export function registra(pool, partes) {
     partes = { ...partes, tronco_b__R: { ...ta, geometry: ta.geometry.clone().scale(k, k, k).rotateY(2.1) } };
   }
   partes = { ...partes, ...mudas(), ...copas(), ...palmeiras() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
+  // plantas moles: cada folha presa ao seu talo, para ceder a quem passa (rastro.js)
+  const moles = {};
+  for (const [nome, { geometry, matName }] of Object.entries(partes)) { const [sp] = nome.split('__'); if (!ARVORES[sp] && !RIGIDOS.has(sp)) ((moles[sp] ||= [[], []])[matName.startsWith('casca') ? 0 : 1]).push(geometry); }
+  for (const [t, f] of Object.values(moles)) prende(t, f);
   for (const [nome, { geometry, matName }] of Object.entries(partes)) {
     const [sp, tag] = nome.split('__'), arv = !!ARVORES[sp];
     geometry.computeBoundingBox();
