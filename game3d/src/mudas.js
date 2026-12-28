@@ -202,9 +202,11 @@ function debruca(seed, n, L, cel, cor) {
 // toco coberto de trepadeira: a cortina verde da beira do rio, com vãos escuros entre os panos de folha
 function cortina(seed, H) {
   const R = sorteio(seed), T = new Malha(), F = new Malha(), inc = (R() - 0.5) * 0.9;
-  const tr = galho(T, V(0, -0.4, 0), V(inc, H, 0.3), V(0.15, 0, -0.1), 0.17, 0.09, 7, 6, () => [0.42, 0.40, 0.30]), pontas = [];
-  for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(), l = 0.6 + 0.9 * R(), b = tr(0.66 + 0.33 * R()), e = b.clone().add(V(Math.cos(a) * l, 0.25 * l, Math.sin(a) * l)); galho(T, b, e, V(0, 0.08, 0), 0.05, 0.02, 4, 2, () => [0.42, 0.40, 0.30]); pontas.push([b, e, a]); }
-  for (let i = 0; i < 30; i++) {
+  const tr = galho(T, V(0, -0.4, 0), V(inc * 1.6, H, 0.5), V(0.35, 0, -0.25), 0.17, 0.035, 7, 7, () => [0.42, 0.40, 0.30]), pontas = [];
+  for (let i = 0; i < 6; i++) { const a = i * 1.7 + R() * 1.5, l = 0.3 + 0.75 * R() * R() + 0.2 * R(), b = tr(0.42 + 0.1 * i), e = b.clone().add(V(Math.cos(a) * l, (0.5 + 0.8 * R()) * l, Math.sin(a) * l)); galho(T, b, e, V(Math.cos(a) * 0.1, -0.12, Math.sin(a) * 0.1), 0.035, 0.008, 4, 3, () => [0.42, 0.40, 0.30]); pontas.push([b, e, a]); }
+  // o grosso da trepadeira sobe abraçado ao tronco, em espiral, e cobre o topo
+  for (let i = 0; i < 110; i++) { const t = 0.10 + 0.92 * (i / 110), a = i * 2.4 + R(), r = 0.16 + 0.16 * R() + 0.10 * Math.sin(t * 9 + seed), c = tr(Math.min(1, t)), k = 0.55 + 0.6 * R(); ramo(F, V(c.x + Math.cos(a) * r * 0.6, c.y, c.z + Math.sin(a) * r * 0.6), a + (R() - 0.5) * 0.8, 0.2 + 0.16 * R(), 0.065 + 0.05 * R(), 0.05, 0.16 + 0.12 * R(), tinta(R, [0.86 * k, 1.0 * k, 0.62 * k], 0.2), LARGA, 2); }
+  for (let i = 0; i < 13; i++) {
     const [b, e, a] = pontas[(R() * 6) | 0], p = b.clone().lerp(e, 0.15 + 0.85 * R()), cai = p.y * (0.25 + 0.68 * R()), fora = 0.15 + 0.35 * R(), an = a + (R() - 0.5) * 1.6, tomP = 0.65 + 0.55 * R(), n = 4 + Math.round(cai * 2.6);
     const pt = (t) => V(p.x + Math.cos(an) * fora * Math.sin(t * 2.2), p.y - cai * t + 0.12 * Math.sin(t * 3.1), p.z + Math.sin(an) * fora * Math.sin(t * 2.2));
     galho(T, pt(0), pt(1), V(Math.cos(an) * 0.08, 0, Math.sin(an) * 0.08), 0.010, 0.004, 3, 3, () => [0.45, 0.5, 0.3]);

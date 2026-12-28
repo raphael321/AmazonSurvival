@@ -103,7 +103,8 @@ diffuseColor = vec4(cor * mix(1.0, vTT.y > 0.5 && vTT.y < 1.5 ? 0.7 : 0.42, uMol
       for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (0.15 + r()) * 58; um(mx + Math.cos(a) * d, my + Math.sin(a) * d, 2.2 + r() ** 2.4 * 8.5, (r() - 0.4) * 0.32, 0); }
       if (k) for (let q2 = r() * 3.4 | 0; q2 >= 0; q2--) um(mx + (r() - 0.5) * 90, my + (r() - 0.5) * 90, 7 + r() ** 2 * 48, 0.02, 2); // gravetos
       // broto: roseta de folhas novas
-      if (k > 0.5 && r() < 0.55) { const g = r() * 6.283, nf = 4 + (r() * 3 | 0), s = 7 + r() * r() * 22; for (let i = 0; i < nf; i++) um(mx + 9, my + 4, s * (0.8 + r() * 0.4), 0.25 + r() * 0.75, 1, g + i * 2.4); }
+      const bc = this.world.cave && this.world.cave.mouth, breu = bc && Math.hypot(mx - bc.x, my - bc.y) < 230; // no escuro da caverna não brota nada
+      if (k > 0.5 && !breu && r() < 0.55) { const g = r() * 6.283, nf = 4 + (r() * 3 | 0), s = 7 + r() * r() * 22; for (let i = 0; i < nf; i++) um(mx + 9, my + 4, s * (0.8 + r() * 0.4), 0.25 + r() * 0.75, 1, g + i * 2.4); }
     }
   }
 

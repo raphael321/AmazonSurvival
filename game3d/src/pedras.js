@@ -112,7 +112,7 @@ export function kitPedras() {
     if (nome === 'penhasco_raizes') for (let i = 0; i < 9; i++) { // raízes de uma árvore que caiu: abraçam a pedra e descem
       const R = sorteio(i * 31 + 5), a = 0.698 * i + R() * 0.4, pts = [];
       for (let k = 0; k <= 9; k++) { const t = k / 9, y = 1.0 - 1.04 * t, q = 0.10 + 0.24 * Math.sin(Math.min(1, t * 1.7) * 1.57) + 0.05 * t + 0.012 * Math.sin(k * 2 + i), b = a + 0.5 * Math.sin(t * 3 + i) * t; pts.push(V(Math.cos(b) * q, y, Math.sin(b) * q)); }
-      alto.push(raiz(pts, 0.020, 0.008));
+      alto.push(raiz(pts, 0.008 + 0.007 * R(), 0.003));
     }
     const g = junta(alto), gl = junta(baixo), sz = g.boundingBox.getSize(new THREE.Vector3()); sz.y = 1;
     out[nome] = { geometry: g, material: rochaViva(), size: sz, lod: { geometry: gl, material: rochaViva() } }; s++;

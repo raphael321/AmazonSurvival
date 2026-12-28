@@ -332,3 +332,16 @@ O raphael disse que o jogo não estava "nada parecido com green hell". Foco num 
 - **Cachoeira:** cortina larga no meio e fios dos lados. Nenhum dinossauro nasce num cone de 28 graus para cada lado da vista inicial.
 - **Fogueira:** menor, sem tronco caído por cima.
 - **Crítico separado:** a cena nova está mais perto que a antiga, nota 6 no ponto inicial (antes das últimas correções). Falta fechar a margem do rio, melhorar a pele dos dinossauros, a pose do personagem e o chão molhado. A comparação foi feita sem capturas do Green Hell abertas: a rede da nuvem bloqueia a loja da Steam.
+
+## 2026-12-28: terreno e mata, rodada de qualidade
+
+- **Árvores grandes por código** (`src/copas.js`): tufos em massas irregulares, galhos que crescem até eles, sapopemas e epífitas. As fotos de longe saem dos mesmos modelos, com `tools/foto-longe.js` e `tools/foto-longe.py`. Mudou uma árvore, refaça a folha `tex/longe.webp`.
+- **Pedra por código** (`src/pedras.js`): boca da caverna e penhascos, com textura projetada dos três lados, musgo e raízes.
+- **Encosta íngreme tem plantio próprio** (`ENCOSTA` e `PAREDE` em `flora.js`): as camadas comuns recusam inclinação alta, e o morro ao lado da cachoeira aparecia pelado.
+- **Brilho das poças miúdas tem teto** (`terrain3d.js`): sem ele, o barro ao sol virava papel picado branco.
+- **Folha rente à câmera se abaixa** em vez de ficar pontilhada (`vento` em `flora.js`).
+- **Feixes de sol na caverna** (`pos.js`, `VISTA.uBoca`): o breu de dentro baixava a média de ar aberto e o buraco acendia inteiro. As amostras de dentro e logo na frente da boca não contam mais.
+- **Pontes** (`physics3d.js`): o pé não cai na fresta entre as tábuas; árvore e pedra não nascem na chegada.
+- **Folhiço e capim em blocos de 2 por 2 células**: menos triângulos com o mesmo desenho.
+- **Críticas independentes:** 6,0 no meio da rodada e 5,7 numa segunda, de outro revisor. As correções feitas depois da segunda não receberam nota nova.
+- **Em aberto:** margem sem erosão de verdade, estipes de palmeira achatados, caverna que ainda lembra um domo, trilha com 1,55 a 1,59 milhão de triângulos (meta 1,3).

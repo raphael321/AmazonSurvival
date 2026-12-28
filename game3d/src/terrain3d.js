@@ -88,6 +88,8 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   w *= vec4(0.25 + 2.4 * dot(capim, lum), 0.35 + 2.4 * dot(lama, lum), 0.4 + dot(areia, lum), 0.3 + 2.0 * dot(rocha, lum));
   f0 = f0 * f0; w = w * w;
   vec3 solo = (folhas * f0 + capim * w.x + lama * w.y + areia * w.z + rocha * w.w) / max(1e-4, f0 + w.x + w.y + w.z + w.w);
+  // barranco da outra margem: o capim e as moitas que o cobrem são miúdos demais para desenhar de longe
+  solo = mix(solo, deLado(tMusgo, 260.0, mL) * vec3(0.55, 0.78, 0.42), 0.8 * smoothstep(1100.0, 2100.0, dist) * smoothstep(5.0, 13.0, vW.y + 14.0 * (macro - 0.18)) * smoothstep(0.995, 0.96, an.y));
   solo *= 0.78 + 0.5 * macro / 0.35 * 0.55;
   // terra úmida e escura nas dobras, clara e seca nos altos: manchas de poucos metros
   float mancha = texture2D(tMusgo, P / 640.0 + 0.21).g;
@@ -146,7 +148,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     // grão molhado não é espelho: o brilho do sol não passa de parte da luz que o chão recebe (a areia virava chuvisco branco)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   { float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
-    reflectedLight.directSpecular *= mix(min(1.0, 0.35 * dD / max(dS, 1e-5)), 1.0, gAgua); }`)
+    reflectedLight.directSpecular *= min(1.0, mix(0.35, 1.1, gAgua * gAgua) * dD / max(dS, 1e-5)); } // poça miúda ao sol também tem teto: virava papel picado branco`)
     // o céu só chega onde a copa deixa; na poça quem reflete é o bloco abaixo, com a mata de verdade
     .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.42, 0.20, vSombra) * (1.0 - gAgua)'))
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, 0.58, vSombra); // a copa fecha o céu').replace('#include <opaque_fragment>', `

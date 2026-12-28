@@ -71,7 +71,7 @@ const CHAO = {
   serra: [0.08, { capim: 2, feto: 1 }],
   praia: [0.26, { capim: 4, taja: 1.6, filodendro: 0.8 }],
 };
-const DE_ENCOSTA = [0.6, { arvoreta: 2, arvoreta2: 1.6, arvoreta3: 1.6, arvoreta4: 1.2 }], DE_PAREDE = [0.55, { feto: 3, filodendro: 2.4, debruca: 2, barranco: 1.6, cortina: 1.2 }];
+const DE_ENCOSTA = [0.6, { arvoreta: 2, arvoreta2: 1.6, arvoreta3: 1.6, arvoreta4: 1.2 }], DE_PAREDE = [0.55, { feto: 3, filodendro: 2.4, debruca: 2, barranco: 1.6, cortina: 0.35 }];
 const ENCOSTA = { terra: DE_ENCOSTA, varzea: DE_ENCOSTA, serra: DE_ENCOSTA }, PAREDE = { terra: DE_PAREDE, varzea: DE_PAREDE, serra: DE_PAREDE };
 const FORRO = { terra: [0.5, { filodendro: 3, capim: 1 }], varzea: [0.45, { filodendro: 2, capim: 2 }] };
 // quanto da luz chega ao sub-bosque: a foto de longe não recebe a sombra das copas
@@ -85,7 +85,7 @@ const GALHO = { angelim: 10.5, angelim2: 11.5, matamata: 9.5, matamata2: 9, cast
 export const BEIRA = [
   { meio: { capim: 5, taja: 2, feto: 1.6, debruca: 0.8 }, dens: 0.75, jovem: {} },
   { meio: { heliconia: 2.4, capim: 2, debruca: 1 }, dens: 0.5, jovem: { embauba: 1 } },
-  { meio: { cortina: 3, debruca: 2, feto: 1 }, dens: 0.55, jovem: { arvoreta: 0.4 } },
+  { meio: { cortina: 1, debruca: 2, feto: 1.6, filodendro: 1 }, dens: 0.55, jovem: { arvoreta: 0.4 } },
   { meio: { ubim: 3, mamorana: 1, feto: 1.5 }, dens: 0.5, jovem: { acai: 2, paxiuba: 0.6 } },
   { meio: { sororoca: 3, muda: 1, debruca: 1.4 }, dens: 0.5, jovem: { arvoreta3: 1, arvoreta4: 1 } },
 ];
@@ -262,7 +262,7 @@ export function planta(world, ci, cj, soDossel, out) {
 // ---------- materiais ----------
 const NEAR_FADE = /* glsl */ `
   {
-    float corte = smoothstep(34.0, 44.0, vCamD); // só a folha colada na lente se desfaz
+    float corte = smoothstep(22.0, 32.0, vCamD); // só a folha colada na lente se desfaz
     if (corte < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadro * 5.588238, vec2(0.06711056, 0.00583715)))) > corte) discard;
   }`;
 // Folha larga (só a célula dela no atlas): furos e mordidas de inseto com borda queimada, ponta seca,
@@ -321,6 +321,9 @@ float swF = sin(uTime * 1.7 + worg.x * 0.02 + wpos.y * 0.013) * 0.5 + sin(uTime 
 float swK = min(swH, 420.0);
 wpos.xz += swW * (9.0 * swK * swK / 90000.0 + 0.012 * min(swH, 900.0)) * (1.0 + 0.35 * swF);
 ${folha ? 'wpos.y += (sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindStr + uChuva * 0.8 * sin(uTime * 13.0 + wpos.x * 0.21 + worg.z) * sin(uTime * 3.1 + worg.x + wpos.z * 0.09)) * min(2.2, swH * 0.012);' : ''}`}
+${fade ? `{ // planta rente à câmera se abaixa e abre caminho, em vez de tapar a tela ou virar pontilhado
+  vec3 dc = wpos.xyz - cameraPosition; float longe = length(dc), aperta = 1.0 - smoothstep(48.0, 135.0, longe);
+  wpos.y -= aperta * min(max(0.0, wpos.y - worg.y) * 0.8, 70.0); }` : ''}
 vec4 mvPosition = viewMatrix * wpos;
 gl_Position = projectionMatrix * mvPosition;
 vCamD = -mvPosition.z;
@@ -388,7 +391,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora14', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora15', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro

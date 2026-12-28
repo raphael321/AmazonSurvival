@@ -144,7 +144,7 @@ export class PropPool {
         const [w, h, t, n] = f, k = new THREE.Matrix4();
         k.elements[0] = w * M * p.s; k.elements[1] = h * M * p.s; k.elements[2] = t + (n > 1 && p.rot * 10 % 2 > 1 ? 1 : 0);
         k.elements[4] = (p.luz ?? 1) * (p.sp.startsWith('taja') ? 0.7 : 1);
-        k.elements[12] = p.x; k.elements[13] = p.z; k.elements[14] = p.y;
+        k.elements[12] = p.x; k.elements[13] = p.z - (p.kind === 'tree' ? 0 : p.sp.startsWith('capim') ? 0.3 : 0.08) * h * M * p.s; k.elements[14] = p.y; // a foto tem o pé reto: ele fica debaixo da terra
         out.push(['longe', k, (h * M * p.s) / 2, Math.max(w, h) * M * p.s * 0.6, ateOnde(p.forma || p.sp), p.kind === 'tree']);
       }
       if (RIGIDOS.has(p.sp) && this.flora[p.sp]) p.phys = { name: 'f:' + p.sp, model: this.flora[p.sp], m, reach: Math.max(this.flora[p.sp].size.x, this.flora[p.sp].size.z) * M * p.s };

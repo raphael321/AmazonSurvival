@@ -123,6 +123,12 @@ if (caveSite) {
   // o modelo da boca é vazado dos dois lados: um maciço de pedra tampa o fundo
   const bx = caveSite.x - caveSite.front[0] * cave.size * 0.5, by = caveSite.y - caveSite.front[1] * cave.size * 0.5;
   world.fixed.push({ id: 'caverna-fundo', kind: 'cliff', variant: 2, size: 1.5, foot: 140, x: bx, y: by, z: world.field.H(bx, by) - 10, shadow: 0 });
+  // a pedra da caverna continua para os dois lados e para trás: afloramento, não um domo solto
+  const [ffx, ffy] = caveSite.front;
+  for (const [l, d, v, s] of [[-285, -150, 2, 1.0], [305, -120, 2, 1.25], [-150, -420, 2, 1.3], [210, -400, 2, 1.2], [470, -230, 2, 0.8]]) {
+    const x = caveSite.x + ffx * d - ffy * l, y = caveSite.y + ffy * d + ffx * l, z = world.field.H(x, y);
+    if (z > 6) world.fixed.push({ id: 'caverna-' + l, kind: 'cliff', variant: v, size: s, foot: 110 * s, x, y, z: z - 45, rot: Math.atan2(ffx, ffy) + l * 0.0012 });
+  }
   world.extras = [...world.fixed];
   // chegada livre só na frente da boca (o resto do caminho é a trilha)
   world.clearZones.push({ x: spawn[0] + (caveSite.x - spawn[0]) * (5 / 6), y: spawn[1] + (caveSite.y - spawn[1]) * (5 / 6), r: 140 });
