@@ -466,10 +466,18 @@ Também em `src/vista.js`: o ramo erguido agora redistribui a altura toda, em ve
 
 Medido na RTX 4050 depois da mudança anterior: ainda travavam a sombra das raízes (11 a 221 ms na chegada à cachoeira), a da pedra da gruta, a da fogueira, a primeira tecla (0,55 a 0,63 s, montando o som) e o primeiro trovão (170 a 210 ms). A abertura levava 31 s.
 
-- **Nada é desenhado até os shaders ficarem prontos** (`pinta` em `main.js`). Antes, os quadros por trás da tela de abertura compilavam um shader por vez, parando tudo. Agora 91 dos 108 são pedidos juntos, incluindo os passes de imagem (`pos.passes`). Na nuvem, a abertura caiu de 110 a 137 s para 67 a 82 s; falta a medida na placa. Os tempos de cada etapa ficam em `window.__abertura`.
+- **Nada é desenhado até os shaders ficarem prontos** (`pinta` em `main.js`). Antes, os quadros por trás da tela de abertura compilavam um shader por vez, parando tudo. Agora 91 dos 108 são pedidos juntos, incluindo os passes de imagem (`pos.passes`). Medido na RTX 4050: a abertura caiu de 29 a 32 s para 14 a 15 s, a primeira tecla de 0,6 s para 19 ms e o primeiro trovão de 0,18 s para até 37 ms. Os tempos de cada etapa ficam em `window.__abertura`.
 - **Sombra de tudo o que existe na cena, à vista ou não**, desenhada uma vez no ensaio (`ensaia` em `fogueira.js`), com um grão de raiz sempre em cena (`moldeDeRaiz`).
 - **Som montado na abertura, com o áudio suspenso**; o primeiro toque só o libera. O Chrome avisa no console que o áudio espera um gesto: é esperado.
 - **Galho sobe com as folhas dele** quando sai da frente da câmera, só longe do tronco e acima de uns 2 m. Sem esse limite, raiz-escora e tronco saíam do chão.
+
+### 2026-12-28 · Calça com caimento de verdade
+
+A calça do homem vinha do modelo com 196 pontos (nove por volta da perna) e parecia um cano. `src/calca.js` refina a malha ao carregar (21 mil triângulos, um personagem só) e esculpe as dobras: sobra em cima da bota, vincos atrás do joelho, repuxo da coxa e do gancho, bolso de cargo cheio com aba. `veste.js` desenha costura, pesponto, joelho reforçado, trama e o gasto no lombo das dobras. O jeans da mulher já trazia dobras próprias: recebe só 22% das nossas e nenhuma costura a mais.
+
+Para olhar roupa de perto sem abrir o jogo: `node tools/estudio/roupa.mjs m|f saida '[{"ang":0.5,"dist":80,"alt":36,"mira":29}]'` (5 segundos).
+
+Quem desmaia agora vê a tela escurecer: a mudança de lugar refaz água, capim e mapa num quadro de uns 90 ms, que fica escondido. Testado com uma mordida de onça: a pessoa acordava ainda arrastada pelo empurrão e com a onça na caça; agora acorda parada e o bicho volta para o lugar dele.
 
 ### 2026-12-28 · Barranco do rio com volume
 

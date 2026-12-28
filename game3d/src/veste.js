@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { climaUniforms } from './clima.js';
 import { VISTA } from './vista.js';
+import { talhaCalca } from './calca.js';
 
 // Uso e tempo na pessoa: barro que sobe da barra da calça e da bota, manchas de suor e chuva no tecido,
 // pele com poros, vermelhidão e barba por fazer. Tudo na pose de descanso, para não escorregar com o gesto.
@@ -26,6 +27,37 @@ const TECIDO = {
   aspereza: 'roughnessFactor = mix(clamp(roughnessFactor + barro * 0.15, 0.0, 1.0), 0.46 + 0.25 * fino, umido * 0.85);',
   relevo: 'normal = vRelevo(normal, (vN(vP * 34.0) * 0.0035 + barro * vN(vP * 60.0) * 0.003) * 48.0);',
 };
+// calça (malha de calca.js): costuras com pontos, joelho reforçado e gasto, bolso, sombra no fundo da dobra
+const CALCA = (cargo) => ({
+  cor: /* glsl */ `
+  float volta = atan(vCalca.x, vCalca.y), arco = volta * 0.088, pxT = max(length(fwidth(vP)), 1e-5), perto = 1.0 - smoothstep(0.0012, 0.0040, pxT);
+  float alturaC = 0.0, linha = 0.0, funda = 0.0;
+${cargo ? `  { // costura de fora e de dentro: rebaixo e dois pespontos
+    float dF = abs(abs(arco) - 0.138), pes = 0.0; funda = exp(-pow(dF / 0.0016, 2.0)) * step(vP.y, 0.95);
+    linha = exp(-pow((dF - 0.0050) / 0.0009, 2.0)) * smoothstep(0.25, 0.45, abs(fract(vP.y / 0.0052) - 0.5) * 2.0);
+    // joelho reforçado: remendo de pano com pesponto em volta
+    vec2 j = abs(vec2(arco, vP.y - 0.535)) - vec2(0.074, 0.092); float dJ = max(j.x, j.y);
+    linha = max(linha, exp(-pow((dJ + 0.0050) / 0.0009, 2.0)) * smoothstep(0.25, 0.45, abs(fract((j.x > j.y ? vP.y : arco) / 0.0052) - 0.5) * 2.0));
+    funda = max(funda, exp(-pow(dJ / 0.0014, 2.0))); alturaC += 0.0010 * smoothstep(0.001, -0.001, dJ);
+    // bolso de cargo no lado de fora: contorno, aba e botão
+    vec2 b = vec2(arco - 0.149, vP.y); float dB = max(abs(b.x) - 0.066, abs(b.y - 0.679) - 0.079), aba = abs(b.y - 0.712);
+    funda = max(funda, max(exp(-pow(dB / 0.0022, 2.0)), step(dB, 0.0) * exp(-pow(min(0.0, b.y - 0.712) / 0.0035, 2.0)) * step(b.y, 0.713)));
+    linha = max(linha, step(dB, -0.002) * exp(-pow((dB + 0.0055) / 0.0009, 2.0)) * smoothstep(0.25, 0.45, abs(fract((b.x + b.y) / 0.0052) - 0.5) * 2.0));
+    linha = max(linha, step(dB, -0.004) * exp(-pow((b.y - 0.7175) / 0.0009, 2.0)) * smoothstep(0.25, 0.45, abs(fract(b.x / 0.0052) - 0.5) * 2.0));
+    float bot = length(vec2(abs(b.x) - 0.040, b.y - 0.728)); alturaC += 0.0016 * smoothstep(0.0072, 0.0060, bot); funda = max(funda, exp(-pow((bot - 0.0078) / 0.0012, 2.0)));
+  }` : ''}
+  // trama do pano, com o quadriculado do tecido antirrasgo
+  vec2 tr = vec2(arco, vP.y); vec2 rip = abs(fract(tr / 0.0065) - 0.5);
+  float trama = (sin(tr.x * 5200.0) * sin(tr.y * 5200.0) * 0.5 + ${cargo ? '1.4 * smoothstep(0.42, 0.49, max(rip.x, rip.y))' : 'sin((tr.x + tr.y) * 3600.0) * 0.6'}) * (1.0 - smoothstep(0.0003, 0.0011, pxT));
+  // gasto: o lombo da dobra, o joelho e a borda do bolso desbotam; o fundo guarda a cor e a sujeira
+  float gasto = clamp((1.0 - vCalca.z) * 0.30 + 0.75 * exp(-pow((vP.y - 0.545) / 0.07, 2.0)) * smoothstep(0.1, 0.9, vCalca.y) + 0.35 * funda, 0.0, 1.0) * smoothstep(0.25, 0.65, vN(vP * 26.0) * 0.6 + vN(vP * 90.0) * 0.4);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.55 + vec3(0.020, 0.018, 0.012), gasto);
+  diffuseColor.rgb *= (1.0 - 0.60 * vCalca.z * vCalca.z) * (1.0 - 0.55 * funda * perto) * (1.0 + 0.10 * trama);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + vec3(0.02, 0.017, 0.010), linha * perto * 0.7);
+` + TECIDO.cor,
+  aspereza: TECIDO.aspereza,
+  relevo: 'normal = vRelevo(normal, (vN(vP * 34.0) * 0.0022 + barro * vN(vP * 60.0) * 0.003 + (alturaC - 0.0016 * funda + 0.0006 * linha) * perto + trama * 0.00010) * 48.0);',
+});
 const PELE = (barba) => ({
   cor: /* glsl */ `
   float mancha = vN(vP * 38.0) * 0.6 + vN(vP * 95.0) * 0.4, fino = vN(vP * 420.0), topo = uTopo - vP.y; // topo = distância ao alto da cabeça, em metros
@@ -115,7 +147,9 @@ export function veste(o, topo, homem, rio, olhos) {
   const cabeca = /^corpo|cilios/.test(n) && olhos;
   if (/sobrancelha/.test(n)) m.color.set('#4a3526');
   if (/sobrancelha|cabelo|cilios/.test(n)) m.alphaTest = 0; // a borda é desfeita no pontilhado, não cortada
-  const p = /^corpo/.test(n) ? PELE(homem ? '1.0' : '0.0') : /cabelo/.test(n) ? CABELO : /olhos/.test(n) ? null : /bota/.test(n) ? COURO : /sobrancelha|cilios/.test(n) ? PELOS : TECIDO;
+  const p = /^corpo/.test(n) ? PELE(homem ? '1.0' : '0.0') : /cabelo/.test(n) ? CABELO : /olhos/.test(n) ? null : /bota/.test(n) ? COURO : /sobrancelha|cilios/.test(n) ? PELOS : /calca|jeans/.test(n) ? CALCA(/calca/.test(n)) : TECIDO;
+  const calca = /calca|jeans/.test(n);
+  if (calca) talhaCalca(o, { niveis: /calca/.test(n) ? 3 : 1, cargo: /calca/.test(n), forca: /calca/.test(n) ? 1 : 0.22 });
   if (!p) return;
   // a posição do arquivo é comprimida (-1 a 1); a inversa do osso raiz a leva a metros, com Z para cima
   const rep = new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(o.skeleton.boneInverses[0]);
@@ -125,18 +159,18 @@ export function veste(o, topo, homem, rio, olhos) {
   m.onBeforeCompile = (sh, r) => {
     antes.call(m, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uRepV, uVolta;\nuniform vec3 uOlhoA, uOlhoB;\nvarying vec3 vP;\nvarying float vCab;' + (temCab ? '\nattribute float aCabelo;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
-  vP = (uRepV * vec4(position, 1.0)).xyz; vCab = ${temCab ? 'aCabelo' : '1.0'};${cabeca ? `
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uRepV, uVolta;\nuniform vec3 uOlhoA, uOlhoB;\nvarying vec3 vP;\nvarying float vCab;' + (temCab ? '\nattribute float aCabelo;' : '') + (calca ? '\nattribute vec3 aCalca;\nvarying vec3 vCalca;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
+  vP = (uRepV * vec4(position, 1.0)).xyz; vCab = ${temCab ? 'aCabelo' : '1.0'};${calca ? ' vCalca = aCalca;' : ''}${cabeca ? `
   { // pálpebra de cima mais baixa: o olhar deixa de ser arregalado
     vec3 oE = vP.x > 0.0 ? uOlhoA : uOlhoB, dE = vP - oE;
     float cai = exp(-pow(dE.x / 0.0150, 4.0)) * smoothstep(-0.0005, 0.0035, dE.y) * smoothstep(0.0170, 0.0070, dE.y) * smoothstep(-0.022, -0.012, dE.z);
     transformed += (uVolta * vec4(0.0, -0.0026 * cai, 0.0006 * cai, 0.0)).xyz;
   }` : ''}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTopo, uMolhado, uQuadroV;\nuniform vec2 uRio;\nvarying vec3 vP;\nvarying float vCab;\nfloat vIgn() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadroV * 5.588238, vec2(0.06711056, 0.00583715)))); }`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uTopo, uMolhado, uQuadroV;\nuniform vec2 uRio;\nvarying vec3 vP;\nvarying float vCab;${calca ? '\nvarying vec3 vCalca;' : ''}\nfloat vIgn() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + uQuadroV * 5.588238, vec2(0.06711056, 0.00583715)))); }`)
       .replace('void main() {', `${RUIDO}\nvoid main() {`)
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + p.cor)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  ' + p.aspereza)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  ' + p.relevo);
   };
-  m.customProgramCacheKey = () => chave() + '|veste2' + n + homem + temCab + !!cabeca;
+  m.customProgramCacheKey = () => chave() + '|veste3' + n + homem + temCab + !!cabeca;
 }
