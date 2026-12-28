@@ -82,5 +82,14 @@ for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['fa
   if (mau) ruim++;
   if (mau || tudo) console.log(`${mau ? 'FALHOU' : 'ok    '} ${corpo} ${arma.padEnd(8)} ${nome.padEnd(16)} gira até ${gira.toFixed(0)}°/quadro, ${cede.toFixed(0)}° dentro da mão · ${mau ? `${((100 * fora) / n).toFixed(0)}% dos quadros · ` : ''}${L.slice(0, 4).map(([k, [e, t, f]]) => `${k} ${e.toFixed(1)} cm (t ${t.toFixed(2)} s, fase ${f.toFixed(2)})`).join(', ')}`);
 }
+// trocar de arma no meio de um golpe (o jogador aperta 1 a 5 quando quer): a pose não pode quebrar
+if (!so && !soArma) for (const corpo of corpos.length ? corpos : ['m', 'f']) {
+  const { P } = await (pessoa[corpo] ||= pessoa(corpo)), armas = ['facao', 'machado', 'espada', 'lanca']; let quebrou = '';
+  for (const de of armas) for (const para of [...armas, 'arco']) for (const quando of [0, 0.1, 0.3]) {
+    const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, grounded: true, weapon: de, attack: { t: 0, golpe: M.GOLPES[de][0] } };
+    try { for (let t = 0; t < 1.2; t += 1 / 60) { if (t >= quando) p.weapon = para; if (p.attack && (p.attack.t += 1 / 60) > p.attack.golpe.dura) p.attack = null; P.attack = p.attack; P.update(p, 1 / 60); } if (!P.passo.gesto.vec.every(Number.isFinite)) quebrou = `${de} para ${para}: pose inválida`; } catch (e) { quebrou = `${de} para ${para} em ${quando} s: ${e.message}`; }
+  }
+  if (quebrou) ruim++; console.log(`${quebrou ? 'FALHOU' : 'ok    '} ${corpo} troca de arma no meio do golpe ${quebrou}`);
+}
 console.log(ruim ? `${ruim} situações com a arma dentro do corpo` : 'nenhuma arma entra no corpo');
 process.exitCode = ruim ? 1 : 0;

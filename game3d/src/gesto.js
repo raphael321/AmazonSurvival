@@ -41,7 +41,7 @@ export class Gesto {
     const base = lista(GUARDAS[arma] || GUARDAS.facao);
     if (arma !== this.arma) { this.arma = arma; if (this.peso < 0.05) this.vec = base; this.sobra = Math.min(this.sobra, 0.1); this.curva = null; }
     if (ataque && ataque.golpe) {
-      if (ataque !== this.atual) { // começa de onde a mão estiver
+      if (ataque !== this.atual || !this.curva) { // começa de onde a mão estiver
         this.atual = ataque; this.travou = false;
         const q = [[0, this.peso > 0.05 ? this.vec : base]];
         let v = base;

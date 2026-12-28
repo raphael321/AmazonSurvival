@@ -22,8 +22,8 @@ const TECIDO = {
   float umido = clamp(max(uMolhado * 1.25 - 0.55 * mancha + 0.3 * smoothstep(1.05, 1.5, vP.y), suor * 0.75), 0.0, 1.0); // a chuva pega primeiro os ombros
   diffuseColor.rgb = mix(diffuseColor.rgb * (0.46 + 0.62 * mancha) * mix(vec3(1.0), vec3(0.80, 0.74, 0.62), encard), vec3(0.125, 0.078, 0.042) * (0.7 + 0.6 * fino), barro);
   umido = max(umido, uRio.y * smoothstep(0.05, -0.05, vP.y - uRio.x * (0.35 + 0.65 * uRio.y) + (mancha - 0.5) * 0.16));
-  diffuseColor.rgb *= mix(1.0, 0.46, umido);`,
-  aspereza: 'roughnessFactor = mix(clamp(roughnessFactor + barro * 0.15, 0.0, 1.0), 0.30 + 0.25 * fino, umido * 0.85);',
+  diffuseColor.rgb *= mix(1.0, 0.36, umido);`,
+  aspereza: 'roughnessFactor = mix(clamp(roughnessFactor + barro * 0.15, 0.0, 1.0), 0.46 + 0.25 * fino, umido * 0.85);',
   relevo: 'normal = vRelevo(normal, (vN(vP * 34.0) * 0.0035 + barro * vN(vP * 60.0) * 0.003) * 48.0);',
 };
 const PELE = (barba) => ({

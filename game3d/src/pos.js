@@ -249,6 +249,12 @@ void main() {
   // de noite o olho perde a cor do que está na sombra fria; a luz do fogo continua laranja
   float verde = smoothstep(0.02, 0.2, e.g - max(e.r, e.b));
   e = mix(vec3(l), e, uCS.y * (1.0 - 0.28 * verde) * (1.0 - 0.45 * uNoite * (1.0 - 0.7 * smoothstep(0.04, 0.20, e.r - e.b))) * (1.0 - 0.10 * uChuva));
+  { // curva final: o meio-tom assenta e a luz do sol abre, com ombro macio para a nuvem e a espuma não estourarem
+    float x = max(1e-4, dot(e, vec3(0.3, 0.59, 0.11))), alto = 1.75 * x * sqrt(x);
+    alto = alto < 0.6 ? alto : 0.6 + 0.36 * (1.0 - exp(-(alto - 0.6) / 0.36));
+    float y = mix(x, mix(x * 0.97, alto, smoothstep(0.10, 0.34, x)), 1.0 - 0.75 * uNoite);
+    e = mix(vec3(y), e * (y / x), y > x ? 0.90 : 1.0);
+  }
   e *= mix(vec3(0.95, 1.0, 1.03), vec3(1.025, 1.0, 0.955), smoothstep(0.08, 0.6, l));
   e.r += 0.012 * verde * l;
   e += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022 * (1.0 - l);

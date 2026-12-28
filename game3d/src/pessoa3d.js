@@ -59,7 +59,7 @@ export class PersonMesh {
     const corpo = [];
     raiz.traverse((o) => { if (o.isSkinnedMesh) corpo.push(o); });
     const topo = corpo.reduce((t, o) => (o.material.name === 'corpo' ? o.skeleton.boneInverses[0].elements[14] + o.skeleton.boneInverses[0].elements[6] : t), 1.78);
-    this.rio = new THREE.Vector2(); // altura molhada (m) e quanto ainda está molhado
+    this.rio ||= new THREE.Vector2(); // altura molhada (m) e quanto ainda está molhado
     this.rosto(raiz, corpo, topo);
     for (const o of corpo) veste(o, topo, this.pedido !== 'f', this.rio, this.olhos);
     // ferramentas presas aos ossos de pega (Y = cabo, Z = gume)

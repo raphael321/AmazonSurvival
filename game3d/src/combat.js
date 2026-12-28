@@ -163,6 +163,7 @@ export class Combat {
     const G = L[i];
     this.ultimo = { t: this.relogio, i, arma: id };
     if (a) ataque.aim = a.ang; // vira para o alvo
+    ataque.arma = id;
     ataque.alvo = a; // a pancada vai para quem a mira escolheu, não para o tronco fino ao lado
     ataque.anda = a ? Math.max(-14, Math.min(G.avanca * 48 * 1.7, a.sup - G.longe * 48)) : G.avanca * 48;
     return G;
@@ -351,6 +352,7 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
   }
 
   update(dt, player) {
+    if (player && player.attack && player.attack.arma && player.attack.arma !== this.inv.id) player.attack = null; // trocou de arma no meio do golpe: ele para ali
     this.cooldown -= dt;
     this.relogio += dt;
     this.impactos.update(dt);
