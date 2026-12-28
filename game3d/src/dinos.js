@@ -17,6 +17,8 @@ const LISO_ONCA = [[-0.049, 0.35, 0.441, 0.02, 0.05], [0.044, 0.348, 0.441, 0.02
 const OLHO_AMAZON = [[-0.008, 0.569, 0.454, 1], [0.056, 0.57, 0.455, -1]]; // x, y, z, lado (1 = direito)
 const NU_ONCA = [[-0.039, 0.354, 0.448, 0.026], [0.039, 0.354, 0.448, 0.026], [0, 0.302, 0.485, 0.03],
   [0, 0.315, 0.465, 0.11, 0.3]]; // no focinho o pelo é curto: comprido, ele engole o olho e o nariz
+// Fora do jogo até ganharem modelo novo: a escultura destes dois não aguenta ser vista de perto. Para trazer de volta, tire o nome daqui.
+export const GUARDADOS = new Set(['pycno', 'oxalaia']);
 export const SPECIES = {
   // onça-pintada: só existe com o modelo rigado (bicho-onca.glb); ~2,4 m com a cauda
   onca: {
@@ -373,6 +375,7 @@ export class Dinos {
     const out = [];
     this.vista = olhar === null ? null : { x: px, y: py, olhar };
     for (const [kind, r0, r1] of [['amazon', 650, 1000], ['pycno', 900, 1300], ['oxalaia', 600, 1800], ['onca', 500, 800]]) {
+      if (GUARDADOS.has(kind)) continue;
       const s = this.spotFor(kind, px, py, r0, r1);
       if (!s) continue;
       out.push(this.spawn(kind, s[0], s[1]));
@@ -418,6 +421,7 @@ export class Dinos {
       return keep;
     });
     const want = { amazon: 3, pycno: 1, oxalaia: 1, onca: this.rigs && this.rigs.onca ? 1 : 0 };
+    for (const k of GUARDADOS) want[k] = 0;
     for (const d of this.list) want[d.kind]--;
     for (const kind of Object.keys(want)) if (want[kind] > 0 && Math.random() < dt * 0.3) {
       const s = this.spotFor(kind, player.x, player.y, 2600, 4200);

@@ -415,11 +415,11 @@ export class Cave {
     const target = inside ? Math.min(1, 0.35 + depth / 220) : 0;
     this.f = (this.f || 0) + (target - (this.f || 0)) * (1 - Math.exp(-dt * 2.5));
     const f = this.f;
-    this.torch.intensity = f * (78 + 7 * Math.sin(performance.now() * 0.011) * Math.sin(performance.now() * 0.0047));
+    this.torch.intensity = f * (120 + 9 * Math.sin(performance.now() * 0.011) * Math.sin(performance.now() * 0.0047));
     this.torch.position.set(player.x + 20, player.z + 95, player.y + 10);
-    light.hemi.intensity = light.hemiBase * (1 - f * 0.62); // um pouco de luz difusa: dá para ver as formas
+    light.hemi.intensity = light.hemiBase * (1 - f * 0.48); // um pouco de luz difusa: dá para ver as formas
     light.sun.intensity = light.sunBase * (1 - f * 0.97);
-    light.fog.color.copy(light.fogBase).lerp(new THREE.Color('#231d17'), f);
+    light.fog.color.copy(light.fogBase).lerp(new THREE.Color('#2b2620'), f);
     light.fog.density = light.fogDensity + f * 0.00025;
     for (const L of this.crystals) L.intensity = 26 * (0.85 + Math.sin(performance.now() * 0.002 + L.id) * 0.15);
     return f;

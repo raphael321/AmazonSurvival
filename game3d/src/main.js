@@ -13,7 +13,7 @@ import { DEFAULTS3D } from './field.js';
 import { CapybaraMesh } from './capivara3d.js';
 import { PersonMesh } from './pessoa3d.js';
 import { molha } from './real.js';
-import { Dinos } from './dinos.js';
+import { GUARDADOS, Dinos } from './dinos.js';
 import { Waterfall } from './waterfall.js';
 import { Inventory, Combat } from './combat.js';
 import { Cave } from './cave.js';
@@ -205,7 +205,7 @@ combat.aoBater = (tipo, longe) => {
   if (!longe) gameCam.tranco(tipo === 'carne' ? 0.45 : 0.7);
 };
 // animais com esqueleto (onça, amazonssauro): trocam o corpo assim que o arquivo chega
-cargas.push(loadRigs(window.__ASSET_BASE || '').then((r) => { dinos.rigs = r; }));
+cargas.push(loadRigs(window.__ASSET_BASE || '', GUARDADOS).then((r) => { dinos.rigs = r; }));
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
 
 // ---------- painel (Tweakpane) ----------

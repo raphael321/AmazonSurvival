@@ -331,7 +331,7 @@ void main() {
     U.uChao.value = chao; U.uNevoa.value.copy(nevoa); U.uGruta.value = gruta; U.uBaixa.value = 0.2 + 0.8 * CLIMA.nevoa; U.uVento.value.set(vento.x * t, vento.y * t);
     U.uSolV.value.copy(LUZ.uSunDir.value).transformDirection(camera.matrixWorldInverse);
     U.tSombra.value = S.map ? S.map.texture : null; U.uSM.value.copy(S.matrix);
-    U.uFeixe.value = S.map && gruta < 0.5 ? imagem.feixes * (0.55 + 1.1 * Math.max(CLIMA.nevoa, 0.6 * CLIMA.molhado)) * (1 - CLIMA.noite) : 0; // a lua não faz feixe
+    U.uFeixe.value = S.map && gruta < 0.5 ? imagem.feixes * (0.55 + 1.1 * Math.max(CLIMA.nevoa, 0.6 * CLIMA.molhado)) * (1 - CLIMA.noite) * (0.35 + 0.65 * THREE.MathUtils.smoothstep(LUZ.uSunDir.value.y, 0.12, 0.42)) : 0; // a lua não faz feixe; com o sol rente, feixe forte vira fumaça laranja
     U.uFechado.value = Math.min(1, Math.max(0, (CLIMA.nuvens - 0.7) / 0.25)) * (0.5 + 0.5 * CLIMA.chuva);
     U.uRico.value = rico ? 1 : 0;
     this.desenha(this.mRed, this.red); U.tRed.value = this.red.texture;

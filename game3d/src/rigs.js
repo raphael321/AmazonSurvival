@@ -20,9 +20,10 @@ export const RIG_FILES = {
   aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
 };
 
-export async function loadRigs(base = '') {
+export async function loadRigs(base = '', guardados = new Set()) {
   const out = {};
   await Promise.all(Object.entries(RIG_FILES).map(async ([kind, f]) => {
+    if (guardados.has(kind)) return;
     try { out[kind] = await loadGlb(base, f); } catch (e) { console.warn('rig não carregou', f, e); }
   }));
   return out;

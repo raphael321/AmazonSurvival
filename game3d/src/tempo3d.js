@@ -160,19 +160,20 @@ export class Tempo {
     const h = SKY.horizonSrgb.copy(b.hor);
     _v.lerpVectors(FECHADO.hor, FECHADO.horT, v.escuro).multiplyScalar(mix(1, 0.2, CLIMA.noite)).multiplyScalar(mix(1, 0.72, sm(g, 14, 0) * (1 - CLIMA.noite)));
     h.lerp(_v, fech * 0.9);
-    // sol baixo em ar úmido: o longe fica dourado e esverdeado, não azulado
-    h.lerp(_v.set(0.80, 0.77, 0.60), 0.62 * v.nevoa * (1 - fech) * sm(g, 2, 12) * (1 - 0.6 * sm(g, 45, 75)));
+    // ar úmido: azulado com o sol alto (a sombra das copas espalha o azul do céu), dourado só com ele baixo
+    const ouro = 1 - sm(g, 6, 26);
+    h.lerp(_v.set(mix(0.60, 0.80, ouro), mix(0.71, 0.77, ouro), mix(0.76, 0.60, ouro)), 0.62 * v.nevoa * (1 - fech) * sm(g, 2, 12) * (1 - 0.6 * sm(g, 45, 75)));
     h.lerp(_v.set(0.80, 0.85, 0.94), clarao * 0.2);
     SKY.horizon.setRGB(h.x, h.y, h.z, THREE.SRGBColorSpace);
     r.fogBase.copy(SKY.horizon);
     r.fog.color.copy(SKY.horizon);
-    r.fogDensity = r.fog.density = 0.00020 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva - 0.10 * CLIMA.noite);
+    r.fogDensity = r.fog.density = 0.00022 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva - 0.10 * CLIMA.noite);
     // ar úmido entre as árvores: mais denso junto do chão, aceso na direção do sol
     const cedo = 1 - sm(Math.abs(g), 4, 30);
     Object.assign(AR.uArSol.value, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });
-    _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.05, 0.30, cedo) * (1 - caverna));
+    _c.copy(r.sun.color).multiplyScalar(solForca * mix(0.05, 0.17, cedo) * (1 - caverna));
     Object.assign(AR.uArCor.value, { x: _c.r, y: _c.g, z: _c.b });
-    Object.assign(AR.uArBruma.value, { x: 0.00006 * (1 + 1.2 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo - 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
+    Object.assign(AR.uArBruma.value, { x: 0.00008 * (1 + 1.2 * v.nevoa + 0.8 * v.chuva + 0.9 * cedo - 0.5 * CLIMA.noite) * (1 - caverna), y: 420, z: foco.z || 0 });
 
     // vento: o clima soma ao ajuste do painel
     windSettings.clima = mix(0.75, 2.6, v.vento);
