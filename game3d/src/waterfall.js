@@ -102,6 +102,9 @@ float bloco(float s, float t, float fs, float ft) {
   return a;
 }
 void main() {
+  #ifdef NUCLEO // faixa lisa no miolo do fio: recortar pelos furos da água desenhava um contorno em volta de cada um
+    if (1.0 - abs(vFio) < 0.34 || vTempo < 0.02 || vY < 4.0) discard; gl_FragColor = vec4(0.0); return;
+  #endif
   float cai = max(0.0, vTempo), t = vTempo - uTime, s = vLado * 88.0 + uCamada * 31.0;
   float ar = clamp(cai / max(0.3, uFim), 0.0, 1.0);
   s += (n(vec2(s * 0.06, t * 1.6)) - 0.5) * (2.0 + 7.0 * ar) + (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 4.6 * ar;
@@ -111,22 +114,22 @@ void main() {
   float g1 = n(vec2(s * 0.11, t * 2.4)), g2 = n(vec2(s * 0.36 + 5.0, t * 5.0));
   float b1 = bloco(s, t, 0.24, 7.5), b2 = mix(0.33, bloco(s + 40.0, t, 0.75, 13.0), fino), b3 = mix(0.5, n(vec2(s * 2.3, t * 13.0)), fino);
   float agua = g1 * 0.30 + g2 * 0.22 + b1 * 0.42 + b2 * 0.30 + b3 * 0.12; // ~0.15 a 1.1
-  float grao = 0.5, pingo = 0.5;
+  float grao = 0.5; // o grão mais fino vem na malha à parte (GRAO_FRAG)
   if (fino > 0.01) {
     float sg = s + (n(vec2(s * 0.5, t * 22.0)) - 0.5) * 3.0 * ar;
-    grao = mix(0.5, n(vec2(sg * 0.9, t * 46.0)), fino); pingo = mix(0.5, n(vec2(sg * 2.1, t * 96.0)), fino);
+    grao = mix(0.5, n(vec2(sg * 0.9, t * 46.0)), fino);
   }
   float rasga = smoothstep(0.03, 0.34, ar + (g1 - 0.5) * 0.22);
   if (vBate >= 0.0) agua = agua * 1.15 - 0.10;
   agua = mix(0.10 + 0.34 * g1 + 0.20 * g2, agua, rasga);
-  agua += rasga * (0.35 + 0.65 * ar) * ((grao - 0.5) * 0.62 + (pingo - 0.5) * 0.42);
+  agua += rasga * (0.35 + 0.65 * ar) * (grao - 0.5) * 0.70;
   float meio = 1.0 - abs(vFio), beirada = n(vec2(t * 3.4, sign(vFio) * 5.0 + 2.0)) * 0.6 + n(vec2(t * 9.0, sign(vFio) * 3.0)) * 0.4;
   // na beirada a lâmina é lisa e âmbar; descendo ela pega ar e fica creme
   float branco = clamp(rasga * smoothstep(0.26, 0.98, agua * 0.98 + 0.42 * ar - 0.04) + estouro * 0.7, 0.0, 1.0);
   float a;
   if (uCamada < 0.5) {
     a = smoothstep(0.02 + 0.16 * ar, 0.10 + (0.46 + 0.16 * fino) * ar, agua * 0.85 + meio * 0.24); // abre vãos só embaixo
-    float solta = vBate < 0.0 ? 0.0 : 0.55, franja = beirada + (g2 - 0.5) * 0.8 * solta + ((grao - 0.5) * 0.9 + (pingo - 0.5) * 0.6) * ar;
+    float solta = vBate < 0.0 ? 0.0 : 0.55, franja = beirada + (g2 - 0.5) * 0.8 * solta + (grao - 0.5) * 1.1 * ar;
     a *= smoothstep(0.0, 0.14 + (0.24 + 0.22 * fino) * ar + 0.35 * solta, meio - franja * (0.08 + 0.42 * ar + 0.40 * solta));
     a = mix(a * mix(0.80, 0.97, branco), a, estouro);
   } else {
@@ -137,9 +140,6 @@ void main() {
   float pe = smoothstep(48.0, 4.0, vY + 22.0 * (g1 - 0.5));
   a *= smoothstep(-3.0, mix(15.0, 20.0, uCamada), vY + 7.0 * (g2 - 0.5));
   a *= smoothstep(-0.62, -0.40, vTempo);
-  #ifdef NUCLEO
-    if (a < 0.80) discard; gl_FragColor = vec4(0.0); return;
-  #endif
   if (a < mix(mix(0.14 + 0.34 * n(vec2(s * 1.7, t * 16.0)) * (1.0 - pe), 0.05, fino), 0.004, uCamada)) discard;
   // água de igarapé, cor de chá: fina deixa passar o âmbar, com ar vira creme
   vec3 cor = mix(mix(vec3(0.085, 0.052, 0.022), vec3(0.30, 0.195, 0.092), smoothstep(0.15, 0.62, agua)), mix(vec3(0.68, 0.585, 0.44), vec3(0.84, 0.81, 0.74), smoothstep(0.10, 0.75, ar)), branco);
@@ -147,7 +147,6 @@ void main() {
   cor = mix(cor, vec3(0.76, 0.72, 0.64), max(estouro * 0.6, uCamada * 0.7));
   // onde a lâmina se desfaz só resta ar e gota: clara, nunca um contorno escuro
   cor = mix(cor, vec3(0.74, 0.70, 0.62), (1.0 - smoothstep(0.10, 0.75, a)) * rasga * (0.35 + 0.65 * ar) * (1.0 - uCamada));
-  cor += vec3(0.20, 0.20, 0.19) * smoothstep(0.62, 0.90, pingo) * smoothstep(0.45, 0.75, grao) * rasga; // gota que pega a luz
   // relevo da lâmina: a cabeça do bloco pega o céu, o vão entre dois fica na sombra
   float lado = b1 - bloco(s + 1.5, t, 0.24, 7.5) + (g2 - n(vec2((s + 1.0) * 0.36 + 5.0, t * 5.0)));
   float sombra = clamp(0.10 + 1.08 * agua + lado * 0.60 * rasga + 0.10 * estouro, 0.20, 1.20);
@@ -556,7 +555,7 @@ export class Waterfall {
       this.scene.add(m);
       return m;
     });
-    // só o miolo opaco grava profundidade, e depois da névoa: sem isso a sombra de contato da pedra aparece por cima da água
+    // só o miolo grava profundidade, e depois da névoa: sem isso a sombra de contato da pedra aparece por cima da água
     const miolo = this.cortinas[0].material.clone(); miolo.uniforms = this.cortinas[0].material.uniforms;
     miolo.defines = { NUCLEO: 1 }; miolo.colorWrite = false; miolo.depthWrite = true;
     this.miolo = new THREE.Mesh(this.cortinas[0].geometry, miolo); this.miolo.renderOrder = 3; this.scene.add(this.miolo);
