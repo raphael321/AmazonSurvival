@@ -125,7 +125,7 @@ void main() {
   float branco = clamp(rasga * smoothstep(0.26, 0.98, agua * 0.98 + 0.42 * ar - 0.04) + estouro * 0.7, 0.0, 1.0);
   float a;
   if (uCamada < 0.5) {
-    a = smoothstep(0.02 + 0.16 * ar, 0.10 + (0.46 + 0.34 * fino) * ar, agua * 0.85 + meio * 0.24); // abre vãos só embaixo
+    a = smoothstep(0.02 + 0.16 * ar, 0.10 + (0.46 + 0.16 * fino) * ar, agua * 0.85 + meio * 0.24); // abre vãos só embaixo
     float solta = vBate < 0.0 ? 0.0 : 0.55, franja = beirada + (g2 - 0.5) * 0.8 * solta + ((grao - 0.5) * 0.9 + (pingo - 0.5) * 0.6) * ar;
     a *= smoothstep(0.0, 0.14 + (0.24 + 0.22 * fino) * ar + 0.35 * solta, meio - franja * (0.08 + 0.42 * ar + 0.40 * solta));
     a = mix(a * mix(0.80, 0.97, branco), a, estouro);
@@ -137,6 +137,9 @@ void main() {
   float pe = smoothstep(48.0, 4.0, vY + 22.0 * (g1 - 0.5));
   a *= smoothstep(-3.0, mix(15.0, 20.0, uCamada), vY + 7.0 * (g2 - 0.5));
   a *= smoothstep(-0.62, -0.40, vTempo);
+  #ifdef NUCLEO
+    if (a < 0.80) discard; gl_FragColor = vec4(0.0); return;
+  #endif
   if (a < mix(mix(0.14 + 0.34 * n(vec2(s * 1.7, t * 16.0)) * (1.0 - pe), 0.05, fino), 0.004, uCamada)) discard;
   // água de igarapé, cor de chá: fina deixa passar o âmbar, com ar vira creme
   vec3 cor = mix(mix(vec3(0.085, 0.052, 0.022), vec3(0.30, 0.195, 0.092), smoothstep(0.15, 0.62, agua)), mix(vec3(0.68, 0.585, 0.44), vec3(0.84, 0.81, 0.74), smoothstep(0.10, 0.75, ar)), branco);
@@ -171,13 +174,13 @@ void main() {
   float t = vTempo - uTime, s = vLado * 88.0, ar = clamp(vTempo / max(0.3, uFim), 0.0, 1.0);
   s += (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 4.6 * ar + (n(vec2(s * 0.7, t * 19.0)) - 0.5) * 2.2 * ar;
   float massa = n(vec2(s * 0.36 + 5.0, t * 5.0)) * 0.6 + n(vec2(s * 0.11, t * 2.4)) * 0.4;
-  float c1 = n(vec2(s * 1.1, t * 30.0)), c2 = n(vec2(s * 2.6 + 7.0, t * 62.0)), c3 = n(vec2(s * 5.2, t * 105.0));
-  float g = c1 * 0.40 + mix(0.5, c2, 1.0 - smoothstep(0.10, 0.32, px)) * 0.36 + mix(0.5, c3, 1.0 - smoothstep(0.05, 0.16, px)) * 0.24;
+  float c1 = n(vec2(s * 1.5, t * 48.0)), c2 = n(vec2(s * 3.1 + 7.0, t * 92.0)), c3 = n(vec2(s * 6.0, t * 150.0));
+  float g = c1 * 0.34 + mix(0.5, c2, 1.0 - smoothstep(0.10, 0.30, px)) * 0.38 + mix(0.5, c3, 1.0 - smoothstep(0.05, 0.15, px)) * 0.28;
   float borda = smoothstep(0.0, 0.30, 1.0 - abs(vFio) + (c1 - 0.5) * 0.5);
-  float claro = smoothstep(0.56, 0.76, g + (massa - 0.5) * 0.22), escuro = smoothstep(0.40, 0.24, g) * 0.45;
-  float a = max(claro, escuro) * perto * borda * smoothstep(0.03, 0.40, ar) * (0.35 + 0.35 * ar) * smoothstep(2.0, 16.0, vY);
+  float claro = smoothstep(0.52, 0.80, g + (massa - 0.5) * 0.34), escuro = smoothstep(0.42, 0.22, g) * 0.30;
+  float a = max(claro, escuro) * perto * borda * smoothstep(0.03, 0.40, ar) * (0.30 + 0.28 * ar) * smoothstep(2.0, 16.0, vY) * (vBate < 0.0 ? 1.0 : 0.35);
   if (a < 0.01) discard;
-  vec3 cor = mix(vec3(0.30, 0.25, 0.18), vec3(0.93, 0.91, 0.85), step(escuro, claro));
+  vec3 cor = mix(vec3(0.30, 0.25, 0.18), vec3(0.86, 0.84, 0.79), step(escuro, claro));
   gl_FragColor = vec4(cor * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -497,7 +500,7 @@ export class Waterfall {
     }
     this.uniforms = { uVao: { value: VAO }, uAltura: { value: altoFio } };
     const mat = materialPedra(this.uniforms);
-    mat.side = THREE.DoubleSide;
+    mat.side = THREE.DoubleSide; mat.shadowSide = THREE.BackSide; // a frente sombreava a si mesma e saía granulada
     this.pedra = new THREE.Mesh(g, mat);
     this.pedra.castShadow = this.pedra.receiveShadow = true;
     this.scene.add(this.pedra);
@@ -553,6 +556,10 @@ export class Waterfall {
       this.scene.add(m);
       return m;
     });
+    // só o miolo opaco grava profundidade, e depois da névoa: sem isso a sombra de contato da pedra aparece por cima da água
+    const miolo = this.cortinas[0].material.clone(); miolo.uniforms = this.cortinas[0].material.uniforms;
+    miolo.defines = { NUCLEO: 1 }; miolo.colorWrite = false; miolo.depthWrite = true;
+    this.miolo = new THREE.Mesh(this.cortinas[0].geometry, miolo); this.miolo.renderOrder = 3; this.scene.add(this.miolo);
     this.grao = new THREE.Mesh(this.cortinas[0].geometry, new THREE.ShaderMaterial({
       vertexShader: CORTINA_VERT, fragmentShader: GRAO_FRAG, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
       uniforms: { uTime: windUniforms.uTime, uCamada: { value: 0 }, uFim: { value: fim }, uFrente: frente, ...LUZ, ...fog },
