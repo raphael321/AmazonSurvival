@@ -132,7 +132,7 @@ function sororoca(seed, n, H) {
   const R = sorteio(seed), T = new Malha(), F = new Malha();
   for (let i = 0; i < n; i++) {
     const a = 2.4 * i + R() * 0.5, abre = 0.25 + 0.55 * (i / n) + 0.15 * R(), h = H * (1 - 0.45 * (i / n)) * (0.85 + 0.25 * R()), p = V(Math.cos(a) * abre * 0.8, h * 0.55, Math.sin(a) * abre * 0.8);
-    galho(T, V(Math.cos(a) * 0.07, -0.08, Math.sin(a) * 0.07), p, V(0, 0.08, 0), 0.032, 0.014, 5, 3, () => [0.75, 1.15, 0.5]);
+    galho(T, V(Math.cos(a) * 0.07, -0.08, Math.sin(a) * 0.07), p, V(0, 0.08, 0), 0.032, 0.014, 5, 3, () => [1.6, 2.3, 1.0]);
     lamina(F, p, a, h * 0.66, h * 0.105, 1.25 - 0.5 * (i / n), 0.35 - 1.5 * (i / n) - 0.4 * R(), tinta(R, [0.80, 0.92, 0.58], 0.28));
   }
   return { T: T.geo(), F: F.geo() };
@@ -142,12 +142,12 @@ function heliconia(seed, n, H) {
   const R = sorteio(seed), T = new Malha(), F = new Malha();
   for (let i = 0; i < n; i++) {
     const a = 2.4 * i + R() * 0.7, d = 0.12 + 0.30 * R(), h = H * (0.6 + 0.4 * R()), p = V(Math.cos(a) * (d + 0.14 * h), h * 0.52, Math.sin(a) * (d + 0.14 * h));
-    galho(T, V(Math.cos(a) * d, -0.06, Math.sin(a) * d), p, V(0, 0.05, 0), 0.02, 0.010, 4, 2, () => [0.7, 1.1, 0.45]);
+    galho(T, V(Math.cos(a) * d, -0.06, Math.sin(a) * d), p, V(0, 0.05, 0), 0.02, 0.010, 4, 2, () => [1.5, 2.2, 0.95]);
     lamina(F, p, a + (R() - 0.5) * 0.8, h * 0.56, h * 0.078, 1.35 - 0.3 * R(), 0.5 - 1.3 * R(), tinta(R, [0.76, 0.90, 0.54], 0.3), 9);
   }
   for (let i = 0; i < 2; i++) {
     const a = 6.283 * R(), h = H * (0.45 + 0.2 * R()), b = V(Math.cos(a) * 0.1, -0.05, Math.sin(a) * 0.1), t = V(Math.cos(a) * 0.32, h, Math.sin(a) * 0.32);
-    galho(T, b, t, V(0, 0, 0), 0.013, 0.009, 4, 2, () => [0.8, 1.1, 0.4]);
+    galho(T, b, t, V(0, 0, 0), 0.013, 0.009, 4, 2, () => [1.7, 2.1, 0.85]);
     for (let k = 0; k < 6; k++) ramo(F, b.clone().lerp(t, 0.70 + 0.06 * k), a + 1.57 + (k % 2) * 3.1416, 0.17 - 0.016 * k, 0.024, 0.075, 0, [2.6, 0.32, 0.4], LARGA, 2);
   }
   return { T: T.geo(), F: F.geo() };
@@ -157,7 +157,7 @@ function filodendro(seed, n, L) {
   const R = sorteio(seed), T = new Malha(), F = new Malha();
   for (let i = 0; i < n; i++) {
     const a = 2.4 * i + R() * 0.6, t = i / n, p = V(Math.cos(a) * L * (0.25 + 0.5 * t), L * (1.05 - 0.6 * t) * (0.8 + 0.4 * R()), Math.sin(a) * L * (0.25 + 0.5 * t));
-    galho(T, V(0, -0.05, 0), p, V(0, L * 0.12, 0), 0.012, 0.007, 3, 2, () => [0.7, 1.0, 0.45]);
+    galho(T, V(0, -0.05, 0), p, V(0, L * 0.12, 0), 0.012, 0.007, 3, 2, () => [1.4, 1.9, 0.9]);
     lamina(F, p, a, L * (0.8 + 0.3 * R()), L * 0.27, 0.45 - 0.3 * R(), -0.7 - 0.5 * R(), tinta(R, [0.72, 0.90, 0.60], 0.25), 5);
   }
   return { T: T.geo(), F: F.geo() };
