@@ -498,8 +498,9 @@ export class Water {
         this.pisada = (this.pisada || 0) + v * dt;
         if (this.pisada > 46) { this.pisada = 0; respingaAgua(p.x + (Math.random() - 0.5) * 14, p.y + (Math.random() - 0.5) * 14, 0.10 + 0.32 * k, 7); }
       }
-      if (a && !a.nela && (p.swimming || a.z > 14)) respingaAgua(p.x, p.y, Math.min(1, 0.45 + (a.z || 0) / 90), 20);
-      else if (a && p.swimming && !a.nada) respingaAgua(p.x, p.y, 0.45, 18);
+      // tombo: o respingo cresce com a força da queda; quem entra andando quase não respinga
+      const cai = -(p.vz || 0);
+      if (a && a.z > 0 && cai > 120) respingaAgua(p.x, p.y, Math.min(1, cai / 420), 20);
     }
     this.ant = { x: p.x, y: p.y, z: p.z || 0, nela, nada: p.swimming };
   }

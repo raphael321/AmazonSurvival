@@ -154,8 +154,7 @@ player.rig.groundRel = (x, y) => world.groundAt(x, y, player.z) - player.z;
 capy.rig.groundRel = (x, y) => world.groundAt(x, y, capy.z) - capy.z;
 player.height = 88; // cápsula de colisão
 capy.height = 52;
-player.swimDepth = -50; // nadando: água no peito
-capy.swimDepth = -22; // capivara nada com o lombo de fora
+capy.daPe = 24; capy.swimDepth = -22; // capivara nada com o lombo de fora
 // flora e texturas fotográficas
 const cargas = []; // a tela de abertura espera por elas
 cargas.push(loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e)));
@@ -389,7 +388,10 @@ function troncoNaFrente(alvo, dir, d) {
 
 function update(dt) {
   player.noclip = view.fly;
-  player.speedMul = view.fly ? 4 : player.swimming ? 0.55 : 1;
+  // na água o passo pesa: teto de velocidade pela profundidade (medido em piscina: com água no peito, metade do passo em terra)
+  const agua = view.fly || (player.z || 0) > 0 ? 0 : -player.z, solta = input.down('ShiftLeft', 'ShiftRight') && !player.attack ? 230 : 115;
+  const teto = player.swimming ? (solta > 200 ? 77 : 46) : agua > 4 ? THREE.MathUtils.lerp(230, solta > 200 ? 52 : 36, THREE.MathUtils.smoothstep(agua, 4, 50)) : 1e9;
+  player.speedMul = view.fly ? 4 : Math.min(1, teto / solta);
   world.update(dt, player.x, player.y);
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
   player.update(dt, wrapInput, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);

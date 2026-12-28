@@ -159,10 +159,10 @@ export class PersonMesh {
     const v = Math.hypot(p.vx, p.vy) / METRO;
     this.t = (this.t || 0) + dt;
     const passa = (nome, alvo, vel) => (this[nome] = lerp(this[nome] || 0, alvo, 1 - Math.exp(-dt * vel)));
-    const nada = passa('nada', p.swimming ? 1 : 0, 6);
+    const nada = passa('nada', p.swimming ? 1 : 0, 4);
     const ar = passa('ar', !p.swimming && p.grounded === false && p.vz !== 0 ? 1 : 0, 14);
     const a = this.acoes, anda = passa('anda', suave(0.15, 0.9, v), 14);
-    const chao = (1 - nada) * (1 - ar);
+    const chao = 1 - ar;
     // gesto do momento: golpe do Player, tiro de arco ou coleta
     let gesto = null, onde = 0, forca = 0;
     if (p.attack && GOLPE[p.weapon || 'facao']) {
@@ -187,17 +187,12 @@ export class PersonMesh {
     const fc = forca * (1 - nada), fb = fc * (1 - anda) * (1 - ar);
     const w = (x) => [x * (1 - fc), x * (1 - fb)];
     this.poe('parado', (this.t / a.parado.dura) % 1, ...w(chao)); // andando, passo.js põe a marcha por cima
-    this.poe('nadar', (this.bracada = ((this.bracada || 0) + dt * (0.5 + v * 0.35) / a.nadar.dura) % 1), ...w(nada));
-    this.poe('pular', lerp(0.42, 0.72, clamp(0.5 - (p.vz || 0) / 720, 0, 1)), ...w(ar * (1 - nada)));
+    this.poe('pular', lerp(0.42, 0.72, clamp(0.5 - (p.vz || 0) / 720, 0, 1)), ...w(ar));
     for (const n of ['machado', 'espada', 'arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
     this.passo.devolve();
     this.mixer.update(0);
-    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.grounded !== false && !p.swimming ? nada < 0.4 : chao > 0.62, agua: nada > 0.2, arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
+    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
     this.fase = this.passo.fase; // 0 = pé esquerdo toca o chão, 0,5 = o direito
-    // nadando: deita mais o corpo, girando em volta do quadril (que fica na linha d'água)
-    const deita = 0.3 * nada;
-    this.raiz.rotation.x = deita;
-    this.raiz.position.set(0, 0.95 * (1 - Math.cos(deita)) + 0.17 * nada, -0.95 * Math.sin(deita));
     // arma na mão (guardada ao nadar e ao colher)
     const arma = nada > 0.5 || (this.gesto && this.gesto.nome === 'coletar') ? null : p.weapon || 'facao';
     for (const [n, o] of Object.entries(this.armas)) o.visible = n === arma;

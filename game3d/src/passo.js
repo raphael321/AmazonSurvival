@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ficha, perna, bacia, tronco, rolamento, PE, PERNA_REF, TROCA } from './marcha.js';
+import { Nado } from './nado.js';
 import { LADOS, LIMITES, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
 
 // Locomoção em cima do esqueleto: junta a ficha da marcha (marcha.js) com o chão de verdade.
@@ -22,8 +23,7 @@ export class Passo {
     this.u = new V(0, 0, 1); this.rumo = 0; // direção do passo, vista do corpo
     this.degrau = 0; // o que falta o corpo subir ou descer depois de um degrau (m)
     this.pes = LADOS.map((L) => ({ L, lado: ladoDoOsso(L), ancora: new V(), giro: 0, inclina: 0, cor: new V(), modo: 'novo', t: 0, rampa: 0, rampaDe: 0, de: new V(), giroDe: 0, onde: new V(), dedo: 0, noChao: false }));
-    this.agua = 0; this.voa = 0; this.clipe2 = {};
-    for (const n of PERNAS) this.clipe2[n] = new Q();
+    this.voa = 0; this.nado = new Nado(esq);
     this.solta = 0; this.ultima = {}; // no ar: quanto a perna já é a do clipe, e a última pose no chão
     for (const n of PERNAS) this.ultima[n] = new Q();
     this.passou = {}; // maior excesso de limite por junta, para o verificador
@@ -31,7 +31,7 @@ export class Passo {
     for (const n of OSSOS) this.clipe[n] = new Q();
   }
 
-  /** est: { x, y, z, angulo, dt, chao(x, y, z), peso: { chao, cima, baixo }, arma } nas unidades do jogo. */
+  /** est: { x, y, z, angulo, dt, chao(x, y, z), peso: { chao, cima, baixo }, arma, nada, pressa } nas unidades do jogo. A água está na altura 0. */
   atualiza(est) {
     const { dt, peso } = est, e = this.e, M = this.METRO;
     // de onde veio e para onde vai: a passada anda com o deslocamento real, então parede não faz patinar
@@ -72,7 +72,10 @@ export class Passo {
     const b = bacia(f, this.fase), t = tronco(f, this.fase);
     this.corpo(f, b, t, peso, est.arma);
     this.pernas(est, f, pesClipe, dt);
+    const sup = -this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
+    if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
     for (const n of CIMA) this.nota(n, e.limita(n));
+    if (est.nada > 0.001) this.nado.mistura(est.nada, dt, sup, this.v, est.pressa);
     e.grava();
   }
 
@@ -204,12 +207,11 @@ export class Passo {
   emVoo(est, dt) {
     const e = this.e;
     this.voa = this.solta ? this.voa + dt : 0;
-    if (est.agua) this.bate(dt);
     this.solta = Math.min(1, (this.solta || 0) + dt / 0.24);
     this.baixa = lerp(this.baixa, 0, aprox(dt, 14));
     e.posBacia.y -= this.baixa;
     const t = U.smootherstep(this.solta, 0, 1) * (est.agua ? 1 : 1 - 0.5 * this.anda * (1 - suave(0.2, 0.42, this.voa)));
-    for (const n of PERNAS) e.local[n].copy(this.ultima[n]).slerp((est.agua ? this.clipe2 : this.clipe)[n], t);
+    for (const n of PERNAS) e.local[n].copy(this.ultima[n]).slerp(this.clipe[n], t);
     e.anda();
     if (!est.agua) for (const p of this.pes) { // perto do chão o pé não atravessa (na água não vale: o chão do jogo ali não é o fundo do rio): a perna dobra
       const z = new V(0, 0, 1).applyQuaternion(e.D[p.L + 'Foot']), pos = this.paraMundo(e.P[p.L + 'Foot']), y = pos.y;
@@ -224,20 +226,6 @@ export class Passo {
       p.onde.copy(this.paraMundo(e.P[p.L + 'Foot']));
       p.giro = this.giro + Math.atan2(h.x, h.z) - p.lado * PARA_FORA;
       p.inclina = Math.atan2(z.y, z.dot(h)) / G; p.dedo = clamp(-angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x, -20, 60);
-    }
-  }
-  /** Nadando, o clipe deixa as pernas paradas: batida alternada que nasce no quadril, com joelho e pé atrasados. */
-  bate(dt) {
-    const e = this.e;
-    this.agua = (this.agua + dt * (1.1 + 0.4 * Math.min(2, this.v))) % 1;
-    const local = (n, q) => e.poe(n, e.D[PAI[n]].clone().multiply(q));
-    for (const { L, lado } of this.pes) {
-      const onda = (atraso) => Math.sin(2 * Math.PI * (this.agua + (lado > 0 ? 0 : 0.5) - atraso));
-      local(L + 'UpLeg', gira(8 + 15 * onda(0), 0, 2 * lado)); // positivo = perna para trás
-      local(L + 'Leg', gira(20 + 14 * onda(0.18)));
-      local(L + 'Foot', gira(30 + 8 * onda(0.3)));
-      local(L + 'ToeBase', gira(8));
-      for (const n of ['UpLeg', 'Leg', 'Foot', 'ToeBase']) this.clipe2[L + n].copy(e.local[L + n]);
     }
   }
   /** Tocou o chão: o pé sai de onde estava no ar e vai para o lugar dele. */

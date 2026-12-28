@@ -14,7 +14,8 @@ const PONTA = 16; // a cabeceira mais alta da ponte passa do degrau comum: ali o
 const naPonta = (b, x, y) => b && Math.abs((x - b.x) * b.dx + (y - b.y) * b.dy) > b.length / 2 - 45 && Math.abs((y - b.y) * b.dx - (x - b.x) * b.dy) < 15 ? PONTA : 0;
 const BEIRA_PONTE = 13; // sobre o vão, quem anda no tabuleiro não passa daqui para o lado: o corrimão segura (pulando, passa)
 const FRESTA = 8; // meia largura do vão entre tábuas da ponte que o pé cobre
-export const DEEP = -6; // abaixo disso o chão está debaixo d'água funda: nada
+export const DEEP = -6; // malha abaixo disso está dentro d'água: não serve de piso para quem chega nadando
+const DA_PE = 54; // com menos água que isto (1,12 m, no peito) a pessoa anda no fundo; cada bicho tem a sua medida em e.daPe
 const GRAVITY = 1500;
 
 const bvhCache = new Map();
@@ -97,7 +98,7 @@ export class Physics {
     const h = this.world.field.H(x, y);
     // dentro da caverna o terreno é o teto: só a malha da caverna conta como chão
     const cave = this.world.cave;
-    const terrain = cave && cave.inside(x, y, z) ? -Infinity : Math.max(0, h); // superfície da água conta como chão (nado raso)
+    const terrain = cave && cave.inside(x, y, z) ? -Infinity : h; // dentro d'água o chão é o fundo do rio
     const mesh = bodies.length ? this.meshGround(x, y, z + STEP, bodies) : -Infinity;
     return Math.max(terrain, mesh);
   }
@@ -160,8 +161,8 @@ export class Physics {
 
   // integra a altura: gravidade, pouso, sobe degraus suavemente, pulo
   // está em água funda sem nada para pisar (ponte, pedra)?
-  inDeepWater(x, y, z) {
-    if (this.world.field.H(x, y) >= DEEP) return false;
+  inDeepWater(x, y, z, funda = DA_PE) {
+    if (this.world.field.H(x, y) >= -funda) return false;
     if (this.world.cave && this.world.cave.inside(x, y, z)) return false;
     const bodies = this.bodiesNear(x, y);
     return !(bodies.length && this.meshGround(x, y, z + STEP, bodies) > DEEP);
@@ -169,18 +170,28 @@ export class Physics {
 
   stepZ(e, dt) {
     if (e.vz === undefined) e.vz = 0;
-    // nadando: corpo boia com a água no peito, balançando de leve
-    if (this.inDeepWater(e.x, e.y, e.z) && !(e.vz > 0 && e.z > 0)) {
+    // nada só quando não dá mais pé; para voltar a andar, precisa de um pouco menos de água (senão fica trocando na divisa)
+    const daPe = e.daPe ?? DA_PE, boia = e.swimDepth ?? -56;
+    if (this.inDeepWater(e.x, e.y, e.z, e.swimming ? daPe - 5 : daPe)) {
+      // quem vem de cima (barranco, ponte, pulo) cai até entrar na água; só então ela segura o corpo
+      if (!e.swimming && e.z > boia + 8) {
+        e.wantJump = false;
+        e.vz -= GRAVITY * dt;
+        e.z += e.vz * dt;
+        e.grounded = false;
+        return e.z;
+      }
       if (!e.swimming) e.swimT = 0;
       e.swimming = true;
-      e.swimT = (e.swimT || 0) + dt;
-      const target = (e.swimDepth ?? -50) + Math.sin(e.swimT * 2.4) * 2.5;
-      e.z += (target - e.z) * (1 - Math.exp(-dt * (e.z > target + 8 ? 6 : 10)));
-      e.vz = 0;
+      e.swimT += dt;
+      // empuxo e arrasto: afunda com a força da queda e volta, sem tranco
+      const alvo = boia + Math.sin(e.swimT * 2.4) * 1.2, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+      for (let i = 0; i < n; i++) { e.vz += (30 * (alvo - e.z) - 9 * e.vz - 0.012 * e.vz * Math.abs(e.vz)) * h; e.z += e.vz * h; }
       e.grounded = true;
       e.wantJump = false;
       return e.z;
     }
+    if (e.swimming) e.vz = 0;
     e.swimming = false;
     // rede de segurança: ninguém cai para fora do mundo
     const cv = this.world.cave, fundo = (cv && cv.ready ? Math.min(-100, cv.hall.floor) : -100) - 250;
