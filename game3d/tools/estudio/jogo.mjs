@@ -360,6 +360,24 @@ try {
         console.log('ponte', b.id, 'tabua', Math.round(b.z), 'margens', b.H.join('/'), 'lado', s, 'desvio', lado, JSON.stringify(r)); if (!lado && s < 0) await foto(`ponte-${n}`);
       }
     }
+    if (c === 'capiponte') {
+      // a capivara mansa segue o jogador pela ponte, entrando no meio e rente ao corrimão, e outra só anda ao lado da entrada
+      const L = await p.evaluate(() => { const B = __game.world.bridges, r = new Map(); for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) { const b = B.forChunk(i, j); if (b) r.set(b.id, { id: b.id, x: b.x, y: b.y, dx: b.dx, dy: b.dy, l: b.length }); } return [...r.values()].sort((a, b) => Math.hypot(a.x + 352, a.y - 608) - Math.hypot(b.x + 352, b.y - 608)).slice(0, 3); });
+      for (const b of L) for (const s of [-1, 1]) for (const [modo, v] of [['atravessa', 0], ['atravessa', 17], ['atravessa', -22], ['passa ao lado', 20]]) {
+        await p.evaluate(([b, s, v, modo]) => {
+          const g = __game, c = g.capy, P = g.player, em = (u, w) => [b.x + s * u * b.dx - w * b.dy, b.y + s * u * b.dy + w * b.dx]; g.dinos.update = () => {};
+          // atravessa: o jogador espera do outro lado; passa ao lado: cruza a frente da cabeceira, de um lado para o outro
+          const [ax, ay] = modo === 'atravessa' ? em(b.l / 2 + 80, v) : em(b.l / 2 + 15, 130), [bx, by] = modo === 'atravessa' ? em(-b.l / 2 - 90, 0) : em(b.l / 2 + 15, -190);
+          P.x = bx; P.y = by; P.z = g.world.field.H(bx, by) + 4; P.vx = P.vy = 0; P.hp = 100; c.tamed = true; c.x = ax; c.y = ay; c.z = g.world.field.H(ax, ay) + 1; c.vx = c.vy = 0; c.state = 'follow';
+        }, [b, s, v, modo]);
+        await p.waitForTimeout(60);
+        console.log('capi', b.id, s, modo, v, JSON.stringify(await p.evaluate(async ([b, s, modo]) => {
+          const g = __game, c = g.capy; let salto = 0, extra = 0, nada = 0, sobe = 0, n = 0, a = [c.x, c.y, c.z], t0 = performance.now();
+          while (performance.now() - t0 < 6500) { await new Promise(requestAnimationFrame); const d = Math.hypot(c.x - a[0], c.y - a[1]), k = Math.hypot(c.vx, c.vy) / 60; salto = Math.max(salto, d); extra = Math.max(extra, d - k * 2); sobe = Math.max(sobe, Math.abs(c.z - a[2])); if (c.swimming) nada++; n++; a = [c.x, c.y, c.z]; }
+          const u = ((c.x - b.x) * b.dx + (c.y - b.y) * b.dy) * s; return { fim: Math.round(u), chegou: modo === 'atravessa' ? u < -b.l / 2 + 20 : Math.hypot(c.x - g.player.x, c.y - g.player.y) < 115, maiorSalto: +salto.toFixed(1), alemDoPasso: +extra.toFixed(1), maiorDegrau: +sobe.toFixed(1), nadou: +(nada / n).toFixed(2) };
+        }, [b, s, modo])));
+      }
+    }
     if (c === 'some') {
       // nada pode sumir nem trocar à vista: corre reto e gira, contando por quadro as peças carregadas e as desenhadas
       await p.evaluate(() => {
