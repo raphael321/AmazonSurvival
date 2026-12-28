@@ -1,3 +1,4 @@
+import { amaciaPesos } from './pesos.js';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGlb } from './assets.js';
@@ -74,6 +75,11 @@ export class RigBody {
     // eixos do modelo (no espaço da raiz): frente, cima, lado
     this.fwd = new THREE.Vector3(Math.cos(this.yawFix), 0, Math.sin(this.yawFix));
     this.side = new THREE.Vector3().crossVectors(this.fwd, Y).normalize(); // aponta para a direita
+    // virilha: pesos amaciados uma vez por modelo (a geometria é a mesma para todos os da espécie)
+    if (sp.virilha && !this.medidas.macio) {
+      this.medidas.macio = true; const [f, a, r] = sp.virilha, L = Math.max(size.x, size.z);
+      for (const o of peles) { o.geometry.computeBoundingBox(); amaciaPesos(o, this.fwd.clone().multiplyScalar(f * L).setY(o.geometry.boundingBox.min.y + a * L), r * L); }
+    }
     // pele: pelo em camadas ou escamas, conforme a espécie
     for (const o of peles) {
       envolve(o);
@@ -84,7 +90,7 @@ export class RigBody {
     }
     // olhos de verdade, onde a escultura só tem o olho pintado
     for (const [x, y, z, lado] of sp.olhos?.em || []) {
-      const fora = this.side.clone().multiplyScalar(lado).addScaledVector(this.fwd, 0.45), r = sp.olhos.raio * this.len;
+      const fora = this.side.clone().multiplyScalar(lado).addScaledVector(this.fwd, sp.olhos.frente ?? 0.45), r = sp.olhos.raio * this.len;
       globo(this.bones.Head_2 || this.bones.Head_1 || this.bones.Head_0, new THREE.Vector3(x, y, z).multiplyScalar(this.len).addScaledVector(fora, -r * (sp.olhos.fundo ?? 0.45)), fora, r, sp.olhos);
     }
     // cada osso: eixo do "lado" e do "cima" no espaço local do osso (para girar no plano certo)
@@ -202,7 +208,7 @@ export class RigBody {
     const slopeT = clamp(Math.atan2(gF - gB, L * 0.6), ...(this.quatro ? [-0.5, 0.5] : [-0.3, 0.3])) * (1 - d.swim);
     if (!this.visto) { this.visto = true; this.pitch = slopeT; } // nasceu na ladeira: já nasce inclinado
     this.pitch += (slopeT - this.pitch) * (1 - Math.exp(-dt * 6));
-    const restDrop = this.bipede ? 0 : d.rest * (this.legs.length ? this.altPerna * 0.52 : this.height * 0.05) * k;
+    const restDrop = this.bipede ? 0 : d.rest * (this.legs.length ? this.altPerna * (sp.deita ?? 0.52) : this.height * 0.05) * k;
     // agachada ao rodear (corpo baixo, pronta para o bote) e altura do pulo
     const crouchDrop = (d.crouch || 0) * this.height * k * 0.18;
     // quem tem física própria (capivara) já sabe a sua altura: ponte, nado, pulo
@@ -213,15 +219,22 @@ export class RigBody {
     // abatido: tomba de lado
     const roll = d.dead ? Math.min(1, d.deadT * 1.6) ** 2 * (this.spine ? 2.6 : 1.4) : 0;
     if (roll) this.group.position.y += Math.sin(Math.min(roll, 1.4)) * this.meiaLarg * k * (this.spine ? 0.5 : 0.8);
-    this.group.rotation.set(roll, -d.a, this.pitch + leapPitch);
+    // de lado para a ladeira o tronco acompanha só em parte: as pernas de baixo esticam, as de cima dobram
+    if (this.quatro) {
+      const W = this.meiaLarg * k, lat = clamp(Math.atan2(G(d.x - fy * W, d.y + fx * W) - G(d.x + fy * W, d.y - fx * W), 2 * W), -0.5, 0.5) * 0.45 * (1 - d.swim) * (d.jz > 0 ? 0 : 1);
+      this.lateral = this.lateral === undefined ? lat : this.lateral + (lat - this.lateral) * (1 - Math.exp(-dt * 6));
+    }
+    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch);
     this.group.scale.setScalar(k);
     // ossos: volta para a pose de descanso, depois animação pronta e camada procedural
     for (const b of Object.values(this.bones)) b.quaternion.copy(b.userData.rest);
     if (this.quatro) {
-      const Q = this.quatro, vivo = d.dead ? 0 : 1;
+      // ao morrer, a perna solta aos poucos da última pose em vez de saltar para a da escultura
+      const Q = this.quatro, mole = d.dead ? 1 - Math.exp(-(d.deadT || 0) * 5) : 0, vivo = 1 - mole;
       Q.solta();
       this.root.position.y = -this.baseY - Q.antes(d, k, dt) * vivo;
       Q.tronco(vivo * (1 - d.rest) * (1 - 0.6 * d.swim));
+      if (d.dead && this.ultima) for (const [b, q] of this.ultima) b.quaternion.slerp(q, 1 - mole * 0.65);
     } else if (this.legs.length) this.passo(d, k, moving, run, dt);
     // serpente: onda lateral que corre da cabeça para a cauda; avança com a distância percorrida
     if (this.spine) {
@@ -232,7 +245,7 @@ export class RigBody {
     // cauda: onda que corre para a ponta e curva nas viradas (a serpente já ondula inteira)
     const turn = this.prevA === null ? 0 : angDiff(this.prevA, d.a) / Math.max(dt, 1e-3);
     this.prevA = d.a;
-    this.turn += (clamp(-turn * 0.4, -0.5, 0.5) - this.turn) * 0.08;
+    this.turn += (clamp(-turn * 0.4, -0.5, 0.5) - this.turn) * (1 - Math.exp(-dt * 5));
     if (!this.spine) this.tail.forEach((b, i) => {
       const w = Math.sin(d.t * (1.4 + run * 3) - i * 0.9) * (0.1 + 0.06 * i);
       this.rot(b, 'upAxis', w + this.turn * (0.4 + i * 0.3));
@@ -243,7 +256,7 @@ export class RigBody {
     // rodeando: cabeça baixa e fixa no alvo
     const stalkHead = d.state === 'stalk' ? -0.15 : 0;
     const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead + Math.sin(d.t * 0.7) * 0.03;
-    this.look += (pitchT - this.look) * 0.08;
+    this.look += (pitchT - this.look) * (1 - Math.exp(-dt * 5));
     // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta
     const yawT = d.olha != null && !d.dead ? clamp(-d.olha, -1.1, 1.1) * (1 - 0.6 * run) : Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);
     this.vira = (this.vira || 0) + (yawT - (this.vira || 0)) * (1 - Math.exp(-dt * 3.5));
@@ -256,6 +269,8 @@ export class RigBody {
       const ar = Math.max(d.jz > 0 ? 1 : 0, d.swim);
       this.solto = (this.solto || 0) + (ar - (this.solto || 0)) * (1 - Math.exp(-dt * 14));
       this.quatro.pes(d, (x, y) => (d.proprioZ && d.swim > 0.5 ? d.z : G(x, y)) - 0.3, { solto: this.solto, nado: d.swim, deita: d.rest, vz: d.vz || 0 });
+      this.ultima ||= this.legs.flatMap((l) => l.chain.map((b) => [b, b.quaternion.clone()]));
+      for (const u of this.ultima) u[1].copy(u[0].quaternion);
     }
     this.root.updateMatrixWorld(true);
     // pontos no mundo: boca (mordida), quadril e peito (empurrar o jogador)

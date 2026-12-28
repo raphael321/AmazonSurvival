@@ -16,7 +16,7 @@ const F = (v, passada, apoio, par, ergue, abaixa, sobe) => ({ v, passada, apoio,
 export const MARCHAS = {
   // felino grande: passo lateral (frente 20 a 25% depois), trote em diagonal, galope com o lombo
   onca: {
-    ficha: [F(0.1, 0.95, 0.74, 0.2, 0.08, 0.02, 0.006), F(0.3, 1.4, 0.68, 0.21, 0.1, 0.035, 0.01), F(0.64, 1.95, 0.6, 0.25, 0.12, 0.055, 0.014), F(0.95, 2.35, 0.48, 0.46, 0.15, 0.07, 0.02), F(1.5, 3.1, 0.4, 0.5, 0.17, 0.08, 0.025)],
+    ficha: [F(0.1, 0.95, 0.74, 0.2, 0.055, 0.02, 0.006), F(0.3, 1.4, 0.68, 0.21, 0.065, 0.035, 0.01), F(0.64, 1.95, 0.6, 0.25, 0.09, 0.055, 0.014), F(0.95, 2.35, 0.48, 0.46, 0.15, 0.07, 0.02), F(1.5, 3.1, 0.4, 0.5, 0.17, 0.08, 0.025)],
     galope: [F(1.5, 3.3, 0.33, 0, 0.2, 0.1, 0.03), F(3.3, 5, 0.215, 0, 0.26, 0.13, 0.05)],
     // canela (hock ou punho até a pata): graus a partir da frente, no toque, no meio, na saída e na volta
     tras: { canela: [142, 124, 78, 66], sai: 52, dobra: 74, dentro: 0.55, casa: 0.02 }, frente: { casa: -0.045, canela: [112, 104, 62, 18], sai: 48, dobra: 105, dentro: 0.55 },
@@ -30,8 +30,8 @@ export const MARCHAS = {
   },
   // saurópode: sempre com apoio em diagonal, frente 31 a 44% depois da de trás (pegadas do Cretáceo), pernas de coluna
   amazon: {
-    ficha: [F(0.08, 0.6, 0.8, 0.32, 0.075, 0.05, 0.004), F(0.21, 0.9, 0.75, 0.36, 0.09, 0.075, 0.006), F(0.35, 1.12, 0.7, 0.4, 0.1, 0.09, 0.008), F(0.51, 1.34, 0.65, 0.43, 0.11, 0.105, 0.01)],
-    tras: { sai: 34, dobra: 40, dentro: 0.95 }, frente: { sai: 30, dobra: 52, dentro: 0.95 },
+    ficha: [F(0.08, 0.55, 0.8, 0.32, 0.075, 0.032, 0.004), F(0.21, 0.8, 0.75, 0.36, 0.085, 0.044, 0.006), F(0.35, 0.98, 0.7, 0.4, 0.092, 0.056, 0.008), F(0.51, 1.18, 0.65, 0.43, 0.1, 0.07, 0.01)],
+    tras: { sai: 24, dobra: 26, dentro: 0.95 }, frente: { sai: 20, dobra: 22, dentro: 0.95 },
     ombro: 0.075, giro: 2.2, rola: 1.4, cabeca: 0.7, curva: 1.5,
   },
 };
@@ -45,7 +45,7 @@ const GALOPE = { Te: 0, Td: 0.1, Fd: 0.44, Fe: 0.57 };
 
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e = new THREE.Vector3(), eixo = new THREE.Vector3();
 const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), lado = new THREE.Vector3();
-const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qp = new THREE.Quaternion(), m = new THREE.Matrix4();
+const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qp = new THREE.Quaternion(), qs = new THREE.Quaternion(), m = new THREE.Matrix4();
 
 export class Quadrupede {
   /** B = RigBody já montado, na pose de descanso; ficha = uma entrada de MARCHAS. */
@@ -97,11 +97,12 @@ export class Quadrupede {
       if (!bom || nota > bom.nota) bom = { nota, g, r, y: mi + faixa * 0.25, x0, x1 };
     }
     // onde nascem as unhas: a beira da frente do pé, já assentado, em três direções
-    if (B.sp.unhas && !P.l.front) {
+    const dedos = B.sp.unhas?.[P.l.front ? 'F' : 'T'];
+    if (dedos) {
       const cg = cos(bom.g * G), sg = sin(bom.g * G), cr = cos(bom.r * G), sr = sin(bom.r * G), L = pts.map(([x, y, z]) => { const y1 = x * sg + y * cg; return [x * cg - y * sg, y1 * cr - z * sr, y1 * sr + z * cr]; });
       const comp = bom.x1 - bom.x0, chao = bom.y, cx = (bom.x0 + bom.x1) / 2, baixo = L.filter((p) => p[1] < chao + comp * 0.3), cz = baixo.reduce((s, p) => s + p[2], 0) / baixo.length;
       const volta = (x, y, z) => { const y1 = y * cr + z * sr, z0 = -y * sr + z * cr; return new THREE.Vector3().addScaledVector(B.fwd, x * cg + y1 * sg).addScaledVector(Y, -x * sg + y1 * cg).addScaledVector(B.side, z0); };
-      bom.unhas = [-38, 0, 38].map((g) => {
+      bom.unhas = dedos.map((g) => {
         const c1 = cos(g * G), s1 = sin(g * G), r = comp * (g ? 0.085 : 0.1);
         let ate = 0; for (const p of baixo) if (abs((p[2] - cz) * c1 - (p[0] - cx) * s1) < r) ate = max(ate, (p[0] - cx) * c1 + (p[2] - cz) * s1);
         return { p: volta(cx + (ate - r * 0.42) * c1, chao + r * 0.62, cz + (ate - r * 0.42) * s1).add(O), fora: volta(c1, 0.25, s1), r };
@@ -145,7 +146,7 @@ export class Quadrupede {
     this.bob = (lerp(cos(2 * tau * (this.fase - f.par * 0.5 - 0.05)), cos(tau * (this.fase - 0.36)), on)) * f.sobe * this.h * this.anda;
     // perna de apoio que não alcança (degrau, ladeira, curva): o corpo cede em vez de a pata sair do lugar
     let falta = 0; for (const p of this.pernas) if (p.pe && !p.pe.ar) falta = max(falta, (p.erro || 0) / k);
-    this.cede = cl((this.cede || 0) + falta * 0.35 - (falta < 0.002 * this.h ? dt * 0.12 * this.h : 0), 0, 0.16 * this.h);
+    this.cede = cl((this.cede || 0) + falta * (1 - Math.exp(-dt * 26)) - (falta < 0.002 * this.h ? dt * 0.12 * this.h : 0), 0, 0.16 * this.h);
     this.cedeu = (this.cedeu || 0) + (this.cede - (this.cedeu || 0)) * (1 - Math.exp(-dt * 10));
     return f.abaixa * this.h * lerp(0.45, 1, this.anda) - this.bob + this.cedeu;
   }
@@ -205,8 +206,8 @@ export class Quadrupede {
           px = d.x + lerp(pe.rel[0], pe.para[0] - d.x - vx * ate, hp) + vx * rec * hm; py = d.y + lerp(pe.rel[1], pe.para[1] - d.y - vy * ate, hp) + vy * rec * hm;
         }
         pz = lerp(pe.de[2], pe.para[2], s) + alto; pg = pe.de[3] + atan2(sin(pe.para[3] - pe.de[3]), cos(pe.para[3] - pe.de[3])) * s;
-        const ini = suave((pe.u0 - 0.62) / 0.38) * C.sai; // inclinação com que saiu do chão
-        incl = t < 0.36 ? lerp(ini, C.dobra, suave(t / 0.36)) : lerp(C.dobra, -6, suave((t - 0.36) / 0.52)); if (t > 0.88) incl = lerp(-6, 0, suave((t - 0.88) / 0.12));
+        const dobra = C.dobra * (K ? 0.6 + 0.4 * suave(this.v / 48 / sqrt((9.81 * h) / 48) / 1.2) : 1), ini = suave((pe.u0 - 0.62) / 0.38) * C.sai; // inclinação com que saiu do chão
+        incl = t < 0.36 ? lerp(ini, dobra, suave(t / 0.36)) : lerp(dobra, -6, suave((t - 0.36) / 0.52)); if (t > 0.88) incl = lerp(-6, 0, suave((t - 0.88) / 0.12));
         if (K) { const sai = this.canela(K, pe.u0); canela = t < 0.4 ? lerp(sai, K[3], suave(t / 0.4)) : lerp(K[3], K[0], suave((t - 0.4) / 0.6)); }
       } else {
         px = pe.x; py = pe.y; pz = pe.z; pg = pe.g; incl = suave((pe.u - 0.62) / 0.38) * C.sai; if (K) canela = this.canela(K, pe.u);
@@ -229,6 +230,13 @@ export class Quadrupede {
       P.ult = { ar: pe.ar };
       if (P.res) { const q = Math.exp(-dt * 26); P.res = P.res.map((v) => v * q); px += P.res[0]; py += P.res[1]; pz += P.res[2]; incl += P.res[3]; if (K) canela += P.res[4]; if (hypot(P.res[0], P.res[1], P.res[2]) < 0.002 * h && abs(P.res[3]) + abs(P.res[4]) < 0.5) P.res = null; }
       Object.assign(P.ult, { x: px - d.x, y: py - d.y, wx: px, wy: py, z: pz, i: incl, c: canela || 0 });
+      // a sola acompanha o plano do chão em que pisa (ou vai pisar)
+      if (!pe.ar && !P.res && pe.gx !== undefined && pe.medido === pe.x) { /* já medido neste apoio */ } else {
+        const X = pe.ar ? pe.para[0] : pe.x, W = pe.ar ? pe.para[1] : pe.y, r = max(4, (P.ponta[0] - P.calca[0]) * k * 0.45);
+        pe.gx = cl((chao(X + r, W) - chao(X - r, W)) / (2 * r), -0.8, 0.8); pe.gy = cl((chao(X, W + r) - chao(X, W - r)) / (2 * r), -0.8, 0.8); pe.medido = pe.ar ? undefined : pe.x;
+      }
+      const s1 = P.gx === undefined ? 1 : 1 - Math.exp(-dt * 16), peso = 1 - cl(solto, 0, 1);
+      P.gx = lerp(P.gx || 0, pe.gx * peso, s1); P.gy = lerp(P.gy || 0, pe.gy * peso, s1);
       this.perna(P, px, py, pz, pg, incl, canela, deita, solto);
     }
   }
@@ -238,7 +246,8 @@ export class Quadrupede {
     const { B, k, M } = this, fx = cos(pg), fz = sin(pg), cg = cos(-incl * G), sg = sin(-incl * G);
     // osso da pata: a ponta fica onde mandaram, o resto gira em volta dela
     const [ox, oy] = P.ponta, X = (-(ox * cg - oy * sg) + P.ponta[0] - P.meio) * k, V = -(ox * sg + oy * cg) * k;
-    const tx = px + fx * X, ty = pz + V, tz = py + fz * X;
+    qs.setFromUnitVectors(Y, e.set(-P.gx, 1, -P.gy).normalize()); e.set(fx * X, V, fz * X).applyQuaternion(qs);
+    const tx = px + e.x, ty = pz + e.y, tz = py + e.z;
     // ombro solto: a escápula corre para a frente e para trás com a pata e sobe quando ela carrega o peso
     P.q.getWorldPosition(a);
     const f0 = cos(this.a), f1 = sin(this.a), ao = ((tx - a.x) * f0 + (tz - a.z) * f1);
@@ -274,7 +283,7 @@ export class Quadrupede {
     if (P.felino) { P.t.getWorldPosition(a); this.aponta(P, P.t, c.set(tx, ty, tz).sub(a)); }
     P.erro = P.pata.getWorldPosition(a).distanceTo(c.set(tx, ty, tz));
     // a pata: assentada, virada para onde pisou, inclinada por 'incl'
-    eixo.copy(B.side); q2.setFromAxisAngle(Y, -pg).multiply(q0.setFromAxisAngle(Y, B.yawFix)).multiply(q1.setFromAxisAngle(eixo, -incl * G)).multiply(P.chata);
+    eixo.copy(B.side); q2.setFromAxisAngle(Y, -pg).multiply(q0.setFromAxisAngle(Y, B.yawFix)).multiply(q1.setFromAxisAngle(eixo, -incl * G)).multiply(P.chata).premultiply(qs);
     P.pata.parent.getWorldQuaternion(qp).invert(); P.pata.quaternion.copy(qp.multiply(q2)); P.pata.updateWorldMatrix(false, true);
   }
 

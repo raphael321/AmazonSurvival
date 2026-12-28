@@ -32,3 +32,15 @@ Vale para onça, capivara e Amazonssauro. Código: `game3d/src/marcha4.js`. Prov
 
 Escorregão da pata no apoio, pata que não alcança o ponto, ordem das pisadas, tempo no chão e tranco das juntas.
 Além do passo reto: arrancar e parar, curva andando e correndo, virar parado, subir, descer, chão ondulado e atravessado.
+
+## Rodada da revisão independente (28/12)
+
+- A sola acompanha o plano do chão (dois declives medidos em volta da pata, uma vez por apoio). Em ladeira de 0,6 o pé do Amazonssauro afundava 23 cm; agora até 2,5 cm.
+- O tronco inclina 45% da ladeira de lado; o resto é das pernas.
+- Amazonssauro: corpo mais alto e passada mais curta, para a perna ficar perto de uma coluna.
+- Punho e joelho da onça dobram menos devagar (60%) e tudo só na corrida.
+- Ao morrer, a perna solta da última pose em vez de voltar de uma vez para a pose da escultura.
+- Virilha da onça: os pesos da pele são amaciados uma vez por modelo (`src/pesos.js`).
+
+Ainda abaixo do ideal: a onça deitada fica agachada, com um vão escuro na virilha; a cauda dela tem sempre a mesma curva; a capivara não tem dedos separados;
+o Amazonssauro correndo em curva deixa a pata até 15 cm fora do ponto por até meio segundo; o contorno da cabeça dele é facetado (poucos triângulos).

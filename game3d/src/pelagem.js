@@ -231,6 +231,8 @@ vec2 fioEm(vec3 p, float h, float px) {
   return vec2(h > topo ? 0.0 : 1.0 - smoothstep(raio - px, raio + px, d), s.y);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+  { float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), sat = (hi - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) / max(hi, 1e-3);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.14, 1.0, 0.76), 1.0 - smoothstep(0.12, 0.45, sat)); } // pelo claro é creme, não cinza
   if (vTem < 0.04) discard;
   // média das duas direções: na silhueta uma delas dispara e apagaria os fios; o ruído quebra os degraus do MSAA
   float px = 0.7 * sqrt(length(dFdx(vFio)) * length(dFdy(vFio))), grao = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * (uQuadroPelo + floor(vAlt * 40.0)), vec2(0.06711056, 0.00583715)))) - 0.5;
