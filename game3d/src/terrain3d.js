@@ -13,6 +13,13 @@ import { BEIRA_GLSL } from './beira.js';
 // Coordenadas: jogo (x, y sul, z cima) -> three (x, z, y).
 export const CHUNK = BLOCK * T;
 // detalhe da malha por distância (em chunks): perto 80, média 32, longe 12
+// boca da caverna: ali não há chão para a raiz se apoiar
+const noBuraco = (x, y) => {
+  const A = terrainHole.value, B = terrainHoleB.value, ex = B.x - A.x, ey = B.y - A.y;
+  if (!(A.z > 0)) return false;
+  const t = Math.max(0, Math.min(1, ((x - A.x) * ex + (y - A.y) * ey) / Math.max(1, ex * ex + ey * ey)));
+  return Math.hypot(x - A.x - ex * t, y - A.y - ey * t) < A.z + 25;
+};
 const LOD_SEG = [80, 32, 12];
 const lodFor = (d) => (d <= 1.7 ? 0 : d <= 3.5 ? 1 : 2); // do jogador ao centro do pedaço
 
@@ -48,7 +55,13 @@ varying vec4 vSolo;
 varying float vSombra;
 // encosta: mistura as duas projeções laterais em vez de escolher uma (sem emenda nem foto esticada)
 // meia encosta: de lado a foto esticava em riscos, então entra também a projeção de cima
-vec3 deTudo(sampler2D t, float k, float m, float c) { return mix(mix(texture2D(t, vW.xy / k).rgb, texture2D(t, vW.zy / k).rgb, m), texture2D(t, vW.xz / k).rgb, c); }
+vec3 gX, gY; // derivadas da posição: as leituras abaixo ficam dentro de desvios
+vec3 deTudo(sampler2D t, float k, float m, float c) {
+  vec3 r = vec3(0.0);
+  if (c < 0.99) r = mix(textureGrad(t, vW.xy / k, gX.xy / k, gY.xy / k).rgb, textureGrad(t, vW.zy / k, gX.zy / k, gY.zy / k).rgb, m) * (1.0 - c);
+  if (c > 0.01) r += textureGrad(t, vW.xz / k, gX.xz / k, gY.xz / k).rgb * c;
+  return r;
+}
 vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).rgb, texture2D(t, vW.zy / k).rgb, m); }
 ` + sh.fragmentShader.replace('void main() {', `void main() {
   if (uHole.z > 0.0) {
@@ -58,6 +71,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     if (t0 > 0.0 && distance(vW.xz, uHole.xy + ab * min(t0, 1.0)) < uHole.z) discard;
   }`).replace('#include <map_fragment>', `
   vec2 P = vW.xz;
+  gX = dFdx(vW); gY = dFdy(vW);
   float dist = length(vViewPosition), longe = smoothstep(350.0, 2400.0, dist);
   // manchas largas quebram a repetição das texturas
   float macro = texture2D(tMusgo, P / 2300.0).g * 0.6 + texture2D(tFolhas, P.yx / 5100.0).g * 0.4;
@@ -65,25 +79,31 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   vec3 an = abs(normalize(vWN));
   vec2 PL = an.x > an.z ? vW.zy : vW.xy;
   float mL = smoothstep(0.38, 0.62, an.x / max(an.x + an.z, 1e-4));
-  float lado = smoothstep(0.86, 0.70, an.y); // encosta: projeta de lado, sem esticar a foto
+  float lado = smoothstep(0.78, 0.60, an.y); // encosta: projeta de lado, sem esticar a foto
   vec3 folhas = mix(texture2D(tFolhas, P / 118.0).rgb, deLado(tFolhas, 118.0, mL), lado);
   folhas = mix(folhas, texture2D(tFolhas, P.yx / 410.0 + 0.37).rgb, 0.12 + 0.55 * longe);
   folhas = mix(vec3(dot(folhas, vec3(0.3, 0.55, 0.15))), folhas, 0.72) * vec3(0.92, 0.86, 0.78);
   vec3 musgo = texture2D(tMusgo, P / 150.0).rgb * vec3(0.92, 1.0, 0.82);
   folhas = mix(folhas, musgo, man * 0.9);
   // barranco: terra exposta projetada de lado (sem textura esticada)
+  float cimaL = smoothstep(0.60, 0.80, an.y), torrao = 0.15;
+  if (an.y < 0.87) {
   vec3 terraNua = mix(deTudo(tLama, 230.0, mL, smoothstep(0.60, 0.80, an.y)) * vec3(1.45, 1.12, 0.82), deTudo(tMusgo, 170.0, mL, smoothstep(0.60, 0.80, an.y)) * vec3(0.85, 1.12, 0.7), 0.25 + 0.6 * man);
   // torrões e folhas presas: segunda escala, fina, para o barranco não virar borrão de perto
-  float cimaL = smoothstep(0.60, 0.80, an.y), torrao = dot(deTudo(tFolhas, 62.0, mL, cimaL), vec3(0.3, 0.55, 0.15));
+  torrao = dot(deTudo(tFolhas, 62.0, mL, cimaL), vec3(0.3, 0.55, 0.15));
   terraNua *= 0.45 + 4.2 * torrao;
   terraNua = mix(terraNua, folhas, 0.55 * smoothstep(0.10, 0.24, torrao));
   // de longe o barranco é visto pela vegetação que o cobre, não pela terra
   terraNua = mix(terraNua, deLado(tMusgo, 300.0, mL) * vec3(0.62, 0.86, 0.50), 0.8 * smoothstep(800.0, 2000.0, dist));
   folhas = mix(folhas, terraNua, smoothstep(0.74, 0.54, an.y));
+  }
   vec3 capim = texture2D(tCapim, P / 150.0).rgb * vec3(0.88, 1.0, 0.72), lamaT = texture2D(tLama, P / 190.0).rgb, lama = mix(lamaT, texture2D(tLama, P.yx / 71.0).rgb, 0.4) * vec3(1.34, 1.08, 0.80);
   // na sombra não há sol para mostrar o relevo: a fresta entre os torrões de barro é escura por si
   float grao = dot(texture2D(tLama, P / 83.0 + 0.31).rgb, vec3(0.3, 0.6, 0.1)) + 0.6 * dot(texture2D(tRocha, P / 137.0).rgb, vec3(0.3, 0.6, 0.1));
-  lama *= mix(1.0, mix(0.52, 1.22, smoothstep(0.10, 0.34, grao)), 1.0 - 0.7 * longe);
+  lama *= mix(1.0, mix(0.64, 1.14, smoothstep(0.10, 0.34, grao)), 1.0 - 0.7 * longe);
+  // placas de dois palmos: crosta seca e clara, barro escuro e úmido entre elas
+  float placa = dot(texture2D(tRocha, P.yx / 390.0 + 0.17).rgb, vec3(0.3, 0.6, 0.1));
+  lama *= mix(vec3(0.84, 0.81, 0.78), vec3(1.08, 1.06, 1.02), smoothstep(0.14, 0.27, placa + 0.25 * (grao - 0.22)));
   // praia de rio barrento: areia fina e escura, com lodo e folhiço que a cheia deixou em manchas
   vec3 areia = texture2D(tAreia, P / 330.0).rgb * vec3(0.66, 0.56, 0.42);
   float lodo = texture2D(tMusgo, P / 520.0 + 0.47).g + 0.6 * texture2D(tFolhas, P / 190.0).g;
@@ -106,10 +126,10 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     barro = mix(barro, deTudo(tFolhas, 90.0, mL, cimaL) * vec3(0.55, 0.47, 0.38), 0.75 * smoothstep(20.0, 30.0, ond));
     // raízes e raminhos que escorrem da beirada, limo nas saliências: quebram o bloco liso visto do outro lado do rio
     float fio = texture2D(tFolhas, vec2((vW.x + vW.z) / 47.0, vW.y / 420.0)).g, pano = texture2D(tMusgo, vec2((vW.x - vW.z) / 210.0, vW.y / 330.0 + 0.3)).g;
-    barro *= mix(1.0, mix(0.42, 1.0, smoothstep(0.07, 0.17, fio)), 1.0 - cimaL);
+    barro *= mix(1.0, mix(0.62, 1.0, smoothstep(0.07, 0.17, fio)), 1.0 - cimaL);
     // torrões: a terra cai em blocos, com frestas escuras entre eles
     float bloco = dot(deTudo(tRocha, 105.0, mL, cimaL), vec3(0.3, 0.6, 0.1));
-    barro *= mix(0.40, 1.18, smoothstep(0.10, 0.34, bloco));
+    barro *= mix(0.55, 1.28, smoothstep(0.10, 0.34, bloco));
     barro = mix(barro, deLado(tMusgo, 140.0, mL) * vec3(0.60, 0.82, 0.42), 0.85 * smoothstep(0.17, 0.27, pano + 0.006 * (vW.y - 14.0)));
     solo = mix(solo, barro * 0.80, 0.90 * corte);
   }
@@ -129,8 +149,8 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   gAgua = uMolhado * barroso * plano * smoothstep(0.112, 0.088, alt + 0.45 * (manchaA - 0.075));
   // pegadas: só ficam no barro e na areia molhada; afundam, escurecem e juntam água na chuva
   gMarca = marcaChao(P, dist) * clamp(vSolo.y * 1.5 + 0.8 * vSolo.z - 0.15, 0.0, 1.0) * plano;
-  solo *= (1.0 - 0.55 * gMarca.z) * (1.0 + 0.30 * gMarca.w);
-  gAgua = max(gAgua, uMolhado * 0.8 * smoothstep(0.45, 0.8, gMarca.z));
+  solo *= (1.0 - 0.60 * gMarca.z) * (1.0 + 0.45 * gMarca.w);
+  gAgua = max(gAgua, uMolhado * smoothstep(0.30, 0.60, gMarca.z));
   vec3 encharca = mix(vec3(0.66, 0.64, 0.62), vec3(0.52, 0.48, 0.44), max(barroso, 0.8 * vSolo.z)); // a areia escurece quase como o barro
   solo *= mix(vec3(1.0), encharca, uMolhado * (1.0 - 0.7 * molhado));
   // sob o dossel, além do alcance da sombra em tempo real
@@ -186,7 +206,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     reflectedLight.directSpecular *= min(1.0, mix(0.35, 1.1, gAgua * gAgua) * dD / max(dS, 1e-5)); } // poça miúda ao sol também tem teto: virava papel picado branco`)
     // o céu só chega onde a copa deixa; na poça quem reflete é o bloco abaixo, com a mata de verdade
     .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.42, 0.20, vSombra) * (1.0 - gAgua)'))
-    .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, 0.58, vSombra); // a copa fecha o céu').replace('#include <opaque_fragment>', `
+    .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, 0.58, vSombra) * (1.0 - 0.45 * gMarca.z) * (1.0 + 0.6 * clamp(gMarca.y * 0.35 + gMarca.x * 0.2, -0.5, 0.5)); // a copa fecha o céu').replace('#include <opaque_fragment>', `
   if (gAgua > 0.01) {
     vec3 VW = normalize(cameraPosition - vW), RW = reflect(-VW, wn);
     RW = normalize(vec3(RW.x, max(RW.y, 0.03), RW.z));
@@ -340,7 +360,7 @@ export class TerrainStreamer {
     const mesmas = antes && antes.lod < 2 && lod < 2 && this.chunks.get(k) === antes;
     const props = mesmas ? antes.props : buildProps(this.world, i, j, lod);
     if (!mesmas && lod < 2) { // raízes no chão da trilha e no barranco: malha do pedaço, em fatias
-      const m = yield* raizesDoPedaco(field, i, j, CHUNK, props.list);
+      const m = yield* raizesDoPedaco(field, i, j, CHUNK, props.list, noBuraco);
       if (m) { props.group.add(m); props.dispose = () => m.geometry.dispose(); }
     }
     const group = new THREE.Group();
@@ -348,6 +368,7 @@ export class TerrainStreamer {
     mesh.receiveShadow = lod < 2;
     group.add(mesh);
     group.add(props.group);
+    for (const m of props.group.children) if (m.name === 'raizes') m.visible = lod === 0; // seguem os triângulos de perto
     if (this.chunks.has(k)) this.dispose(k, mesmas); // troca de nível de detalhe
     this.scene.add(group);
     this.chunks.set(k, { i, j, group, mesh, props, lod });

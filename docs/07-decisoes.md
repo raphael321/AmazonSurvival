@@ -428,3 +428,14 @@ Um avaliador que não fez nada do jogo filmou 19 cenas e deu 5,5 de 10 contra o 
 - **Câmera mais perto** (5,6 m em vez de 7 m). A roda do mouse continua mudando.
 
 **Fica em aberto:** sombra em blocos de perto (há um só mapa de sombra para 46 m), calça simples demais, chão ainda pobre no barranco, Oxalaia e Pycnonemosaurus sem modelo, FPS desta versão não medido na placa.
+
+### 2026-12-28 · Chão da trilha e do barranco
+
+- **Raízes são malha do chão, não planta solta** (`src/raizes.js`). Uma malha por pedaço do mapa, montada em fatias sobre os mesmos triângulos do terreno de perto. Com a altura exata do campo a raiz boiava ou sumia no meio do triângulo. As raízes antigas do barranco, que pareciam arames, saíram de `mudas.js`.
+- **Pegadas são um mapa de altura em volta do jogador** (`src/pegadas.js`, 1024 × 1024, 0,8 unidade por ponto) lido pelo material do chão. As antigas da trilha são sempre as mesmas para o mesmo mapa; as do jogador saem dos pés de `passo.js` e as últimas 500 ficam guardadas. Só aparecem em barro e areia.
+- **Meia encosta também recebe a foto projetada de cima.** Só de lado, a textura esticava em riscos.
+- **Na sombra, o barro escurece nas frestas pela própria cor**, porque sem sol o relevo não aparece.
+- **Plantas saem do tronco e depois de cada pé.** Escolher o maior empurrão parecia certo e piorava: medido, o tronco ia de 14% para 29% de planta dentro dele. Saindo de um corpo por vez, andando, o tronco ficou em 2% e os pés em 15% (antes, 24%).
+- **Revisão independente:** trilha de 4,5 para 5,5 e barranco de 4 para 4,5, antes das correções abaixo; a versão final não recebeu nota nova. O que ela achou e foi corrigido: faces das raízes viradas do avesso, raiz cortada em toco na beira da poça, pegada carimbada embaixo de ponte e guardada ao trocar de mapa, marcas amontoadas, riscos na meia encosta. As raízes só são desenhadas nos pedaços de detalhe máximo.
+
+**Fica em aberto:** barranco ainda sem blocos de terra com volume de verdade; pegadas discretas na sombra e na chuva; raiz não procura árvore do outro lado da borda do pedaço; a sombra no chão não acompanha a folha que cede; só o jogador empurra plantas e deixa pegada nova.

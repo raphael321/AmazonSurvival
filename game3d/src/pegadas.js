@@ -58,18 +58,21 @@ function carimba(m, x0, y0, x1, y1) {
   }
 }
 
-let fixas = null, dona = null, novas = [], ox = null, oy = 0;
+let fixas = [], dona = null, comTrilha = null, novas = [], ox = null, oy = 0;
 
 // pegadas antigas ao longo da trilha, sempre as mesmas para o mesmo mapa
 function antigas(tr) {
   const out = [], r = rng(0x5bd1e995);
   const naPoca = (x, y) => tr.pocas.some((q) => Math.hypot(x - q.x, y - q.y) < q.r * 0.9);
-  const poe = (t, x, y, a, l, f, k = 1) => { if (!naPoca(x, y)) out.push({ t, x, y, a, l, f, k }); };
+  // uma marca não cai sobre outra: amontoadas viravam buracos sem leitura
+  const casas = new Map(), casa = (x, y) => Math.floor(x / 9) * 1e5 + Math.floor(y / 9);
+  const livre = (x, y) => { for (const a of [-9, 0, 9]) for (const b of [-9, 0, 9]) { const q = casas.get(casa(x + a, y + b)); if (q && q.some((m) => Math.hypot(m[0] - x, m[1] - y) < 8.5)) return false; } return true; };
+  const poe = (t, x, y, a, l, f, k = 1) => { if (naPoca(x, y) || !livre(x, y)) return; out.push({ t, x, y, a, l, f, k }); const c = casa(x, y); if (!casas.has(c)) casas.set(c, []); casas.get(c).push([x, y]); };
   for (const { p } of tr.ramos) {
     const em = (s) => { const i = Math.max(0, Math.min(p.length - 2, Math.floor(s))), t = s - i, a = p[i], b = p[i + 1]; return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.w + (b.w - a.w) * t, Math.atan2(b.y - a.y, b.x - a.x), Math.hypot(b.x - a.x, b.y - a.y)]; };
     // gente: idas e vindas, cada uma no seu sulco, com trechos já apagados
-    for (let g = 0; g < 5; g++) {
-      const vai = g % 2 ? 1 : -1, f0 = 0.35 + 0.5 * r(), fase = r() * 6, k = 0.92 + 0.14 * r(); let l = 1;
+    for (let g = 0; g < 4; g++) {
+      const vai = g % 2 ? 1 : -1, f0 = 0.6 + 0.4 * r(), fase = r() * 6, k = 0.92 + 0.14 * r(); let l = 1;
       for (let s = vai > 0 ? r() : p.length - 1.01 - r(); s >= 0 && s < p.length - 1;) {
         const [x, y, w, a, L] = em(s), lat = vai * w * 0.38 + 13 * Math.sin(s * 0.7 + fase) + (r() - 0.5) * 4, c = Math.cos(a), sn = Math.sin(a);
         const some = Math.sin(s * 0.55 + fase * 2) > 0.1 + 0.5 * r();
@@ -82,7 +85,7 @@ function antigas(tr) {
     for (let g = 0; g < n; g++) {
       const t = ['capivara', 'porco', 'anta', 'capivara', 'onca', 'porco'][(r() * 6) | 0], [x0, y0, w, a0] = em(r() * (p.length - 1.01)), cruza = r() < 0.5, passo = { capivara: 19, porco: 15, anta: 29, onca: 27 }[t], larg = { capivara: 4.5, porco: 3, anta: 6.5, onca: 3.6 }[t];
       let a = a0 + (cruza ? (r() < 0.5 ? 1.3 : -1.3) : (r() < 0.5 ? 0 : Math.PI)) + (r() - 0.5) * 0.5, x = x0 - Math.cos(a) * w * (cruza ? 1 : 0.2), y = y0 - Math.sin(a) * w * (cruza ? 1 : 0.2);
-      const f = 0.5 + 0.45 * r();
+      const f = 0.65 + 0.35 * r();
       for (let q = 0, m = cruza ? (2 * w) / passo : 8 + r() * 10; q < m; q++) for (const l of [1, -1]) { // pata de trás quase em cima da da frente
         const px = x - Math.sin(a) * l * larg + (l > 0 ? Math.cos(a) * passo * 0.5 : 0), py = y + Math.cos(a) * l * larg + (l > 0 ? Math.sin(a) * passo * 0.5 : 0);
         poe(t, px, py, a + (r() - 0.5) * 0.2, l, f * (0.7 + 0.3 * r()), 1); if (r() < 0.6) poe(t, px - Math.cos(a) * (3 + 3 * r()), py - Math.sin(a) * (3 + 3 * r()), a + (r() - 0.5) * 0.3, l, f * 0.75, 0.9);
@@ -102,9 +105,10 @@ function repoe(x0, y0, x1, y1) {
 }
 
 /** Por quadro. passo: a marcha do jogador (passo.js), de onde saem os pés que tocaram o chão. */
-export function pegadas(px, py, trilha, passo) {
+export function pegadas(px, py, field, passo) {
   let mudou = false;
-  if (dona !== trilha || fixas === null) { dona = trilha; fixas = trilha ? antigas(trilha) : []; novas = []; ox = null; }
+  const trilha = field.trilha;
+  if (dona !== field || comTrilha !== trilha) { dona = field; comTrilha = trilha; fixas = trilha ? antigas(trilha) : []; novas = []; ox = null; }
   const nx = Math.round(px / U) - N / 2, ny = Math.round(py / U) - N / 2;
   if (ox === null || Math.abs(nx - ox) >= N || Math.abs(ny - oy) >= N) { ox = nx; oy = ny; repoe(ox, oy, ox + N, oy + N); mudou = true; }
   else if (Math.abs(nx - ox) >= FOLGA || Math.abs(ny - oy) >= FOLGA) {
@@ -118,7 +122,8 @@ export function pegadas(px, py, trilha, passo) {
     const toca = p.noChao && p.modo === 'solo';
     if (toca && !p.marcou) {
       const M = passo.METRO, x = p.ancora.x * M, y = p.ancora.z * M, u = novas[novas.length - 1];
-      if (!novas.slice(-2).some((q) => Math.hypot(q.x - x, q.y - y) < 4)) {
+      // em cima de ponte, pedra ou tronco o barro lá embaixo não leva marca
+      if (Math.abs(p.ancora.y * M - field.H(x, y)) < 6 && !novas.slice(-2).some((q) => Math.hypot(q.x - x, q.y - y) < 4)) {
         const m = { t: 'bota', x, y, a: Math.PI / 2 - p.giro, l: p.lado, f: 1, k: 1 };
         novas.push(m); if (novas.length > 500) novas.shift();
         carimba(m, ox, oy, ox + N, oy + N); mudou = true;

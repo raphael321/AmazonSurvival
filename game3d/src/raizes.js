@@ -48,33 +48,38 @@ function tubo(M, pts, tom) {
     }
   }
   const q = LADOS + 1;
-  for (let i = 0; i < n - 1; i++) for (let k = 0; k < LADOS; k++) { const a = o + i * q + k; M.i.push(a, a + 1, a + q, a + 1, a + q + 1, a + q); }
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < LADOS; k++) { const a = o + i * q + k; M.i.push(a, a + q, a + 1, a + 1, a + q, a + q + 1); }
 }
 
 // caminha pelo chão a partir de (x, y): guia(px, py, t) devolve o rumo desejado
-function corre(chao, r, x, y, ang, comp, r0, r1, guia, solta = 0) {
+function corre(chao, r, x, y, ang, comp, r0, r1, guia, solta = 0, some = 0.55) {
   const pts = [], passo = 9, n = Math.max(4, Math.round(comp / passo)), f1 = 5 + r() * 5, f2 = r() * 6.28, f3 = r() * 6.28;
   for (let i = 0; i <= n; i++) {
-    const t = i / n, raio = r0 + (r1 - r0) * Math.pow(t, 0.8), onda = 0.5 + 0.5 * Math.sin(t * f1 + f2);
+    const t = i / n, raio = (r0 + (r1 - r0) * Math.pow(t, 0.8)) * Math.min(1, 0.3 + i * 0.12), /* o começo também sai fino de dentro da terra */ onda = 0.5 + 0.5 * Math.sin(t * f1 + f2);
     // mergulha e volta a aparecer; as pontas ficam enterradas
-    const fora = Math.min(1, t * 6 + (i ? 0.2 : 0)) * Math.min(1, (1 - t) * 5) * (0.45 + 0.55 * onda), z = chao.z(x, y);
+    const fora = Math.min(1, t * 6 + (i ? 0.2 : 0)) * Math.min(1, (1 - t) * 5) * (1 - some + some * onda), z = chao.z(x, y);
     pts.push([x, z - raio * 0.95 + fora * raio * 1.5 + solta * Math.sin(Math.min(1, t * 1.3) * 3.14) * (0.4 + 0.6 * onda), y, raio, fora]);
     const alvo = guia(x, y, t, z);
-    if (alvo === null) break;
+    if (alvo === null) { // poça, água ou fogueira no caminho: a ponta afina e mergulha, em vez de acabar num toco
+      for (let k = 1; k <= 5 && pts.length - k >= 0; k++) { const q = pts[pts.length - k], v = (k - 1) / 5; q[1] -= q[3] * 1.6 * (1 - v); q[3] *= 0.25 + 0.75 * v; }
+      break;
+    }
     ang += Math.atan2(Math.sin(alvo - ang), Math.cos(alvo - ang)) * 0.28 + 0.22 * Math.sin(t * 13 + f3) + (r() - 0.5) * 0.30;
     x += Math.cos(ang) * passo; y += Math.sin(ang) * passo;
   }
+  // as duas pontas mergulham de vez: em barranco íngreme a boca do tubo aparecia
+  for (const q of [pts[0], pts[pts.length - 1]]) q[1] = Math.min(q[1], chao.z(q[0], q[2]) - q[3] * 2.5 - (solta ? 9 : 2));
   return pts;
 }
 
 const TONS = [[0.92, 0.80, 0.62], [0.74, 0.62, 0.48], [1.05, 0.90, 0.68], [0.66, 0.50, 0.36]];
 
 /** Raízes do pedaço (ci, cj), em fatias. lista: plantas do pedaço. Devolve a malha ou null. */
-export function* raizesDoPedaco(field, ci, cj, lado, lista) {
+export function* raizesDoPedaco(field, ci, cj, lado, lista, buraco) {
   const M = { p: [], n: [], u: [], c: [], i: [] }, chao = new Chao(field), tr = field.trilha, x0 = ci * lado, y0 = cj * lado;
   const r = rng(Math.imul(ci, 40503) ^ Math.imul(cj, 2654435) ^ 0x3c6ef372), dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado;
   if (tr && tr.x1 > x0 && tr.x0 < x0 + lado && tr.y1 > y0 && tr.y0 < y0 + lado) {
-    const naPoca = (x, y) => tr.pocas.some((q) => Math.hypot(x - q.x, y - q.y) < q.r * q.al * 1.25), naAgua = (x, y) => field.H(x, y) < 4;
+    const naPoca = (x, y) => tr.pocas.some((q) => Math.hypot(x - q.x, y - q.y) < q.r * q.al * 1.25), naAgua = (x, y) => field.H(x, y) < 4 || buraco(x, y);
     const fogo = (x, y) => tr.fogueira && Math.hypot(x - tr.fogueira[0], y - tr.fogueira[1]) < 125;
     for (const { p } of tr.ramos) {
       let falta = 40 + 90 * r();
@@ -116,10 +121,10 @@ export function* raizesDoPedaco(field, ci, cj, lado, lista) {
         return Math.hypot(a, b) < 1.5 ? Math.atan2(gy, gx) : Math.atan2(-b, -a);
       };
       for (let m = 0; m < n; m++) {
-        const lt = (m - (n - 1) / 2) * 11 + (r() - 0.5) * 9, tr0 = 12 + 26 * r(), a = Math.atan2(gy, gx) + (r() - 0.5) * 1.3, r0 = 2.0 + 3.2 * r() * r() + (m === 0 ? 2.4 : 0);
-        const pts = corre(chao, r, x - gx * tr0 - gy * lt, y - gy * tr0 + gx * lt, a, 95 + 70 * r(), r0, 0.45, desce, 1.5 + 5 * r() * r());
+        const lt = (m - (n - 1) / 2) * 11 + (r() - 0.5) * 9, tr0 = 12 + 26 * r(), a = Math.atan2(gy, gx) + (r() - 0.5) * 1.3, r0 = 2.4 + 3.4 * r() * r() + (m === 0 ? 2.6 : 0);
+        const pts = corre(chao, r, x - gx * tr0 - gy * lt, y - gy * tr0 + gx * lt, a, 95 + 70 * r(), r0, 0.6, desce, 1 + 3 * r() * r(), 0.25);
         tubo(M, pts, tom);
-        if (pts.length > 8 && r() < 0.6) { const q = pts[(pts.length * 0.4) | 0]; tubo(M, corre(chao, r, q[0], q[2], a + (r() < 0.5 ? 0.9 : -0.9), 50 + 40 * r(), q[3] * 0.6, 0.35, desce, 1.5), tom); }
+        if (pts.length > 8 && r() < 0.6) { const q = pts[(pts.length * 0.4) | 0]; tubo(M, corre(chao, r, q[0], q[2], a + (r() < 0.5 ? 0.9 : -0.9), 50 + 40 * r(), q[3] * 0.6, 0.35, desce, 1, 0.25), tom); }
       }
     }
   }
@@ -141,7 +146,7 @@ function casca() {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uMolhado = climaUniforms.uMolhado;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uMolhado;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.18, 0.95, 0.74), diffuseColor.rgb, 0.35) * 1.75 * mix(1.0, 0.5, uMolhado) + vec3(0.034, 0.024, 0.015) * vColor * mix(1.0, 0.5, uMolhado);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.18, 0.95, 0.74), diffuseColor.rgb, 0.30) * 0.95 * mix(1.0, 0.5, uMolhado) + vec3(0.034, 0.024, 0.015) * vColor * mix(1.0, 0.5, uMolhado);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.86, 0.42, uMolhado);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 0.75; reflectedLight.indirectSpecular *= 0.25;');
   };

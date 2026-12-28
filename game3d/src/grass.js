@@ -121,7 +121,7 @@ diffuseColor.rgb = verde * (0.10 + 0.92 * smoothstep(0.0, 0.95, vCap.x)) * mix(1
     if (passo) for (const p of passo.pes) encosta(p, p.onde.x * passo.METRO, p.onde.z * passo.METRO, pz, 17); // a perna que avança sai de baixo do corpo
     passoRastro(px, py, (t - (this.antes || t)) / 1000);
     this.antes = t;
-    pegadas(px, py, this.world.field.trilha, passo);
+    pegadas(px, py, this.world.field, passo);
     this.tapete.update(px, py, s.radius, budgetMs, (i, j, poe) => this.preenche(i, j, poe));
     this.folhas.update(px, py, pz);
   }
