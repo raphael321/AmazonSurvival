@@ -1,3 +1,4 @@
+import { VISTA } from './vista.js';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { bocaPedra, rochaViva } from './pedras.js';
@@ -24,7 +25,7 @@ function vnoise(x, y) {
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
 }
 
-const uBoca = { value: new THREE.Vector4() }; // posição da boca e para onde ela olha
+const uBoca = VISTA.uBoca; // posição da boca e para onde ela olha
 // Rocha da gruta: foto de rocha projetada dos três lados, com relevo, veios escorridos e poças de umidade
 function rochaGruta(op) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide, ...op });
@@ -235,7 +236,7 @@ export class Cave {
     this.decorate();
     // ---- boca: modelo da Tripo, de frente para o início ----
     this.mouth = { x: mx, y: my, z: this.mouthZ, rot: Math.atan2(fx, fy) };
-    uBoca.value.set(mx, my, fx, fy);
+    uBoca.value.set(mx, my, fx, fy); VISTA.uBocaAlto.value = this.mouthZ + 260;
     const p0 = path[0];
     let pB = path[path.length - 1];
     for (const q of path) if (q.floor + R * 1.9 < f.H(q.x, q.y) - 20) { pB = q; break; }

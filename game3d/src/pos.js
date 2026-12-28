@@ -34,7 +34,7 @@ export class Pos {
     const U = (this.u = {
       tCena: u(null), tProf: u(null), tRed: u(null), tOcl: u(null), tMov: u(null), tHist: u(null), tBrilho: u(null), tChuva: u(null), tExp: u(null), tRuido: u(TEX.chao_musgo), tSombra: u(null),
       uNF: V2(), uInv: u(new THREE.Matrix4()), uCam: u(new THREE.Vector3()), uTan: V2(), uPasso: V2(), uP: V2(), uTime: u(0), uQuadro: VISTA.uQuadro, uChao: u(0), uVento: V2(), uBaixa: u(0), uGruta: u(0), uRico: u(1),
-      uNevoa: u(new THREE.Color()), uSolV: u(new THREE.Vector3()), uSM: u(new THREE.Matrix4()), uFeixe: u(0), uInvVP: u(new THREE.Matrix4()), uVPAnt: u(new THREE.Matrix4()), uNovo: u(1), uDesf: u(0), uBri: u(1), uCS: V2(), uDt: u(0.016),
+      uNevoa: u(new THREE.Color()), uSolV: u(new THREE.Vector3()), uSM: u(new THREE.Matrix4()), uFeixe: u(0), uBoca: VISTA.uBoca, uBocaAlto: VISTA.uBocaAlto, uInvVP: u(new THREE.Matrix4()), uVPAnt: u(new THREE.Matrix4()), uNovo: u(1), uDesf: u(0), uBri: u(1), uCS: V2(), uDt: u(0.016),
       uChuva: climaUniforms.uChuva, uFechado: u(0), uNoite: climaUniforms.uNoite, uSunDir: LUZ.uSunDir, uSunCol: LUZ.uSunCol, uSkyCol: LUZ.uSkyCol,
     });
     const f = (nomes, src) => passe(Object.fromEntries(nomes.split(' ').map((n) => [n, U[n]])), src);
@@ -45,9 +45,9 @@ export class Pos {
 void main() { vec2 e = uP * 0.5; float d = min(min(texture2D(tProf, vUv + e).r, texture2D(tProf, vUv - e).r), min(texture2D(tProf, vUv + vec2(e.x, -e.y)).r, texture2D(tProf, vUv + vec2(-e.x, e.y)).r)); vec3 c = texture2D(tCena, vUv).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); gl_FragColor = vec4(min(c, vec3(24.0)), lin(d)); }`);
 
     // R oclusão · G névoa baixa · B sombra de contato · A feixes de sol
-    this.mOcl = f('tRed tRuido tSombra uTan uPasso uInv uCam uTime uChao uVento uBaixa uQuadro uSolV uSM uSunDir uSunCol uFeixe', /* glsl */ `
+    this.mOcl = f('tRed tRuido tSombra uTan uPasso uInv uCam uTime uChao uVento uBaixa uQuadro uSolV uSM uSunDir uSunCol uFeixe uBoca uBocaAlto', /* glsl */ `
 #include <packing>
-uniform sampler2D tRed, tRuido, tSombra; uniform vec2 uTan, uPasso, uVento; uniform mat4 uInv, uSM; uniform vec3 uCam, uSolV, uSunDir, uSunCol; uniform float uTime, uChao, uBaixa, uQuadro, uFeixe;
+uniform sampler2D tRed, tRuido, tSombra; uniform vec2 uTan, uPasso, uVento; uniform mat4 uInv, uSM; uniform vec3 uCam, uSolV, uSunDir, uSunCol; uniform float uTime, uChao, uBaixa, uQuadro, uFeixe, uBocaAlto; uniform vec4 uBoca;
 vec3 pos(vec2 uv) { float z = textureLod(tRed, uv, 0.0).a; return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
 void main() {
   vec3 P = pos(vUv); float z = -P.z;
@@ -92,7 +92,9 @@ void main() {
       vec2 borda = smoothstep(vec2(0.0), vec2(0.08), q.xy) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - q.xy);
       float luz = step(q.z - 0.002, unpackRGBAToDepth(textureLod(tSombra, q.xy, 0.0)));
       float po = 0.6 + 1.6 * texture2D(tRuido, w.xz / 700.0 + vec2(w.y / 500.0) - uVento * 0.006, 2.0).g;
-      float b = borda.x * borda.y * step(q.z, 1.0); aberto += luz * b; visto += b; // fora do mapa de sombra não se sabe: não soma
+      // dentro e logo na frente da caverna não há feixe: o breu baixava a média de ar aberto e o buraco acendia inteiro
+      vec2 bo = w.xz - uBoca.xy; float fora = max(max(step(320.0, dot(bo, uBoca.zw)), step(300.0, abs(bo.x * uBoca.w - bo.y * uBoca.z))), step(700.0, length(bo)));
+      float b = borda.x * borda.y * step(q.z, 1.0) * max(fora, step(uBocaAlto, w.y)); aberto += luz * b; visto += b; // fora do mapa de sombra não se sabe: não soma
       fx += b * luz * ds * po * exp(-max(0.0, w.y - uChao) / 900.0);
     }
     float mu = dot(dir, uSunDir), h = 0.70;
