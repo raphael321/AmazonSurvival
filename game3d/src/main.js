@@ -63,6 +63,7 @@ const hud = document.getElementById('hud');
 const hctx = hud.getContext('2d');
 
 const scene = new THREE.Scene();
+scene.matrixAutoUpdate = false; // fica na origem: assim quem está parado não é recalculado a cada quadro
 // perspectiva atmosférica: o longe se funde na cor do horizonte do céu
 scene.background = SKY.horizon;
 scene.fog = new THREE.FogExp2(SKY.horizon, 0.00023); // ar úmido da floresta

@@ -39,6 +39,19 @@ export class Physics {
     this.world = world;
   }
 
+  // só o que tem malha de colisão, guardado por um quarto de segundo: a varredura de todas as plantas em volta
+  // era refeita a cada pé, a cada quadro, e custava mais de 1 ms
+  solidos(x, y, r) {
+    const S = this.world.streamer, v = S.stats.built + S.stats.disposed * 1e6, t = performance.now(), M = (this.perto ||= []), FOLGA = 160;
+    let e = M.find((q) => q.v === v && t - q.t < 250 && Math.abs(q.x - x) + r <= q.r && Math.abs(q.y - y) + r <= q.r);
+    if (!e) {
+      e = { v, t, x, y, r: r + FOLGA, l: S.propsNear(x, y, r + FOLGA).filter((p) => p.phys) };
+      if (M.length > 7) M.shift();
+      M.push(e);
+    }
+    return e.l;
+  }
+
   // corpos com malha perto de um ponto: { model, matrix, inverse, scale }
   bodiesNear(x, y, r = 260) {
     const w = this.world, out = [];
@@ -60,7 +73,7 @@ export class Physics {
       }
       out.push({ model, bvh: bvhFor(model), m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale, ponte: p.bridge || null });
     };
-    for (const p of w.streamer.propsNear(x, y, r + 400)) take(p);
+    for (const p of this.solidos(x, y, r + 400)) take(p);
     for (const p of w.extras) take(p);
     for (const b of w.bridges.near(x, y)) if (b.prop) take(b.prop);
     return out;
