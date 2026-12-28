@@ -118,7 +118,7 @@ export class Fish {
       if (!f.big) f.nado = (f.nado ?? f.depth) + (Math.min(f.depth, Math.max(5, -H(f.x, f.y) - 5)) - (f.nado ?? f.depth)) * Math.min(1, dt * 2);
       const fundo = f.big ? f.depth : f.nado;
       let z = -fundo, pitch = 0;
-      if (!f.big && f.jump < 0 && Math.random() < dt * 0.04 && !(cam && Math.hypot(cam.position.x - f.x, cam.position.z - f.y) < 300)) { f.jump = 0; respingaAgua(f.x, f.y, 0.35, f.size); }
+      if (!f.big && f.jump < 0 && Math.random() < dt * 0.006 && !(cam && Math.hypot(cam.position.x - f.x, cam.position.z - f.y) < 300)) { f.jump = 0; respingaAgua(f.x, f.y, 0.35, f.size); }
       if (f.jump >= 0) {
         f.jump += dt / 0.8;
         const s = Math.sin(Math.PI * f.jump);

@@ -107,8 +107,9 @@ void main() {
   #endif
   float cai = max(0.0, vTempo), t = vTempo - uTime, s = vLado * 88.0 + uCamada * 31.0;
   float ar = clamp(cai / max(0.3, uFim), 0.0, 1.0);
-  s += (n(vec2(s * 0.06, t * 1.6)) - 0.5) * (1.6 + 2.6 * ar) + (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 2.8 * ar;
-  float estouro = vBate < 0.0 ? 0.0 : exp(-vBate * 15.0);
+  // logo depois de bater a água anda devagar e a torção virava veio de mármore: ali ela é só espuma miúda
+  float estouro = vBate < 0.0 ? 0.0 : exp(-vBate * 15.0), lento = vBate < 0.0 ? 0.0 : exp(-vBate * 4.5);
+  s += ((n(vec2(s * 0.06, t * 1.6)) - 0.5) * (1.6 + 2.6 * ar) + (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 2.8 * ar) * (1.0 - 0.85 * lento);
   // desenho em três tamanhos; o fino some de longe, onde só cintilaria
   float fino = 1.0 - smoothstep(0.35, 1.1, fwidth(vLado) * 88.0);
   float g1 = n(vec2(s * 0.11, t * 2.4)), g2 = n(vec2(s * 0.36 + 5.0, t * 5.0));
@@ -122,10 +123,11 @@ void main() {
   float rasga = smoothstep(0.0, 0.25, ar + (g1 - 0.5) * 0.20);
   if (vBate >= 0.0) agua = agua * 1.15 - 0.10;
   agua = mix(0.10 + 0.34 * g1 + 0.20 * g2, agua, rasga);
+  if (lento > 0.02) agua = mix(agua, 0.34 + 0.50 * n(vec2(s * 0.55, t * 26.0)) + 0.34 * mix(0.5, n(vec2(s * 1.5, t * 64.0)), fino), 0.85 * lento);
   agua += rasga * (0.35 + 0.65 * ar) * (grao - 0.5) * 0.70;
   float meio = 1.0 - abs(vFio), beirada = n(vec2(t * 3.4, sign(vFio) * 5.0 + 2.0)) * 0.6 + n(vec2(t * 9.0, sign(vFio) * 3.0)) * 0.4;
   // na beirada a lâmina é lisa e âmbar; descendo ela pega ar e fica creme
-  float branco = clamp(rasga * smoothstep(0.26, 0.98, agua * 0.98 + 0.42 * ar - 0.04) + estouro * 0.7, 0.0, 1.0);
+  float branco = clamp(rasga * smoothstep(0.26, 0.98, agua * 0.98 + 0.42 * ar - 0.04) + estouro * 0.7 + lento * 0.25, 0.0, 1.0);
   float a;
   if (uCamada < 0.5) {
     a = smoothstep(0.02 + 0.16 * ar, 0.10 + (0.46 + 0.16 * fino) * ar, agua * 0.85 + meio * 0.24); // abre vãos só embaixo
@@ -137,6 +139,8 @@ void main() {
     a = smoothstep(0.32, 0.95, g1 * 0.55 + g2 * 0.55) * smoothstep(0.10, 0.95, meio + (g2 - 0.5) * 0.4) * (0.05 + 0.30 * ar + 0.40 * estouro);
     branco = 1.0;
   }
+  // depois da batida o lençol abre sem contorno: a borda da malha aparecia como uma caixa de vidro
+  if (vBate >= 0.0) a *= uCamada > 0.5 ? smoothstep(0.02, 0.22, vBate) * smoothstep(0.10, 0.80, meio) : smoothstep(0.02, 0.62, meio + (g2 - 0.5) * 0.5 + (grao - 0.5) * 0.35);
   float pe = smoothstep(48.0, 4.0, vY + 22.0 * (g1 - 0.5));
   a *= smoothstep(-3.0, mix(15.0, 20.0, uCamada), vY + 7.0 * (g2 - 0.5));
   a *= smoothstep(-0.62, -0.40, vTempo);
@@ -345,7 +349,8 @@ ${BEIRA_GLSL}
   float lamina = n(vec2(cota * 0.17, vLado * 0.006)) * 0.6 + n(vec2(cota * 0.55, vLado * 0.014 + 4.0)) * 0.4;
   r *= mix(1.0, mix(0.50, 1.28, smoothstep(0.25, 0.72, lamina)), smoothstep(0.75, 0.35, abs(normalize(vWN).y)) * (1.0 - verde * 0.6));
   // acima da beirada é morro de mata, não pedra lavada: musgo e folha escura
-  r = mix(r, mu * vec3(0.52, 0.66, 0.40), 0.94 * smoothstep(uAltura + 1.0, uAltura + 13.0, vW.y + 9.0 * n(vec2(vLado, vW.y) * 0.09)));
+  float morro = 0.94 * smoothstep(uAltura + 1.0, uAltura + 13.0, vW.y + 9.0 * n(vec2(vLado, vW.y) * 0.09) + 14.0 * smoothstep(84.0, 104.0, abs(vLado)));
+  r = mix(r, mu * vec3(0.52, 0.66, 0.40), morro);
   r *= 1.0 - 0.50 * perto * smoothstep(uAltura + 2.0, uAltura - 18.0, vW.y);
   float molh = max(max(perto, molhaBeira(vW, uTime)), uMolhado * 0.8);
   r *= mix(vec3(1.0), vec3(0.36, 0.31, 0.26), molh);
@@ -365,7 +370,7 @@ ${BEIRA_GLSL}
     roughnessFactor = sqrt(min(1.0, roughnessFactor * roughnessFactor + min(0.45, dot(nx, nx) + dot(ny, ny))));
   }`).replace('#include <opaque_fragment>', `
   // brilho de pedra molhada contra o céu
-  { float fr = 0.02 + 0.98 * pow(1.0 - max(0.12, abs(dot(normalize(normal), normalize(vViewPosition)))), 5.0) * (1.0 - roughnessFactor) * (1.0 - roughnessFactor); outgoingLight += vec3(dot(uSkyCol, vec3(0.33))) * vec3(0.060, 0.060, 0.056) * fr * molh * smoothstep(-0.2, 0.7, (vec4(normal, 0.0) * viewMatrix).y); }
+  { float fr = 0.02 + 0.98 * pow(1.0 - max(0.12, abs(dot(normalize(normal), normalize(vViewPosition)))), 5.0) * (1.0 - roughnessFactor) * (1.0 - roughnessFactor); outgoingLight += vec3(dot(uSkyCol, vec3(0.33))) * vec3(0.060, 0.060, 0.056) * fr * molh * (1.0 - morro) * smoothstep(-0.2, 0.7, (vec4(normal, 0.0) * viewMatrix).y); }
   #include <opaque_fragment>`);
   };
   return m;
@@ -633,6 +638,12 @@ export class Waterfall {
       const s = (k % 2 ? 1 : -1) * (95 + sorte(k, 11) * 205), t = -185 + sorte(k, 13) * 150, z = alt(s, t), [x, y] = P(s, t);
       if (z < f.H(x, y) - 2) continue;
       props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp: ['ubim', 'feto', 'calateia', 'feto2', 'anturio', 'taja'][k % 6], x, y, z: z - 7, s: 1.0 + sorte(k, 17) * 0.8, rot: k * 2.1 });
+    }
+    // folhagem nos dois cantos da beirada, onde a pedra lisa dobrava como uma casca
+    for (let k = 0; k < 18; k++) {
+      const s = (k % 2 ? 1 : -1) * (91 + sorte(k, 21) * 27), t = meio.T - 6 - sorte(k, 23) * 46, z = alt(s, t), [x, y] = P(s, t);
+      if (z < f.H(x, y) - 2) continue;
+      props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp: ['feto', 'anturio', 'feto2', 'calateia'][k % 4], x, y, z: z - 4, s: 0.55 + sorte(k, 27) * 0.4, rot: k * 2.7 });
     }
     // capoeira agarrada no talude dos lados: é o que faz a pedra parecer parte do morro
     for (let k = 0; k < 130; k++) {

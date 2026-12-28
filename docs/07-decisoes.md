@@ -389,6 +389,8 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 - **Pedra:** mais escura e com mais relevo quando molhada, e só a face de trás faz sombra. A da frente sombreava a si mesma e saía granulada.
 - **Rio:** na água turva a sombra das árvores chega desbotada. A luz se desvia na medida física.
 - **Peixes pequenos:** a 22–34 de profundidade e com menos cor.
+- **Água que bate na pedra:** logo depois da batida é espuma miúda, sem torção, e o lençol some nas bordas. Torcida devagar, parecia veio de mármore.
+- **Salto dos peixes:** caiu de 4% para 0,6% de chance por segundo por peixe. Antes havia quase sempre um no ar, e nas fotos parecia parado.
 - **Medir cintilação:** repetir com a câmera andando mais devagar. Se cai junto com a velocidade, é detalhe passando pelo pixel, não defeito.
 - **Revisor separado:** notas de 3,5 a 6 antes das correções acima. Não houve nova nota depois delas.
 
