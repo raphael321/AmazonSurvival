@@ -38,6 +38,7 @@ try {
   await p.evaluate((n) => { const q = __game.qualidade; q.auto = false; q.n = n; q.aplica(); }, NIVEL);
   console.log('abriu em', ((Date.now() - t0) / 1000).toFixed(1), 's');
   console.log('placa:', await p.evaluate(() => { const g = __game.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e.UNMASKED_RENDERER_WEBGL); }));
+  console.log('abertura', JSON.stringify(await p.evaluate(() => window.__abertura || null)));
   await p.waitForTimeout(3500);
   const foto = async (nome) => { await p.screenshot({ path: `${saida}/${nome}.jpg`, quality: 90, type: 'jpeg' }); };
   // bicho parado ou andando, à frente e ao lado do jogador, no estado pedido
@@ -225,7 +226,7 @@ try {
     if (c === 'joga') {
       // do começo até a cachoeira só com teclado e câmera, sem saltar: desvia quando fica preso
       const onde = () => p.evaluate(() => ({ x: Math.round(__game.player.x), y: Math.round(__game.player.y), vida: __game.player.hp ?? null }));
-      await p.evaluate(() => { window.__J = []; let a = performance.now(); (function r() { const b = performance.now(); __J.push(b - a); a = b; requestAnimationFrame(r); })(); });
+      await p.evaluate(() => { window.__J = []; let a = performance.now(); (function r() { const b = performance.now(); __J.push(b - a); a = b; if (!window.__paraQ) requestAnimationFrame(r); })(); });
       const alvos = [[555, 1010], [1000, 1330]], ini = await onde(); let ant = ini, preso = 0, desvio = 0, n = 0; const t0 = Date.now(); console.log('começo', JSON.stringify(ini));
       await p.keyboard.down('Shift'); await p.keyboard.down('w');
       while (alvos.length && Date.now() - t0 < 80000) {
@@ -377,6 +378,176 @@ try {
           const u = ((c.x - b.x) * b.dx + (c.y - b.y) * b.dy) * s; return { fim: Math.round(u), chegou: modo === 'atravessa' ? u < -b.l / 2 + 20 : Math.hypot(c.x - g.player.x, c.y - g.player.y) < 115, maiorSalto: +salto.toFixed(1), alemDoPasso: +extra.toFixed(1), maiorDegrau: +sobe.toFixed(1), nadou: +(nada / n).toFixed(2) };
         }, [b, s, modo])));
         if (process.env.LARGURA) console.log('  empurrão por raio (u: raio=para onde vai):', await p.evaluate(([b, s]) => { const g = __game, ph = g.world.physics, o = []; for (let u = 100; u >= -110; u -= 10) for (const r of [12, 14, 16, 20]) { const x = b.x + s * u * b.dx, y = b.y + s * u * b.dy, bod = ph.bodiesNear(x, y), z = ph.groundAt(x, y, g.capy.z > 5 ? 26 : 26, bod), e = { x, y, z, grounded: true }; ph.pushOut(e, r, 52, bod); const d = Math.hypot(e.x - x, e.y - y); if (d > 0.5) o.push(`${u}: ${r}=${(((e.x - b.x) * b.dx + (e.y - b.y) * b.dy) * s - u).toFixed(1)},${(-(e.x - b.x) * b.dy + (e.y - b.y) * b.dx).toFixed(1)} z${z.toFixed(0)}`); } return o.join(' | ') + ' || capi ' + [((g.capy.x - b.x) * b.dx + (g.capy.y - b.y) * b.dy) * s, -(g.capy.x - b.x) * b.dy + (g.capy.y - b.y) * b.dx, g.capy.z, g.capy.vx, g.capy.vy].map((v) => v.toFixed(1)).join(' ') + ' ' + g.capy.state; }, [b, s]));
+      }
+    }
+    if (c === 'lanca') {
+      // tecla 5; clique estoca; F ou botão direito arremessa: a vida do bicho cai? a lança crava e volta para a mão?
+      const N = (o) => JSON.stringify(o), est = () => p.evaluate(() => ({ na_mao: __game.inv.id, lancas: __game.inv.lancas, noAr: __game.combat.lancas.map((l) => ({ presa: l.presa, bicho: !!l.bicho })), golpe: __game.player.attack?.golpe?.nome }));
+      await p.evaluate(() => { __game.ponto('campo'); __game.ponto(); __game.tempoSettings.automatico = __game.tempoSettings.relogio = false; }); await p.waitForTimeout(3000); await limpa(); await perto(200);
+      const vida = (id) => p.evaluate((id) => { const d = __game.dinos.todos.find((q) => q.id === id); return d ? { hp: d.hp, morto: !!d.dead, estado: d.state, d: Math.round(Math.hypot(d.x - __game.player.x, d.y - __game.player.y)) } : 'sumiu'; }, id);
+      const mira = (id) => p.evaluate(async (id) => { // o centro da tela no corpo do bicho, como faria quem joga
+        const g = __game, d = g.dinos.todos.find((q) => q.id === id); let X = 0, Y = 0;
+        for (let k = 0; k < 60; k++) { await new Promise(requestAnimationFrame); const m = d.pelvis; if (!m) continue; const o = g.camera.position, v = [m[0] - o.x, m[2] - o.y, m[1] - o.z], e = g.camera.matrixWorldInverse.elements, em = (l) => e[l] * v[0] + e[l + 4] * v[1] + e[l + 8] * v[2], Z = -em(2); X = em(0) / Z; Y = em(1) / Z; g.gameCam.yaw += X * 0.3; g.gameCam.pitch -= Y * 0.3; }
+        return [X, Y].map((q) => +q.toFixed(3)); }, id);
+      await p.keyboard.press('5'); await p.waitForTimeout(700); console.log('lança na mão', N(await est()));
+      await p.mouse.move(960, 540);
+      for (const [kind, frente] of [['onca', 95], ['amazon', 130]]) {
+        await limpa(); const id = await poe(kind, frente, 0, { fixo: 1, state: 'idle', want: 0, a: 0 }); await p.waitForTimeout(900); const antes = await vida(id);
+        for (let k = 0; k < 2; k++) { await p.mouse.down(); await p.waitForTimeout(40); await p.mouse.up(); await p.waitForTimeout(300); await foto(`lanca-estoca-${kind}-${k}`); await p.waitForTimeout(1300); }
+        console.log('estocada', kind, frente, N(antes), '->', N(await vida(id)), N(await est()));
+      }
+      for (const [kind, frente, modo] of [['onca', 330, 'F'], ['amazon', 420, 'direito'], ['onca', 600, 'F']]) {
+        await limpa(); await p.evaluate(() => { __game.inv.lancas = 1; }); const id = await poe(kind, frente, 0, { fixo: 1, state: 'idle', want: 0, a: 0 }); await p.waitForTimeout(900);
+        const antes = await vida(id), erro = await mira(id); if (modo === 'F') await p.keyboard.press('f'); else { await p.mouse.down({ button: 'right' }); await p.waitForTimeout(40); await p.mouse.up({ button: 'right' }); }
+        const traj = []; for (let k = 0; k < 9; k++) { await p.waitForTimeout(170); if (k === 2 || k === 5) await foto(`lanca-voa-${kind}-${frente}-${k}`); traj.push(await p.evaluate((id) => { const l = __game.combat.lancas[0], d = __game.dinos.todos.find((q) => q.id === id); return l ? [Math.round(l.g.position.x - d.x), Math.round(l.g.position.z - d.y), Math.round(l.g.position.y - d.z), l.presa ? (l.bicho ? 'no bicho' : 'cravada') : 'voa'].join(' ') : '-'; }, id)); }
+        console.log('arremesso', modo, kind, frente, 'mira fora do centro', N(erro), N(antes), '->', N(await vida(id)), N(await est()), '\n   lança em relação ao bicho:', traj.join(' | '));
+      }
+      // vai até a lança e recolhe
+      await p.waitForTimeout(2500); const re = await p.evaluate(async () => { const g = __game, l = g.combat.lancas[0]; if (!l) return 'sem lança no chão'; g.player.x = l.g.position.x + 30; g.player.y = l.g.position.z; g.player.z = g.world.groundZ(g.player.x, g.player.y); await new Promise((k) => setTimeout(k, 1200)); return { lancas: g.inv.lancas, noChao: g.combat.lancas.length }; });
+      console.log('recolher', N(re));
+      // bicho solto, vindo para cima
+      await limpa(); await p.evaluate(() => { __game.inv.lancas = 1; __game.player.hp = 100; }); const id = await poe('onca', 300, 0, {}); const h0 = await vida(id); let n = 0;
+      for (let k = 0; k < 14; k++) { await p.evaluate((id) => { const g = __game, d = g.dinos.todos.find((q) => q.id === id); if (d) { const f = g.gameCam.basis().fwd, a0 = Math.atan2(f[1], f[0]), a1 = Math.atan2(d.y - g.player.y, d.x - g.player.x); window.__giro = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); g.gameCam.yaw += window.__giro; } }, id); await p.mouse.down(); await p.waitForTimeout(40); await p.mouse.up(); n++; await p.waitForTimeout(950); const v = await vida(id); if (v === 'sumiu' || v.morto) break; }
+      console.log('onça solta', N(h0), '->', N(await vida(id)), 'cliques', n, 'vida do jogador', await p.evaluate(() => Math.round(__game.player.hp)));
+    }
+    if (c === 'som') {
+      // não dá para ouvir daqui: mede o nível que sai do jogo em cada situação e se tudo carregou
+      await p.mouse.click(960, 540); await p.waitForTimeout(3500);
+      await p.evaluate(() => { const s = __game.som, A = (window.__an = s.ac.createAnalyser()); A.fftSize = 8192; s.geral.connect(A); });
+      const nivel = (ms) => p.evaluate(async (ms) => { const A = __an, b = new Float32Array(A.fftSize); let pico = 0, soma = 0, n = 0, t0 = performance.now(); while (performance.now() - t0 < ms) { await new Promise((k) => setTimeout(k, 90)); A.getFloatTimeDomainData(b); for (const v of b) { const x = Math.abs(v); if (x > pico) pico = x; soma += v * v; n++; } } return { mediaDb: +(10 * Math.log10(soma / n + 1e-12)).toFixed(1), pico: +pico.toFixed(2) }; }, ms);
+      console.log('som', await p.evaluate(() => __game.som.ac.state + ' carregados: ' + Object.keys(__game.som.buf).length + ' ' + Object.keys(__game.som.buf).join(' ')));
+      for (const n of ['campo', 'cachoeira', 'trilha', 'noite']) { await p.evaluate((n) => { __game.ponto(n); }, n); await p.waitForTimeout(5000); console.log('som em', n, JSON.stringify(await nivel(2500))); }
+      await p.evaluate(() => { __game.ponto('campo'); __game.ponto(); }); await p.waitForTimeout(4000); await limpa();
+      console.log('parado', JSON.stringify(await nivel(1500))); await p.keyboard.down('w'); console.log('andando', JSON.stringify(await nivel(3000))); await p.keyboard.up('w');
+      for (const n of ['1', '2', '5']) { await p.keyboard.press(n); await p.waitForTimeout(500); const m = nivel(1100); await p.mouse.down(); await p.waitForTimeout(40); await p.mouse.up(); console.log('golpe da arma', n, JSON.stringify(await m)); }
+      const tr = nivel(9000).catch((e) => String(e).slice(0, 200)); await p.evaluate(() => { __game.tempo.pula('chuva', 14.75); __game.avisa('trovao', { dist: 300, forca: 0.9, x: __game.player.x + 300, y: __game.player.y }); }).catch((e) => console.log('aviso do trovão falhou:', String(e).slice(0, 300))); console.log('trovão', JSON.stringify(await tr));
+    }
+    if (c === 'sombra') {
+      // peso do mapa de sombra do sol, trocando o tamanho na mesma página: tempo da placa por quadro e foto de cada um
+      for (const n of (process.env.PONTOS || 'campo trilha cachoeira').split(' ')) {
+        const R = {};
+        for (let v = 0; v < 4; v++) for (const T of [2048, 3072]) {
+          await p.evaluate(([n, T, v]) => { const g = __game; if (!v) g.ponto(n); g.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) { o.shadow.mapSize.set(T, T); o.shadow.map?.dispose(); o.shadow.map = null; } }); }, [n, T, v]);
+          await p.waitForTimeout(v ? 1200 : T > 2048 ? 1200 : 9000);
+          const m = await p.evaluate(async () => { const L = [], q = __game.qualidade; q.aoMedir = (x) => L.push(x); const t0 = performance.now(); let k = 0; while (performance.now() - t0 < 3000) { await new Promise(requestAnimationFrame); k++; } q.aoMedir = null; L.sort((a, b) => a - b); return [L[L.length >> 1], L.reduce((a, b) => a + b, 0) / L.length, k / 3]; });
+          (R[T] ||= []).push(m); if (v === 3) await foto(`sombra-${n}-${T}`);
+        }
+        console.log('sombra', n, Object.entries(R).map(([T, l]) => T + ': placa ' + l.map((m) => m[1].toFixed(2)).join(' ') + ' ms, fps ' + l.map((m) => m[2].toFixed(0)).join(' ')).join(' | '));
+      }
+    }
+    if (c === 'mata' || c === 'giro') {
+      // mata fechada: os lugares com mais plantas rasteiras fora da trilha, e a própria trilha, com a câmera do jogo
+      await p.evaluate(() => { const g = __game; g.ponto('trilha'); g.ponto(); });
+      await p.waitForTimeout(6000);
+      const lug = await p.evaluate(() => {
+        const g = __game, F = g.world.field, P = []; for (const c of g.world.streamer.chunks.values()) if (c.lod < 2) for (const q of c.props.list || []) if (q.x !== undefined) P.push([q.x, q.y]);
+        const x0 = g.player.x, y0 = g.player.y, L = [];
+        for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) { const x = x0 + i * 90, y = y0 + j * 90; if (F.H(x, y) < 12 || F.slope(x, y) > 0.35 || F.trilha?.peso(x, y) > 0.01) continue; let n = 0; for (const [a, b] of P) if (Math.hypot(a - x, b - y) < 220) n++; L.push([Math.round(x), Math.round(y), n]); }
+        L.sort((a, b) => b[2] - a[2]); const R = []; for (const l of L) if (R.length < 3 && R.every((r) => Math.hypot(r[0] - l[0], r[1] - l[1]) > 350)) R.push(l);
+        const t = F.trilha, q = t.ramos[0].p; let m = q[0], md = 1e9; for (const e of q) { const d = Math.hypot(e.x - x0, e.y - y0); if (d < md) { md = d; m = e; } }
+        return [['trilha', Math.round(m.x), Math.round(m.y), 0], ...R.map((r, i) => ['mata' + (i + 1), ...r])]; });
+      console.log('lugares', JSON.stringify(lug));
+      const vai = (x, y, yaw) => p.evaluate(([x, y, yaw]) => { const g = __game; Object.assign(g.player, { x, y, z: g.world.groundZ(x, y), vx: 0, vy: 0, hp: 100 }); g.gameCam.yaw = yaw; g.gameCam.pitch = 0.3; g.gameCam.dist = 270; g.gameCam.idle = 0; g.view.semRecorte = false; g.dinos.todos = g.dinos.todos.filter((d) => (d.body?.dispose(), false)); }, [x, y, yaw]);
+      for (const [n, x, y] of lug) {
+        if (c === 'mata') {
+          const R = [];
+          for (const yaw of [0.6, 2.7, 4.8]) {
+            await vai(x, y, yaw); await p.waitForTimeout(2500); if (yaw === 0.6) await foto('mata-' + n);
+            await p.evaluate(() => { window.__L = []; __game.qualidade.aoMedir = (v) => __L.push(v); });
+            await p.keyboard.down('w'); await p.waitForTimeout(400); const m = await mede(5); await p.keyboard.up('w');
+            const o = await p.evaluate(([x, y]) => { __game.qualidade.aoMedir = null; const L = __L.sort((a, b) => a - b); return [L[L.length >> 1] || 0, Math.hypot(__game.player.x - x, __game.player.y - y) / 48]; }, [x, y]);
+            R.push(m.fps + ' fps, pior 1% ' + m.piorQuadro1pct_ms + ' ms, placa ' + o[0].toFixed(1) + ' ms, andou ' + o[1].toFixed(0) + ' m'); }
+          console.log('mata', n, R.join(' | '));
+        } else {
+          // gira a 360 graus por segundo contados em quadros e guarda quadros seguidos, já com o antisserrilhado
+          await vai(x, y, 0.6); await p.waitForTimeout(3000);
+          const F = await p.evaluate(async () => {
+            const g = __game, cv = g.renderer.domElement, B = []; const orig = g.gameCam.update; let k = 0; g.gameCam.update = function (dt, ...a) { if (k < 90) g.gameCam.yaw += 6 * Math.PI / 180; k++; return orig.call(this, dt, ...a); };
+            while (k < 96) { await new Promise(requestAnimationFrame); if (k >= 20 && B.length < 12 || k >= 90) B.push([k, await createImageBitmap(cv, { resizeWidth: 960, resizeHeight: 540, resizeQuality: 'high' })]); }
+            g.gameCam.update = orig; const o = document.createElement('canvas'); o.width = 960; o.height = 540; const c = o.getContext('2d'); return B.map(([k, b]) => { c.drawImage(b, 0, 0); return [k, o.toDataURL('image/jpeg', 0.9)]; }); });
+          const { writeFile } = await import('node:fs/promises'); for (const [i, [k, u]] of F.entries()) await writeFile(`${saida}/giro-${n}-${String(i).padStart(2, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64'));
+          console.log('giro', n, F.map((q) => q[0]).join(' '));
+        }
+      }
+    }
+    if (c === 'travada') {
+      // maior quadro na cachoeira e na caverna, na primeira visita e andando, e os shaders criados já com o jogo aberto.
+      // TRACO=1 grava também o que o Chrome e o processo da placa faziam (traco.json na pasta de saída)
+      console.log('memoria', JSON.stringify(await p.evaluate(() => { const i = __game.renderer.info; return { geometrias: i.memory.geometries, texturas: i.memory.textures, shaders: i.programs.length }; })));
+      await p.evaluate(() => {
+        const g = __game, gl = g.renderer.getContext(), T = (window.__T = { q: [], liga: false, a: null });
+        const novo = () => ({ gl: 0, pior: [0, ''], vao: [0, ''], comp: 0, dentro: 0 }); T.a = novo(); let fimGL = 0, ult = '';
+        const P = Object.getPrototypeOf(gl); for (const m of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, m); if (typeof d.value !== 'function' || m === 'constructor') continue; const f = d.value;
+          gl[m] = function (...x) { const t = performance.now(), A = T.a; if (fimGL && t - fimGL > A.vao[0]) A.vao = [t - fimGL, ult + ' > ' + m]; const r = f.apply(gl, x), e = performance.now(), dt = e - t; A.gl += dt; if (dt > A.pior[0]) A.pior = [dt, m]; if (m === 'compileShader') A.comp++; fimGL = e; ult = m; return r; }; }
+        const cron = (o, m, nome) => { const f = o?.[m]; if (typeof f !== 'function') return; o[m] = function (...x) { const t = performance.now(), r = f.apply(this, x); (T.a.partes ||= {})[nome] = (T.a.partes[nome] || 0) + performance.now() - t; return r; }; };
+        for (const [n, o] of Object.entries(g)) if (o && typeof o === 'object') { cron(o, 'update', n); if (n === 'pos') cron(o, 'render', 'pos.render'); }
+        cron(g.renderer.shadowMap, 'render', 'sombras');
+        // quem estava sendo desenhado no mapa de sombra quando o shader nasceu
+        let alvo = ''; const rbd = g.renderer.renderBufferDirect; // vale para toda malha, também as instanciadas que trocam o onBeforeShadow
+        g.renderer.renderBufferDirect = function (cam, cena, geo, mt, o, gr) { alvo = [o, geo, mt]; return rbd.call(this, cam, cena, geo, mt, o, gr); };
+        const quem = ([o, geo, mt]) => { const pais = []; for (let q = o; q; q = q.parent) pais.push(q.name || q.type); return [mt.type, 'instanciada ' + !!o.isInstancedMesh, 'pele ' + !!o.isSkinnedMesh, 'visível ' + o.visible, 'quantas ' + o.count, [o.material].flat().map((m) => m.type + ' ' + m.name + ' lado ' + m.side + ' mapa ' + !!m.map).join(), 'atributos ' + Object.keys(geo.attributes).join(' '), 'vértices ' + geo.attributes.position.count, 'dados ' + Object.keys(o.userData).join(' '), pais.join(' < ')].join(' | '); };
+        const cs = gl.compileShader; gl.compileShader = function (...x) { T.a.sombraDe = alvo ? quem(alvo) : 'fora de desenho'; return cs.apply(gl, x); };
+        const raf = window.requestAnimationFrame.bind(window); let ant = 0;
+        window.requestAnimationFrame = (cb) => raf((n) => { const t = performance.now(), A = T.a; if (ant && T.liga) { A.dt = t - ant; A.t = t; A.onde = [g.player.x, g.player.y, g.player.z, g.player.hp].map((v) => Math.round(v)); A.heap = performance.memory?.usedJSHeapSize / 1e6; T.q.push(A); }
+          ant = t; T.a = novo(); fimGL = 0; const eu = T.a, P0 = new Set(g.renderer.info.programs.map((x) => x.id)); if (T.liga) performance.mark('quadro'); cb(n); eu.js = performance.now() - t; const nv = g.renderer.info.programs.filter((x) => !P0.has(x.id)); if (nv.length) eu.novos = nv.map((x) => { const donos = new Set(); for (const o of g.renderer.info.programs) if (o === x) g.scene.traverse((m) => { for (const mt of [m.material, m.customDepthMaterial, m.customDistanceMaterial].flat()) if (mt && g.renderer.properties.get(mt).programs?.has(x.cacheKey)) donos.add(m.type + ' ' + (m.name || m.parent?.name || '?') + ' ' + mt.type + ' ' + mt.name); }); return { nome: x.name, tipo: x.type, donos: [...donos].slice(0, 4), uniformes: Object.keys(x.getUniforms().map).filter((k) => !/Matrix|^fog|Light|^opacity|cameraPosition/.test(k)).slice(0, 14).join(' '), chave: x.cacheKey.replace(/[\s,]+/g, ' ').slice(-190) }; }); });
+      });
+      const conta = async (nome) => { const r = await p.evaluate((nome) => { const T = __T; T.liga = false; const q = T.q; T.q = []; const f = (v) => +v.toFixed(1), z = q[0].t, L = q.map((a) => a.dt).sort((a, b) => a - b), dep = q.filter((a) => a.t - z > 200);
+          return { quadros: q.length, mediana: f(L[L.length >> 1]), p99: f(L[Math.floor(L.length * 0.99)]), maior: f(Math.max(...dep.map((a) => a.dt))), chegada: f(Math.max(...q.filter((a) => a.t - z <= 200).map((a) => a.dt))), acima40: dep.filter((a) => a.dt > 40).length, compilou: q.reduce((s, a) => s + a.comp, 0),
+            piores: q.map((a, i) => [a, i]).filter(([a]) => a.dt > (nome.includes('parado') ? 25 : 35) || a.comp).slice(0, 14).map(([a, i]) => ({ s: f((a.t - z) / 1000), onde: (i ? q[i - 1].onde + ' > ' : '') + a.onde, dt: f(a.dt), js: f(a.js), gl: f(a.gl), pior: [f(a.pior[0]), a.pior[1]], vao: [f(a.vao[0]), a.vao[1]], partes: Object.fromEntries(Object.entries(a.partes || {}).filter(([, v]) => v > 2).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => [k, f(v)])), comp: a.comp, sombraDe: a.sombraDe, novos: a.novos?.map((n) => n.tipo), heap: i ? f(a.heap - q[i - 1].heap) : 0 })) }; }, nome);
+        const { piores, ...o } = r; console.log('##', nome, JSON.stringify(o)); for (const l of piores) console.log('  ', JSON.stringify(l)); };
+      if (process.env.TRACO) await b.startTracing(p, { path: `${saida}/traco.json`, categories: ['gpu', 'gpu.angle', 'v8', 'devtools.timeline', 'blink.user_timing', 'disabled-by-default-v8.gc'] });
+      const liga = () => p.evaluate(() => { __T.q = []; __T.liga = true; });
+      const cav = () => p.evaluate(() => { const g = __game, h = g.cave.hall; g.ponto(); Object.assign(g.player, { x: h.x - h.r * 0.4, y: h.y, z: h.floor + 5, vx: 0, vy: 0 }); });
+      const anda = async (s) => { await p.keyboard.down('w'); for (let i = 0; i < s; i++) { await p.waitForTimeout(1000); await p.evaluate((i) => { __game.gameCam.yaw += [0.6, -1.1, 0.9][i % 3]; }, i); } await p.keyboard.up('w'); };
+      await liga(); await p.evaluate(() => { const g = __game; Object.assign(g.player, { x: g.campfire.x + 150, y: g.campfire.y }); }); await p.waitForTimeout(5000); await conta('fogueira');
+      await liga(); await p.evaluate(() => { __game.ponto('cachoeira'); }); await p.waitForTimeout(25000); await conta('cachoeira parado');
+      if (process.env.TRACO) await b.stopTracing();
+      await p.evaluate(() => { __game.ponto(); Object.assign(__game.player, { x: 555, y: 1010 }); __game.gameCam.yaw = Math.atan2(1401 - 1010, 1112 - 555); }); await p.waitForTimeout(3000); await liga(); await p.keyboard.down('w'); await p.waitForTimeout(9000); await p.keyboard.up('w'); await conta('cachoeira nadando');
+      await liga(); await cav(); await p.waitForTimeout(8000); await conta('caverna parado');
+      await liga(); await anda(9); await conta('caverna andando');
+      console.log('memoria', JSON.stringify(await p.evaluate(() => { const i = __game.renderer.info; return { geometrias: i.memory.geometries, texturas: i.memory.textures, shaders: i.programs.length }; })));
+    }
+    if (c === 'gesto') {
+      // o que a primeira tecla e o primeiro trovão custam de verdade (maior quadro em volta de cada um) e o som que sai depois
+      await p.evaluate(() => { window.__Q = []; let a = performance.now(); (function r() { const b = performance.now(); __Q.push(b - a); a = b; if (!window.__paraQ) requestAnimationFrame(r); })(); });
+      const maior = async (faz, ms) => { await p.evaluate(() => { __Q.length = 0; }); const r = await faz(); await p.waitForTimeout(ms); return [await p.evaluate(() => +Math.max(...__Q).toFixed(0)), r]; };
+      const est = () => p.evaluate(() => { const s = __game.som, v = __game.tempo.trovao; return 'som ' + (s.ac?.state || 'sem contexto') + ', trovão ' + (v.ctx?.state || 'sem contexto') + ', trovões prontos ' + !!v.sons + ', sons ' + Object.keys(s.buf).length; });
+      // o Chrome sem janela libera o áudio sozinho; suspenso, fica como no navegador de quem joga antes do primeiro toque
+      await p.evaluate(async () => { const s = __game.som, v = __game.tempo.trovao; for (const c of new Set([s.ac, v.ctx])) if (c) await c.suspend(); });
+      console.log('antes', await est());
+      console.log('sem tecla, maior quadro', (await maior(async () => {}, 2000))[0], 'ms');
+      console.log('primeira tecla, maior quadro', (await maior(() => p.keyboard.press('Shift'), 2000))[0], 'ms |', await est());
+      const tr = () => p.evaluate(() => { const t = performance.now(); __game.avisa('trovao', { dist: 300, forca: 0.9, x: __game.player.x + 300, y: __game.player.y }); return +(performance.now() - t).toFixed(1); });
+      const [m, d] = await maior(tr, 1500); console.log('primeiro trovão', d, 'ms na chamada, maior quadro', m, 'ms'); console.log('segundo trovão', JSON.stringify(await maior(tr, 1500)));
+      await p.waitForTimeout(8000);
+      const niv = await p.evaluate(async () => { const s = __game.som, A = s.ac.createAnalyser(); A.fftSize = 8192; s.geral.connect(A); const b = new Float32Array(8192); let pico = 0, soma = 0, n = 0; const t0 = performance.now(); while (performance.now() - t0 < 2500) { await new Promise((k) => setTimeout(k, 90)); A.getFloatTimeDomainData(b); for (const v of b) { pico = Math.max(pico, Math.abs(v)); soma += v * v; n++; } } return { mediaDb: +(10 * Math.log10(soma / n + 1e-12)).toFixed(1), pico: +pico.toFixed(2) }; });
+      console.log('nível depois da tecla', JSON.stringify(niv));
+      await p.evaluate(() => { window.__paraQ = true; }); await p.waitForTimeout(300); // senão a cena seguinte contaria cada quadro duas vezes
+    }
+    if (c === 'bote') {
+      // o ataque de verdade: a onça livre caçando o jogador parado (registro de cada salto) e um bote visto de lado, quadro a quadro
+      await p.evaluate(() => { __game.ponto('campo'); __game.ponto(); __game.tempo.pula('sol', 14); }); await p.waitForTimeout(4000); await limpa();
+      const R = await p.evaluate(async () => {
+        const g = __game, out = [], D = g.dinos, dif = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), t0 = performance.now(); let d = null, e = '', s = null, ini = 0, x0 = g.player.x, y0 = g.player.y;
+        while (performance.now() - t0 < 60000) {
+          if (!d || d.dead || !D.todos.includes(d)) { const s = D.spotFor('onca', x0, y0, 350, 500); d = D.spawn('onca', s[0], s[1]); d.z = g.world.groundZ(d.x, d.y); }
+          g.player.hp = 100; g.player.x = x0; g.player.y = y0;
+          const a = d.a, x = d.x, y = d.y, dp = Math.hypot(g.player.x - x, g.player.y - y), er = Math.abs(dif(a, Math.atan2(g.player.y - y, g.player.x - x))); await new Promise(requestAnimationFrame);
+          if (d.state !== e) { (window.__E2 ||= []).push([d.state, +((performance.now() - t0) / 1000).toFixed(1), Math.round(d.x - x0), Math.round(d.y - y0), Math.round(d.speed), +(d.medo || 0).toFixed(1), +(d.travado || 0).toFixed(1)].join(' ')); if (d.state === 'charge') ini = performance.now(); if (d.state === 'leap') s = [Math.round(er * 57), Math.round(dp), Math.round(performance.now() - ini)]; else if (e === 'leap' && s) { out.push(s.concat(Math.round(Math.hypot(g.player.x - d.x, g.player.y - d.y)))); s = null; } e = d.state; }
+        }
+        return out; });
+      console.log('botes em 60 s [virado graus, distância, espera ms, cai a]:', JSON.stringify(R)); console.log('estados [s, dx, dy, velocidade, medo, travado]:', (await p.evaluate(() => __E2)).slice(0, 40).join(' | '));
+      for (const [n, lado] of [['a', 1], ['b', -1]]) {
+        await limpa();
+        const F = await p.evaluate(async (lado) => {
+          const g = __game, P = g.player, d = g.dinos.spawn('onca', P.x + 215, P.y), cv = g.renderer.domElement, B = []; d.z = g.world.groundZ(d.x, d.y); d.scale = 1; d.a = lado * Math.PI / 2; d.speed = 110; d.orbit = lado;
+          const orig = g.gameCam.update, meio = [P.x + 110, P.y]; g.view.semRecorte = true;
+          g.gameCam.update = () => { const z = g.world.groundZ(...meio); g.camera.position.set(meio[0] + 20, z + 85, meio[1] + 300); g.camera.lookAt(meio[0], z + 45, meio[1]); };
+          d.setState('stalk', 0.9); let k = 0, t0 = performance.now(), ult = -99;
+          while (performance.now() - t0 < 3600) { P.hp = 100; await new Promise(requestAnimationFrame); const t = performance.now() - t0; if (t > 750 && t - ult > 62 && B.length < 40) { ult = t; B.push([d.state + ' ' + Math.round(t) + ' v' + Math.round(d.speed) + ' h' + Math.round(d.jz || 0), await createImageBitmap(cv, { resizeWidth: 960, resizeHeight: 540, resizeQuality: 'high' })]); } }
+          g.gameCam.update = orig; g.view.semRecorte = false; const o = document.createElement('canvas'); o.width = 640; o.height = 420; const c = o.getContext('2d'); c.font = '20px sans-serif'; c.fillStyle = '#fff';
+          return B.map(([r, b]) => { c.drawImage(b, 160, 90, 640, 420, 0, 0, 640, 420); c.fillText(r, 8, 24); return o.toDataURL('image/jpeg', 0.9); }); }, lado);
+        const { writeFile } = await import('node:fs/promises'); for (const [i, u] of F.entries()) await writeFile(`${saida}/bote-${n}-${String(i).padStart(2, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64'));
       }
     }
     if (c === 'some') {
