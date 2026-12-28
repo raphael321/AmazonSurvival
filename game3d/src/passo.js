@@ -14,6 +14,7 @@ const { Quaternion: Q, Vector3: V, MathUtils: U } = THREE, G = Math.PI / 180;
 const clamp = U.clamp, lerp = U.lerp, suave = (a, b, v) => U.smoothstep(v, a, b), aprox = (dt, vel) => 1 - Math.exp(-dt * vel);
 const angulo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const CIMA = OSSOS.filter((n) => !/Leg|Foot|Toe|Hips/.test(n)), PERNAS = OSSOS.filter((n) => /Leg|Foot|Toe/.test(n)), BRACOS = OSSOS.filter((n) => /Shoulder|Arm|Hand/.test(n));
+const PRONTO = 0.08; // m que o pé recolhe antes de tocar o chão
 const PARA_FORA = 6 * G; // ponta do pé virada para fora
 
 export class Passo {
@@ -280,6 +281,8 @@ export class Passo {
     if (!est.agua) for (const p of this.pes) { // perto do chão o pé não atravessa (na água não vale: o chão do jogo ali não é o fundo do rio): a perna dobra
       const z = new V(0, 0, 1).applyQuaternion(e.D[p.L + 'Foot']), pos = this.paraMundo(e.P[p.L + 'Foot']), y = pos.y;
       p.dedo = -angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x; p.quina = false; p.u = 1;
+      const cai = Math.max(0, -(est.vz || 0) / this.METRO); // caindo, o joelho já espera o chão um pouco dobrado: perna esticada não amortece
+      if (cai > 1) pos.y += PRONTO * (1 - suave(0.02, 0.13, Math.max(0, pos.y - e.tornozelo - this.altura(est, pos)) / cai));
       this.livra(est, p, pos, Math.asin(clamp(z.y, -1, 1)) / G, 0);
       if (pos.y > y + 0.001) e.perna(p.L, this.paraCorpo(pos), new V(0, 0, 1).applyQuaternion(e.D.Hips).setY(0).normalize(), e.D[p.L + 'Foot'].clone(), p.dedo);
     }
