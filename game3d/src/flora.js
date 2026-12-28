@@ -3,6 +3,7 @@ import { TEX } from './texturas.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
 import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
+import { rastroUniforms, RASTRO_GLSL, prende } from './rastro.js';
 import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { CHAO_NR, CAMADAS } from './texturas.js';
 import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO, sombraFurada } from './materia.js';
@@ -300,12 +301,12 @@ void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
   c.a *= 1.0 - furo * perto;
   gPassa = 1.7 * (1.0 - 0.45 * veia) * (1.0 - 0.6 * gSeca);
 }\n`;
-function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false } = {}) {
+function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false, mole = 1 } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, uniformesReflexo, { tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, windUniforms, rastroUniforms, uniformesReflexo, { uMole: { value: mole } }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + '\nuniform float uChuva;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -321,7 +322,16 @@ vec2 swW = windAt(worg.xz);
 float swF = sin(uTime * 1.7 + worg.x * 0.02 + wpos.y * 0.013) * 0.5 + sin(uTime * 2.9 + wpos.x * 0.03 + wpos.z * 0.027) * ${folha ? '0.5' : '0.0'};
 float swK = min(swH, 420.0);
 wpos.xz += swW * (9.0 * swK * swK / 90000.0 + 0.012 * min(swH, 900.0)) * (1.0 + 0.35 * swF);
-${folha ? 'wpos.y += (sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindStr + uChuva * 0.8 * sin(uTime * 13.0 + wpos.x * 0.21 + worg.z) * sin(uTime * 3.1 + worg.x + wpos.z * 0.09)) * min(2.2, swH * 0.012);' : ''}`}
+${folha ? 'wpos.y += (sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindStr + uChuva * 0.8 * sin(uTime * 13.0 + wpos.x * 0.21 + worg.z) * sin(uTime * 3.1 + worg.x + wpos.z * 0.09)) * min(2.2, swH * 0.012);' : ''}
+if (uMole > 0.5 && distance(worg.xz, uRastroC) < 700.0) {
+  mat4 mP = modelMatrix;
+  #ifdef USE_INSTANCING
+    mP = modelMatrix * instanceMatrix;
+  #endif
+  vec3 fM = (mP * vec4(aMeio, 1.0)).xyz;
+  if (uMole < 1.5) { vec3 fH = (mP * vec4(aHaste, 1.0)).xyz; wpos.xyz += cedePlanta(fH, max(0.0, aPega.y * length(mP[1].xyz)), fM, aPega.x); }
+  else { vec2 f = cede(${folha ? 'fM' : 'wpos.xyz'}); wpos.xz += f; }
+}`}
 ${fade ? `{ // planta rente à câmera se abaixa e abre caminho, em vez de tapar a tela ou virar pontilhado
   vec3 dc = wpos.xyz - cameraPosition; float longe = length(dc), aperta = 1.0 - smoothstep(48.0, 135.0, longe);
   wpos.y -= aperta * min(max(0.0, wpos.y - worg.y) * 0.8, 70.0); }` : ''}
@@ -392,22 +402,24 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.25) * vec3(0.95, 1.0, 0.82); // na mata a folha reflete outras folhas, não o azul do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora16', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora18', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
 const TOM = { scan_potted_plant_02_S: '#8fb07a', scan_calathea_orbifolia_01_S: '#c4d2b4' };
 const nr = (nome, k) => ({ normalMap: TEX[nome + '_nr'], normalScale: new THREE.Vector2(k, -k), metalness: 0 });
 const mats = {};
-export function material(nome) {
-  if (mats[nome]) return mats[nome];
+// mole: quanto a planta cede a quem passa (ver rastro.js); o programa é o mesmo, só muda o valor
+export function material(nome, mole = 1) {
+  const chave = nome + '|' + mole;
+  if (mats[chave]) return mats[chave];
   let m;
-  if (nome === 'folhagem') m = vento(new THREE.MeshStandardMaterial({ map: TEX.folhagem, ...nr(nome, 0.8), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }), { folha: true, cor3: true, fade: true, larga: true });
-  else if (nome === 'fruta') m = vento(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }), { cor3: true, fade: true });
-  else if (nome.startsWith('casca')) m = vento(new THREE.MeshStandardMaterial({ map: TEX[nome], ...nr(nome, 1.3), vertexColors: true }), { cor3: true, fade: true, musgo: true });
-  else if (nome.endsWith('_S')) m = vento(new THREE.MeshStandardMaterial({ map: TEX[nome], ...nr(nome, 1.0), alphaTest: 0.42, side: THREE.DoubleSide, color: TOM[nome] || '#ffffff' }), { folha: true, fade: true });
-  else m = vento(new THREE.MeshStandardMaterial({ map: TEX[nome], ...nr(nome, 1.2) }), { rigido: nome.endsWith('_R'), fade: true });
-  return (mats[nome] = m);
+  if (nome === 'folhagem') m = vento(new THREE.MeshStandardMaterial({ map: TEX.folhagem, ...nr(nome, 0.8), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }), { folha: true, cor3: true, fade: true, larga: true, mole });
+  else if (nome === 'fruta') m = vento(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }), { cor3: true, fade: true, mole });
+  else if (nome.startsWith('casca')) m = vento(new THREE.MeshStandardMaterial({ map: TEX[nome], ...nr(nome, 1.3), vertexColors: true }), { cor3: true, fade: true, musgo: true, mole });
+  else if (nome.endsWith('_S')) m = vento(new THREE.MeshStandardMaterial({ map: TEX[nome], ...nr(nome, 1.0), alphaTest: 0.42, side: THREE.DoubleSide, color: TOM[nome] || '#ffffff' }), { folha: true, fade: true, mole });
+  else m = vento(new THREE.MeshStandardMaterial({ map: TEX[nome], ...nr(nome, 1.2) }), { rigido: nome.endsWith('_R'), fade: true, mole });
+  return (mats[chave] = m);
 }
 
 // ---------- foto da planta que gira para a câmera ----------
@@ -516,6 +528,10 @@ export function registra(pool, partes) {
     partes = { ...partes, tronco_b__R: { ...ta, geometry: ta.geometry.clone().scale(k, k, k).rotateY(2.1) } };
   }
   partes = { ...partes, ...mudas(), ...copas(), ...palmeiras() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
+  // plantas moles: cada folha presa ao seu talo, para ceder a quem passa (rastro.js)
+  const moles = {};
+  for (const [nome, { geometry, matName }] of Object.entries(partes)) { const [sp] = nome.split('__'); if (!ARVORES[sp] && !RIGIDOS.has(sp)) ((moles[sp] ||= [[], []])[matName.startsWith('casca') ? 0 : 1]).push(geometry); }
+  for (const [t, f] of Object.values(moles)) prende(t, f);
   for (const [nome, { geometry, matName }] of Object.entries(partes)) {
     const [sp, tag] = nome.split('__'), arv = !!ARVORES[sp];
     geometry.computeBoundingBox();
@@ -525,7 +541,7 @@ export function registra(pool, partes) {
     e.r = Math.max(e.r, bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
     e.pecas.push('f:' + nome);
     const rig = RIGIDOS.has(sp);
-    pool.define('f:' + nome, { geo: geometry, mat: material(matName), sombra: arv && !sp.startsWith('arvoreta') && (matName === 'folhagem' || matName.endsWith('_S')) ? (copaFurada[matName] ||= sombraFurada()) : null, cast: arv || rig || sp === 'mamorana' || sp.startsWith('muda') || sp.startsWith('sororoca') || /^(cipo|debruca|cortina)/.test(sp), far: ateOnde(sp) });
+    pool.define('f:' + nome, { geo: geometry, mat: material(matName, arv ? 0 : /^(cipo|cortina|raiz|debruca|barranco)/.test(sp) ? 2 : 1), sombra: arv && !sp.startsWith('arvoreta') && (matName === 'folhagem' || matName.endsWith('_S')) ? (copaFurada[matName] ||= sombraFurada()) : null, cast: arv || rig || sp === 'mamorana' || sp.startsWith('muda') || sp.startsWith('sororoca') || /^(cipo|debruca|cortina)/.test(sp), far: ateOnde(sp) });
     if (rig) pool.flora[sp] = { geometry, size: bb.getSize(new THREE.Vector3()) };
   }
   pool.define('f:vitoria', { geo: vitoria(), mat: vento(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rigido: true }), cast: false, far: 3600 });

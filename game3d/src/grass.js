@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
+import { rastroUniforms, RASTRO_GLSL, encosta, passoRastro } from './rastro.js';
 import { climaUniforms } from './clima.js';
 import { NORMAL_MACIA, CEU_REFLETIDO } from './materia.js';
 import { Tapete } from './tapete.js';
@@ -32,10 +33,10 @@ export class Grass {
     this.uniforms = { uPlayer: { value: new THREE.Vector3() }, uRadius: { value: 1 }, uHeight: { value: 1 } };
     const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.55 });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.uniforms, windUniforms, { uMolhado: climaUniforms.uMolhado });
+      Object.assign(sh.uniforms, this.uniforms, windUniforms, rastroUniforms, { uMolhado: climaUniforms.uMolhado });
       // aB: altura, largura, tom da folha, tom da touceira
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-${WIND_GLSL}
+${WIND_GLSL}${RASTRO_GLSL}
 uniform vec3 uPlayer;
 uniform float uRadius, uHeight;
 attribute vec4 aA, aB;
@@ -53,8 +54,7 @@ vec3 gp = vec3(position.x * gc, 0.0, position.x * gs) * aB.y * (1.0 + 0.9 * ralo
 vec2 gw = windAt(aA.xz);
 float onda = wNoise(aA.xz * 0.0035 - ${ANDOU} * 0.6), trem = wNoise(aA.xz * 0.02 + vec2(uTime * 0.9, uTime * 0.7)) * 0.12;
 vec2 dobra = gw * (0.55 + 0.45 * onda + trem) * gh * 0.38 * gt * gt;
-vec2 longe = aA.xz - uPlayer.xz;
-dobra += normalize(longe + 0.001) * smoothstep(55.0, 0.0, length(longe)) * 22.0 * gt;
+dobra += cede(aA.xyz + vec3(0.0, 22.0, 0.0)) * 1.25 * gt; // abre para quem passa e volta balançando
 dobra += vec2(-gs, gc) * gt * gt * gh * (0.30 + 0.55 * fract(aB.z * 13.7)) * (1.0 + 0.25 * uMolhado); // cada folha arqueia para fora
 vec3 transformed = aA.xyz + gp + vec3(dobra.x, gt * gh - length(dobra) * 0.42 * gt, dobra.y);`)
         .replace('uniform vec3 uPlayer;', 'uniform float uMolhado;\nuniform vec3 uPlayer;');
@@ -115,6 +115,10 @@ diffuseColor.rgb = verde * (0.10 + 0.92 * smoothstep(0.0, 0.95, vCap.x)) * mix(1
     this.uniforms.uPlayer.value.set(px, pz, py);
     this.uniforms.uRadius.value = s.radius;
     this.uniforms.uHeight.value = s.height;
+    const t = performance.now();
+    encosta(this, px, py, pz);
+    passoRastro(px, py, (t - (this.antes || t)) / 1000);
+    this.antes = t;
     this.tapete.update(px, py, s.radius, budgetMs, (i, j, poe) => this.preenche(i, j, poe));
     this.folhas.update(px, py, pz);
   }
