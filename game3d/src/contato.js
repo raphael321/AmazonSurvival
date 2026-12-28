@@ -15,7 +15,7 @@ export class Contato {
   }
 
   /** Pousou com v m/s. */
-  pouso(v) { this.vCai = Math.max(this.vCai, Math.min(2.6, 0.15 + v * 0.42)); }
+  pouso(v) { this.vCai = Math.max(this.vCai, Math.min(2.6, 0.1 + v * 0.36)); }
 
   /** Levou uma pancada vinda da direção d (espaço do corpo). */
   pancada(d, forca) { const l = Math.hypot(d.x, d.z) || 1; this.vDor.add(new V((-d.z / l) * 7, (d.x / l) * 5, (d.x / l) * 6).multiplyScalar(forca)); }

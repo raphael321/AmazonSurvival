@@ -109,7 +109,7 @@ export class Passo {
     if (this.plano?.de !== S.id) {
       const pes = {};
       for (const p of this.pes) { const c = this.paraCorpo(p.modo === 'novo' ? this.paraMundo(e.P[p.L + 'Foot']) : p.onde); pes[p.L] = { s: c.z + S.s, x: c.x, y: c.y + this.pos.y }; }
-      this.plano = planeja({ ...S, de: S.id, pes, coxa0: this.pos.y + e.P.LeftUpLeg.y }, e.tornozelo);
+      this.plano = planeja({ ...S, de: S.id, pes, coxa0: this.pos.y + e.P.LeftUpLeg.y }, e.tornozelo, e);
       this.plano.saiu = Object.fromEntries(PERNAS.map((n) => [n, this.ultima[n].clone()])); this.faseSai = this.fase; e.dobra = {};
     }
     this.baixa = lerp(this.baixa, 0, aprox(dt, 14)); this.alta = 0; this.degrau = 0;
@@ -129,7 +129,7 @@ export class Passo {
     e.le();
     const antes = nomes.map((n) => e.local[n].clone());
     e.agarra('Left', ponto.clone().addScaledVector(dir, g.pega('k', 1)), dir, g.arma === 'machado' ? null : _polo, null, g.arma === 'lanca' ? -1 : 1);
-    nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], w)); e.o[n].quaternion.copy(e.local[n]); });
+    nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], w)); e.anda([n]); e.limita(n); e.o[n].quaternion.copy(e.local[n]); });
   }
 
   /** Trocou de arma: os braços saem de onde estavam e chegam à pose nova em um quarto de segundo. Roda por último. */

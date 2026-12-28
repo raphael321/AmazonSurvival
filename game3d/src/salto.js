@@ -14,34 +14,66 @@ const linha = (chaves) => curva(chaves.map(([t, ...v]) => [t, v]));
 
 /** Tempos de cada jeito: mao = quando ela chega na casca (larga quando o braço acaba); pousa = quando o primeiro pé toca do outro lado (fração da duração). */
 export const JEITOS = {
-  corre: { mao: 0.24, pousa: 0.8 },
+  corre: { mao: 0.27, pousa: 0.8 },
   anda: { mao: 0.2, pousa: 0.8 },
   pula: { mao: null, pousa: 0.76 },
 };
 
 /** Monta os caminhos. o = { modo, livre (1 = pernas pela esquerda), perto, longe, topo, chao0, chao1, fim, coxa0 (altura do quadril em pé), pes: {Left,Right: {s, x, y}} } */
-export function planeja(o, tornozelo) {
+export function planeja(o, tornozelo, corpo) {
   const { modo, perto: a, longe: b, topo: T, chao0: g0, chao1: g1, fim, livre: l } = o, m = (a + b) / 2, c = Math.min(T, g0 + 0.9), h = o.coxa0, P = {};
   const passa = l > 0 ? 'Left' : 'Right', fica = l > 0 ? 'Right' : 'Left', p0 = o.pes[passa], f0 = o.pes[fica], x = 0.1 * l, no = (g) => g + tornozelo;
   if (modo === 'anda') {
     // pé de cima: sobe, pisa no tronco, segura o corpo e desce por último
-    P[passa] = linha([[0, p0.s, p0.x, p0.y, 0], [0.17, a - 0.3, 1.6 * x, g0 + 0.4, 10], [0.27, a - 0.06, 2.2 * x, T * 0.8 + g0 * 0.2 + 0.08, 20], [0.36, m - 0.04, 2.2 * x, T + tornozelo + 0.05, 8], [0.42, m, 2 * x, T + tornozelo, 0], [0.68, m, 2 * x, T + tornozelo, -8], [0.78, m + 0.04, 2 * x, T + tornozelo + 0.05, -34], [0.86, b - 0.04, 2.6 * x, T * 0.62 + g1 * 0.38 + 0.1, -40], [0.93, b + 0.24, 2 * x, T * 0.15 + g1 * 0.85 + 0.2, -28], [1, fim + 0.12, x, no(g1) + 0.12, -4]]);
-    P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.12, Math.min(f0.s, a - 0.22), -x, no(g0), 0], [0.3, Math.min(f0.s, a - 0.22), -x, no(g0) + 0.07, -40], [0.44, a - 0.22, -0.6 * x, T * 0.62 + g0 * 0.38 + 0.06, -40], [0.56, m - 0.08, 0, T + 0.2, -12], [0.66, b + 0.2, 0, T + 0.02, 10], [0.8, fim - 0.08, -0.6 * x, no(g1), 4], [0.86, fim - 0.08, -0.6 * x, no(g1), 0], [1, fim - 0.08, -0.6 * x, no(g1) + 0.02, -12]]);
-    o.quadril = linha([[0, 0, h, 0], [0.16, 0.02 * l, g0 + 0.85, 0.02], [0.36, 0.05 * l, Math.max(g0 + 0.98, T + 0.42), 0.0], [0.52, 0.05 * l, T + 0.54, 0], [0.68, 0.02 * l, T + 0.4, 0], [0.82, 0, g1 + 0.88, 0.0], [1, 0, g1 + 0.9, 0]]);
-    o.tronco = linha([[0, 6, 0, 0, 4, 0, 0], [0.2, 34, -10 * l, 6 * l, 12, -4 * l, 0], [0.4, 50, -14 * l, 12 * l, 22, -6 * l, 4 * l], [0.56, 46, -8 * l, 12 * l, 18, 0, 4 * l], [0.72, 28, 6 * l, 6 * l, 8, 4 * l, 2 * l], [0.86, 18, 8 * l, 0, 8, 6 * l, 0], [1, 8, 0, 0, 4, 0, 0]]);
+    P[passa] = linha([[0, p0.s, p0.x, p0.y, 0], [0.17, a - 0.3, 1.6 * x, g0 + 0.4, 10], [0.26, a - 0.34, 2.2 * x, T * 0.62 + g0 * 0.38 + 0.08, 12], [0.31, a - 0.18, 2.3 * x, T + tornozelo + 0.05, 24], [0.36, (a + m) / 2 - 0.06, 2.3 * x, T + tornozelo + 0.1, 16], [0.42, m, 2 * x, T + tornozelo, 0], [0.6, m, 2 * x, T + tornozelo, -8], [0.69, m + 0.16, 2.2 * x, T + tornozelo + 0.08, -24], [0.77, b - 0.06, 2.4 * x, T + tornozelo, -34], [0.85, b + 0.14, 2.2 * x, T * 0.6 + g1 * 0.4 + 0.14, -34], [0.92, b + 0.32, 1.8 * x, T * 0.12 + g1 * 0.88 + 0.2, -26], [1, fim + 0.12, x, no(g1) + 0.12, -4]]);
+    P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.12, Math.min(f0.s, a - 0.22), -x, no(g0), 0], [0.3, Math.min(f0.s, a - 0.22), -x, no(g0) + 0.07, -40], [0.44, a - 0.22, -0.6 * x, T * 0.62 + g0 * 0.38 + 0.06, -40], [0.56, m - 0.08, 0, T + 0.2, -12], [0.66, b + 0.2, 0, T + 0.02, 10], [0.81, fim - 0.08, -0.6 * x, no(g1), 4], [0.86, fim - 0.08, -0.6 * x, no(g1), 0], [1, fim - 0.08, -0.6 * x, no(g1) + 0.02, -12]]);
+    o.quadril = linha([[0, 0, h, 0], [0.15, 0.02 * l, g0 + 0.85, 0.02], [0.28, 0.05 * l, Math.max(g0 + 0.94, T + 0.28), 0.01], [0.37, 0.05 * l, Math.max(g0 + 0.96, T + 0.38), 0.0], [0.52, 0.05 * l, T + 0.5, 0], [0.67, 0.02 * l, T + 0.42, 0], [0.77, 0.01 * l, Math.max(g1 + 0.9, T + 0.22), 0], [0.88, 0, g1 + 0.86, 0.0], [1, 0, g1 + 0.9, 0]]);
+    o.tronco = linha([[0, 6, 0, 0, 4, 0, 0], [0.2, 38, -10 * l, 8 * l, 4, -4 * l, 2 * l], [0.36, 58, -14 * l, 15 * l, 2, -6 * l, 7 * l], [0.54, 50, -8 * l, 13 * l, 10, 0, 5 * l], [0.72, 28, 6 * l, 6 * l, 8, 4 * l, 2 * l], [0.86, 18, 8 * l, 0, 8, 6 * l, 0], [1, 8, 0, 0, 4, 0, 0]]);
   } else if (modo === 'corre') {
-    P[passa] = linha([[0, p0.s, p0.x, p0.y, -20], [0.16, a - 0.4, 1.4 * x, g0 + 0.42, -14], [0.32, a + 0.26, 2.6 * x, T + 0.12, 16], [0.46, m + 0.44, 3 * x, T + 0.12, 8], [0.62, b + 0.34, 2 * x, (T + g1) / 2 + 0.2, 4], [0.8, fim - 0.18, 0.9 * x, no(g1), 4], [0.88, fim - 0.16, 0.9 * x, no(g1), -6], [1, fim - 0.16, 0.9 * x, no(g1) + 0.05, -26]]);
-    P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.14, Math.max(f0.s, a - 0.62), -0.8 * x, no(g0), 0], [0.25, Math.max(f0.s, a - 0.62), -0.8 * x, no(g0) + 0.09, -42], [0.4, a - 0.24, 0.8 * x, T * 0.75 + g0 * 0.25 + 0.14, -46], [0.54, m - 0.34, 2.2 * x, T + 0.17, -36], [0.68, b - 0.12, 1.6 * x, T + 0.14, -34], [0.77, b + 0.14, 0.9 * x, T * 0.62 + g1 * 0.38 + 0.08, -34], [0.86, fim - 0.12, -0.4 * x, g1 + 0.44, -30], [1, fim + 0.3, -0.8 * x, g1 + 0.3, 6]]);
-    o.quadril = linha([[0, 0, h, 0], [0.16, 0.01 * l, g0 + 0.86, 0.02], [0.36, 0.09 * l, Math.max(g0 + 0.98, T + 0.4), 0], [0.5, 0.12 * l, Math.max(g0 + 1.0, T + 0.43), 0], [0.66, 0.07 * l, Math.max(g1 + 0.96, T + 0.24), -0.02], [0.84, 0.01 * l, g1 + 0.84, 0], [1, 0, g1 + 0.9, 0]]);
-    o.tronco = linha([[0, 12, 0, 0, 8, 0, 0], [0.2, 32, -12 * l, -8 * l, 12, -8 * l, -6 * l], [0.38, 46, -20 * l, -20 * l, 20, -14 * l, -16 * l], [0.52, 42, -14 * l, -22 * l, 14, -10 * l, -20 * l], [0.68, 28, 4 * l, -10 * l, 4, 0, -10 * l], [0.86, 24, 6 * l, 0, 12, 4 * l, 0], [1, 14, 0, 0, 8, 0, 0]]);
+    P[passa] = linha([[0, p0.s, p0.x, p0.y, -20], [0.13, a - 0.74, 1.3 * x, g0 + 0.34, -20], [0.21, a - 0.5, 1.8 * x, T * 0.45 + g0 * 0.55 + 0.12, -4], [0.28, a - 0.16, 2.4 * x, T + 0.15, 14], [0.35, a + 0.26, 2.8 * x, T + 0.13, 16], [0.46, m + 0.44, 3 * x, T + 0.12, 8], [0.62, b + 0.34, 2 * x, (T + g1) / 2 + 0.2, 4], [0.8, fim - 0.18, 0.9 * x, no(g1), 4], [0.88, fim - 0.16, 0.9 * x, no(g1), -6], [1, fim - 0.16, 0.9 * x, no(g1) + 0.05, -26]]);
+    P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.15, Math.max(f0.s, a - 0.82), -0.8 * x, no(g0), 0], [0.27, Math.max(f0.s, a - 0.82), -0.8 * x, no(g0) + 0.09, -42], [0.4, a - 0.24, 0.8 * x, T * 0.75 + g0 * 0.25 + 0.14, -46], [0.54, m - 0.34, 2.2 * x, T + 0.17, -36], [0.68, b - 0.12, 1.6 * x, T + 0.14, -34], [0.77, b + 0.14, 0.9 * x, T * 0.62 + g1 * 0.38 + 0.08, -34], [0.86, fim - 0.12, -0.4 * x, g1 + 0.44, -30], [1, fim + 0.3, -0.8 * x, g1 + 0.3, 6]]);
+    o.quadril = linha([[0, 0, h, 0], [0.11, 0.01 * l, g0 + 0.84, 0.02], [0.27, 0.07 * l, Math.max(g0 + 0.97, T + 0.33), 0], [0.36, 0.1 * l, Math.max(g0 + 0.98, T + 0.37), 0], [0.5, 0.12 * l, Math.max(g0 + 1.0, T + 0.43), 0], [0.66, 0.07 * l, Math.max(g1 + 0.96, T + 0.24), -0.02], [0.84, 0.01 * l, g1 + 0.84, 0], [1, 0, g1 + 0.9, 0]]);
+    o.tronco = linha([[0, 12, 0, 0, 8, 0, 0], [0.18, 36, -12 * l, 6 * l, 2, -8 * l, 0], [0.34, 58, -20 * l, 14 * l, 4, -14 * l, -4 * l], [0.5, 46, -14 * l, 8 * l, 10, -10 * l, -8 * l], [0.68, 28, 4 * l, -10 * l, 4, 0, -10 * l], [0.86, 24, 6 * l, 0, 12, 4 * l, 0], [1, 14, 0, 0, 8, 0, 0]]);
   } else {
-    P[passa] = linha([[0, p0.s, p0.x, p0.y, -20], [0.2, a - 0.3, x, g0 + 0.44, -8], [0.38, m, x, T + 0.2, 12], [0.58, b + 0.4, x, T * 0.7 + g1 * 0.3 + 0.12, 8], [0.76, fim - 0.18, 0.8 * x, no(g1), 6], [0.84, fim - 0.18, 0.8 * x, no(g1), 0], [1, fim - 0.18, 0.8 * x, no(g1) + 0.05, -28]]);
+    P[passa] = linha([[0, p0.s, p0.x, p0.y, -20], [0.2, a - 0.42, x, g0 + 0.54, 0], [0.38, m, x, T + 0.2, 12], [0.58, b + 0.4, x, T * 0.7 + g1 * 0.3 + 0.12, 8], [0.76, fim - 0.18, 0.8 * x, no(g1), 6], [0.84, fim - 0.18, 0.8 * x, no(g1), 0], [1, fim - 0.18, 0.8 * x, no(g1) + 0.05, -28]]);
     P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.12, Math.max(f0.s, a - 0.72), -0.8 * x, no(g0), 0], [0.24, Math.max(f0.s, a - 0.72), -0.8 * x, no(g0) + 0.1, -44], [0.42, a - 0.34, -1.4 * x, T + 0.12, -60], [0.58, m + 0.02, -1.6 * x, T + 0.24, -44], [0.76, b + 0.36, -1.2 * x, g1 + 0.5, -40], [1, fim + 0.3, -0.8 * x, g1 + 0.3, 6]]);
     o.quadril = linha([[0, 0, h, 0], [0.16, 0, g0 + 0.86, 0], [0.42, 0, Math.max(g0, g1) + 1.06, 0], [0.76, 0, g1 + 0.9, 0], [0.86, 0, g1 + 0.84, 0], [1, 0, g1 + 0.9, 0]]);
     o.tronco = linha([[0, 12, 0, 0, 8, 0, 0], [0.2, 16, 10 * l, 0, 8, 6 * l, 0], [0.42, 24, 16 * l, 0, 6, 10 * l, 0], [0.76, 16, 4 * l, 0, 8, 4 * l, 0], [1, 14, 0, 0, 8, 0, 0]]);
   }
-  o.pe = P; o.passa = passa; o.fica = fica;
+  o.passa = passa; o.fica = fica;
+  o.pe = Object.fromEntries(LADOS.map((L) => [L, livra(o, P[L], corpo, ladoDoOsso(L), tornozelo)]));
   return o;
+}
+
+/** Confere o caminho de um pé: a sola passa por fora da casca e a coxa não dobra além do peito. O que falta entra aos poucos. */
+function livra(o, f, corpo, l, tornozelo) {
+  const N = 60, m = (o.perto + o.longe) / 2, meia = (o.longe - o.perto) / 2 + 0.03, g = Math.min(o.chao0, o.chao1), { coxa, canela, bola } = corpo;
+  const casca = (q) => { const u = Math.abs((q - m) / meia); return u >= 1 ? -9 : o.topo - (o.topo - g) * (1 - Math.sqrt(1 - u ** 2.4)) * 0.8; };
+  // pico largo e depois amaciado: a correção começa antes de precisar e nunca vira degrau
+  const amacia = (v) => {
+    const pico = v.map((_, i) => Math.max(...v.slice(Math.max(0, i - 4), i + 5))), media = (w) => w.map((_, i) => { let a = 0, n = 0; for (let k = -4; k <= 4; k++) if (w[i + k] !== undefined) { const p = 5 - Math.abs(k); a += w[i + k] * p; n += p; } return a / n; });
+    return media(media(pico));
+  };
+  const em = (v) => (t) => { const x = U.clamp(t, 0, 1) * N, i = Math.min(N - 1, Math.floor(x)); return U.lerp(v[i], v[i + 1], x - i) * U.smoothstep(t, 0, 0.1) * (1 - U.smoothstep(t, 0.92, 1)); };
+  const sobe = [], frente = [], atras = [];
+  for (let i = 0; i <= N; i++) {
+    const [s, , y, p] = f(i / N), c = Math.cos(p * U.DEG2RAD), n = Math.sin(p * U.DEG2RAD);
+    let falta = 0, volta = 0;
+    for (const [q, folga] of [[-0.05, 0.03], [0, 0.03], [bola * 0.5, 0.03], [bola, 0.03], [bola + 0.07, 0.02]]) falta = Math.max(falta, casca(s + q * c + tornozelo * n) + folga - (y + q * n - tornozelo * c));
+    // ainda subindo, com a ponta do pé quase na lateral do tronco: recolhe o pé em vez de levantar
+    if (s < o.perto && falta > 0) { const ponta = s + (bola + 0.07) * c + tornozelo * n; volta = ponta - (o.perto - 0.05); if (volta < falta * 1.6 && volta < 0.3) falta = 0; else volta = 0; }
+    sobe.push(falta); atras.push(volta);
+  }
+  const alto = em(amacia(sobe)), recua = em(amacia(atras));
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, [s, x, y] = f(t), [hx, hy, hs] = o.quadril(t), dy = y + alto(t) - hy, dx = x - hx - l * corpo.meia, z0 = s - recua(t) - o.corpoEm(t) - hs;
+    const cabe = (z) => { const r = Math.hypot(dx, dy, z), A = Math.acos(U.clamp((coxa ** 2 + r * r - canela ** 2) / (2 * coxa * r), -1, 1)); return Math.atan2(z, -dy) + A < 1.86; };
+    let b = 0;
+    if (z0 > -0.05 && y + alto(t) > o.topo && !cabe(z0)) { let a = 0; b = 0.45; for (let k = 0; k < 8; k++) { const c = (a + b) / 2; if (cabe(z0 + c)) b = c; else a = c; } }
+    frente.push(b);
+  }
+  const vai = em(amacia(frente));
+  return (t) => { const [s, x, y, p] = f(t); return [s + vai(t) - recua(t), x, y + alto(t), p]; };
 }
 
 export class Salto {
@@ -75,16 +107,16 @@ export class Salto {
       const palma = new V(o.mao.x, o.mao.y - y, o.mao.s - s), ombro = e.P[L + 'Arm'].clone();
       const punho = palma.clone().add(new V(0, 0.115, -0.07)), alcance = (e.desvio[L + 'ForeArm'].length() + e.desvio[L + 'Hand'].length()) * 0.96;
       let longe = ombro.distanceTo(punho) - alcance;
-      if (o.larga === undefined && t > J.mao + 0.04 && longe > 0.1 && palma.z < ombro.z) o.larga = t;
-      const k = U.smootherstep(t, J.mao - 0.16, J.mao) * (o.larga === undefined ? 1 : 1 - U.smootherstep(t, o.larga, o.larga + 0.2));
+      if (o.larga === undefined && t > J.mao + 0.02 && longe > 0.03 && palma.z < ombro.z) o.larga = t;
+      const k = U.smootherstep(t, J.mao - 0.2, J.mao) * (o.larga === undefined ? 1 : 1 - U.smootherstep(t, o.larga, o.larga + 0.2));
       if (longe > 0 && k > 0) { // o corpo carrega o peso na mão: chega mais perto dela até o braço alcançar
-        const puxa = punho.clone().sub(ombro).normalize().multiplyScalar(Math.min(longe, 0.13) * k * w);
+        const puxa = punho.clone().sub(ombro).normalize().multiplyScalar(Math.min(longe, 0.14) * k * w);
         e.posBacia.add(puxa); e.anda(); ombro.add(puxa);
       }
       e.poe(L + 'Shoulder', e.D.Spine2.clone().multiply(gira(8 * k, -l * 10 * k, -l * 8 * k))); e.limita(L + 'Shoulder');
       // dedos para a frente e um pouco para fora, palma na casca: o punho fica acima e atrás dela
       const Dm = gira(-74, l * 30, 0).multiply(gira(0, -l * 82, 0));
-      punho.y += 0.12 * Math.sin(Math.PI * U.clamp((t - J.mao + 0.16) / 0.16, 0, 1));
+      punho.y += 0.12 * Math.sin(Math.PI * U.clamp((t - J.mao + 0.2) / 0.2, 0, 1));
       const livre = ombro.clone().add(new V(...solto)), alvo = livre.lerp(punho, k);
       e.braco(L, alvo, new V(l * 0.7, -0.25, -0.65).normalize(), 40 + 35 * k);
       e.poe(L + 'Hand', e.D[L + 'ForeArm'].clone().slerp(Dm, k)); e.limita(L + 'Hand');
@@ -98,7 +130,8 @@ export class Salto {
     if (t * o.dura < 0.02 || !this.saiu) { this.saiu = {}; for (const L of LADOS) for (const n of ['UpLeg', 'Leg', 'Foot', 'ToeBase']) this.saiu[L + n] = o.saiu[L + n].clone(); }
     const sai = U.smootherstep(t * o.dura, 0, 0.13);
     for (const L of LADOS) {
-      const l = ladoDoOsso(L), [ps, px, py, pi] = o.pe[L](t), onde = new V(px, py - y, ps - s), h = e.P[L + 'UpLeg'], d = h.distanceTo(onde), max = e.pernaToda * 0.985;
+      const l = ladoDoOsso(L), [ps, px, py, pi] = o.pe[L](t), onde = new V(px, py - y, ps - s), h = e.P[L + 'UpLeg'], max = e.pernaToda * 0.985;
+      const d = h.distanceTo(onde);
       if (d > max) onde.sub(h).multiplyScalar(max / d).add(h);
       // o eixo do joelho é sempre o lado do corpo, um pouco virado para a perna abrir: assim ele não troca de lado com o pé na altura do quadril
       const eixo = new V(1, 0, 0).applyQuaternion(gira(0, l * (l === o.livre ? 26 : 10) * U.clamp(1.25 - (h.y - onde.y) / 0.7, 0, 1), 0)), frente = eixo.cross(new V().copy(h).sub(onde).normalize());

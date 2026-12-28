@@ -30,7 +30,7 @@ export function tenta(world, p, dt, quer, pediu) {
   const q = Math.hypot(quer[0], quer[1]);
   if (q < 0.1 && !pediu) { p.empurra = 0; return false; }
   let dx = q > 0.1 ? quer[0] / q : Math.cos(p.angle), dy = q > 0.1 ? quer[1] / q : Math.sin(p.angle);
-  const v = Math.hypot(p.vx, p.vy), corre = p.running && v > 150, alcance = corre ? 62 : pediu ? 60 : 30;
+  const v = Math.hypot(p.vx, p.vy), corre = p.running && v > 150, alcance = corre ? 74 : pediu ? 60 : 30;
   let c = sonda(world, p, dx, dy, alcance);
   if (!c) { p.empurra = 0; return false; }
   // de lado para o tronco: endireita até 40 graus para cruzar de frente; mais que isso é andar ao longo dele
@@ -59,20 +59,24 @@ export function comeca(p, c) {
   const hMao = c.cascaDe ? c.cascaDe(sMao, lado) : c.topo;
   const v0 = Math.min(230, Math.hypot(p.vx, p.vy)), v1 = c.modo === 'anda' ? 105 : 205, vm = c.modo === 'anda' ? 0 : c.modo === 'corre' ? 172 : 200;
   const dura = c.modo === 'anda' ? 0.98 + Math.max(0, (c.topo - p.z) / M - 0.6) * 0.35 : c.fim / vm;
-  p.salta = {
-    id: {}, modo: c.modo, t: 0, dura, livre, x0: p.x, y0: p.y, z0: p.z, z1: c.chao, dx: c.dx, dy: c.dy, D: c.fim, v0: c.modo === 'anda' ? Math.min(v0, 50) : v0, v1, s: 0,
+  const S = (p.salta = {
+    id: {}, modo: c.modo, t: 0, dura, livre, x0: p.x, y0: p.y, z0: p.z, z1: c.chao, dx: c.dx, dy: c.dy, D: c.fim, v0: c.modo === 'anda' ? 0 : v0, v1, s: 0,
     perto: c.perto / M, longe: c.longe / M, topo: c.topo / M, chao0: p.z / M, chao1: c.chao / M, fim: c.fim / M,
     mao: { x: -livre * 0.23, y: hMao / M, s: sMao / M },
-  };
+  });
+  S.corpoEm = (t) => caminho(S, t) / M;
   p.empurra = 0;
 }
+
+// andando, o corpo espera o pé subir antes de ir
+const caminho = ({ D, dura, v0, v1, modo }, u) => { const k = modo === 'anda' ? 0.13 : 0, T = dura * (1 - k), t = Math.max(0, (u - k) / (1 - k)); const t2 = t * t, t3 = t2 * t; return D * (3 * t2 - 2 * t3) + v0 * T * (t3 - 2 * t2 + t) + v1 * T * (t3 - t2); };
 
 /** Um quadro da travessia. Devolve o que aconteceu: 'mao', 'pousa', 'fim' ou nada. */
 export function avanca(p, dt) {
   const S = p.salta, J = JEITOS[S.modo], antes = S.t;
   S.t = Math.min(1, S.t + dt / S.dura);
   // curva com a velocidade de entrada e de saída certas: a corrida não para nem dá salto
-  const t = S.t, t2 = t * t, t3 = t2 * t, T = S.dura, s = S.D * (3 * t2 - 2 * t3) + S.v0 * T * (t3 - 2 * t2 + t) + S.v1 * T * (t3 - t2), v = (s - S.s * M) / Math.max(dt, 1e-4);
+  const t = S.t, s = caminho(S, t), v = (s - S.s * M) / Math.max(dt, 1e-4);
   S.s = s / M;
   p.x = S.x0 + S.dx * s; p.y = S.y0 + S.dy * s;
   const k = Math.max(0, Math.min(1, (t - 0.3) / 0.5)); p.z = S.z0 + (S.z1 - S.z0) * k * k * (3 - 2 * k);

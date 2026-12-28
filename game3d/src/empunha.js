@@ -88,6 +88,9 @@ export class Empunha {
       }
       if (!mexeu) break;
     }
+    // desviar da perna não pode virar tranco: fora do golpe a arma gira no máximo 900 graus por segundo
+    if (this.final && this.nome === nome && guarda > 0.99) { const a = this.final.angleTo(alvo), max = 900 * G * dt; if (a > max) alvo.copy(this.final).applyQuaternion(UM.clone().slerp(q1.setFromUnitVectors(this.final, alvo), max / a)); }
+    (this.final ||= new V()).copy(alvo); this.nome = nome;
     // a pega completa: a lâmina fica exatamente na direção pedida
     grupo.quaternion.identity();
     grupo.updateWorldMatrix(false, true);
