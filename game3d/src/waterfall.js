@@ -139,6 +139,8 @@ void main() {
     a = smoothstep(0.32, 0.95, g1 * 0.55 + g2 * 0.55) * smoothstep(0.10, 0.95, meio + (g2 - 0.5) * 0.4) * (0.05 + 0.30 * ar + 0.40 * estouro);
     branco = 1.0;
   }
+  // depois da batida o lençol abre sem contorno: a borda da malha aparecia como uma caixa de vidro
+  if (vBate >= 0.0) a *= uCamada > 0.5 ? smoothstep(0.02, 0.22, vBate) * smoothstep(0.10, 0.80, meio) : smoothstep(0.02, 0.62, meio + (g2 - 0.5) * 0.5 + (grao - 0.5) * 0.35);
   float pe = smoothstep(48.0, 4.0, vY + 22.0 * (g1 - 0.5));
   a *= smoothstep(-3.0, mix(15.0, 20.0, uCamada), vY + 7.0 * (g2 - 0.5));
   a *= smoothstep(-0.62, -0.40, vTempo);
@@ -636,6 +638,12 @@ export class Waterfall {
       const s = (k % 2 ? 1 : -1) * (95 + sorte(k, 11) * 205), t = -185 + sorte(k, 13) * 150, z = alt(s, t), [x, y] = P(s, t);
       if (z < f.H(x, y) - 2) continue;
       props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp: ['ubim', 'feto', 'calateia', 'feto2', 'anturio', 'taja'][k % 6], x, y, z: z - 7, s: 1.0 + sorte(k, 17) * 0.8, rot: k * 2.1 });
+    }
+    // folhagem nos dois cantos da beirada, onde a pedra lisa dobrava como uma casca
+    for (let k = 0; k < 18; k++) {
+      const s = (k % 2 ? 1 : -1) * (91 + sorte(k, 21) * 27), t = meio.T - 6 - sorte(k, 23) * 46, z = alt(s, t), [x, y] = P(s, t);
+      if (z < f.H(x, y) - 2) continue;
+      props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp: ['feto', 'anturio', 'feto2', 'calateia'][k % 4], x, y, z: z - 4, s: 0.55 + sorte(k, 27) * 0.4, rot: k * 2.7 });
     }
     // capoeira agarrada no talude dos lados: é o que faz a pedra parecer parte do morro
     for (let k = 0; k < 130; k++) {
