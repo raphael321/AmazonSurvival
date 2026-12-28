@@ -167,10 +167,11 @@ const water = new Water(scene, world);
 const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
 const fish = new Fish(scene, world, window.__ASSET_BASE || '');
-world.clearZones.push({ x: fireSpot[0], y: fireSpot[1], r: 62, rasteira: true }); // acampamento limpo em volta do fogo
+world.clearZones.push({ x: fireSpot[0], y: fireSpot[1], r: 100, rasteira: true }); // acampamento limpo em volta do fogo
 const campfire = new Campfire(scene, world, fireSpot[0], fireSpot[1]);
 campfire.chama.scale.setScalar(0.62);
 const playerMesh = new PersonMesh(scene, window.__ASSET_BASE || '');
+campfire.ligaSombra(renderer, [playerMesh.group]);
 if (params.corpo !== 'f') params.corpo = 'm';
 playerMesh.chao = (x, y, z) => world.groundAt(x, y, z); // onde cada pé pisa
 const vestePessoa = () => playerMesh.carrega(params.corpo).catch((e) => console.error('personagem não carregou', e));

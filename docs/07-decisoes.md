@@ -382,3 +382,19 @@ Referência: fotos reais do Santuário e de outras quedas da região, só vistas
 - **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa. Na entrada, quem chega rente ao corrimão é levado para o meio enquanto avança; parado, não desliza. Simulação com 480 travessias: 479 passam (antes, 433). A que falha, na ponte@8,-1 a 22 do eixo, já falhava.
 - **Terceira crítica independente:** 5,8, antes da correção das copas, das raízes e da pedra que cortava a tela.
 - **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. Na qualidade 4 acontecia igual logo depois dos 720 de distância: oito ubins em foto, empilhadas entre 717 e 807, formavam o tufo que a frente de águas viu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.
+## 2026-12-28: fogueira refeita e céu de temporal
+
+Pedido do raphael: nível que surpreenda profissionais, com referências reais, conferência quadro a quadro e revisão independente.
+
+- **Fogueira (`src/fogueira.js`):** a chama é um volume percorrido raio a raio, com passo que encurta dentro do fogo (passo fixo desenhava curvas de nível). Ela pulsa 1,75 vez por segundo e sobe mais depressa com a altura, como em chama livre. Pedras, lenha, cinza e brasas são feitas por código. Nenhum arquivo de fora foi usado.
+- **Luz do fogo:** mais clara perto e com queda mais rápida. Na tempestade ela volta a aparecer no chão.
+- **Fogo sem perder a cor:** à noite o `pos.js` tira cor da imagem; a luz quente agora escapa de 70% dessa perda. Sem isso o fogo saía bege.
+- **Chão pisado** de cerca de 1,5 a 2,5 m em volta da fogueira (`trilha.js`), combinado com a frente de terreno.
+- **Céu:** crepúsculo com azul em cima e brasa no poente; na chuva o teto é cinza, com barriga de nuvem escura; à noite o horizonte é mais claro que o morro.
+- **Chuva:** véu de riscos ao longe e respingos menores, que somem com a distância. O sorteio das gotas usa `flat varying`, senão o respingo quebra em listras.
+- **Brilho da noite:** as 28 capturas oficiais do Green Hell têm mediana de 21 a 59 nas cenas de noite com fogo. As nossas ficam perto de 27 a 37, então o brilho geral não mudou.
+- **Sombra do fogo:** só o personagem, a lenha e as pedras projetam, em um mapa próprio refeito quadro sim, quadro não (`ligaSombra` em `fogueira.js`). Com a mata inteira seriam seis desenhos dela por quadro; por isso troncos e bichos ainda não fazem sombra do fogo.
+- **Camada de chuva, chama e fumaça (`pos.js`):** desenhada sem o deslocamento de câmera do temporal, com média dos vizinhos na borda, e a chama entra na conta do brilho.
+- **Relâmpago:** ganhou uma luz direcional do lado do raio, sem sombra. Forte demais ela pinta o chão molhado de branco; 1,1 é o limite que ficou bom.
+- **Véu de chuva ao longe:** some antes de tocar o chão ou a água, porque o corte desenhava um arco no rio.
+- **Fica em aberto:** os anéis da chuva no rio são discretos; os feixes de sol do amanhecer parecem fumaça laranja (`pos.js`).

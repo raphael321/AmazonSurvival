@@ -172,12 +172,12 @@ void main() {
   if (h.x < 0.0 || h.y < 0.0 || h.x > 1.0 || h.y > 1.0) a = 1.0;
   gl_FragColor = vec4(volta(mix(ant, cor, max(a, uNovo))), anda);
 }`);
-    this.uD = { tFonte: u(null), uP: u(new THREE.Vector2()), uLim: u(0) };
+    this.uD = { tFonte: u(null), tFogo: u(null), uP: u(new THREE.Vector2()), uLim: u(0) };
     this.mDesce = passe(this.uD, /* glsl */ `
-uniform sampler2D tFonte; uniform vec2 uP; uniform float uLim;
+uniform sampler2D tFonte, tFogo; uniform vec2 uP; uniform float uLim;
 void main() {
   vec3 c = vec3(0.0); float sw = 0.0;
-  for (int i = 0; i < 5; i++) { vec2 d = i == 0 ? vec2(0.0) : vec2(i < 3 ? 1.0 : -1.0, (i & 1) == 1 ? 1.0 : -1.0); vec3 s = min(texture2D(tFonte, vUv + d * uP).rgb, vec3(30.0)); float w = (i == 0 ? 4.0 : 1.0) / (uLim > 0.0 ? 1.0 + max(s.r, max(s.g, s.b)) : 1.0); c += s * w; sw += w; }
+  for (int i = 0; i < 5; i++) { vec2 d = i == 0 ? vec2(0.0) : vec2(i < 3 ? 1.0 : -1.0, (i & 1) == 1 ? 1.0 : -1.0); vec3 s = min(texture2D(tFonte, vUv + d * uP).rgb + (uLim > 0.0 ? texture2D(tFogo, vUv + d * uP).rgb : vec3(0.0)), vec3(30.0)); /* a chama também brilha */ float w = (i == 0 ? 4.0 : 1.0) / (uLim > 0.0 ? 1.0 + max(s.r, max(s.g, s.b)) : 1.0); c += s * w; sw += w; }
   gl_FragColor = vec4(c / sw, 1.0);
 }`);
     this.uS = { tFonte: u(null), tBase: u(null), uP: u(new THREE.Vector2()) };
@@ -233,7 +233,8 @@ void main() {
   // abre a sombra onde a vizinhança toda é escura e segura o céu: o detalhe fica, o clima também
   float volta = dot(texture2D(tBrilho, vUv).rgb, vec3(0.2126, 0.7152, 0.0722));
   c *= clamp(pow((media + 0.002) / (volta + 0.002), 0.24), 0.72, 1.9);
-  vec4 ch = texture2D(tChuva, vUv);
+  vec2 mp = uP * 0.5; // média dos vizinhos: esta camada não passa pelo temporal e a borda saía em degraus
+  vec4 ch = 0.25 * (texture2D(tChuva, vUv + mp) + texture2D(tChuva, vUv - mp) + texture2D(tChuva, vUv + vec2(mp.x, -mp.y)) + texture2D(tChuva, vUv + vec2(-mp.x, mp.y)));
   c = c * (1.0 - clamp(ch.a, 0.0, 1.0)) + ch.rgb;
   c = mix(c, texture2D(tBrilho, vUv).rgb, clamp(uBri * mix(0.045, 0.075, uChuva), 0.0, 0.4)); // luz que vaza na lente
   c *= clamp(pow(mix(0.075, 0.040, uNoite) * mix(1.0, mix(1.3 - 0.6 * smoothstep(0.6, 1.0, uChuva), 1.35, uNoite), uFechado) / max(media, 1e-3), 0.72), 0.35, 7.0);
@@ -245,8 +246,9 @@ void main() {
   e = pow(e, vec3(uCS.x)); // a curva AgX entrega o preto levantado: aqui ele volta ao lugar, sem cortar detalhe
   e = max(vec3(0.0), e - 0.018) / 0.982;
   float l = dot(e, vec3(0.3, 0.59, 0.11)), sat = max(e.r, max(e.g, e.b)) - min(e.r, min(e.g, e.b));
+  // de noite o olho perde a cor do que está na sombra fria; a luz do fogo continua laranja
   float verde = smoothstep(0.02, 0.2, e.g - max(e.r, e.b));
-  e = mix(vec3(l), e, uCS.y * (1.0 - 0.28 * verde) * (1.0 - 0.45 * uNoite) * (1.0 - 0.10 * uChuva));
+  e = mix(vec3(l), e, uCS.y * (1.0 - 0.28 * verde) * (1.0 - 0.45 * uNoite * (1.0 - 0.7 * smoothstep(0.04, 0.20, e.r - e.b))) * (1.0 - 0.10 * uChuva));
   e *= mix(vec3(0.95, 1.0, 1.03), vec3(1.025, 1.0, 0.955), smoothstep(0.08, 0.6, l));
   e.r += 0.012 * verde * l;
   e += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022 * (1.0 - l);
@@ -308,14 +310,14 @@ void main() {
     R.setRenderTarget(this.movRT);
     R.render(this.mov.cena, camera);
     this.mov.guarda();
-    // ---- chuva e fumaça: fora do temporal ----
+    // ---- chuva e fumaça: fora do temporal, por isso sem o deslocamento da câmera (senão tremem) ----
+    P[8] = p8; P[9] = p9; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     scene.background = null;
     camera.layers.mask = 1 << CAMADA;
     R.setRenderTarget(this.chuvaRT);
     R.render(scene, camera);
     camera.layers.mask = masc; scene.background = fundo;
     R.setClearColor(cor, alfa); R.autoClear = limpa; R.autoClearDepth = limpaZ;
-    P[8] = p8; P[9] = p9; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
     // ---- luz e ar ----
     U.tCena.value = this.rt.texture; U.tProf.value = this.rt.depthTexture; U.tMov.value = this.movRT.texture; U.tChuva.value = this.chuvaRT.texture;
@@ -345,6 +347,7 @@ void main() {
 
     // ---- brilho e exposição ----
     let f = this.refl;
+    this.uD.tFogo.value = this.chuvaRT.texture;
     for (let k = 0; k < NIV; k++) { this.uD.tFonte.value = f.texture; this.uD.uP.value.set(1 / f.width, 1 / f.height); this.uD.uLim.value = k ? 0 : 1; this.desenha(this.mDesce, this.d[k]); f = this.d[k]; }
     U.tBrilho.value = this.d[NIV - 1].texture; U.tExp.value = this.exp[0].texture; U.uNovo.value = this.novo ? 1 : 0;
     this.desenha(this.mExp, this.exp[1]); this.exp.reverse(); U.tExp.value = this.exp[0].texture;

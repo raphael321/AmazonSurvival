@@ -254,10 +254,13 @@ export class Trilha {
 
   // peso do barro (0..1): cheio no meio, comido por folhas nas bordas; poça = 1
   peso(x, y) {
+    const N = this.ruido, F = this.fogueira;
+    // em volta da fogueira o chão é pisado: sem capim nem folha seca perto do fogo
+    let roda = 0;
+    if (F && Math.abs(x - F[0]) < 160 && Math.abs(y - F[1]) < 160) roda = smooth(118, 74, Math.hypot(x - F[0], y - F[1]) + N.noise(x / 40, y / 40) * 30);
     const c = this.celula(x, y);
-    if (c === null) return 0;
+    if (c === null) return roda;
     let m = 0, r = -1;
-    const N = this.ruido;
     for (const s of c.segs) {
       r++;
       if (!s.length) continue;
@@ -268,7 +271,7 @@ export class Trilha {
     // folha caída cobre o barro em manchas; na poça e nos sulcos ele aparece
     m *= 1 - 0.75 * smooth(0.0, 0.42, N.noise(x / 58 + 11, y / 58) + 0.5 * N.noise(x / 19, y / 19 + 7));
     for (const p of c.po) m = Math.max(m, smooth(1.5, 1.05, this.qPoca(p, x, y)));
-    return m;
+    return Math.max(m, roda);
   }
 
   // distância até a margem da trilha (negativa = dentro); aceita pontos longe, sem grade
