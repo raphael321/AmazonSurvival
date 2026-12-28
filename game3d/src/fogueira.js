@@ -66,7 +66,7 @@ function pedra(k, n) {
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
-  const a = ((k + 0.28 * noise.noise(k * 1.9, 0.4)) / n) * Math.PI * 2, R = 24.5 + 2.5 * noise.noise(k * 2.7, 8.8), t = 7.2 + 4.2 * noise.noise(k * 4.1, 2.2);
+  const a = ((k + 0.28 * noise.noise(k * 1.9, 0.4)) / n) * Math.PI * 2, R = 24.5 + 2.5 * noise.noise(k * 2.7, 8.8), t = 7.0 + 6.5 * noise.noise(k * 4.1, 2.2);
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * R, t * 0.26, Math.sin(a) * R), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3 * noise.noise(k, 7), k * 2.4, 0.3 * noise.noise(k, 17))), new THREE.Vector3(t * (1.15 + 0.3 * noise.noise(k * 6.3, 4.4)), t * (0.78 + 0.25 * noise.noise(k * 5.1, 6.6)), t)));
   if (g.attributes.normal) g.computeVertexNormals();
   return poeAtributos(g, 0, ([x, y, z]) => sm(-(x * Math.cos(a) + z * Math.sin(a)) + R, -t * 0.6, t * 0.9), k / n);
@@ -125,27 +125,27 @@ float alto = 0.0, aspero = 0.92, brasa = 0.0, seco = 1.0;
     c = tom * mix(vec3(0.080, 0.072, 0.060), vec3(0.185, 0.172, 0.148), smoothstep(0.25, 0.78, a.a)) * (0.72 + 0.56 * vT.z) * (0.35 + 1.3 * fino);
     c = mix(c, vec3(0.085, 0.052, 0.032), smoothstep(2.6, 0.2, vL.y + (a.a - 0.5) * 7.0) * 0.85); // terra grudada embaixo
     c = mix(c, vec3(0.055, 0.075, 0.030), smoothstep(0.50, 0.78, a.g + (fino - 0.5) * 0.4) * 0.55 * (1.0 - vT.y)); // limo do lado de fora
-    c = mix(c, vec3(0.013, 0.012, 0.011), smoothstep(0.15, 1.0, vT.y + (a.a - 0.5) * 0.5) * 0.88); // fuligem do lado do fogo
+    c = mix(c, vec3(0.013, 0.012, 0.011), smoothstep(0.02, 0.85, vT.y + (a.a - 0.5) * 0.7) * 0.88); // fuligem do lado do fogo
     alto = a.a * 0.9 + fino * 0.35; aspero = 0.86;
   } else if (vT.x < 1.5) {
     float q = clamp(vT.y + (a.a - 0.5) * 0.8, 0.0, 1.0);
     c = mix(vec3(0.050, 0.032, 0.020), vec3(0.150, 0.102, 0.064), smoothstep(0.34, 0.68, a.a)) * (0.7 + 0.6 * fino);
     // carvão racha em quadrinhos atravessados na veia
     vec4 r = texture(uGrao, vL * vec3(0.060, 0.090, 0.060) + 0.7);
-    vec2 cel = vec2(vT.z + (r.r - 0.5) * 0.5, 0.0); float col = mod(floor(cel.x), 6.0);
-    cel.y = vL.y * 0.27 + fract(col * 0.618) + (r.g - 0.5) * 0.9;
+    vec2 cel = vec2(vT.z + (r.r - 0.5) * 1.1 + (fino - 0.5) * 0.22, 0.0); float col = mod(floor(cel.x), 6.0);
+    cel.y = vL.y * 0.27 + fract(col * 0.618) + (r.g - 0.5) * 1.6 + (fino - 0.5) * 0.25;
     vec2 e2 = 0.5 - abs(fract(cel) - 0.5); float e = min(e2.x * 2.8, e2.y * 3.7);
     float larga = 0.05 + 0.42 * smoothstep(0.40, 0.72, r.b), racha = 1.0 - smoothstep(larga * 0.25, larga, e), face = fract(sin(dot(floor(cel), vec2(12.99, 78.23))) * 437.5);
     c = mix(c, vec3(0.012, 0.011, 0.011) + 0.05 * vec3(0.9, 0.95, 1.0) * smoothstep(0.62, 0.8, fino), smoothstep(0.25, 0.6, q));
-    c = mix(c, vec3(0.30, 0.29, 0.275), smoothstep(0.80, 1.0, q) * smoothstep(0.50, 0.64, b.b) * 0.75); // casca de cinza na ponta
+    c = mix(c, vec3(0.30, 0.29, 0.275), smoothstep(0.62, 0.95, q) * smoothstep(0.48, 0.64, b.b) * 0.45); // casca de cinza na ponta
     float pulsa = texture(uGrao, vec3(vL.xz * 0.02, uTime * 0.045)).b;
-    brasa = smoothstep(0.45, 0.9, q) * (racha * smoothstep(0.30, 0.60, r.b + (fino - 0.5) * 0.5) + (1.0 - racha) * 0.5 * smoothstep(0.55, 1.0, face + (fino - 0.5) * 0.8)) * smoothstep(0.32, 0.62, pulsa);
+    brasa = smoothstep(0.45, 0.9, q) * (racha * smoothstep(0.30, 0.60, r.b + (fino - 0.5) * 0.5) + (1.0 - racha) * 0.22 * smoothstep(0.55, 1.0, face + (fino - 0.5) * 1.4)) * smoothstep(0.32, 0.62, pulsa);
     alto = a.a * 1.5 + fino * 0.4 - racha * 0.7 * smoothstep(0.3, 0.7, q);
   } else {
     float borda = vT.y + (a.a - 0.5) * 0.85 + (fino - 0.5) * 0.3;
     diffuseColor.a = smoothstep(1.0, 0.45, borda) * smoothstep(1.0, 0.8, vT.y);
     c = mix(vec3(0.036, 0.030, 0.025), vec3(0.075, 0.052, 0.035), smoothstep(0.45, 0.85, borda));
-    float cinza = smoothstep(0.70, 0.25, borda) * (0.45 + 0.55 * smoothstep(0.32, 0.62, a.g));
+    float cinza = smoothstep(0.58, 0.22, borda) * (0.45 + 0.55 * smoothstep(0.32, 0.62, a.g));
     c = mix(c, vec3(0.27, 0.26, 0.245) * (0.45 + 1.1 * fino), cinza);
     c = mix(c, vec3(0.012), smoothstep(0.64, 0.70, b.r) * 0.85 * smoothstep(0.8, 0.5, borda)); // pedaços de carvão
     float pulsa = texture(uGrao, vec3(vL.xz * 0.03, uTime * 0.05)).g;
@@ -156,7 +156,7 @@ float alto = 0.0, aspero = 0.92, brasa = 0.0, seco = 1.0;
   aspero = mix(aspero, 0.45, uMolhado * seco * 0.6);
 }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = aspero;')
       .replace('#include <normal_fragment_maps>', 'normal = relevo(normal, alto, vT.x > 1.5 ? 0.9 : 1.0);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += mix(vec3(0.95, 0.075, 0.006), vec3(1.0, 0.30, 0.045), smoothstep(0.35, 1.0, brasa)) * brasa * uVivo * mix(1.4, 0.85, uNoite);\n  if (vT.x < 1.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.36, 0.11) * 0.38 * uNoite * uVivo; // o chão aceso devolve luz no lado escuro das pedras')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += mix(vec3(0.95, 0.075, 0.006), vec3(1.0, 0.40, 0.075), smoothstep(0.45, 1.0, brasa)) * brasa * uVivo * mix(1.4, 0.85, uNoite);\n  if (vT.x < 1.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.36, 0.11) * 0.38 * uNoite * uVivo; // o chão aceso devolve luz no lado escuro das pedras')
       // o fogo não é um ponto: encostada nele a luz não passa do brilho da própria chama
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float l = max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b); reflectedLight.directDiffuse /= 1.0 + (vT.x > 1.5 ? 0.3 : vT.x > 0.5 ? 2.4 : 0.9) * l; reflectedLight.directSpecular /= 1.0 + 3.0 * l; }');
   };
@@ -181,7 +181,7 @@ uniform sampler3D uGrao;
 uniform mat4 modelViewMatrix, projectionMatrix;
 uniform float uT, uVivo, uNoite; uniform vec2 uDeita;
 varying vec3 vP, vCam;
-const int N = 42;
+const int N = 60;
 void main() {
   vec3 rd = normalize(vP - vCam), k = 1.0 / rd;
   vec3 a = (vec3(-${CX}.0, 0.0, -${CX}.0) - vCam) * k, b = (vec3(${CX}.0, ${CY}.0, ${CX}.0) - vCam) * k, lo = min(a, b), hi = max(a, b);
@@ -192,28 +192,31 @@ void main() {
   D = sqrt(D); t0 = max(t0, (-B - D) / A); t1 = min(t1, (-B + D) / A);
   if (t1 <= t0) discard;
   float gr = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
-  float ds = (t1 - t0) / float(N), tr = 1.0, viva = mix(0.45, 1.0, uVivo);
+  // passo longo no vazio e curto dentro do fogo: a casca tem uns 2 cm e um passo fixo desenhava curvas de nível
+  float t = t0 + (gr + 0.5) * 0.6, ds = 0.9, tr = 1.0, viva = mix(0.45, 1.0, uVivo);
   vec3 cor = vec3(0.0);
   for (int i = 0; i < N; i++) {
-    vec3 p = vCam + rd * (t0 + ds * (float(i) + 0.5 + gr * 0.4));
+    t += ds; if (t > t1 || tr < 0.03) break;
+    vec3 p = vCam + rd * t; ds = 3.0;
     float h = p.y / ${CY}.0, s = sqrt(h + 0.015);
     p.xz -= uDeita * h * h * 34.0;
-    float r = length(p.xz); if (r > 40.0) continue;
+    if (dot(p.xz, p.xz) > 1600.0) continue;
     float v = s * 0.92 - uT * 0.80;
     vec3 g = texture(uGrao, vec3(p.x * 0.0125, v, p.z * 0.0125)).rgb - 0.5;
-    vec2 q = p.xz + g.xy * 46.0 * smoothstep(0.02, 0.55, h);
+    vec2 q = p.xz + g.xy * 40.0 * smoothstep(0.02, 0.55, h);
     vec3 m = texture(uGrao, vec3(q.x * 0.034, v * 1.5 + 0.3, q.y * 0.034)).rgb - 0.5;
     q += m.xy * 19.0 * smoothstep(0.0, 0.4, h);
     vec3 fi = texture(uGrao, vec3(q.x * 0.085, v * 2.5 + 0.7, q.y * 0.085)).rgb - 0.5; // fios compridos que lambem para cima
-    q += fi.xy * 6.0 * smoothstep(0.0, 0.25, h);
+    q += fi.xy * 9.0 * smoothstep(0.0, 0.25, h);
     float bojo = 1.0 + 0.20 * sin(6.2831853 * (1.75 * uT - s * 2.1)) * smoothstep(0.05, 0.3, h);
     // três pés de fogo entre as toras, que se juntam e se separam
     float pe = min(length(q - vec2(6.5, 2.0)), min(length(q - vec2(-5.0, 6.0)), length(q + vec2(2.0, 7.5))));
-    float junto = mix(pe + 5.5, length(q), smoothstep(0.0, 0.30, h));
-    float raio = 18.5 * bojo * smoothstep(-0.12, 0.13, h) * pow(max(1.0 - h / viva, 0.0), 0.82);
-    float z = 1.0 - junto / max(raio, 0.01) + (m.b * 1.5 + g.b * 0.8 + fi.b * 0.9) * (0.34 + 0.95 * h);
-    if (z <= 0.0) continue;
-    float casca = smoothstep(0.0, 0.13, z) * (1.0 - 0.86 * smoothstep(0.13, 0.50, z)) * (0.55 + 1.3 * smoothstep(-0.15, 0.25, fi.r + 0.6 * m.r));
+    float junto = mix(pe + 5.5, length(q), smoothstep(0.08, 0.60, h));
+    float raio = 16.5 * bojo * smoothstep(-0.12, 0.13, h) * pow(max(1.0 - h / viva, 0.0), 0.82);
+    float z = 1.0 - junto / max(raio, 0.01) + (m.b * 1.7 + g.b * 0.7 + fi.b * 1.3) * (0.36 + 1.0 * h);
+    if (z <= 0.0) { ds = clamp(-z * raio * 0.35, 1.0, 4.5); continue; }
+    ds = 0.9;
+    float casca = smoothstep(0.0, 0.13, z) * (1.0 - 0.86 * smoothstep(0.13, 0.50, z)) * (0.22 + 1.9 * smoothstep(-0.12, 0.26, fi.r + 0.6 * m.r));
     casca *= 1.0 - smoothstep(0.55, 0.98, h / viva + 0.35 * m.r);
     // quente embaixo e por dentro; a ponta esfria e avermelha
     float q2 = clamp(1.12 - 0.95 * h + 0.45 * z + 0.5 * m.g, 0.0, 1.0);
@@ -298,7 +301,7 @@ void main() {
     this.fagulhas.frustumCulled = false; this.fagulhas.renderOrder = 4;
     this.group.add(this.fagulhas);
 
-    this.light = new THREE.PointLight('#ff9647', 100, 1000, 1.25);
+    this.light = new THREE.PointLight('#ffa861', 100, 1000, 1.65);
     this.group.add(this.light);
     scene.add(this.group);
 
@@ -329,7 +332,7 @@ void main() {
   float sombra = exp(-1.25 * denso(q, dot(q, q))) ; // o próprio novelo tapa a luz
   float mu = max(0.0, -S.z), frente = 0.55 + 0.9 * mu * mu * mu; // contra a luz a fumaça acende
   vec3 luz = (mix(uGroundCol, uSkyCol, 0.5 + 0.35 * vQ.y + 0.15 * (1.0 - d)) * 0.85 + uSunCol * sombra * frente * 0.75) * 0.318309886;
-  float alt = max(0.0, vW.y - uFogo.y), brasa = uFogo.w * exp(-alt / 58.0) * (0.55 + 0.45 * exp(-0.8 * denso(vQ - vec2(0.0, 0.35), dot(vQ - vec2(0.0, 0.35), vQ - vec2(0.0, 0.35)))));
+  float alt = max(0.0, vW.y - uFogo.y), brasa = uFogo.w * exp(-alt / 34.0) * (0.55 + 0.45 * exp(-0.8 * denso(vQ - vec2(0.0, 0.35), dot(vQ - vec2(0.0, 0.35), vQ - vec2(0.0, 0.35)))));
   float a = d * vV.y;
   gl_FragColor = vec4((vec3(0.50, 0.50, 0.49) * luz + vec3(1.0, 0.27, 0.05) * brasa) * a, a);
 }`,
@@ -346,7 +349,7 @@ void main() {
   fumo(dt, t) {
     for (this.acc += dt; this.acc > 0.125; this.acc -= 0.125) if (this.puffs.length < PUFFS) {
       const a = Math.random() * 6.283, r = Math.random() * 6;
-      this.puffs.push({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, z: this.z + 18 + 26 * (this.vivo ?? 1) + Math.random() * 8, age: 0, life: 6.2 + Math.random() * 2.6, s: Math.random() * 10, g: (Math.random() - 0.5) * 0.5, f: 0.75 + Math.random() * 0.5 });
+      this.puffs.push({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, z: this.z + 10 + 16 * (this.vivo ?? 1) + Math.random() * 8, age: 0, life: 6.2 + Math.random() * 2.6, s: Math.random() * 10, g: (Math.random() - 0.5) * 0.5, f: 0.75 + Math.random() * 0.5 });
     }
     for (let k = this.puffs.length - 1; k >= 0; k--) {
       const p = this.puffs[k];
@@ -370,10 +373,10 @@ void main() {
     this.fagulhas.material.uniforms.uPx.value = px;
     // a luz respira no ritmo dos bojos e treme por cima; o centro dela passeia com a chama
     const treme = 1 + 0.10 * Math.sin(6.2832 * 1.75 * u.uT.value) * (0.6 + 0.4 * noise.noise(t * 0.9, 3.3)) + 0.16 * noise.noise(t * 5.5, 4.2) + 0.07 * noise.noise(t * 13, 9.1);
-    const breu = Math.max(CLIMA.noite, 0.35 * CLIMA.chuva); // na tempestade o dia escurece e o fogo volta a aparecer no chão
-    this.light.intensity = (30 + 760 * breu) * treme * vivo;
+    const breu = Math.max(CLIMA.noite, 0.55 * CLIMA.chuva); // na tempestade o dia escurece e o fogo volta a aparecer no chão
+    this.light.intensity = (170 + 4600 * breu) * treme * vivo;
     this.light.position.set(noise.noise(t * 2.3, 1.1) * 5 + wx * 5, 44 + noise.noise(t * 2.9, 6.1) * 6, noise.noise(t * 2.3, 11.1) * 5 + wy * 5);
-    this.halo.material.uniforms.uForca.value = 0.045 * CLIMA.noite * (1 + 0.5 * CLIMA.nevoa) * treme * vivo;
+    this.halo.material.uniforms.uForca.value = 0.030 * CLIMA.noite * (1 + 0.5 * CLIMA.nevoa) * treme * vivo;
     this.smoke.material.uniforms.uFogo.value.set(this.x, this.z + 40, this.y, (0.02 + 0.30 * CLIMA.noite) * treme * vivo);
     this.fumo(passo, t);
     // de trás para a frente, para um novelo tapar o outro direito
@@ -382,9 +385,9 @@ void main() {
     L.sort((a, b) => b.d - a.d);
     const P = this.aPos.array, W = this.aVar.array;
     L.forEach((p, i) => {
-      const k = p.age / p.life, tam = 13 + 82 * Math.pow(k, 0.8) * p.f;
+      const k = p.age / p.life, tam = 9 + 78 * Math.pow(k, 0.8) * p.f;
       P.set([p.x, p.z, p.y, tam], i * 4);
-      W.set([k, sm(p.age, 0, 0.7) * Math.pow(1 - k, 1.5) * 0.34 * sm(Math.sqrt(p.d), tam * 0.6, tam * 1.8), p.s * 0.731, p.s * 3 + p.age * p.g], i * 4);
+      W.set([k, sm(p.age, 0, 0.7) * Math.pow(1 - k, 1.5) * 0.27 * sm(Math.sqrt(p.d), tam * 0.6, tam * 1.8), p.s * 0.731, p.s * 3 + p.age * p.g], i * 4);
     });
     this.smoke.geometry.instanceCount = L.length; this.smoke.visible = L.length > 0;
     this.aPos.needsUpdate = this.aVar.needsUpdate = true;

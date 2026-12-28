@@ -30,8 +30,8 @@ export const tempoSettings = { automatico: true, relogio: true, diaMin: 30, noit
 
 // luz por altura do sol (graus): cor e força do sol, céu, chão, horizonte (sRGB)
 const CHAVES = [
-  [-35, '#8fa8d8', 0.0, '#8e99a3', '#4b4f48', 1.25, '#0d1114'],
-  [-14, '#8fa8d8', 0.0, '#8e99a5', '#4b4f4a', 1.95, '#161b21'],
+  [-35, '#8fa8d8', 0.0, '#8e99a3', '#4b4f48', 1.25, '#1a212b'],
+  [-14, '#8fa8d8', 0.0, '#8e99a5', '#4b4f4a', 1.95, '#222b37'],
   [-6, '#ff9a5c', 0.0, '#9298ae', '#4c4b49', 2.7, '#454c5c'], // crepúsculo: o céu ainda clareia mais que a lua, que acaba de nascer
   [-1, '#ff8442', 0.5, '#a89ab8', '#6b5646', 2.7, '#8f8893'],
   [4, '#ff9a55', 2.4, '#bdb6c8', '#7d6846', 2.7, '#b8a8a0'],
@@ -163,7 +163,7 @@ export class Tempo {
     SKY.horizon.setRGB(h.x, h.y, h.z, THREE.SRGBColorSpace);
     r.fogBase.copy(SKY.horizon);
     r.fog.color.copy(SKY.horizon);
-    r.fogDensity = r.fog.density = 0.00020 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva - 0.35 * CLIMA.noite);
+    r.fogDensity = r.fog.density = 0.00020 * (1 + 0.22 * v.nevoa + 0.6 * v.chuva - 0.10 * CLIMA.noite);
     // ar úmido entre as árvores: mais denso junto do chão, aceso na direção do sol
     const cedo = 1 - sm(Math.abs(g), 4, 30);
     Object.assign(AR.uArSol.value, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });

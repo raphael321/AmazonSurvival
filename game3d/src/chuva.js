@@ -80,8 +80,9 @@ void main() {
 attribute vec4 aR;
 uniform float uTime, uChuva;
 varying vec2 vQ;
-varying float vK; flat varying float vS; // flat: o sorteio amplia qualquer erro de interpolação e quebra a gota em listras
+varying float vK, vL; flat varying float vS; // flat: o sorteio amplia qualquer erro de interpolação e quebra a gota em listras
 void main() {
+  vL = 1.0 - 0.75 * smoothstep(150.0, 650.0, length(cameraPosition - aR.xyz)); // longe vira só textura
   vS = floor(aR.x) * 0.13;
   vK = clamp((uTime - aR.w) / 0.20, 0.0, 1.0);
   vQ = position.xy;
@@ -94,18 +95,18 @@ void main() {
 ${LUZ_GLSL}
 uniform float uRelampago;
 varying vec2 vQ;
-varying float vK; flat varying float vS; // flat: o sorteio amplia qualquer erro de interpolação e quebra a gota em listras
+varying float vK, vL; flat varying float vS;
 void main() {
   // gotículas em arco: sobem, abrem e caem
   float a = 0.0;
   for (int i = 0; i < 6; i++) {
     vec2 h = fract(sin(vec2(float(i) + vS, float(i) * 1.7 + vS * 3.1)) * 4375.5); float f = h.x * 2.0 - 1.0, alt = (0.2 + 0.8 * h.y * h.y) * 4.0 * vK * (1.0 - vK);
     vec2 d = (vQ - vec2(f * (0.15 + 0.8 * vK), alt)) * vec2(1.0, 1.4);
-    a += smoothstep(0.05 + 0.07 * h.y, 0.0, length(d)) * 0.7;
+    a += smoothstep(0.035 + 0.05 * h.y, 0.0, length(d)) * 0.7;
   }
   // a lâmina da coroa, baixa e larga, some primeiro
   a += smoothstep(0.35, 0.0, abs(length(vQ * vec2(1.0, 2.6)) - 0.15 - 0.6 * vK)) * 0.35 * (1.0 - vK) * (1.0 - vK);
-  gl_FragColor = vec4(uSkyCol * 0.45 + vec3(0.75, 0.85, 1.0) * uRelampago, min(a, 1.0) * 0.30 * (1.0 - vK * 0.7));
+  gl_FragColor = vec4(uSkyCol * 0.45 + vec3(0.75, 0.85, 1.0) * uRelampago, min(a, 1.0) * 0.30 * vL * (1.0 - vK * 0.7));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,

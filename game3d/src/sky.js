@@ -194,7 +194,7 @@ void main() {
     float lado = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uSol.xz + 1e-4)), fundo = smoothstep(-0.26, -0.04, uSol.y);
     c += cre * (vec3(0.050, 0.085, 0.190) * (0.55 + 0.45 * (1.0 - d.y)) * mix(0.55, 1.0, fundo)
       + vec3(0.60, 0.235, 0.075) * exp(-d.y * 7.5) * lado * lado * fundo
-      + vec3(0.150, 0.095, 0.125) * exp(-d.y * 3.2) * (0.35 + 0.65 * lado) * mix(0.4, 1.0, fundo));
+      + vec3(0.210, 0.105, 0.110) * exp(-d.y * 3.0) * (0.55 + 0.45 * lado) * mix(0.4, 1.0, fundo));
   }
   // cirros altos e ralos
   vec2 cz = d.xz / (d.y + 0.12) * 0.16 + uDesl.xz * 0.000004;
@@ -206,8 +206,12 @@ void main() {
   c = 1.0 - exp(-c * 1.15);
   c = pow(c, vec3(1.0 / 2.2));
   // teto fechado: entre as nuvens e ao longe há mais nuvem, não céu azul
-  float teto = smoothstep(0.70, 0.93, uCobertura) * (1.0 - n.a);
-  gl_FragColor = vec4(mix(c, uTeto * (1.0 - 0.22 * d.y), teto), max(n.a, teto));
+  float cheio = smoothstep(0.70, 0.93, uCobertura), teto = cheio * (1.0 - n.a);
+  c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.985, 1.0, 1.005), cheio * 0.75); // nuvem de chuva é cinza, não azul
+  float bolsa = texture(uRuido, vec3(cz * 1.6, 0.37)).a * 0.65 + texture(uRuido, vec3(cz * 4.3, 0.71)).a * 0.35; // barriga da nuvem
+  float peso = 1.0 - cheio * smoothstep(0.02, 0.35, d.y) * (0.10 + 0.55 * uEscuro) * smoothstep(0.35, 0.62, bolsa);
+  c *= mix(1.0, peso, 0.8);
+  gl_FragColor = vec4(mix(c, uTeto * (1.0 - 0.38 * d.y) * peso, teto), max(n.a, teto));
 }`;
 
 // ---------- domo ----------
