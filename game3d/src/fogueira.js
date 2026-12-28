@@ -241,6 +241,18 @@ const SOMA = { transparent: true, depthWrite: false, blending: THREE.CustomBlend
 const PUFFS = 110, FAG = 34;
 const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); return g; };
 
+// um exemplar de cada tipo de peça opaca, cada um precedido de uma peça do tipo oposto
+function pares(malhas) {
+  const opacas = malhas.filter((o) => !o.customDepthMaterial && !Array.isArray(o.material) && !(o.material.alphaTest > 0)), out = [], vistos = new Set();
+  for (const o of opacas) {
+    const m = o.material, k = [!!o.isInstancedMesh, !!o.isSkinnedMesh, !!o.geometry.morphAttributes.position, !!m.map, m.side, m.shadowSide].join();
+    const oposta = opacas.find((q) => !!q.isInstancedMesh !== !!o.isInstancedMesh && !q.children.length);
+    if (vistos.has(k) || !oposta) continue;
+    vistos.add(k); out.push(oposta, o);
+  }
+  return out;
+}
+
 export class Campfire {
   constructor(scene, world, x, y) {
     this.world = world; this.x = x; this.y = y;
@@ -376,6 +388,9 @@ void main() {
 
   // Abertura: desenha uma vez a sombra de tudo o que existe na cena, à vista ou não. O three só compila o shader de
   // sombra ao usá-lo, e a primeira raiz ou pedra de gruta a entrar na sombra parava o jogo.
+  // As peças opacas dividem um só material de sombra, e o three só confere a versão dele quando a peça anterior era de
+  // outro tipo (instanciada ou não): se a pedra sem foto vinha depois de outra instanciada, a versão dela não nascia aqui,
+  // nascia na caverna. Por isso cada tipo é desenhado uma vez logo depois de uma peça do tipo oposto.
   ensaia(mapa, todas, outras, cena, camera) {
     const roda = (luzes, raizes) => {
       const L = [];
@@ -383,7 +398,7 @@ void main() {
       for (const [o] of L) { o.visible = true; o.frustumCulled = false; }
       for (const l of luzes) l.shadow.needsUpdate = true;
       mapa.needsUpdate = true;
-      todas(luzes, { visible: true, layers: cena.layers, children: L.map(([o]) => o) }, camera);
+      todas(luzes, { visible: true, layers: cena.layers, children: [...pares(L.map(([o]) => o)), ...L.map(([o]) => o)] }, camera);
       for (const [o, v, f] of L) { o.visible = v; o.frustumCulled = f; }
     };
     roda(outras, [cena]); roda([this.light], this.sombra.children);
