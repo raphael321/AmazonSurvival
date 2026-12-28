@@ -30,8 +30,9 @@ export class Chuva {
 attribute vec4 aS;
 uniform float uTime, uChuva, uPx, uWindStr, uDet;
 uniform vec2 uWindDir, uWindDeslF;
-varying float vA, vX;
+varying float vA, vX, vY;
 void main() {
+  vY = position.y;
   vec3 B = vec3(${cx});
   float gr = min(aS.w / uDet, 1.0); // grossura da gota
   float vel = 380.0 + 270.0 * gr;
@@ -42,7 +43,7 @@ void main() {
   vec3 dir = V / vel, olho = p - cameraPosition;
   float d = length(olho);
   vec3 lado = normalize(cross(dir, olho));
-  float larg = 0.05 + 0.08 * gr, minimo = d * uPx * 0.42, w = max(larg, minimo);
+  float larg = 0.05 + 0.08 * gr, minimo = d * uPx * 0.55, w = max(larg, minimo);
   p += lado * position.x * w - dir * position.y * (8.0 + 20.0 * gr);
   // no temporal a chuva vem em cortinas que passam com o vento
   float cortina = 0.5 + 0.5 * sin(dot(p.xz - uWindDeslF * 150.0, uWindDir) * 0.011 + sin(p.x * 0.004 + p.z * 0.003) * 2.0);
@@ -55,11 +56,11 @@ void main() {
 ${LUZ_GLSL}
 uniform vec3 uHor;
 uniform float uRelampago;
-varying float vA, vX;
+varying float vA, vX, vY;
 void main() {
   // a gota mostra o céu de trás dela: clara contra a mata, quase some contra o céu
-  vec3 c = max(uSkyCol * 0.42, uHor * 1.15) + vec3(0.75, 0.85, 1.0) * uRelampago * 1.6;
-  gl_FragColor = vec4(c, max(vA, 0.0) * max(1.0 - vX * vX, 0.0) * 0.3); // na borda do traço vX passa de 1
+  vec3 c = max(uSkyCol * 0.42, uHor * 1.15) + vec3(0.75, 0.85, 1.0) * uRelampago * 0.8;
+  gl_FragColor = vec4(c, max(vA, 0.0) * max(1.0 - vX * vX, 0.0) * 0.31 * smoothstep(0.0, 0.45, vY) * smoothstep(1.0, 0.7, vY)); // as pontas somem: cortadas, pareciam palitos // na borda do traço vX passa de 1
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -105,7 +106,9 @@ void main() {
     a += smoothstep(0.035 + 0.05 * h.y, 0.0, length(d)) * 0.7;
   }
   // a lâmina da coroa, baixa e larga, some primeiro
-  a += smoothstep(0.35, 0.0, abs(length(vQ * vec2(1.0, 2.6)) - 0.15 - 0.6 * vK)) * 0.35 * (1.0 - vK) * (1.0 - vK);
+  // beira fina e rasgada, vazia no meio: cheia ela parecia um chapéu de cogumelo
+  float ang = atan(vQ.y * 2.6, vQ.x), dente = 0.45 + 0.55 * sin(ang * (5.0 + mod(vS * 7.0, 4.0)) + vS * 40.0) * sin(ang * 11.0 + vS * 17.0);
+  a += smoothstep(0.13, 0.0, abs(length(vQ * vec2(1.0, 2.6 + mod(vS * 3.0, 2.0))) - 0.15 - 0.7 * vK)) * 0.6 * dente * (1.0 - vK);
   gl_FragColor = vec4(uSkyCol * 0.45 + vec3(0.75, 0.85, 1.0) * uRelampago, min(a, 1.0) * 0.30 * vL * (1.0 - vK * 0.7));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

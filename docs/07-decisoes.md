@@ -344,4 +344,8 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 - **Céu:** crepúsculo com azul em cima e brasa no poente; na chuva o teto é cinza, com barriga de nuvem escura; à noite o horizonte é mais claro que o morro.
 - **Chuva:** véu de riscos ao longe e respingos menores, que somem com a distância. O sorteio das gotas usa `flat varying`, senão o respingo quebra em listras.
 - **Brilho da noite:** as 28 capturas oficiais do Green Hell têm mediana de 21 a 59 nas cenas de noite com fogo. As nossas ficam perto de 27 a 37, então o brilho geral não mudou.
-- **Fica em aberto:** o fogo não projeta sombra (seriam seis desenhos da mata por quadro); os anéis da chuva no rio são discretos.
+- **Sombra do fogo:** só o personagem, a lenha e as pedras projetam, em um mapa próprio refeito quadro sim, quadro não (`ligaSombra` em `fogueira.js`). Com a mata inteira seriam seis desenhos dela por quadro; por isso troncos e bichos ainda não fazem sombra do fogo.
+- **Camada de chuva, chama e fumaça (`pos.js`):** desenhada sem o deslocamento de câmera do temporal, com média dos vizinhos na borda, e a chama entra na conta do brilho.
+- **Relâmpago:** ganhou uma luz direcional do lado do raio, sem sombra. Forte demais ela pinta o chão molhado de branco; 1,1 é o limite que ficou bom.
+- **Véu de chuva ao longe:** some antes de tocar o chão ou a água, porque o corte desenhava um arco no rio.
+- **Fica em aberto:** os anéis da chuva no rio são discretos; os feixes de sol do amanhecer parecem fumaça laranja (`pos.js`).

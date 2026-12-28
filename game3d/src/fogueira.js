@@ -108,9 +108,13 @@ function materialBase(u, opcoes) {
 precision highp sampler3D;
 uniform sampler3D uGrao; uniform float uTime, uVivo, uMolhado, uNoite;
 varying vec3 vL, vT;
-vec3 relevo(vec3 N, float h, float forca) { // relevo a partir da altura calculada no próprio ponto
+float altura(vec3 p) {
+  float a = texture(uGrao, p * (vT.x > 0.5 && vT.x < 1.5 ? vec3(0.105, 0.022, 0.105) : vec3(0.036))).a, b = texture(uGrao, p * 0.13 + 0.31).a;
+  return vT.x < 0.5 ? a * 0.9 + (b + texture(uGrao, p * 0.47).a) * 0.18 : vT.x < 1.5 ? a * 1.5 + b * 0.4 : a + b * 0.9;
+}
+vec3 relevo(vec3 N, float forca) { // a altura é lida de novo ao lado: a derivada dela sairia em blocos de 2x2 pontos
   vec3 X = dFdx(vViewPosition), Y = dFdy(vViewPosition), A = cross(Y, N), B = cross(N, X);
-  float det = dot(X, A); vec3 g = sign(det) * (dFdx(h) * A + dFdy(h) * B);
+  float h = altura(vL), det = dot(X, A); vec3 g = sign(det) * ((altura(vL + dFdx(vL)) - h) * A + (altura(vL + dFdy(vL)) - h) * B);
   return normalize(abs(det) * N + forca * g);
 }`).replace('#include <map_fragment>', /* glsl */ `
 float alto = 0.0, aspero = 0.92, brasa = 0.0, seco = 1.0;
@@ -155,7 +159,7 @@ float alto = 0.0, aspero = 0.92, brasa = 0.0, seco = 1.0;
   diffuseColor.rgb = c * mix(1.0, 0.6, uMolhado * seco * (1.0 - 0.7 * vT.y * step(vT.x, 1.5)));
   aspero = mix(aspero, 0.45, uMolhado * seco * 0.6);
 }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = aspero;')
-      .replace('#include <normal_fragment_maps>', 'normal = relevo(normal, alto, vT.x > 1.5 ? 0.9 : 1.0);')
+      .replace('#include <normal_fragment_maps>', 'normal = relevo(normal, vT.x > 1.5 ? 0.9 : 1.0);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += mix(vec3(0.95, 0.075, 0.006), vec3(1.0, 0.40, 0.075), smoothstep(0.45, 1.0, brasa)) * brasa * uVivo * mix(1.4, 0.85, uNoite);\n  if (vT.x < 1.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.36, 0.11) * 0.38 * uNoite * uVivo; // o chão aceso devolve luz no lado escuro das pedras')
       // o fogo não é um ponto: encostada nele a luz não passa do brilho da própria chama
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float l = max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b); reflectedLight.directDiffuse /= 1.0 + (vT.x > 1.5 ? 0.3 : vT.x > 0.5 ? 2.4 : 0.9) * l; reflectedLight.directSpecular /= 1.0 + 3.0 * l; }');
@@ -181,7 +185,7 @@ uniform sampler3D uGrao;
 uniform mat4 modelViewMatrix, projectionMatrix;
 uniform float uT, uVivo, uNoite; uniform vec2 uDeita;
 varying vec3 vP, vCam;
-const int N = 60;
+const int N = 84;
 void main() {
   vec3 rd = normalize(vP - vCam), k = 1.0 / rd;
   vec3 a = (vec3(-${CX}.0, 0.0, -${CX}.0) - vCam) * k, b = (vec3(${CX}.0, ${CY}.0, ${CX}.0) - vCam) * k, lo = min(a, b), hi = max(a, b);
@@ -208,22 +212,23 @@ void main() {
     q += m.xy * 19.0 * smoothstep(0.0, 0.4, h);
     vec3 fi = texture(uGrao, vec3(q.x * 0.085, v * 2.5 + 0.7, q.y * 0.085)).rgb - 0.5; // fios compridos que lambem para cima
     q += fi.xy * 9.0 * smoothstep(0.0, 0.25, h);
-    float bojo = 1.0 + 0.20 * sin(6.2831853 * (1.75 * uT - s * 2.1)) * smoothstep(0.05, 0.3, h);
+    float bojo = 1.0 + 0.12 * sin(6.2831853 * (1.75 * uT - s * 2.1)) * smoothstep(0.05, 0.3, h);
     // três pés de fogo entre as toras, que se juntam e se separam
     float pe = min(length(q - vec2(6.5, 2.0)), min(length(q - vec2(-5.0, 6.0)), length(q + vec2(2.0, 7.5))));
     float junto = mix(pe + 5.5, length(q), smoothstep(0.08, 0.60, h));
     float raio = 16.5 * bojo * smoothstep(-0.12, 0.13, h) * pow(max(1.0 - h / viva, 0.0), 0.82);
     float z = 1.0 - junto / max(raio, 0.01) + (m.b * 1.7 + g.b * 0.7 + fi.b * 1.3) * (0.36 + 1.0 * h);
-    if (z <= 0.0) { ds = clamp(-z * raio * 0.35, 1.0, 4.5); continue; }
+    if (z <= 0.0) { ds = clamp(-z * raio * 0.35, 1.0, 2.6); continue; }
     ds = 0.9;
-    float casca = smoothstep(0.0, 0.13, z) * (1.0 - 0.86 * smoothstep(0.13, 0.50, z)) * (0.22 + 1.9 * smoothstep(-0.12, 0.26, fi.r + 0.6 * m.r));
+    float casca = smoothstep(0.0, 0.13, z) * (1.0 - mix(0.30, 0.86, smoothstep(0.08, 0.42, h)) * smoothstep(0.13, 0.50, z)) * (0.22 + 1.9 * smoothstep(-0.12, 0.26, fi.r + 0.6 * m.r));
     casca *= 1.0 - smoothstep(0.55, 0.98, h / viva + 0.35 * m.r);
     // quente embaixo e por dentro; a ponta esfria e avermelha
     float q2 = clamp(1.12 - 0.95 * h + 0.45 * z + 0.5 * m.g, 0.0, 1.0);
     vec3 c = mix(vec3(0.36, 0.018, 0.001), vec3(1.0, 0.135, 0.006), smoothstep(0.05, 0.45, q2));
     c = mix(c, vec3(1.0, 0.330, 0.030), smoothstep(0.50, 1.0, q2));
     float ab = 1.0 - exp(-casca * ds * 0.085);
-    cor += tr * ab * c * (0.22 + 1.9 * q2 * q2 * q2); tr *= 1.0 - ab;
+    c = mix(c, vec3(1.0, 0.50, 0.13), smoothstep(0.30, 0.02, h) * smoothstep(0.10, 0.55, z)); // miolo quase branco entre as toras
+    cor += tr * ab * c * (0.22 + 1.9 * q2 * q2 * q2) * (1.0 + 1.6 * smoothstep(0.34, 0.03, h) * smoothstep(0.05, 0.5, z)); tr *= 1.0 - ab;
   }
   // profundidade do eixo: tora na frente recorta a chama, tora atrás fica encoberta
   float te = clamp(-dot(vCam.xz, rd.xz) / max(dot(rd.xz, rd.xz), 1e-4), t0, t1);
@@ -233,7 +238,7 @@ void main() {
 }`;
 const SOMA = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }; // cor já multiplicada; alfa 0 = só soma luz
 
-const PUFFS = 72, FAG = 34;
+const PUFFS = 110, FAG = 34;
 const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); return g; };
 
 export class Campfire {
@@ -251,6 +256,7 @@ export class Campfire {
     partes.push(tora(8, V(0.9, 17, 3.2), V(3.9, 13, 4.4), 3.3), tora(9, V(2.4, 16, 3.4), V(5.7, 14, 3.9), 2.9));
     const base = (this.base = new THREE.Mesh(mergeGeometries(partes.map((g) => (g.index ? g : mergeVertices(g)))), materialBase(this.fogo)));
     base.castShadow = base.receiveShadow = true;
+    base.material.shadowSide = THREE.FrontSide; // a pedra está meio enterrada: pela face de trás só sobrava o contorno da sombra
     const cinza = (this.cinza = new THREE.Mesh(chao((dx, dz) => world.groundZ(x + dx, y + dz) - z), materialBase(this.fogo, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
     cinza.receiveShadow = true; cinza.renderOrder = -1;
     this.group.add(base, cinza);
@@ -305,6 +311,10 @@ void main() {
     this.light = new THREE.PointLight('#ffa861', 100, 1000, 1.65);
     this.group.add(this.light);
     scene.add(this.group);
+    // sombra do fogo: só de quem está em volta dele. A mata inteira custaria seis desenhos por quadro
+    const so = this.light.shadow;
+    this.light.castShadow = true; so.mapSize.set(512, 512); so.radius = 2.5; so.bias = -0.004; so.normalBias = 0.6; so.camera.near = 4; so.autoUpdate = false; so.intensity = 0.88;
+    this.sombra = { visible: true, layers: scene.layers, children: [base] };
 
     // fumaça: novelos macios desenhados de trás para a frente
     this.puffs = [];
@@ -346,9 +356,25 @@ void main() {
     for (let i = 0; i < 100; i++) this.fumo(0.1, i * 0.1); // já começa com a coluna formada
   }
 
+  /** Desenha a sombra do fogo junto com a do sol, só com a lenha, as pedras e os corpos passados aqui. */
+  ligaSombra(renderer, corpos) {
+    const mapa = renderer.shadowMap, todas = mapa.render.bind(mapa), so = this.light.shadow;
+    this.sombra.children.push(...corpos);
+    so.needsUpdate = true;
+    mapa.render = (luzes, cena, camera) => {
+      todas(luzes.filter((l) => l !== this.light), cena, camera);
+      if (!this.pede) return;
+      this.pede = false;
+      const antes = mapa.needsUpdate;
+      mapa.needsUpdate = so.needsUpdate = true;
+      todas([this.light], this.sombra, camera);
+      mapa.needsUpdate = antes;
+    };
+  }
+
   // sobe rápido enquanto está quente, desacelera, engorda e é levada pelo vento
   fumo(dt, t) {
-    for (this.acc += dt; this.acc > 0.125; this.acc -= 0.125) if (this.puffs.length < PUFFS) {
+    for (this.acc += dt; this.acc > 0.08; this.acc -= 0.08) if (this.puffs.length < PUFFS) {
       const a = Math.random() * 6.283, r = Math.random() * 6;
       this.puffs.push({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, z: this.z + 10 + 16 * (this.vivo ?? 1) + Math.random() * 8, age: 0, life: 6.2 + Math.random() * 2.6, s: Math.random() * 10, g: (Math.random() - 0.5) * 0.5, f: 0.75 + Math.random() * 0.5 });
     }
@@ -377,6 +403,7 @@ void main() {
     const breu = Math.max(CLIMA.noite, 0.55 * CLIMA.chuva); // na tempestade o dia escurece e o fogo volta a aparecer no chão
     this.light.intensity = (170 + 4600 * breu) * treme * vivo;
     this.light.position.set(noise.noise(t * 2.3, 1.1) * 5 + wx * 5, 44 + noise.noise(t * 2.9, 6.1) * 6, noise.noise(t * 2.3, 11.1) * 5 + wy * 5);
+    this.pede = (this.vez = !this.vez) && Math.hypot(camera.position.x - this.x, camera.position.z - this.y) < 2200;
     this.halo.material.uniforms.uForca.value = 0.030 * CLIMA.noite * (1 + 0.5 * CLIMA.nevoa) * treme * vivo;
     this.halo.visible = CLIMA.noite > 0.02;
     this.smoke.material.uniforms.uFogo.value.set(this.x, this.z + 40, this.y, (0.02 + 0.30 * CLIMA.noite) * treme * vivo);
@@ -389,7 +416,7 @@ void main() {
     L.forEach((p, i) => {
       const k = p.age / p.life, tam = 9 + 78 * Math.pow(k, 0.8) * p.f;
       P.set([p.x, p.z, p.y, tam], i * 4);
-      W.set([k, sm(p.age, 0, 0.7) * Math.pow(1 - k, 1.5) * 0.27 * sm(Math.sqrt(p.d), tam * 0.6, tam * 1.8), p.s * 0.731, p.s * 3 + p.age * p.g], i * 4);
+      W.set([k, sm(p.age, 0, 0.7) * Math.pow(1 - k, 1.5) * 0.19 * sm(Math.sqrt(p.d), tam * 0.6, tam * 1.8), p.s * 0.731, p.s * 3 + p.age * p.g], i * 4);
     });
     this.smoke.geometry.instanceCount = L.length; this.smoke.visible = L.length > 0;
     this.aPos.needsUpdate = this.aVar.needsUpdate = true;
