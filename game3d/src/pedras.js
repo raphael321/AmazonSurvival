@@ -76,7 +76,7 @@ export function rochaViva() {
   vec3 gL = texture2D(tLimo, gQ.zy).rgb * gW.x + texture2D(tLimo, gQ.xz).rgb * gW.y + texture2D(tLimo, gQ.xy).rgb * gW.z;
   float gG = texture2D(tRocha, vPG.xz / 900.0 + vPG.y / 1300.0).g, fino = dot(gC, vec3(0.3, 0.6, 0.1));
   float veio = texture2D(tRocha, vec2((vPG.x + vPG.z) / 130.0, vPG.y / 1100.0)).g, escorre = smoothstep(0.24, 0.50, veio * 0.8 + gG * 0.5) * (1.0 - smoothstep(0.5, 0.9, gN.y));
-  vec3 pedra = mix(vec3(fino), gC, 0.65) * vec3(1.02, 0.98, 0.90) * (0.70 + 1.3 * gG) * mix(1.0, 0.50, escorre);
+  vec3 pedra = mix(vec3(fino), gC, 0.65) * vec3(1.02, 0.98, 0.90) * (0.70 + 1.3 * gG) * mix(1.0, 0.70, escorre);
   float liq = smoothstep(0.62, 0.70, texture2D(tRocha, vPG.zx / 61.0 + vPG.y / 83.0).g + 0.5 * gG) * smoothstep(-0.2, 0.4, gN.y);
   pedra = mix(pedra, vec3(0.42, 0.46, 0.36) * (0.5 + fino), liq * 0.45);
   float raiz = step(0.5, vPed.x);
@@ -94,7 +94,7 @@ export function rochaViva() {
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -nX.y, nX.x) * gW.x + vec3(nY.x, 0.0, -nY.y) * gW.y + vec3(nZ.x, -nZ.y, 0.0) * gW.z, 0.0)).xyz * 1.4);`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.35, 1.0, vPed.y) * mix(0.5, 1.0, smoothstep(-5.0, 90.0, vPe)); reflectedLight.indirectSpecular *= vPed.y * 0.35;');
   };
-  mat.customProgramCacheKey = () => 'rochaViva1';
+  mat.customProgramCacheKey = () => 'rochaViva2';
   return mat;
 }
 
@@ -127,7 +127,7 @@ function naRocha(t, a) { // ponto liso e normal
   // por fora é um lajedo baixo e comprido, mais alto à esquerda e caindo em bancadas para a direita; a passagem não muda
   const f = (t2, a2) => {
     const r = curva(t2, 1), z = curva(t2, 0), c = Math.cos(a2), s = Math.sin(a2), m = passo(0.24, 0.52, t2), q = (v, e) => Math.sign(v) * Math.abs(v) ** e;
-    const x = c + m * (q(c, 0.72) * (c > 0 ? 1.45 : 1.22) - c), cume = 0.98 - 0.30 * passo(-0.1, 0.5, c) - 0.20 * passo(0.55, 1.0, c) + 0.16 * passo(0.0, -0.45, c) - 0.22 * passo(-0.7, -1.0, c);
+    const x = c + m * (q(c, 0.72) * (c > 0 ? 1.12 : 1.16) - c), cume = 0.98 - 0.30 * passo(-0.1, 0.5, c) - 0.20 * passo(0.55, 1.0, c) + 0.16 * passo(0.0, -0.45, c) - 0.22 * passo(-0.7, -1.0, c);
     const y = s + m * (q(s, 0.55) * (s > 0 ? cume : 1) - s);
     return V(x * r * 1.02, 48 + y * r * 0.90, z - m * (34 * passo(0.2, 0.9, c) + 60 * passo(0.45, 1, s) * passo(0.5, -0.2, c)));
   };
@@ -145,18 +145,19 @@ export function bocaPedra() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); marca(g, dado);
   const partes = [g];
   // blocos que rolaram: dos lados da passagem e no alto, nunca no caminho
-  [[-292, 14, 215, 74, 50, 60], [-172, 4, 262, 34, 26, 32], [330, 16, 190, 84, 52, 66], [182, 2, 268, 30, 24, 34], [404, 2, 262, 40, 30, 44], [-306, 10, 120, 54, 48, 60], [70, 300, 60, 66, 40, 56], [-104, 286, 20, 58, 44, 62]].forEach(([x, y, z, a, b, c], i) => partes.push(bloco(200 + i * 17, [x, y, z], [a, b, c], 9)));
+  [[-292, 14, 215, 74, 50, 60], [-172, 4, 262, 34, 26, 32], [270, 14, 200, 76, 50, 62], [182, 2, 268, 30, 24, 34], [338, 0, 250, 34, 26, 38], [-306, 10, 120, 54, 48, 60], [70, 300, 60, 66, 40, 56], [-104, 286, 20, 58, 44, 62]].forEach(([x, y, z, a, b, c], i) => partes.push(bloco(200 + i * 17, [x, y, z], [a, b, c], 9)));
   const R = sorteio(77);
-  for (let i = 0; i < 11; i++) { // raízes que descem do alto até o chão, ou pendem na boca
-    const a = 0.35 + (2.45 * (i + 0.5 * R())) / 11, vai = (a < 1.57 ? -1 : 1) * (0.35 + 0.6 * R()), pts = [], cai = Math.abs(a - 1.57) < 0.5;
-    for (let k = 0; k <= 13; k++) { const t = 0.66 - 0.385 * (k / 13), [p, n] = gasta(t, a + vai * (k / 13) ** 1.6 * (cai ? 0.25 : 1) + 0.05 * Math.sin(k * 1.3 + i)); pts.push(p.addScaledVector(n, 1.5)); }
-    if (cai) { const u = pts[pts.length - 1]; for (let k = 1; k <= 4; k++) pts.push(V(u.x + 3 * Math.sin(k * 1.7 + i), u.y - (9 + 7 * R()) * k, u.z + 5 + 1.5 * k)); }
-    partes.push(raiz(pts, 3.2 + 5 * R() * R(), 0.9));
-    if (!cai) for (let q = 0; q < 2; q++) { // raízes finas que se abrem da grossa
-      const k0 = 3 + ((R() * 5) | 0), lado = R() < 0.5 ? -1 : 1, fino = [];
-      for (let k = 0; k <= 6; k++) { const t = 0.66 - 0.385 * ((k0 + k * 0.9) / 13), [p, n] = gasta(Math.max(0.29, t), a + vai * (k0 / 13) ** 1.6 + lado * 0.035 * k + 0.03 * Math.sin(k * 2 + i)); fino.push(p.addScaledVector(n, 1)); }
-      partes.push(raiz(fino, 1.9, 0.5));
-    }
+  const frente = new Map(), cx = (v) => Math.round(v / 14); // a pedra mais saliente em cada quadradinho, vista de frente
+  for (let q = 0; q < pos.length; q += 3) { const c = cx(pos[q]) + ',' + cx(pos[q + 1]); if (!(frente.get(c) > pos[q + 2])) frente.set(c, pos[q + 2]); }
+  const saliente = (x, y) => { let m = -1e9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) m = Math.max(m, frente.get((cx(x) + a) + ',' + (cx(y) + b)) ?? -1e9); return m; };
+  for (let i = 0; i < 10; i++) {
+    const x0 = -250 + 500 * ((i + 0.7 * R()) / 10), topo = Math.min(290, 215 + 60 * R()), r0 = 2.6 + 4.4 * R() * R(), vao = Math.abs(x0) < 92, fim = vao ? 105 + 45 * R() : -8, desce = (x1, y1, y2, r, abre) => {
+      const pts = [], fase = 6.283 * R(); let z = null;
+      for (let y = y1; y >= y2; y -= 13) { const u = (y1 - y) / (y1 - y2 + 1), x = x1 + abre * u + 9 * Math.sin(u * 5 + fase) * u, s = saliente(x, y); z = z === null ? s : s > -1e8 && !(vao && y < 150) ? z + (Math.max(s, z - 16) - z) * 0.75 : z - 1.5; pts.push(V(x, y, z + r * 0.5)); }
+      if (pts.length > 3 && pts[0].z > -200) partes.push(raiz(pts, r, r * 0.25)); return pts;
+    };
+    const tr = desce(x0, topo, fim, r0, (R() - 0.5) * 60);
+    if (!vao) for (let q = 0; q < 2; q++) { const p = tr[2 + ((R() * tr.length * 0.5) | 0)]; if (p) desce(p.x, p.y, -8, r0 * 0.45, (q ? 1 : -1) * (18 + 40 * R())); }
   }
   // verde nas bancadas e na borda, em metros (o material balança com o vento)
   const T = new Malha(), F = new Malha(), P48 = (p) => p.clone().divideScalar(48);

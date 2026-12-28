@@ -345,3 +345,12 @@ O raphael disse que o jogo não estava "nada parecido com green hell". Foco num 
 - **Folhiço e capim em blocos de 2 por 2 células**: menos triângulos com o mesmo desenho.
 - **Críticas independentes:** 6,0 no meio da rodada e 5,7 numa segunda, de outro revisor. As correções feitas depois da segunda não receberam nota nova.
 - **Em aberto:** margem sem erosão de verdade, estipes de palmeira achatados, caverna que ainda lembra um domo, trilha com 1,55 a 1,59 milhão de triângulos (meta 1,3).
+
+### Segunda rodada, no mesmo dia
+
+- **Palmeiras por código** (`src/palmeiras.js`): estipe redondo com anéis, palmito, folhas de idades diferentes. A folha do atlas e a casca são pintadas por `tools/palma.py`. O buriti ainda é o modelo antigo.
+- **Barranco do rio em degraus** (`amazonia.js`): só muda a altura acima da linha d'água, então o contorno do rio fica igual.
+- **Caverna em lajedo** (`pedras.js`, `naRocha`): largura limitada, porque mais larga ela invadia a margem e a câmera cortava a pedra.
+- **Copas**: menos cartas, tufos afastados e ramos soltos na borda; o reforço de opacidade ao longe caiu de 0,28 para 0,19, porque fechava os furos de céu.
+- **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa.
+- **Terceira crítica independente:** 5,8, antes da correção das copas, das raízes e da pedra que cortava a tela.

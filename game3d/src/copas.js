@@ -21,6 +21,11 @@ function tufo(F, R, c, r, n, meia, cels, cor, centro, luz) {
     const k = luz * (0.42 + 0.66 * Math.min(1, Math.max(0, 0.5 + 0.62 * h * f)));
     carta(F, p, X, Y, cels[(R() * cels.length) | 0], tinta(R, cor.map((q2) => q2 * k), 0.13), nr);
   }
+  // ramos soltos que passam da borda: quebram a silhueta e deixam o céu aparecer entre as folhas
+  for (let i = 0; i < 6; i++) {
+    const b = g + 1.047 * i + (R() - 0.5) * 0.8, h = 0.55 - 0.9 * R(), q = Math.sqrt(1 - h * h), p = c.clone().add(V(Math.cos(b) * q, h, Math.sin(b) * q).multiply(S).multiplyScalar(0.80)), L = r * (0.42 + 0.30 * R()), k = luz * (0.62 + 0.30 * Math.max(0, h + 0.3));
+    ramo(F, p, b + (R() - 0.5) * 0.7, L, L * 0.24, L * 0.22 * h, L * (0.15 + 0.35 * R()), tinta(R, cor.map((q2) => q2 * k * 1.1), 0.16), cels[0] === 'composta' ? [0.01, 0.49, 0.626, 0.088] : [0.512, 0.985, 0.627, 0.093], 2);
+  }
 }
 // sapopema: parede fina que sai do tronco, de perfil côncavo e planta torta, com a crista arredondada
 function sapopema(T, R, ang, L, H, esp, r0, tom) {
@@ -58,7 +63,7 @@ function arvore(d) {
     let k = 0;
     for (let j = 0; j < 400 && k < n; j++) {
       const h = 1 - 1.35 * R(), a = R() * 6.283, q = Math.sqrt(Math.max(0, 1 - h * h)), f = 0.62 + 0.42 * R(), p = V(cx + Math.cos(a) * q * rx * f, cy + h * ry * f, cz + Math.sin(a) * q * rz * f);
-      if (tufos.some((o) => Math.hypot(o.p.x - p.x, (o.p.y - p.y) * 1.7, o.p.z - p.z) < rt * d.vao)) continue;
+      if (tufos.some((o) => Math.hypot(o.p.x - p.x, (o.p.y - p.y) * 1.7, o.p.z - p.z) < rt * d.vao * 1.13)) continue;
       tufos.push({ p, r: rt * (0.72 + 0.55 * R()) }); k++;
     }
   }
@@ -78,11 +83,11 @@ function arvore(d) {
   const grosso = (q) => Math.min(d.r1 * 0.86, d.galho * q.n ** 0.52);
   for (const q of nos) {
     if (q.pai < 0 || q.tronco) continue;
-    const p = nos[q.pai], r1 = grosso(q), r0 = p.tronco ? Math.min(d.r1 * 0.8, r1 * 1.45) : Math.min(grosso(p), r1 * 1.35), k = 0.80 + 0.10 * R();
-    galho(T, p.p, q.p, V(0, 0, 0), r0, r1, r1 > 0.09 ? 6 : r1 > 0.045 ? 4 : 3, 1, () => base.map((c) => c * k * 0.62)); // galho dentro da copa vive na sombra
+    const p = nos[q.pai], r1 = grosso(q), r0 = p.tronco ? Math.min(d.r1 * 0.8, r1 * 1.45) : Math.min(grosso(p), r1 * 1.35), k = (0.80 + 0.10 * R()) * (0.58 + 0.42 * Math.exp(-Math.max(0, q.dist) / 1.4));
+    galho(T, p.p, q.p, V(0, 0, 0), r0, r1, r1 > 0.09 ? 6 : r1 > 0.045 ? 4 : 3, 1, () => base.map((c) => c * k)); // galho dentro da copa vive na sombra
   }
   let z0 = 1e9, z1 = -1e9; for (const t of tufos) { z0 = Math.min(z0, t.p.y); z1 = Math.max(z1, t.p.y); }
-  for (const t of tufos) tufo(F, R, t.p, t.r, d.cartas, d.meia, d.cels, d.cor, centro, 0.70 + 0.36 * (t.p.y - z0) / (z1 - z0 + 0.01));
+  for (const t of tufos) tufo(F, R, t.p, t.r * 0.94, Math.round(d.cartas * 0.80), d.meia * 0.84, d.cels, d.cor, centro, 0.70 + 0.36 * (t.p.y - z0) / (z1 - z0 + 0.01));
   // epífitas: aráceas que sobem pelo tronco e bromélias nas forquilhas
   for (let i = 0; i < (d.trepa || 0); i++) {
     const y = 0.5 + (i / d.trepa) * d.trepaAte, t = y / d.H, a = lado + (R() - 0.5) * 1.9, p = tr.pt(t), r = tr.rd(t), q = V(p.x + Math.cos(a) * r * 0.95, y, p.z + Math.sin(a) * r * 0.95), k = 0.62 + 0.4 * R(), L = 0.24 + 0.24 * R();
