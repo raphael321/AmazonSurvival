@@ -24,9 +24,12 @@ if (typeof window !== 'undefined') window.__pelagem = ajustes; // para medir o c
 
 /** Esfera folgada em volta do bicho em qualquer pose: fora da vista (ou da luz) ele não é desenhado. */
 export function envolve(mesh, folga = 0.75) {
+  const u = mesh.geometry.userData;
+  if (u.volta) { mesh.boundingSphere = u.volta.clone(); mesh.frustumCulled = true; return; }
   const cx = new THREE.Box3().setFromObject(mesh, true), t = cx.getSize(new THREE.Vector3());
   const inv = mesh.matrixWorld.clone().invert();
   mesh.boundingSphere = new THREE.Sphere(cx.getCenter(new THREE.Vector3()), Math.max(t.x, t.y, t.z) * folga).applyMatrix4(inv);
+  u.volta = mesh.boundingSphere.clone();
   mesh.frustumCulled = true;
 }
 
@@ -43,23 +46,81 @@ export function preparo(mesh, escala, frente) {
   return { D, k, tras: dir(frente.clone().multiplyScalar(-1)), baixo: dir(new THREE.Vector3(0, -1, 0)) };
 }
 
+// Pele de titanossauro: escamas miúdas de tamanho desigual, sem fileira, e aqui e ali um tubérculo grande
+// cercado por elas (as rosetas dos embriões de Auca Mahuevo; ver docs/14-marcha-dos-bichos.md).
+// O espaço das células é girado: alinhado ao corpo, o corte da grade desenhava fileiras de tijolo.
+const ROSETA = ({ passo = 4.2, quantos = 0.5 }) => /* glsl */ `
+const mat3 ESC_R = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
+float escSorte = 0.5, escGrande = 0.0;
+vec4 escama(vec3 v) {
+  vec3 p = ESC_R * v;
+  p += 0.35 * sin(p.yzx * 0.71 + 1.3) + 0.2 * sin(p.zxy * 1.63);
+  vec3 b = floor(p - 0.5), q1 = vec3(9.0), q2 = q1;
+  float d1 = 99.0, d2 = 99.0;
+  for (int i = 0; i < 8; i++) {
+    vec3 c = b + vec3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1)), h = pelHash(c);
+    vec3 q = c + 0.5 + (h - 0.5) * 0.55 - p;
+    float d = dot(q, q) - 0.16 * fract(h.x * 7.13 + h.y);
+    if (d < d1) { d2 = d1; q2 = q1; d1 = d; q1 = q; escSorte = h.z; } else if (d < d2) { d2 = d; q2 = q; }
+  }
+  // distância até a borda da escama (plano entre as duas células)
+  vec3 e = q1 - q2; float le = max(length(e), 1e-3);
+  float t = clamp((d2 - d1) / (2.0 * le) / 0.36, 0.0, 1.0);
+  vec3 inc = e / le * 3.4 * (1.0 - t) * smoothstep(0.0, 0.12, t);
+  float alt = 1.0 - (1.0 - t) * (1.0 - t);
+  // tubérculos
+  vec3 P = p / ${passo.toFixed(2)}, B = floor(P - 0.5);
+  for (int i = 0; i < 8; i++) {
+    vec3 c = B + vec3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1)), h = pelHash(c + 31.7);
+    if (h.x > ${quantos.toFixed(2)}) continue;
+    vec3 q = (c + 0.5 + (h.yzx - 0.5) * 0.5 - P) * ${passo.toFixed(2)};
+    float r = 0.6 + 0.65 * h.y, l = length(q), s = l / r;
+    if (s < 1.0) { inc = q / max(l, 1e-3) * 3.4 * s * (1.0 - smoothstep(0.9, 1.0, s)); alt = 1.0 - s * s * s * s; escSorte = 0.35 + 0.4 * h.z; escGrande = 1.0 - s * s; }
+    else if (s < 2.6) { float w = 1.0 - smoothstep(1.0, 2.6, s); inc += q / max(l, 1e-3) * 1.1 * w; alt *= 1.0 - 0.12 * w; } // a pele em volta sobe até ele
+  }
+  return vec4(inc * ESC_R, alt);
+}`;
+// cor: manchas largas e irregulares, tubérculo mais claro, lama seca subindo pelas patas
+const MANCHA = ({ lama = 34 }) => /* glsl */ `
+  {
+    vec3 w = vEsc * 0.11; w += 0.8 * sin(w.yzx * 1.7 + 0.4);
+    float a = sin(w.x + 1.7 * sin(w.y)) * sin(w.y * 1.3 + w.z), g = sin(w.z * 2.9 + 2.0 * w.x) * sin(w.y * 3.3);
+    diffuseColor.rgb *= 1.0 + 0.16 * a + 0.08 * g;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.10, 0.97, 0.84), 0.5 + 0.5 * g);
+    diffuseColor.rgb *= 1.0 + 0.08 * escGrande * escPerto;
+    float l = 1.0 - smoothstep(0.15, 1.0, vAlto / ${lama.toFixed(1)} + 0.22 * a + 0.12 * g - 0.12 * (1.0 - esc.w) * escPerto);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.068, 0.040) * (0.8 + 0.4 * escS), 0.72 * l);
+  }`;
+
 /** Escamas (ou couro enrugado) em relevo, na pose de descanso. tam = tamanho da escama em unidades. */
-export function escamas(mesh, escala, frente, { tam = 1.6, forca = 0.5, estica = 1.5, vinco = 0.3 } = {}) {
+export function escamas(mesh, escala, frente, { tam = 1.6, forca = 0.5, estica = 1.5, vinco = 0.3, roseta = null, cabeca = null } = {}) {
   const m = mesh.material;
   if (m.userData.escamas) return m;
   m.userData.escamas = true;
-  const { k, tras } = preparo(mesh, escala, frente);
+  const { k, tras, baixo } = preparo(mesh, escala, frente);
+  // cabeca = [centro no modelo, raio em unidades do jogo, quantas vezes menores]
+  const uCab = { value: new THREE.Vector4() };
+  if (cabeca) { const c = cabeca[0].clone().applyMatrix4(preparo(mesh, escala, frente).D.invert()); uCab.value.set(c.x, c.y, c.z, cabeca[1] / k); }
   const uEsc = { value: k / tam }, uEixo = { value: tras };
+  // altura do chão na pose de descanso, para a lama das patas
+  const uChao = { value: new THREE.Vector4(-baixo.x * k, -baixo.y * k, -baixo.z * k, 0) };
+  if (roseta) {
+    const g = mesh.geometry.attributes.position; let min = Infinity;
+    for (let i = 0; i < g.count; i++) min = Math.min(min, g.getX(i) * uChao.value.x + g.getY(i) * uChao.value.y + g.getZ(i) * uChao.value.z);
+    uChao.value.w = -min;
+  }
   const antes = m.onBeforeCompile, chave = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     antes.call(m, sh, r);
-    Object.assign(sh.uniforms, { uEsc, uEixo });
+    Object.assign(sh.uniforms, { uEsc, uEixo, uChao, uCab });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uEsc;\nuniform vec3 uEixo;\nvarying vec3 vEsc;')
+      .replace('#include <common>', '#include <common>\nuniform float uEsc;\nuniform vec3 uEixo;\nuniform vec4 uChao, uCab;\nvarying vec3 vEsc;\nvarying float vAlto;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-  vEsc = (position - uEixo * dot(position, uEixo) * ${(1 - 1 / estica).toFixed(3)}) * uEsc;`);
-    sh.fragmentShader = 'varying vec3 vEsc;\n' + sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + CELULA + /* glsl */ `
+  vEsc = (position - uEixo * dot(position, uEixo) * ${(1 - 1 / estica).toFixed(3)}) * uEsc;
+  vAlto = dot(position, uChao.xyz) + uChao.w;${cabeca ? `
+  { vec3 q = position - uCab.xyz; float d = max(length(q), 1e-6); vEsc += q * ${(cabeca[2] - 1).toFixed(2)} * min(1.0, uCab.w / d) * uEsc; }` : ''}`);
+    sh.fragmentShader = 'varying vec3 vEsc;\nvarying float vAlto;\n' + sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + CELULA + (roseta ? ROSETA(roseta) : /* glsl */ `
 // xyz = inclinação, w = altura da escama (0 no vinco, 1 no meio)
 vec4 escama(vec3 p) {
   vec3 b = floor(p - 0.5), q1 = vec3(9.0), q2 = q1;
@@ -72,7 +133,7 @@ vec4 escama(vec3 p) {
   }
   float t = clamp((sqrt(d2) - sqrt(d1)) / 0.4, 0.0, 1.0);
   return vec4((normalize(q1) - normalize(q2)) * 6.0 * t * (1.0 - t) / 0.4, t * t * (3.0 - 2.0 * t));
-}`)
+}`))
       .replace('#include <map_fragment>', `#include <map_fragment>
   float escPerto = 1.0 - smoothstep(0.25, 0.8, length(fwidth(vEsc)));
 #ifdef PELE
@@ -80,7 +141,7 @@ vec4 escama(vec3 p) {
 #endif
   float escS = 0.5, escV = ${vinco.toFixed(3)};
   vec4 esc = vec4(0.0);
-  if (escPerto > 0.0) { esc = escama(vEsc); escS = pelHash(floor(vEsc)).x; diffuseColor.rgb *= mix(1.0, (1.0 - escV + 1.15 * escV * esc.w) * (0.88 + 0.24 * escS), escPerto); }`)
+  if (escPerto > 0.0) { esc = escama(vEsc); escS = ${roseta ? 'escSorte' : 'pelHash(floor(vEsc)).x'}; diffuseColor.rgb *= mix(1.0, (1.0 - escV + 1.15 * escV * esc.w) * (0.88 + 0.24 * escS), escPerto); }${roseta ? MANCHA(roseta) : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   // placa polida pelo uso, vinco fosco; cada escama com o seu brilho
   roughnessFactor = clamp(roughnessFactor * mix(1.0, mix(1.3, 0.62 + 0.3 * escS, esc.w), escPerto), 0.05, 1.0);`)
@@ -95,7 +156,7 @@ vec4 escama(vec3 p) {
     normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
   }`);
   };
-  m.customProgramCacheKey = () => chave() + '|escamas' + [tam, forca, estica, vinco];
+  m.customProgramCacheKey = () => chave() + '|escamas' + [tam, forca, estica, vinco] + JSON.stringify(roseta || '') + (cabeca ? cabeca[2] : '');
   return m;
 }
 
@@ -170,6 +231,8 @@ vec2 fioEm(vec3 p, float h, float px) {
   return vec2(h > topo ? 0.0 : 1.0 - smoothstep(raio - px, raio + px, d), s.y);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+  { float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), sat = (hi - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) / max(hi, 1e-3);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.14, 1.0, 0.76), 1.0 - smoothstep(0.12, 0.45, sat)); } // pelo claro é creme, não cinza
   if (vTem < 0.04) discard;
   // média das duas direções: na silhueta uma delas dispara e apagaria os fios; o ruído quebra os degraus do MSAA
   float px = 0.7 * sqrt(length(dFdx(vFio)) * length(dFdy(vFio))), grao = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * (uQuadroPelo + floor(vAlt * 40.0)), vec2(0.06711056, 0.00583715)))) - 0.5;

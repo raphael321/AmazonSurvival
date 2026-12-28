@@ -20,9 +20,10 @@ const NU_ONCA = [[-0.039, 0.354, 0.448, 0.026], [0.039, 0.354, 0.448, 0.026], [0
 export const SPECIES = {
   // onça-pintada: só existe com o modelo rigado (bicho-onca.glb); ~2,4 m com a cauda
   onca: {
-    nome: 'Onça-pintada', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15,
+    nome: 'Onça-pintada', marcha: 'onca', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15,
     bodyW: 16, bodyH: 20, galopa: true, onda: 25,
-    tinta: [0.8, 0.74, 0.7], pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
+    deita: 0.4, virilha: [-0.15, 0.2, 0.19], olhos: { raio: 0.0125, fundo: 0.38, frente: 1.5, cor: '#8a7426', em: [[-0.049, 0.35, 0.441, 1], [0.044, 0.348, 0.441, -1]] },
+    tinta: [0.66, 0.74, 0.88], pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
   },
   pycno: {
     nome: 'Pycnonemosaurus', biped: true, rig: 'pycno', length: 430, bodyW: 40, bodyH: 52,
@@ -34,7 +35,7 @@ export const SPECIES = {
   },
   amazon: {
     nome: 'Amazonssauro', biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
-    walk: 55, run: 130, aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 2.2, forca: 0.55, estica: 1, vinco: 0.4 }, pele: { tam: 26, forca: 0.5, rugas: 0.45 },
+    walk: 55, run: 130, marcha: 'amazon', aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 1.5, forca: 0.7, estica: 1, vinco: 0.3, roseta: { passo: 4.2, quantos: 0.5, lama: 34 }, cabeca: [26, 2] }, unhas: { T: [-38, 0, 38] }, pele: { tam: 30, forca: 0.7, rugas: 0.5 },
     olhos: { raio: 0.0068, fundo: 0.62, cor: '#4a2f12', em: OLHO_AMAZON },
   },
 };
@@ -219,16 +220,23 @@ export class Dino {
   }
 
   steer(dt, ang, speed, world) {
-    // olha à frente: se for barranco ou água (para quem não nada), contorna
-    let best = ang;
-    for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) {
-      const a = ang + off, look = 140 * this.scale;
-      if (this.okGround(world, this.x + Math.cos(a) * look, this.y + Math.sin(a) * look)) { best = a; break; }
-      best = null;
+    // olha à frente: se for barranco ou água (para quem não nada), contorna. O caminho todo conta, não só a ponta,
+    // e o lado do desvio fica escolhido por um tempo: trocando a cada quadro o bicho tremia parado na margem
+    const livre = (a, look) => [0.3, 0.65, 1].every((k) => this.okGround(world, this.x + Math.cos(a) * look * k, this.y + Math.sin(a) * look * k));
+    const l = this.lado || 1;
+    let best = null;
+    busca: for (const look of [140 * this.scale, 45 * this.scale]) for (const off of [0, 0.5, 1, 1.6, 2.2, 2.8, -0.5, -1, -1.6, -2.2, -2.8]) {
+      if (!livre(ang + off * l, look)) continue;
+      best = ang + off * l;
+      if (off < 0) this.lado = -l;
+      break busca;
     }
-    if (best === null) { this.want = 0; this.timer = Math.min(this.timer, 0.5); return; }
-    const turn = (this.sp.turn || (this.sp.biped ? 2.2 : 1.1)) * (this.state === 'charge' ? this.turnBoost || 1 : 1) * dt;
+    // sem saída: gira no lugar para o lado escolhido até achar uma
+    const semSaida = best === null, travado = this.travado > 0.2;
+    if (semSaida) best = this.a + l;
+    const turn = (this.sp.turn || (this.sp.biped ? 2.2 : 1.1)) * (this.state === 'charge' ? this.turnBoost || 1 : 1) * (travado ? 1.8 : 1) * dt;
     this.a += clamp(angDiff(this.a, best), -turn, turn);
+    if (semSaida) { this.want = 0; return; }
     this.want = speed * this.scale;
   }
 
@@ -271,8 +279,20 @@ export class Dino {
     const fx = Math.cos(this.a), fy = Math.sin(this.a);
     const eraAgua = this.naAgua, noAr = this.jz > 4;
     const nx = this.x + fx * this.speed * dt, ny = this.y + fy * this.speed * dt;
-    if (this.speed > 1 && this.okGround(world, nx, ny)) { this.x = nx; this.y = ny; }
+    // quem já está em lugar proibido (empurrado, barranco) pode sair dele
+    if (this.speed > 1 && (this.okGround(world, nx, ny) || (!sp.cave && !this.okGround(world, this.x, this.y) && world.field.H(nx, ny) > world.field.H(this.x, this.y) - 4))) { this.x = nx; this.y = ny; }
     else if (this.speed > 1) this.speed *= 0.5;
+    // quer andar e não sai do lugar: larga o que fazia (a caça do outro lado do rio, o passeio sem caminho)
+    const anda = this.state === 'walk' || this.state === 'stalk' || this.state === 'charge' || this.state === 'retreat';
+    this.travado = anda && this.speed < 8 ? (this.travado || 0) + dt : Math.max(0, (this.travado || 0) - dt * 2);
+    if (this.travado > 1.6) {
+      this.travado = 0; this.lado = -(this.lado || 1);
+      if (this.state !== 'walk' && !(this.angry > 0)) this.medo = 4;
+      // procura um lugar com o caminho livre na saída
+      this.target = null;
+      for (let k = 0; k < 6 && !this.target; k++) { const p = this.pickTarget(world), a = p && Math.atan2(p[1] - this.y, p[0] - this.x); if (p && [30, 80, 140].every((m) => this.okGround(world, this.x + Math.cos(a) * m, this.y + Math.sin(a) * m))) this.target = p; }
+      this.setState(this.target ? 'walk' : 'idle', this.target ? 8 : 1.5);
+    }
     // nadando: corpo afunda até as costas ficarem na linha d'água
     const h = world.field.H(this.x, this.y);
     this.naAgua = !sp.cave && h < -2;
@@ -283,7 +303,7 @@ export class Dino {
     this.swim += (swimT - this.swim) * (1 - Math.exp(-dt * 2));
     // chão: terreno (água rasa = superfície) ou, na caverna, o piso dela
     const g = sp.cave ? world.floorAt(this.x, this.y, this.z) : Math.max(0, h);
-    if (isFinite(g)) this.z += (g - this.z) * (1 - Math.exp(-dt * 12));
+    if (isFinite(g)) this.z += (g - this.z) * (1 - Math.exp(-dt * 30)); // rápido: na encosta, correndo, o corpo ficava meio metro no ar
     // mordida
     if ((sp.aggressive || this.angry > 0) && (this.state === 'charge' || this.state === 'leap') && this.biteCd <= 0 && this.mouth) {
       // terópode morde (boca perto); saurópode pisoteia/empurra com o peito (cabeça fica no alto)
@@ -365,7 +385,29 @@ export class Dinos {
     return out;
   }
 
+  // Um corpo de cada espécie, que nunca é descartado: segura os shaders na placa. Sem ele, o primeiro bicho a
+  // aparecer (e todo o que voltava depois de o último sumir) parava o jogo por 0,2 a 0,3 s compilando.
+  // Nos primeiros quadros, ainda atrás da tela de abertura, os moldes são desenhados minúsculos junto do jogador.
+  aquece(player) {
+    if (!this.moldes) {
+      this.moldes = { n: 0, corpos: [] };
+      for (const [kind, sp] of Object.entries(SPECIES)) {
+        const rig = this.rigs[sp.rig]; if (!rig) continue;
+        const d = new Dino(kind, player.x, player.y, this.world), b = sp.makeBody ? sp.makeBody(this.scene, rig, d) : new RigBody(this.scene, rig, sp);
+        this.moldes.corpos.push([d, b]);
+      }
+    }
+    const M = this.moldes; if (M.n > 12) return;
+    M.n++;
+    for (const [d, b] of M.corpos) {
+      d.x = player.x; d.y = player.y; d.z = player.z || 0; d.scale = 0.004; d.t += 0.016;
+      b.update(d, this.world, true, 0.016);
+      if (M.n > 12) { b.group.visible = false; b.group.updateMatrixWorld(true); b.group.matrixWorldAutoUpdate = false; }
+    }
+  }
+
   update(dt, player, events) {
+    if (this.rigs) this.aquece(player);
     for (const d of this.todos) if (d.body && !this.enabled) d.body.update(d, this.world, false, dt);
     if (!this.enabled) return;
     // longe demais: some; população repõe longe da vista

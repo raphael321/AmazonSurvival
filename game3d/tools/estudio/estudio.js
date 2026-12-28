@@ -103,6 +103,7 @@ window.estudio = {
       molha(c.molhado || 0);
       const d = ['pirarucu', 'peixe'].includes(c.kind) ? peixe(c.kind) : bicho(c.kind), L = d.sp.length || (c.kind === 'morcego' ? 72 : 96);
       Object.assign(d, c.d);
+      if (d.body.quatro) d.body.quatro.fase = 0; // quadros em ordem na folha
       const dt = 1 / 60, n = Math.round((c.t ?? 1) * 60);
       for (let k = 0; k < n; k++) {
         d.t += dt;
