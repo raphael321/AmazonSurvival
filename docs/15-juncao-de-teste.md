@@ -82,3 +82,6 @@ Falta conferir: jogar em navegador sem o relógio da placa (Firefox, Safari), on
 
 Qualidade mais baixa (`NIVEL=0`, 1152 x 648), três minutos seguidos na versão final: 92 a 98 FPS. Fotos da cachoeira, campo, trilha e rio sem o tufo verde acima da queda.
 A frente do terreno revisou `terrain3d.js` e `physics3d.js` e aprovou; a guarda de sólidos passou de 8 para 24 lugares, por sugestão dela. A ordem dos vizinhos mudou: vendo cada uso, só o empurrão dos bichos contra troncos soma na ordem, e a diferença é mínima.
+
+Com a segunda rodada do clima (a18ea20: sombra do fogo, relâmpago com direção): 82 a 83 FPS andando a 1920 x 1080, placa até 85 °C; a placa gasta perto de 1 ms a mais por quadro. Console sem erros de shader andando, nos pontos de foto (com chuva e de noite) e dentro da caverna.
+Não conferido aqui: o clarão do raio na tela. A cena `trovao` só avisa os bichos.
