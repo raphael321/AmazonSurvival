@@ -306,6 +306,7 @@ export class PropPool {
     e.mesh = new THREE.InstancedMesh(g, e.mat, cap);
     e.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     e.mesh.frustumCulled = false; // o recorte é por instância (cull)
+    e.mesh.matrixAutoUpdate = false; // parada na origem
     e.mesh.castShadow = e.cast;
     e.mesh.receiveShadow = e.receive;
     e.mesh.name = e.name;

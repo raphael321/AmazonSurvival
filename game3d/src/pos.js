@@ -314,8 +314,12 @@ void main() {
     P[8] = p8; P[9] = p9; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     scene.background = null;
     camera.layers.mask = 1 << CAMADA;
+    // as luzes entram também nesta passada: sem elas o three via outra iluminação e refazia a chave de todos os materiais, duas vezes por quadro
+    if (i % 60 === 1) scene.traverse((o) => { if (o.isLight) o.layers.enable(CAMADA); });
+    const anda = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; // as posições já foram calculadas neste quadro
     R.setRenderTarget(this.chuvaRT);
     R.render(scene, camera);
+    scene.matrixWorldAutoUpdate = anda;
     camera.layers.mask = masc; scene.background = fundo;
     R.setClearColor(cor, alfa); R.autoClear = limpa; R.autoClearDepth = limpaZ;
 

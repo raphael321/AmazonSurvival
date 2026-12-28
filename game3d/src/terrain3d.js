@@ -352,7 +352,14 @@ export class TerrainStreamer {
       for (let i = ci - 1; i <= ci + 1; i++) {
         const c = this.chunks.get(this.key(i, j));
         if (!c) continue;
-        for (const p of c.props.list) if (Math.abs(p.x - x) < r && Math.abs(p.y - y) < r) out.push(p);
+        // cada pedaço dividido em 8 x 8 casas: só se olham as plantas das casas em volta
+        const L = c.props.list, D = CHUNK / 8, ox = i * CHUNK, oy = j * CHUNK, casa = (v) => Math.max(0, Math.min(7, Math.floor(v / D)));
+        if (c.props.contadas !== L.length) {
+          c.props.casas = Array.from({ length: 64 }, () => []); c.props.contadas = L.length;
+          for (const p of L) c.props.casas[casa(p.y - oy) * 8 + casa(p.x - ox)].push(p);
+        }
+        for (let b = casa(y - r - oy); b <= casa(y + r - oy); b++) for (let a = casa(x - r - ox); a <= casa(x + r - ox); a++)
+          for (const p of c.props.casas[b * 8 + a]) if (Math.abs(p.x - x) < r && Math.abs(p.y - y) < r) out.push(p);
       }
     return out;
   }

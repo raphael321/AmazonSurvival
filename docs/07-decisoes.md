@@ -347,19 +347,6 @@ Referência: fotos reais do Santuário e de outras quedas da região, só vistas
 - **Peixes pequenos:** nadam mais fundo e têm dorso escuro. De cima pareciam folhas laranja.
 - **Revisor separado:** nota 4,5 de 10 contra o Green Hell, de memória, antes das correções da beirada, do respingo, do pé e da rocha.
 
-### Segunda rodada das águas (28/12, madrugada)
-
-- **Grão da queda:** gotas e riscos curtos ficam numa malha à parte, desenhada depois do antisserrilhado temporal. Dentro dele viravam borrão, e a queda parecia pano.
-- **Profundidade da queda:** agora só uma faixa lisa no miolo de cada fio grava profundidade, depois da névoa. Gravar pelos furos da água desenhava um contorno em volta de cada um.
-- **Forma da queda:** quase reta, sem a ondulação fixa da malha. As linhas são divididas metade por tempo e metade por altura.
-- **Espuma:** escorre em línguas correnteza abaixo e se rasga em renda longe do pé. De perto tem bolhas.
-- **Pedra:** mais escura e com mais relevo quando molhada, e só a face de trás faz sombra. A da frente sombreava a si mesma e saía granulada.
-- **Rio:** na água turva a sombra das árvores chega desbotada. A luz se desvia na medida física.
-- **Peixes pequenos:** a 22–34 de profundidade e com menos cor.
-- **Água que bate na pedra:** logo depois da batida é espuma miúda, sem torção, e o lençol some nas bordas. Torcida devagar, parecia veio de mármore.
-- **Salto dos peixes:** caiu de 4% para 0,6% de chance por segundo por peixe. Antes havia quase sempre um no ar, e nas fotos parecia parado.
-- **Medir cintilação:** repetir com a câmera andando mais devagar. Se cai junto com a velocidade, é detalhe passando pelo pixel, não defeito.
-- **Revisor separado:** notas de 3,5 a 6 antes das correções acima. Não houve nova nota depois delas.
 ## 2026-12-28: terreno e mata, rodada de qualidade
 
 - **Árvores grandes por código** (`src/copas.js`): tufos em massas irregulares, galhos que crescem até eles, sapopemas e epífitas. As fotos de longe saem dos mesmos modelos, com `tools/foto-longe.js` e `tools/foto-longe.py`. Mudou uma árvore, refaça a folha `tex/longe.webp`.
@@ -373,15 +360,6 @@ Referência: fotos reais do Santuário e de outras quedas da região, só vistas
 - **Críticas independentes:** 6,0 no meio da rodada e 5,7 numa segunda, de outro revisor. As correções feitas depois da segunda não receberam nota nova.
 - **Em aberto:** margem sem erosão de verdade, estipes de palmeira achatados, caverna que ainda lembra um domo, trilha com 1,55 a 1,59 milhão de triângulos (meta 1,3).
 
-### Segunda rodada, no mesmo dia
-
-- **Palmeiras por código** (`src/palmeiras.js`): estipe redondo com anéis, palmito, folhas de idades diferentes. A folha do atlas e a casca são pintadas por `tools/palma.py`. O buriti ainda é o modelo antigo.
-- **Barranco do rio em degraus** (`amazonia.js`): só muda a altura acima da linha d'água, então o contorno do rio fica igual.
-- **Caverna em lajedo** (`pedras.js`, `naRocha`): largura limitada, porque mais larga ela invadia a margem e a câmera cortava a pedra.
-- **Copas**: menos cartas, tufos afastados e ramos soltos na borda; o reforço de opacidade ao longe caiu de 0,28 para 0,19, porque fechava os furos de céu.
-- **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa. Na entrada, quem chega rente ao corrimão é levado para o meio enquanto avança; parado, não desliza. Simulação com 480 travessias: 479 passam (antes, 433). A que falha, na ponte@8,-1 a 22 do eixo, já falhava.
-- **Terceira crítica independente:** 5,8, antes da correção das copas, das raízes e da pedra que cortava a tela.
-- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. Na qualidade 4 acontecia igual logo depois dos 720 de distância: oito ubins em foto, empilhadas entre 717 e 807, formavam o tufo que a frente de águas viu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.
 ## 2026-12-28: fogueira refeita e céu de temporal
 
 Pedido do raphael: nível que surpreenda profissionais, com referências reais, conferência quadro a quadro e revisão independente.
@@ -393,8 +371,35 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 - **Céu:** crepúsculo com azul em cima e brasa no poente; na chuva o teto é cinza, com barriga de nuvem escura; à noite o horizonte é mais claro que o morro.
 - **Chuva:** véu de riscos ao longe e respingos menores, que somem com a distância. O sorteio das gotas usa `flat varying`, senão o respingo quebra em listras.
 - **Brilho da noite:** as 28 capturas oficiais do Green Hell têm mediana de 21 a 59 nas cenas de noite com fogo. As nossas ficam perto de 27 a 37, então o brilho geral não mudou.
+### Terreno: segunda rodada, no mesmo dia
+
+- **Palmeiras por código** (`src/palmeiras.js`): estipe redondo com anéis, palmito, folhas de idades diferentes. A folha do atlas e a casca são pintadas por `tools/palma.py`. O buriti ainda é o modelo antigo.
+- **Barranco do rio em degraus** (`amazonia.js`): só muda a altura acima da linha d'água, então o contorno do rio fica igual.
+- **Caverna em lajedo** (`pedras.js`, `naRocha`): largura limitada, porque mais larga ela invadia a margem e a câmera cortava a pedra.
+- **Copas**: menos cartas, tufos afastados e ramos soltos na borda; o reforço de opacidade ao longe caiu de 0,28 para 0,19, porque fechava os furos de céu.
+- **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa. Na entrada, quem chega rente ao corrimão é levado para o meio enquanto avança; parado, não desliza. Simulação com 480 travessias: 479 passam (antes, 433). A que falha, na ponte@8,-1 a 22 do eixo, já falhava.
+- **Terceira crítica independente:** 5,8, antes da correção das copas, das raízes e da pedra que cortava a tela.
+
+### Segunda rodada das águas (28/12, madrugada)
+
+- **Grão da queda:** gotas e riscos curtos ficam numa malha à parte, desenhada depois do antisserrilhado temporal. Dentro dele viravam borrão, e a queda parecia pano.
+- **Profundidade da queda:** agora só uma faixa lisa no miolo de cada fio grava profundidade, depois da névoa. Gravar pelos furos da água desenhava um contorno em volta de cada um.
+- **Forma da queda:** quase reta, sem a ondulação fixa da malha. As linhas são divididas metade por tempo e metade por altura.
+- **Espuma:** escorre em línguas correnteza abaixo e se rasga em renda longe do pé. De perto tem bolhas.
+- **Pedra:** mais escura e com mais relevo quando molhada, e só a face de trás faz sombra. A da frente sombreava a si mesma e saía granulada.
+- **Rio:** na água turva a sombra das árvores chega desbotada. A luz se desvia na medida física.
+- **Peixes pequenos:** a 22–34 de profundidade e com menos cor.
+- **Água que bate na pedra:** logo depois da batida é espuma miúda, sem torção, e o lençol some nas bordas. Torcida devagar, parecia veio de mármore.
+- **Salto dos peixes:** caiu de 4% para 0,6% de chance por segundo por peixe. Antes havia quase sempre um no ar, e nas fotos parecia parado.
+- **Medir cintilação:** repetir com a câmera andando mais devagar. Se cai junto com a velocidade, é detalhe passando pelo pixel, não defeito.
+- **Revisor separado:** notas de 3,5 a 6 antes das correções acima. Não houve nova nota depois delas.
+
+- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. A frente de águas viu um tufo parecido também na qualidade 4: esse caso não foi reproduzido, e falta ela confirmar se sumiu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.
+
 - **Sombra do fogo:** só o personagem, a lenha e as pedras projetam, em um mapa próprio refeito quadro sim, quadro não (`ligaSombra` em `fogueira.js`). Com a mata inteira seriam seis desenhos dela por quadro; por isso troncos e bichos ainda não fazem sombra do fogo.
 - **Camada de chuva, chama e fumaça (`pos.js`):** desenhada sem o deslocamento de câmera do temporal, com média dos vizinhos na borda, e a chama entra na conta do brilho.
 - **Relâmpago:** ganhou uma luz direcional do lado do raio, sem sombra. Forte demais ela pinta o chão molhado de branco; 1,1 é o limite que ficou bom.
 - **Véu de chuva ao longe:** some antes de tocar o chão ou a água, porque o corte desenhava um arco no rio.
 - **Fica em aberto:** os anéis da chuva no rio são discretos; os feixes de sol do amanhecer parecem fumaça laranja (`pos.js`).
+
+- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. Na qualidade 4 acontecia igual logo depois dos 720 de distância: oito ubins em foto, empilhadas entre 717 e 807, formavam o tufo que a frente de águas viu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.

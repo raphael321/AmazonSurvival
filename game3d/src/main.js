@@ -63,6 +63,7 @@ const hud = document.getElementById('hud');
 const hctx = hud.getContext('2d');
 
 const scene = new THREE.Scene();
+scene.matrixAutoUpdate = false; // fica na origem: assim quem está parado não é recalculado a cada quadro
 // perspectiva atmosférica: o longe se funde na cor do horizonte do céu
 scene.background = SKY.horizon;
 scene.fog = new THREE.FogExp2(SKY.horizon, 0.00023); // ar úmido da floresta
@@ -531,7 +532,9 @@ function frame(now) {
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
     update(dt);
+    qualidade.inicio();
     pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
+    qualidade.fim();
     drawOverlay();
     input.endFrame();
     Object.assign(stats, { fps, chunks: world.streamer.chunks.size, fila: world.streamer.stats.queue, msChunk: world.streamer.stats.ms, draws: renderer.info.render.calls });
