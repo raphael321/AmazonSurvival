@@ -259,9 +259,9 @@ export function planta(world, ci, cj, soDossel, out) {
       const i = ci * G * F + a, j = cj * G * F + b, r = hash2(i, j, seed + 1461); if (r > 0.8) continue;
       const x = (i + hash2(i, j, seed + 1462)) * (B / (G * F)), y = (j + hash2(i, j, seed + 1463)) * (B / (G * F)), h = f.H(x, y); if (h < 34) continue;
       if (r > 0.34 * ((alto - Math.min(c0, c1, c2, c3)) * G / B) ** 2 * 3) continue; // ladeira mansa na casa grossa: nem mede a inclinação exata
-      const sl = f.slope(x, y); if (sl < 0.75 || r > 0.2 * sl * sl * (1 + 0.7 * f.amz.n2.noise(x / 60 + 9.1, y / 60 - h / 50)) || !longeDaQueda(x, y) || naTrilha(f, x, y, 14)) continue;
+      const sl = f.slope(x, y); if (sl < 0.75 || r > Math.min(0.15 * sl * sl, 0.42) * (1 + 0.7 * f.amz.n2.noise(x / 60 + 9.1, y / 60 - h / 50)) || !longeDaQueda(x, y) || naTrilha(f, x, y, 14)) continue;
       const r1 = hash2(i, j, seed + 1464), r2 = hash2(i, j, seed + 1465), sp = escolhe({ barranco: 4, debruca: 1.2, feto: 1.6, filodendro: 1.4 }, r1), d = descida(f, x, y), deitado = sp === 'barranco' || sp === 'debruca';
-      out.push({ id: 'y' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: h - (deitado ? 1 : 4), s: 0.75 + 0.6 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.85 });
+      out.push({ id: 'y' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: h - (deitado ? 1 : 4), s: 0.9 + 0.7 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.85 });
     }
   // vitória-régia nos lagos, pedras no leito e na serra, troncos caídos, camu-camu na beira
   for (let b = 0; b < 16; b++)

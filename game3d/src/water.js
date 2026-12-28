@@ -359,7 +359,7 @@ export class Water {
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = -1; // primeira das transparentes: copia a tela só com os sólidos e o céu
     this.mesh.onBeforeRender = (r, s, c) => this.prepara(r, s, c);
-    this.camE = new THREE.PerspectiveCamera(); // só a camada 0: chuva e outros efeitos ficam na 2
+    this.camE = new THREE.PerspectiveCamera(); this.camE.userData.reflexo = true; // só a camada 0: chuva e outros efeitos ficam na 2
     scene.add(this.mesh);
   }
 

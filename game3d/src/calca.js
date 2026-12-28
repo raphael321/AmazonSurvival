@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sombraLeve } from './sombra.js';
+import { porDistancia } from './sombra.js';
 
 // Alfaiataria da calça: a malha que veio do modelo tem nove pontos por volta da perna, lisa como um cano. Aqui ela é
 // refinada e ganha dobras de verdade: o pano que sobra em cima da bota, os vincos atrás do joelho, o repuxo da coxa e do
@@ -106,5 +106,5 @@ export function talhaCalca(o, { niveis = 3, cargo = true, forca = 1 } = {}) {
   }
   for (const [k, a, t] of [['position', P, 3], ['normal', Q, 3], ['uv', U, 2], ['skinWeight', W, 4], ['aCalca', new Float32Array(calca), 3]]) novo.setAttribute(k, new THREE.BufferAttribute(a, t));
   novo.setAttribute('skinIndex', new THREE.BufferAttribute(B, 4)); novo.setIndex([...I, ...grossa]);
-  novo.userData.talhada = true; o.geometry = novo; sombraLeve(o, I.length);
+  novo.userData.talhada = true; o.geometry = novo; porDistancia(o, [[170, 0, I.length], [1e9, I.length, grossa.length]], [I.length, grossa.length]);
 }

@@ -506,3 +506,12 @@ Medido na RTX 4050 contra ddbac03: andando, 81 contra 88 FPS de média; parado, 
 - **Onça**: não entra no paredão da cachoeira (`world.naRocha`); escalando, ganha 1,3 m de altura por segundo, em vez de quase 3, e começa a subir assim que percebe que não tem saída.
 - **Rosnado**: 5 dB mais baixo e mais fraco com a distância.
 - **Shader que nascia na caverna**: a abertura só termina depois de três mapas de sombra completos. Não reproduzido na nuvem; confirmar na placa.
+
+### 2026-12-28 · Barranco leve e a sombra da caverna
+
+Medido na RTX 4050 (`docs/medida-f2d84fc.md`): f2d84fc ficou nos mesmos 82 FPS; metade da diferença para ddbac03 é o desenho do barranco.
+
+- **Barranco por distância** (`porDistancia` em `src/sombra.js`): cada pedaço do mapa tem 9 casas, para não desenhar o que está fora da tela, e cada casa troca de detalhe pela distância da câmera, sobre os mesmos pontos: parede inteira até 7 m, parede rala e todos os torrões até 17 m, sem o farelo até 21 m, só torrões grandes depois. No reflexo da água, sempre o mais simples. Na margem são 57 mil triângulos por quadro em vez de 133 mil (nuvem). Fotos do leve e do completo lado a lado, a 5, 8, 11 e 17 m, não mostram diferença de volume.
+- **Calça**: a malha cheia só aparece com a câmera a menos de 3,5 m; a de um quarto das faces cobre o resto.
+- **Paredão do acampamento**: menos plantas nas faces mais íngremes, um pouco maiores.
+- **Shader da caverna, causa provada**: as peças opacas dividem um só material de sombra, e o three só confere a versão dele quando a peça anterior era instanciada e esta não é (ou o contrário). Dependendo da ordem de desenho, a versão das pedras sem foto não nascia na abertura e nascia ao entrar na caverna. O ensaio da abertura agora desenha cada tipo logo depois de um do tipo oposto. Forçando todas as combinações depois da abertura, antes nascia 1 shader (108 para 109), agora nenhum.

@@ -26,10 +26,23 @@ export function filtroDaSombra() {
   THREE.ShaderChunk[nome] = src.slice(0, linha) + FILTRO + src.slice(fim);
 }
 
-/** Malha que projeta sombra com menos triângulos: o índice traz primeiro os da imagem (vistos) e, no fim, os da sombra. */
-export function sombraLeve(malha, vistos) {
-  const g = malha.geometry, sombra = g.index.count - vistos;
-  g.setDrawRange(0, vistos);
-  malha.onBeforeShadow = () => g.setDrawRange(vistos, sombra);
-  malha.onAfterShadow = () => g.setDrawRange(0, vistos);
+const _c = new THREE.Vector3(), FOLGA = 15;
+/**
+ * Malha com vários detalhes no mesmo índice. faixas: [até que distância da câmera, início, quantos], do mais fino ao mais
+ * simples; sombra: [início, quantos]. A folga evita que quem para bem no limite veja a troca indo e voltando.
+ */
+export function porDistancia(malha, faixas, sombra) {
+  const g = malha.geometry; let n = 0; malha.userData.faixas = faixas; // para as provas
+  const usa = () => g.setDrawRange(faixas[n][1], faixas[n][2]);
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  malha.onBeforeRender = (r, cena, camera) => {
+    if (camera.userData.reflexo) return g.setDrawRange(...faixas[faixas.length - 1].slice(1)); // na água o mais simples basta
+    const d = _c.copy(g.boundingSphere.center).applyMatrix4(malha.matrixWorld).distanceTo(camera.getWorldPosition(_p)) - g.boundingSphere.radius;
+    while (n + 1 < faixas.length && d > faixas[n][0] + FOLGA) n++;
+    while (n > 0 && d < faixas[n - 1][0] - FOLGA) n--;
+    usa();
+  };
+  if (sombra) { malha.onBeforeShadow = () => g.setDrawRange(...sombra); malha.onAfterShadow = usa; }
+  usa();
 }
+const _p = new THREE.Vector3();
