@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+import { TEX } from './texturas.js';
+import { climaUniforms } from './clima.js';
+import { rng } from '../../game/src/engine/math.js';
+
+// Raízes que acompanham o chão: saem das árvores e atravessam a trilha, ou descem pelo barranco até a água.
+// Uma malha só por pedaço do mapa, calculada sobre os mesmos triângulos do terreno de perto: assentada na
+// altura exata do campo, a raiz boiava ou sumia no meio de cada triângulo.
+
+const MALHA = 1024 / 80; // passo da malha do chão no detalhe de perto (terrain3d.js)
+
+class Chao {
+  constructor(field) { this.f = field; this.g = new Map(); }
+  v(i, j) { const k = i * 1e6 + j; let h = this.g.get(k); if (h === undefined) this.g.set(k, h = this.f.H(i * MALHA, j * MALHA)); return h; }
+  z(x, y) {
+    const a = x / MALHA, b = y / MALHA, i = Math.floor(a), j = Math.floor(b), u = a - i, w = b - j;
+    if (u + w < 1) { const o = this.v(i, j); return o + (this.v(i + 1, j) - o) * u + (this.v(i, j + 1) - o) * w; }
+    const o = this.v(i + 1, j + 1); return o + (this.v(i, j + 1) - o) * (1 - u) + (this.v(i + 1, j) - o) * (1 - w);
+  }
+}
+
+const T = new THREE.Vector3(), L = new THREE.Vector3(), N = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+// pts: [x, altura, y, raio, exposta 0..1]
+function tubo(M, pts, tom) {
+  const n = pts.length;
+  if (n < 3) return;
+  const LADOS = pts[0][3] > 4 ? 7 : 5; // raiz fina não precisa de tanto lado
+  for (let v = 0; v < 2; v++) { // eixo alisado: sem quina entre um passo e outro
+    let a = pts[0];
+    for (let i = 1; i < n - 1; i++) { const c = pts[i], b = pts[i + 1], q = [(a[0] + 2 * c[0] + b[0]) / 4, (a[1] + 2 * c[1] + b[1]) / 4, (a[2] + 2 * c[2] + b[2]) / 4, c[3], c[4]]; a = c; pts[i] = q; }
+  }
+  const o = M.p.length / 3;
+  let comp = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], c = pts[i];
+    T.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    L.crossVectors(T, UP).normalize(); N.crossVectors(L, T);
+    if (i) comp += Math.hypot(c[0] - pts[i - 1][0], c[1] - pts[i - 1][1], c[2] - pts[i - 1][2]);
+    for (let k = 0; k <= LADOS; k++) {
+      const an = (k / LADOS) * 6.283, cs = Math.cos(an), sn = Math.sin(an), r = c[3] * (1 + 0.10 * Math.sin(comp * 0.13 + k * 1.8) + 0.13 * Math.sin(comp * 0.071 + n));
+      const nx = L.x * cs + N.x * sn, ny = L.y * cs + N.y * sn, nz = L.z * cs + N.z * sn;
+      M.p.push(c[0] + nx * r, c[1] + ny * r * 0.95, c[2] + nz * r);
+      M.n.push(nx, ny, nz);
+      M.u.push((k / LADOS) * 0.5, comp / 75);
+      // barro grudado embaixo e onde ela mergulha; em cima, gasta de tanto pisarem
+      const luz = (0.30 + 0.70 * Math.max(0, 0.35 + 0.65 * sn)) * (0.45 + 0.55 * c[4]);
+      M.c.push(tom[0] * luz, tom[1] * luz, tom[2] * luz);
+    }
+  }
+  const q = LADOS + 1;
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < LADOS; k++) { const a = o + i * q + k; M.i.push(a, a + 1, a + q, a + 1, a + q + 1, a + q); }
+}
+
+// caminha pelo chão a partir de (x, y): guia(px, py, t) devolve o rumo desejado
+function corre(chao, r, x, y, ang, comp, r0, r1, guia, solta = 0) {
+  const pts = [], passo = 9, n = Math.max(4, Math.round(comp / passo)), f1 = 5 + r() * 5, f2 = r() * 6.28, f3 = r() * 6.28;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, raio = r0 + (r1 - r0) * Math.pow(t, 0.8), onda = 0.5 + 0.5 * Math.sin(t * f1 + f2);
+    // mergulha e volta a aparecer; as pontas ficam enterradas
+    const fora = Math.min(1, t * 6 + (i ? 0.2 : 0)) * Math.min(1, (1 - t) * 5) * (0.45 + 0.55 * onda), z = chao.z(x, y);
+    pts.push([x, z - raio * 0.95 + fora * raio * 1.5 + solta * Math.sin(Math.min(1, t * 1.3) * 3.14) * (0.4 + 0.6 * onda), y, raio, fora]);
+    const alvo = guia(x, y, t, z);
+    if (alvo === null) break;
+    ang += Math.atan2(Math.sin(alvo - ang), Math.cos(alvo - ang)) * 0.28 + 0.22 * Math.sin(t * 13 + f3) + (r() - 0.5) * 0.30;
+    x += Math.cos(ang) * passo; y += Math.sin(ang) * passo;
+  }
+  return pts;
+}
+
+const TONS = [[0.92, 0.80, 0.62], [0.74, 0.62, 0.48], [1.05, 0.90, 0.68], [0.66, 0.50, 0.36]];
+
+/** Raízes do pedaço (ci, cj), em fatias. lista: plantas do pedaço. Devolve a malha ou null. */
+export function* raizesDoPedaco(field, ci, cj, lado, lista) {
+  const M = { p: [], n: [], u: [], c: [], i: [] }, chao = new Chao(field), tr = field.trilha, x0 = ci * lado, y0 = cj * lado;
+  const r = rng(Math.imul(ci, 40503) ^ Math.imul(cj, 2654435) ^ 0x3c6ef372), dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado;
+  if (tr && tr.x1 > x0 && tr.x0 < x0 + lado && tr.y1 > y0 && tr.y0 < y0 + lado) {
+    const naPoca = (x, y) => tr.pocas.some((q) => Math.hypot(x - q.x, y - q.y) < q.r * q.al * 1.25), naAgua = (x, y) => field.H(x, y) < 4;
+    const fogo = (x, y) => tr.fogueira && Math.hypot(x - tr.fogueira[0], y - tr.fogueira[1]) < 125;
+    for (const { p } of tr.ramos) {
+      let falta = 40 + 90 * r();
+      for (let k = 2; k < p.length - 2; k++) {
+        const e = p[k];
+        if ((falta -= 40) > 0) continue;
+        falta = 70 + 130 * r();
+        if (!dentro(e.x, e.y)) continue;
+        // feixe que nasce de um lado, junto da árvore mais perto, e atravessa meio de través
+        let l = r() < 0.5 ? 1 : -1, base = null, bd = 230;
+        for (const a of lista) { if (a.kind !== 'tree') continue; const d = Math.hypot(a.x - e.x, a.y - e.y); if (d < bd) { bd = d; base = a; } }
+        if (base) l = (base.x - e.x) * -e.ty + (base.y - e.y) * e.tx > 0 ? 1 : -1;
+        const nasce = e.w + 34, ox = base ? base.x : e.x - e.ty * l * nasce, oy = base ? base.y : e.y + e.tx * l * nasce, rumo = Math.atan2(-e.tx * l, e.ty * l), n = 3 + ((r() * 3) | 0), tom = TONS[(r() * 4) | 0];
+        for (let m = 0; m < n; m++) {
+          const ao = Math.atan2(e.y - oy, e.x - ox), vies = (m - (n - 1) / 2) * 0.42 + (r() - 0.5) * 0.35, sai = base ? (base.collider || 14) * 0.7 : 0, r0 = 4.2 + 4.6 * r(), comp = (base ? bd : nasce) + e.w * (0.3 + 1.5 * r());
+          const pts = corre(chao, r, ox + Math.cos(ao + vies) * sai + (base ? 0 : e.tx * (m - 1) * 16), oy + Math.sin(ao + vies) * sai + (base ? 0 : e.ty * (m - 1) * 16), ao + vies, comp, r0, 0.7, (x, y) => (naPoca(x, y) || naAgua(x, y) || fogo(x, y) ? null : rumo + vies * 0.8));
+          tubo(M, pts, tom);
+          // forquilha
+          if (pts.length > 12 && r() < 0.75) { const q = pts[(pts.length * (0.3 + 0.3 * r())) | 0], lf = r() < 0.5 ? 1 : -1; tubo(M, corre(chao, r, q[0], q[2], rumo + lf * 0.9, comp * (0.3 + 0.3 * r()), q[3] * 0.62, 0.5, (x, y) => (naPoca(x, y) || naAgua(x, y) || fogo(x, y) ? null : rumo + lf * 0.7)), tom); }
+        }
+        yield;
+      }
+    }
+  }
+  // barranco do rio: raízes lavadas que saem da beirada e descem coladas na terra até a água
+  const queda = tr && tr.queda, G = 64;
+  for (let j = 0; j < lado / G; j++) {
+    yield;
+    for (let i = 0; i < lado / G; i++) {
+      const x = x0 + (i + r()) * G, y = y0 + (j + r()) * G, s = r(), h = field.H(x, y);
+      if (h < 13 || h > 66 || s < 0.25 || (queda && Math.hypot(x - queda[0], y - queda[1]) < 440)) continue;
+      let gx = field.H(x + 26, y) - field.H(x - 26, y), gy = field.H(x, y + 26) - field.H(x, y - 26); const g = Math.hypot(gx, gy);
+      if (g < 12) continue;
+      gx /= -g; gy /= -g; // para onde desce
+      if (field.H(x + gx * 62, y + gy * 62) > 1 || (tr && tr.margem(x, y) < 30)) continue;
+      const n = 3 + ((r() * 4) | 0), tom = TONS[(r() * 4) | 0], desce = (px, py, t, z) => {
+        if (z < -14) return null;
+        const a = chao.z(px + 12, py) - chao.z(px - 12, py), b = chao.z(px, py + 12) - chao.z(px, py - 12);
+        return Math.hypot(a, b) < 1.5 ? Math.atan2(gy, gx) : Math.atan2(-b, -a);
+      };
+      for (let m = 0; m < n; m++) {
+        const lt = (m - (n - 1) / 2) * 11 + (r() - 0.5) * 9, tr0 = 12 + 26 * r(), a = Math.atan2(gy, gx) + (r() - 0.5) * 1.3, r0 = 2.0 + 3.2 * r() * r() + (m === 0 ? 2.4 : 0);
+        const pts = corre(chao, r, x - gx * tr0 - gy * lt, y - gy * tr0 + gx * lt, a, 95 + 70 * r(), r0, 0.45, desce, 1.5 + 5 * r() * r());
+        tubo(M, pts, tom);
+        if (pts.length > 8 && r() < 0.6) { const q = pts[(pts.length * 0.4) | 0]; tubo(M, corre(chao, r, q[0], q[2], a + (r() < 0.5 ? 0.9 : -0.9), 50 + 40 * r(), q[3] * 0.6, 0.35, desce, 1.5), tom); }
+      }
+    }
+  }
+  if (!M.i.length) return null;
+  const geo = new THREE.BufferGeometry(), nv = M.p.length / 3;
+  for (const [k, a, n] of [['position', M.p, 3], ['normal', M.n, 3], ['uv', M.u, 2], ['color', M.c, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+  geo.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(M.i, 1) : new THREE.Uint16BufferAttribute(M.i, 1));
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, casca());
+  mesh.receiveShadow = mesh.castShadow = true;
+  mesh.name = 'raizes';
+  return mesh;
+}
+
+let mat = null;
+function casca() {
+  if (mat) return mat;
+  mat = new THREE.MeshStandardMaterial({ map: TEX.casca_escura, normalMap: TEX.casca_escura_nr, normalScale: new THREE.Vector2(1.5, -1.5), roughness: 0.85, vertexColors: true });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uMolhado = climaUniforms.uMolhado;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uMolhado;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.18, 0.95, 0.74), diffuseColor.rgb, 0.35) * 1.75 * mix(1.0, 0.5, uMolhado) + vec3(0.034, 0.024, 0.015) * vColor * mix(1.0, 0.5, uMolhado);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.86, 0.42, uMolhado);')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 0.75; reflectedLight.indirectSpecular *= 0.25;');
+  };
+  mat.customProgramCacheKey = () => 'raizesDoChao';
+  return mat;
+}

@@ -1,3 +1,4 @@
+import { raizesDoPedaco } from './raizes.js';
 import * as THREE from 'three';
 import { TEX, CHAO_NR } from './texturas.js';
 import { T, BLOCK } from './field.js';
@@ -317,6 +318,10 @@ export class TerrainStreamer {
     // de média para perto só a malha do chão muda: as plantas são as mesmas
     const mesmas = antes && antes.lod < 2 && lod < 2 && this.chunks.get(k) === antes;
     const props = mesmas ? antes.props : buildProps(this.world, i, j, lod);
+    if (!mesmas && lod < 2) { // raízes no chão da trilha e no barranco: malha do pedaço, em fatias
+      const m = yield* raizesDoPedaco(field, i, j, CHUNK, props.list);
+      if (m) { props.group.add(m); props.dispose = () => m.geometry.dispose(); }
+    }
     const group = new THREE.Group();
     const mesh = new THREE.Mesh(geo, terrainMat);
     mesh.receiveShadow = lod < 2;
