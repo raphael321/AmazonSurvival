@@ -392,3 +392,5 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 - **Peixes pequenos:** a 22–34 de profundidade e com menos cor.
 - **Medir cintilação:** repetir com a câmera andando mais devagar. Se cai junto com a velocidade, é detalhe passando pelo pixel, não defeito.
 - **Revisor separado:** notas de 3,5 a 6 antes das correções acima. Não houve nova nota depois delas.
+
+- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. A frente de águas viu um tufo parecido também na qualidade 4: esse caso não foi reproduzido, e falta ela confirmar se sumiu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.

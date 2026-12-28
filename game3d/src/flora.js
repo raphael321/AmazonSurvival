@@ -422,6 +422,7 @@ varying vec2 vUv2;
 varying vec3 vN, vTom;
 varying float vAlt;
 varying vec2 vSem, vLoc;
+varying float vBaixa;
 void main() {
   vec3 org = instanceMatrix[3].xyz;
   float w = instanceMatrix[0].x, h = instanceMatrix[0].y, tile = instanceMatrix[0].z;
@@ -434,6 +435,7 @@ void main() {
   float dL = distance(cameraPosition.xz, org.xz), lg = h < 430.0 ? 0.8 * smoothstep(680.0, 1100.0, dL) : smoothstep(1500.0, 2300.0, dL), t3 = fract(t1 * 91.7);
   vec3 esp = t3 < 0.30 ? vec3(0.52, 0.62, 0.50) : t3 < 0.55 ? vec3(0.78, 1.02, 0.96) : t3 < 0.80 ? vec3(1.02, 1.05, 0.82) : t3 < 0.94 ? vec3(1.42, 1.32, 0.70) : vec3(1.55, 1.05, 0.72);
   vTom *= mix(vec3(1.0), esp, lg);
+  vBaixa = 1.0 - smoothstep(110.0, 230.0, h); // planta de chão: é vista de perto, com o céu refletido na folha
   vSem = vec2(t1 * 17.0, t2 * 23.0);
   h *= 1.0 + lg * (0.42 * fract(t1 * 33.3) - 0.14);
   vTom *= instanceMatrix[1].x;
@@ -456,6 +458,7 @@ varying vec2 vUv2;
 varying vec3 vN, vTom;
 varying float vAlt;
 varying vec2 vSem, vLoc;
+varying float vBaixa;
 void main() {
   vec4 t = texture2D(map, vUv2, -0.7);
   vec2 mm = fwidth(vUv2 * vec2(textureSize(map, 0)));
@@ -463,11 +466,13 @@ void main() {
   // volume da copa: cada ramo contra a média em volta dele, e o vão debaixo da copa mais escuro
   vec4 md = textureLod(map, vUv2, 4.5);
   float l0 = dot(t.rgb, vec3(0.3, 0.6, 0.1)), l1 = dot(md.rgb, vec3(0.3, 0.6, 0.1)) + 0.004, ramo = clamp(l0 / l1, 0.45, 1.9);
-  t.rgb *= mix(1.0, ramo, 0.75) * mix(0.66, 1.08, smoothstep(0.30, 0.92, vAlt));
+  t.rgb *= mix(1.0, ramo, mix(0.75, 0.30, vBaixa)) * mix(mix(0.66, 0.86, vBaixa), 1.08, smoothstep(0.30, 0.92, vAlt));
+  // o modelo de perto tem brilho de céu na folha, que tira a saturação: sem isto a foto fica verde-escura ao lado dele
+  t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(0.3, 0.6, 0.1))) * vec3(0.96, 1.10, 0.74) + vec3(0.006, 0.009, 0.006), 0.32 * vBaixa) * mix(1.0, 1.12, vBaixa);
   // tufos em andares: cada um claro em cima e escuro embaixo, onde o de cima faz sombra
   vec2 q = vLoc * vec2(6.0, 9.0) + vSem;
   float onda = sin(q.x * 1.7 + 1.3 * sin(q.y * 0.6)) * 0.35 + sin(q.x * 3.9 + vSem.y) * 0.18, andar = fract(q.y * 0.55 + onda), copa = smoothstep(0.30, 0.45, vAlt);
-  t.rgb *= mix(1.0, mix(0.76, 1.14, smoothstep(0.0, 0.85, andar) * smoothstep(1.0, 0.93, andar)), copa);
+  t.rgb *= mix(1.0, mix(0.76, 1.14, smoothstep(0.0, 0.85, andar) * smoothstep(1.0, 0.93, andar)), copa * (1.0 - 0.8 * vBaixa));
   t.rgb *= mix(1.0, 0.40, smoothstep(0.78, 0.95, t.r / (t.g + 0.001)) * smoothstep(0.28, 0.48, t.b / (t.g + 0.001))); // galho e haste claros ficam na sombra das folhas
   vec3 n = normalize(vN + vec3(0.0, (ramo - 1.0) * 0.9 + (andar - 0.5) * 0.8 * copa, 0.0));
   gl_FragColor = vec4(t.rgb * vTom * luzDifusa(n) * 0.9 * mix(1.0, 0.72, uMolhado), 1.0);
@@ -498,7 +503,7 @@ function vitoria() {
 const copaFurada = {}; // um por textura: o three troca o mapa do material de sombra a cada desenho
 // até onde vai o modelo inteiro; dali em diante é a foto (quando há), com troca suave no PropPool
 const PERTO = { tree: 1250, planta: 720 };
-export const ateOnde = (sp) => ARVORES[sp] ? PERTO.tree : RIGIDOS.has(sp) ? 2600 : /^(cipo|raiz|debruca)/.test(sp) ? 1500 : sp.startsWith('cortina') ? 1000 : sp.startsWith('barranco') ? 1200 : sp.startsWith('capim') ? 750 : sp.startsWith('sororoca') ? 950 : PERTO.planta;
+export const ateOnde = (sp) => ARVORES[sp] ? PERTO.tree : RIGIDOS.has(sp) ? 2600 : /^(cipo|raiz|debruca)/.test(sp) ? 1500 : sp.startsWith('cortina') ? 1000 : sp.startsWith('ubim') ? 1150 : /* 120 faces: a foto só entra bem longe */ sp.startsWith('barranco') ? 1200 : sp.startsWith('capim') ? 750 : sp.startsWith('sororoca') ? 950 : PERTO.planta;
 export function registra(pool, partes) {
   const q = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   pool.define('longe', { geo: q, mat: cartao, cast: false, far: 7600, receive: false });
