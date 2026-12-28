@@ -354,3 +354,4 @@ O raphael disse que o jogo não estava "nada parecido com green hell". Foco num 
 - **Copas**: menos cartas, tufos afastados e ramos soltos na borda; o reforço de opacidade ao longe caiu de 0,28 para 0,19, porque fechava os furos de céu.
 - **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa.
 - **Terceira crítica independente:** 5,8, antes da correção das copas, das raízes e da pedra que cortava a tela.
+- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparecia ampliada e verde-escura acima da cachoeira. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.
