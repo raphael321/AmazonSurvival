@@ -442,3 +442,9 @@ Um avaliador que não fez nada do jogo filmou 19 cenas e deu 5,5 de 10 contra o 
 - **Revisão independente:** trilha de 4,5 para 5,5 e barranco de 4 para 4,5, antes das correções abaixo; a versão final não recebeu nota nova. O que ela achou e foi corrigido: faces das raízes viradas do avesso, raiz cortada em toco na beira da poça, pegada carimbada embaixo de ponte e guardada ao trocar de mapa, marcas amontoadas, riscos na meia encosta. As raízes só são desenhadas nos pedaços de detalhe máximo.
 
 **Fica em aberto:** barranco ainda sem blocos de terra com volume de verdade; pegadas discretas na sombra e na chuva; raiz não procura árvore do outro lado da borda do pedaço; a sombra no chão não acompanha a folha que cede; só o jogador empurra plantas e deixa pegada nova.
+
+### 2026-12-28 · Mata fechada não esconde mais o personagem
+
+Fora da trilha, as folhas entre a câmera e o personagem o tapavam por inteiro. Apagar planta está fora de questão (reclamação do raphael em 27/12), e chegar a câmera perto piorou, porque as folhas estão em volta dele. A saída foi curvar: na faixa da vista, a planta do chão se deita e o ramo que pende se ergue (`curvaVista` em `src/vista.js`, só no vértice). O movimento é para cima e para baixo, nunca para os lados, para a folha não saltar quando a câmera gira. Tronco, raiz e cipó não se curvam. Custo na placa ainda não medido.
+
+O PR 18 (raízes, pegadas, folhas que cedem a cada pé) entrou no mesmo dia.

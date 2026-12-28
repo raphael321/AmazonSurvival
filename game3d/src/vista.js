@@ -3,7 +3,24 @@ import * as THREE from 'three';
 // Recorte da vista: um BICHO entre a câmera e o personagem some em pontilhado, num círculo em volta
 // dele na tela. uAlvo = x, y, raio (px) e profundidade. Planta não some mais (a câmera é que desvia).
 // uQuadro muda a cada quadro: somado ao pontilhado, o antisserrilhado temporal o desfaz.
-export const VISTA = { uAlvo: { value: new THREE.Vector4(0, 0, 0, 1) }, uQuadro: { value: 0 }, uBoca: { value: new THREE.Vector4(1e9, 1e9, 1, 0) }, uBocaAlto: { value: -1e9 } }; // uBoca: boca da caverna e para onde ela olha
+export const VISTA = { uAlvo: { value: new THREE.Vector4(0, 0, 0, 1) }, uQuadro: { value: 0 }, uBoca: { value: new THREE.Vector4(1e9, 1e9, 1, 0) }, uBocaAlto: { value: -1e9 }, uVista: { value: new THREE.Vector4(0, 0, 0, 0) } }; // uBoca: boca da caverna e para onde ela olha
+
+// Mata entre a câmera e o personagem: a planta do chão se deita e o ramo que pende se ergue, só na faixa da vista.
+// Para cima e para baixo, nunca para os lados: ao girar a câmera, a folha que cruza o eixo não salta de um lado ao outro.
+export const CURVA_GLSL = /* glsl */ `
+uniform vec4 uVista;
+float curvaVista(vec3 p, float pende) {
+  if (uVista.w <= 0.0) return 0.0;
+  vec3 eixo = uVista.xyz - cameraPosition; float L = length(eixo); eixo /= L;
+  vec3 q = p - cameraPosition; vec2 h = normalize(eixo.xz);
+  float t = dot(q.xz, h) / max(length(eixo.xz), 0.2), lado = abs(q.x * h.y - q.z * h.x);
+  float k = uVista.w * (1.0 - smoothstep(24.0, 78.0, lado)) * smoothstep(-20.0, 30.0, t) * (1.0 - smoothstep(L - 34.0, L - 6.0, t));
+  if (k <= 0.0) return 0.0;
+  float vista = cameraPosition.y + eixo.y * t, perto = clamp(t / L, 0.0, 1.0);
+  if (pende > 0.5) { float y = vista + 26.0 + 22.0 * perto - p.y; return k * 0.85 * max(0.0, y) * (1.0 - smoothstep(110.0, 190.0, y)); }
+  return -k * 0.85 * max(0.0, p.y - (vista - 26.0 - 44.0 * perto));
+}
+`;
 
 // Troca de detalhe sem salto: cada instância traz aTroca = quanto dela já deu lugar à outra versão.
 // 0 = inteira · positivo t = saindo (perde a fração t dos pixels) · negativo t = entrando (ganha essa mesma fração).

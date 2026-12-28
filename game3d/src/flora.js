@@ -3,6 +3,7 @@ import { TEX } from './texturas.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
 import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
+import { VISTA, CURVA_GLSL } from './vista.js';
 import { rastroUniforms, RASTRO_GLSL, prende } from './rastro.js';
 import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { CHAO_NR, CAMADAS } from './texturas.js';
@@ -304,9 +305,9 @@ void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false, mole = 1 } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, rastroUniforms, uniformesReflexo, { uMole: { value: mole } }, { tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, windUniforms, rastroUniforms, uniformesReflexo, { uMole: { value: mole }, uVista: VISTA.uVista }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -335,6 +336,7 @@ if (uMole > 0.5 && distance(worg.xz, uRastroC) < 700.0) {
 ${fade ? `{ // planta rente à câmera se abaixa e abre caminho, em vez de tapar a tela ou virar pontilhado
   vec3 dc = wpos.xyz - cameraPosition; float longe = length(dc), aperta = 1.0 - smoothstep(48.0, 135.0, longe);
   wpos.y -= aperta * min(max(0.0, wpos.y - worg.y) * 0.8, 70.0); }` : ''}
+${rigido ? '' : `if (uMole < 1.5${folha ? '' : ' && uMole > 0.5'}) { float cv = curvaVista(wpos.xyz, uMole > 0.5 ? 0.0 : 1.0); wpos.y += max(cv, -0.9 * max(0.0, wpos.y - worg.y)); }`}
 vec4 mvPosition = viewMatrix * wpos;
 gl_Position = projectionMatrix * mvPosition;
 vCamD = -mvPosition.z;

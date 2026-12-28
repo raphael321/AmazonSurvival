@@ -542,6 +542,9 @@ function update(dt) {
     const pr = renderer.getPixelRatio(), v = _sx.set(player.x, player.z + 50, player.y), prof = v.distanceTo(camera.position);
     v.project(camera);
     VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' && !view.semRecorte && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? prof - 45 : 0);
+    // mata fechada: o que está no caminho da vista se curva
+    const quer = gameCam.mode === 'terceira' && !view.semRecorte && caveLight < 0.4 ? 1 : 0, V = VISTA.uVista.value;
+    V.set(gameCam.target.x, gameCam.target.y + 6, gameCam.target.z, V.w + (quer - V.w) * (1 - Math.exp(-dt * 3)));
   }
   updateWind(world.time);
   water.update(player.x, player.y, 2, player);
