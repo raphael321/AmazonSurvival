@@ -549,7 +549,7 @@ function update(dt) {
   // bichos também abrem a mata por onde passam
   if (Math.hypot(capy.x - player.x, capy.y - player.y) < 300) encosta(capy, capy.x, capy.y, capy.z, 16);
   for (const d of dinos.list) if (d.pelvis && Math.hypot(d.x - player.x, d.y - player.y) < 340) encosta(d, d.pelvis[0], d.pelvis[1], d.z, Math.min(44, (d.bodyR || 40) * 0.7));
-  grass.update(player.x, player.y, player.z);
+  grass.update(player.x, player.y, player.z, player.swimming || player.subsolo ? null : playerMesh.passo);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
   campfire.update(dt, world.time, camera, sh);

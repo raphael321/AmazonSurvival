@@ -173,17 +173,11 @@ function cipos(seed, n, H) {
   }
   return { T: T.geo(), F: F.geo() };
 }
-// barranco da margem: raízes lavadas pela cheia. Correm sobre a terra para +x (rio abaixo), e o objeto inteiro
-// se inclina com o barranco; samambaias novas saem entre elas
-function barranco(seed, n) {
-  const R = sorteio(seed), T = new Malha(), F = new Malha();
-  for (let i = 0; i < n; i++) {
-    const z0 = (R() - 0.5) * 2.6, L = 0.7 + 1.5 * R() * R(), g = 0.008 + 0.030 * R() ** 3, fase = R() * 6.283, vai = (R() - 0.5) * 0.9, S = 10, k0 = 0.55 + 0.5 * R();
-    const pt = (t) => V(-0.35 + L * t, -0.05 + 0.10 * Math.sin(Math.min(1, t * 1.6) * 3.1) + 0.03 * Math.sin(t * 9 + fase), z0 + vai * t * t + 0.07 * Math.sin(t * 7 + fase));
-    for (let k = 0; k < S; k++) galho(T, pt(k / S), pt((k + 1) / S), V(0, 0, 0), g * (1 - 0.75 * k / S), g * (1 - 0.75 * (k + 1) / S), 4, 1, () => [1.15 * k0, 0.92 * k0, 0.68 * k0]);
-  }
-  for (let i = 0; i < 9; i++) ramo(F, V(-0.3 + 0.9 * R(), 0.02, (R() - 0.5) * 2.4), (R() - 0.5) * 2.2, 0.30 + 0.35 * R(), 0.07 + 0.04 * R(), 0.16, 0.22 + 0.2 * R(), tinta(R, [0.85, 1.0, 0.62], 0.25), PINADA, 3);
-  return { T: T.geo(), F: F.geo() };
+// barranco da margem: samambaias novas agarradas na terra (as raízes lavadas são malha do chão, em raizes.js)
+function barranco(seed) {
+  const R = sorteio(seed), F = new Malha();
+  for (let i = 0; i < 16; i++) ramo(F, V(-0.4 + 1.1 * R(), 0.02, (R() - 0.5) * 2.4), (R() - 0.5) * 2.2, 0.30 + 0.35 * R(), 0.07 + 0.04 * R(), 0.16, 0.22 + 0.2 * R(), tinta(R, [0.85, 1.0, 0.62], 0.25), PINADA, 3);
+  return { F: F.geo() };
 }
 // arbusto que se debruça sobre a água (+x): as varas sobem, vergam com o peso e a ponta quase toca o rio
 function debruca(seed, n, L, cel, cor) {
@@ -228,7 +222,7 @@ function raizes(seed, n, L) {
 // { nome da peça: { geometry, matName } }, no mesmo formato do flora.glb
 export function mudas() {
   const out = {}, poe = (sp, g, casca) => {
-    out[sp + '__T'] = { geometry: g.T, matName: casca };
+    if (g.T) out[sp + '__T'] = { geometry: g.T, matName: casca };
     if (g.F) out[sp + '__F'] = { geometry: g.F, matName: 'folhagem' };
     if (g.B) out[sp + '__B'] = { geometry: g.B, matName: 'fruta' };
   };
@@ -246,8 +240,8 @@ export function mudas() {
   poe('filodendro2', filodendro(68, 8, 0.42), 'casca_palmeira');
   poe('cipo', cipos(31, 5, 9.5), 'casca_escura');
   poe('cipo2', cipos(77, 7, 7.5), 'casca_rugosa');
-  poe('barranco', barranco(19, 30), 'casca_escura');
-  poe('barranco2', barranco(64, 22), 'casca_rugosa');
+  poe('barranco', barranco(19), 'casca_escura');
+  poe('barranco2', barranco(64), 'casca_rugosa');
   poe('debruca', debruca(37, 8, 3.0, RAMO, [0.95, 1.02, 0.78]), 'casca_rugosa');
   poe('debruca2', debruca(92, 7, 2.3, PINADA, [1.2, 1.2, 0.85]), 'casca_escura');
   poe('cortina', cortina(25, 4.6), 'casca_escura');
