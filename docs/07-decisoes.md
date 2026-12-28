@@ -341,8 +341,20 @@ Referência: fotos reais do Santuário e de outras quedas da região, só vistas
 - **Beirada:** irregular, com pedras no fio. O vale faz curva atrás, para não aparecer céu por cima da água.
 - **Pé:** a água cai dentro do poço, não na margem. A ponta some na espuma em vez de terminar em linha.
 - **Respingo:** nuvem baixa e densa no impacto. As plumas altas de antes pareciam capim.
-- **Profundidade:** a camada principal da queda grava profundidade. Sem isso, a sombra de contato da rocha era pintada por cima da água.
+- **Profundidade:** o miolo da queda grava profundidade (ver a segunda rodada, abaixo). Sem isso, a sombra de contato da rocha era pintada por cima da água.
 - **Rocha molhada:** escura, com menos relevo e brilho mais largo. Com brilho fino ela parecia metal e mostrava quadradinhos.
 - **Rio:** o reflexo se dissolve na vertical, e a espuma usa menos sol direto, para a sombra do paredão não cortá-la em duas cores.
 - **Peixes pequenos:** nadam mais fundo e têm dorso escuro. De cima pareciam folhas laranja.
 - **Revisor separado:** nota 4,5 de 10 contra o Green Hell, de memória, antes das correções da beirada, do respingo, do pé e da rocha.
+
+### Segunda rodada das águas (28/12, madrugada)
+
+- **Grão da queda:** gotas e riscos curtos ficam numa malha à parte, desenhada depois do antisserrilhado temporal. Dentro dele viravam borrão, e a queda parecia pano.
+- **Profundidade da queda:** agora só uma faixa lisa no miolo de cada fio grava profundidade, depois da névoa. Gravar pelos furos da água desenhava um contorno em volta de cada um.
+- **Forma da queda:** quase reta, sem a ondulação fixa da malha. As linhas são divididas metade por tempo e metade por altura.
+- **Espuma:** escorre em línguas correnteza abaixo e se rasga em renda longe do pé. De perto tem bolhas.
+- **Pedra:** mais escura e com mais relevo quando molhada, e só a face de trás faz sombra. A da frente sombreava a si mesma e saía granulada.
+- **Rio:** na água turva a sombra das árvores chega desbotada. A luz se desvia na medida física.
+- **Peixes pequenos:** a 22–34 de profundidade e com menos cor.
+- **Medir cintilação:** repetir com a câmera andando mais devagar. Se cai junto com a velocidade, é detalhe passando pelo pixel, não defeito.
+- **Revisor separado:** notas de 3,5 a 6 antes das correções acima. Não houve nova nota depois delas.
