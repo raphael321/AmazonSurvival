@@ -404,3 +404,11 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 
 - **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. Na qualidade 4 acontecia igual logo depois dos 720 de distância: oito ubins em foto, empilhadas entre 717 e 807, formavam o tufo que a frente de águas viu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.
 - **Plantas cedem à passagem** (`src/rastro.js`): grade de 64 por 64 casas em volta do jogador, com mola por casa, lida como textura por folhas, capim e brotos. Só cede o que está na altura do corpo; árvores não se mexem, e cipó, raiz e ramo do barranco cedem só onde encosta. Para um bicho também abrir a mata, chamar `encosta(bicho, x, y, z, meiaLargura)` a cada quadro, antes de `grass.update`. Cada folha se dobra inteira a partir do cabo e acompanha o seu talo (`prende`, na carga da flora): afastar vértice por vértice fazia folha e flor incharem. A sombra no chão não acompanha a folha empurrada.
+
+### 2026-12-28 · Contato, golpes e ar da mata
+
+- **Lança na tecla 5:** clique estoca, F ou botão direito arremessa, e ela fica cravada até ser recolhida. C faz outra com uma madeira. Motivo: pedido do Raphael ("usar lança").
+- **Tronco no caminho se atravessa andando ou correndo**, com a mão apoiada. Descartado: só pular com espaço, porque o jogador batia no tronco e parava.
+- **Oxalaia e Pycnonemosaurus saem de cena** (`GUARDADOS`, em `src/dinos.js`) até terem modelo novo. A escultura deles não aguenta ser vista de perto e estragava a primeira vista do jogo. Para voltar, basta tirar o nome da lista.
+- **A névoa sob as copas é azul-esverdeada e escura**, como nas capturas do Green Hell; antes era clara e amarelada. Dourado, só com o sol baixo. A folha voltou a brilhar com o sol forte; com a lua, não.
+- **Cristais da caverna viraram quartzo turvo**, com pouca luz própria. Os antigos pareciam plástico aceso.

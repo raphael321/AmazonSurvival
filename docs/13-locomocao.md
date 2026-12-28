@@ -95,6 +95,8 @@ Sai com erro se algo passar do teto. Tetos nas marchas constantes:
 
 Situações com partida, freada, golpe, degrau, pulo ou nado têm tetos mais largos, escritos em `anda.mjs`. O mais largo é o pulo (45°), que cai a 7 m/s. Virando parado, o pé gira sobre a sola, e isso conta como até 8 cm.
 
+Provas irmãs, no mesmo estilo: `arma.mjs` (nenhuma arma entra no corpo e nenhum golpe vira tranco) e `salto.mjs` (passar por cima de tronco: a sola não entra na casca, a mão de apoio não solta antes da hora). Rode `node tools/estudio/salto.mjs m f` depois de mexer em `salto.js`.
+
 ### O que ainda não está bom
 
 - **Morro de 31°:** o calcanhar ou a ponta entra até 7 cm no barro, e o joelho ainda dá um tranco de até 40° ao tocar o chão. Antes da correção eram 40 cm e 290°.
@@ -109,3 +111,16 @@ Situações com partida, freada, golpe, degrau, pulo ou nado têm tetos mais lar
 - `emenda(quadros, porCiclo)`: a diferença entre o fim e o começo do ciclo.
 
 Se `deslize` devolver zero apoios, a pata nunca encostou no chão. Isso é defeito, não acerto.
+
+## Água, tronco e golpes
+
+| Movimento | O que as fontes dizem | O que o jogo faz |
+|---|---|---|
+| Andar com água no peito | 0,62 m/s contra 0,88 no seco; passada de 0,90 contra 1,23 m; quadril dobra 23,5° contra 17,4° ([PMC4723164](https://pmc.ncbi.nlm.nih.gov/articles/PMC4723164/)) | Anda no fundo, cada vez mais devagar e com o joelho mais alto, até perder o pé |
+| Boiar parado | Pernas em pedalada alternada e mãos remando para os lados ([PMC10690517](https://pmc.ncbi.nlm.nih.gov/articles/PMC10690517/)) | Só depois de perder o pé; nadando, peito devagar e crawl depressa |
+| Passar por cima de tronco | Uma mão e um pé no obstáculo, a outra perna passa por cima e cai já andando ([MovNat](https://www.movnat.com/definitive-guide-to-vaulting/)) | `salto.js`: três jeitos (correndo, andando e pulando), escolhidos pela velocidade |
+
+- `transpor.js` decide **se** dá para passar (altura, largura, lugar para cair) e leva o corpo; `salto.js` cuida de **como**: caminho de cada pé, bacia e mão, e afasta a sola da casca medindo o próprio tronco.
+- Correndo, passa sozinho. Andando, precisa insistir um instante ou apertar espaço, para ninguém subir em tronco sem querer.
+- `golpes.js`: cada golpe é uma lista de poses com armação, corte, parada e volta. O peso passa para o pé da frente e o tronco gira antes do braço. A lâmina para no ponto da madeira em que encosta.
+- `contato.js`: joelho que amortece a queda, tronco que sente a mordida, mão que apoia na árvore. Antes de tocar o chão o pé já recolhe 8 cm, porque perna esticada não amortece.

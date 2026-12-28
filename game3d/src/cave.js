@@ -272,9 +272,14 @@ export class Cave {
   decorate() {
     const { x, y, floor, r, h } = this.hall;
     const stoneMat = rochaGruta({ vertexColors: false, color: '#8a8071' });
-    const crystalMat = new THREE.MeshStandardMaterial({ color: '#8fc4cc', emissive: '#1d6f80', emissiveIntensity: 0.5, roughness: 0.16, flatShading: true });
-    const crystal2 = new THREE.MeshStandardMaterial({ color: '#a893c4', emissive: '#4a2f78', emissiveIntensity: 0.5, roughness: 0.16, flatShading: true });
+    const crystalMat = new THREE.MeshStandardMaterial({ color: '#86a5a6', emissive: '#1d6f80', emissiveIntensity: 0.10, roughness: 0.10, flatShading: true, vertexColors: true });
+    const crystal2 = new THREE.MeshStandardMaterial({ color: '#8d8098', emissive: '#4a2f78', emissiveIntensity: 0.10, roughness: 0.10, flatShading: true, vertexColors: true });
     const cone = cristal();
+    { // quartzo: turvo e escuro na raiz, limpo na ponta
+      const p = cone.attributes.position, c = new Float32Array(p.count * 3); cone.computeBoundingBox(); const h = cone.boundingBox.max.y;
+      for (let i = 0; i < p.count; i++) { const k = p.getY(i) / h, v = 0.10 + 0.75 * k * k + 0.12 * Math.abs(Math.sin(i * 12.9898)); c[i * 3] = v; c[i * 3 + 1] = v; c[i * 3 + 2] = v * 1.04; }
+      cone.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    }
     const g = new THREE.Group();
     const ceilAt = (px, py) => floor + 0.55 * h + h * 0.85 * Math.sqrt(Math.max(0, 1 - ((px - x) ** 2 + (py - y) ** 2) / (r * r * 0.7)));
     // estalactites e estalagmites: quatro formas escorridas, em grupos (uma grande com filhas em volta)
@@ -421,7 +426,7 @@ export class Cave {
     light.sun.intensity = light.sunBase * (1 - f * 0.97);
     light.fog.color.copy(light.fogBase).lerp(new THREE.Color('#2b2620'), f);
     light.fog.density = light.fogDensity + f * 0.00025;
-    for (const L of this.crystals) L.intensity = 26 * (0.85 + Math.sin(performance.now() * 0.002 + L.id) * 0.15);
+    for (const L of this.crystals) L.intensity = 15 * (0.85 + Math.sin(performance.now() * 0.002 + L.id) * 0.15);
     return f;
   }
 }
