@@ -59,6 +59,8 @@ export class Tempo {
     refs.hemi.layers.enable(2); refs.sun.layers.enable(2);
     this.scene = scene; this.ambiente = new Ambiente(renderer, sky); this.versao = -1;
     this.raios = new Raios(scene);
+    this.facho = new THREE.DirectionalLight(CLARAO, 0); // o relâmpago vem de um lado; sem sombra própria, dura dois ou três quadros
+    scene.add(this.facho);
     this.trovao = new Trovao(camera);
     this.sol = new THREE.Vector3(); this.lua = new THREE.Vector3();
     this.base = { sol: new THREE.Color(), ceu: new THREE.Color(), chao: new THREE.Color(), hor: new THREE.Vector3() };
@@ -148,7 +150,8 @@ export class Tempo {
     a.uChao.value.copy(r.hemi.groundColor);
     a.uMata.value.copy(r.hemi.color).add(_c.copy(r.sun.color).multiplyScalar(0.5 * solForca / ceu)).multiply(MATA);
     a.uSolDir.value.copy(SUN_DIR); a.uSolCor.value.copy(r.sun.color).multiplyScalar(solForca * 0.25 * Math.PI / ceu);
-    if (clarao > 0.003) { r.hemi.color.lerp(CLARAO, clarao * 0.7); ceu += clarao * 2.6; }
+    if (clarao > 0.003) { r.hemi.color.lerp(CLARAO, clarao * 0.7); ceu += clarao * 2.0; }
+    this.facho.position.copy(this.raios.dir).multiplyScalar(1000); this.facho.intensity = clarao > 0.003 ? clarao * 1.1 : 0;
     r.hemiBase = r.hemi.intensity = ceu;
     r.sunBase = r.sun.intensity = solForca;
     this.brilho = ceu / Math.PI;
@@ -193,7 +196,7 @@ export class Tempo {
     u.uSol.value.copy(this.sol); u.uLua.value.copy(this.lua);
     u.uSolTom.value.copy(b.sol); u.uSolCara.value = sm(g, -3, 3) * (1 - fech * 0.95);
     u.uLuaCara.value = CLIMA.noite * sm(this.lua.y, 0, 0.15); u.uEstrelas.value = sm(CLIMA.noite, 0.6, 1);
-    u.uClarao.value = clarao; u.uRaioDir.value.copy(this.raios.dir);
+    u.uClarao.value = clarao; u.uChuvaCeu.value = v.chuva; u.uRaioDir.value.copy(this.raios.dir);
     publicaClima();
   }
 

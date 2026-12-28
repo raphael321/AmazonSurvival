@@ -227,7 +227,7 @@ uniform vec3 uArSol, uArCor;
 ${AR_GLSL}
 #include <common>
 uniform sampler2D uA, uB;
-uniform float uMistura, uEstrelas, uClarao, uSolCara, uLuaCara;
+uniform float uMistura, uChuvaCeu, uEstrelas, uClarao, uSolCara, uLuaCara;
 uniform vec3 uHorizonte, uSol, uSolTom, uLua, uRaioDir;
 varying vec3 vDir;
 ${MAPA}
@@ -264,7 +264,8 @@ void main() {
   // a névoa do horizonte acende em volta do sol baixo
   // (mesma conta da névoa que cobre a mata ao longe)
   vec3 hz = pow(pow(uHorizonte, vec3(2.2)) + uArCor * arFase(dot(d, uArSol)), vec3(1.0 / 2.2));
-  c = mix(hz, c, smoothstep(0.012, 0.17, d.y));
+  // na chuva o ar cheio de água apaga também o céu baixo: sem isso a mata ao longe ficava mais clara que ele
+  c = mix(hz, c, smoothstep(0.012, 0.17 + 0.30 * uChuvaCeu, d.y));
   // a cena sai em HDR: o disco do sol passa de 1 para o brilho do pós-processamento
   gl_FragColor = vec4(pow(max(c, vec3(0.0)), vec3(2.2)), 1.0);
   #include <tonemapping_fragment>
@@ -301,7 +302,7 @@ export class Sky {
     });
     this.versao = 0; // sobe a cada céu novo pronto
     this.uniforms = {
-      ...AR, uA: { value: this.a.texture }, uB: { value: this.b.texture }, uMistura: { value: 1 }, uHorizonte: { value: SKY.horizonSrgb },
+      ...AR, uA: { value: this.a.texture }, uB: { value: this.b.texture }, uMistura: { value: 1 }, uChuvaCeu: { value: 0 }, uHorizonte: { value: SKY.horizonSrgb },
       uSol: { value: new THREE.Vector3(0, 1, 0) }, uSolTom: { value: new THREE.Color(1, 0.93, 0.78) }, uSolCara: { value: 1 },
       uLua: { value: new THREE.Vector3(0, -1, 0) }, uLuaCara: { value: 0 }, uEstrelas: { value: 0 }, uClarao: { value: 0 }, uRaioDir: { value: new THREE.Vector3(1, 0, 0) },
     };
