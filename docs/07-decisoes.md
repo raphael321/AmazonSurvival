@@ -466,7 +466,7 @@ Também em `src/vista.js`: o ramo erguido agora redistribui a altura toda, em ve
 
 Medido na RTX 4050 depois da mudança anterior: ainda travavam a sombra das raízes (11 a 221 ms na chegada à cachoeira), a da pedra da gruta, a da fogueira, a primeira tecla (0,55 a 0,63 s, montando o som) e o primeiro trovão (170 a 210 ms). A abertura levava 31 s.
 
-- **Nada é desenhado até os shaders ficarem prontos** (`pinta` em `main.js`). Antes, os quadros por trás da tela de abertura compilavam um shader por vez, parando tudo. Agora 91 dos 108 são pedidos juntos, incluindo os passes de imagem (`pos.passes`). Na nuvem, a abertura caiu de 126 para 67 s; falta a medida na placa. Os tempos de cada etapa ficam em `window.__abertura`.
+- **Nada é desenhado até os shaders ficarem prontos** (`pinta` em `main.js`). Antes, os quadros por trás da tela de abertura compilavam um shader por vez, parando tudo. Agora 91 dos 108 são pedidos juntos, incluindo os passes de imagem (`pos.passes`). Na nuvem, a abertura caiu de 110 a 137 s para 67 a 82 s; falta a medida na placa. Os tempos de cada etapa ficam em `window.__abertura`.
 - **Sombra de tudo o que existe na cena, à vista ou não**, desenhada uma vez no ensaio (`ensaia` em `fogueira.js`), com um grão de raiz sempre em cena (`moldeDeRaiz`).
 - **Som montado na abertura, com o áudio suspenso**; o primeiro toque só o libera. O Chrome avisa no console que o áudio espera um gesto: é esperado.
 - **Galho sobe com as folhas dele** quando sai da frente da câmera, só longe do tronco e acima de uns 2 m. Sem esse limite, raiz-escora e tronco saíam do chão.
