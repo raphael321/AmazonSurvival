@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ficha, perna, bacia, tronco, rolamento, PE, PERNA_REF, TROCA } from './marcha.js';
 import { Gesto } from './gesto.js';
+import { Contato } from './contato.js';
 import { Nado } from './nado.js';
 import { Salto, planeja } from './salto.js';
 import { LADOS, LIMITES, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
@@ -25,7 +26,7 @@ export class Passo {
     this.u = new V(0, 0, 1); this.rumo = 0; // direção do passo, vista do corpo
     this.degrau = 0; // o que falta o corpo subir ou descer depois de um degrau (m)
     this.pes = LADOS.map((L) => ({ L, lado: ladoDoOsso(L), ancora: new V(), giro: 0, inclina: 0, cor: new V(), modo: 'novo', t: 0, rampa: 0, rampaDe: 0, de: new V(), giroDe: 0, onde: new V(), dedo: 0, noChao: false }));
-    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.gesto = new Gesto(esq);
+    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.contato = new Contato(esq); this.gesto = new Gesto(esq);
     this.solta = 0; this.ultima = {}; // no ar: quanto a perna já é a do clipe, e a última pose no chão
     for (const n of PERNAS) this.ultima[n] = new Q();
     this.passou = {}; // maior excesso de limite por junta, para o verificador
@@ -86,9 +87,16 @@ export class Passo {
         c.pos.lerp(new V(x, e.tornozelo, z), parado); c.D.slerp(gira(0, p.lado * g, 0), parado);
       });
     }
+    const ct = this.contato;
+    if (est.solo && this.quedaV > 2.2 && !est.nada) ct.pouso(this.quedaV);
+    this.quedaV = est.solo || est.nada ? 0 : Math.max(0, -(est.vz || 0) / this.METRO);
+    if (est.dor && est.dor !== this.dorVista) { this.dorVista = est.dor; ct.pancada(new V(est.dor.x, 0, est.dor.y).applyAxisAngle(V_Y, -this.giro).multiplyScalar(-1), est.dor.forca); }
+    ct.tronco(dt);
     this.pernas(est, f, pesClipe, dt);
     const sup = -this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
     if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
+    const ap = est.apoio, livre = ap && wg < 0.05 && est.solo && !est.nada && !fundo;
+    ct.mao(dt, est.arma === 1 ? 'Right' : 'Left', livre ? { ponto: this.paraCorpo(ap.ponto), normal: ap.normal.clone().applyAxisAngle(V_Y, -this.giro) } : null);
     for (const n of CIMA) this.nota(n, e.limita(n));
     if (est.nada > 0.001) this.nado.mistura(est.nada, dt, sup, this.v, est.pressa);
     e.grava();

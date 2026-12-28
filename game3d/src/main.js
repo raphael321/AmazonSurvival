@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ARREMESSO } from './golpes.js';
 import { avanca, tenta } from './transpor.js';
+import { encosta } from './rastro.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
 import { Player } from '../../game/src/entities/player.js';
@@ -361,6 +362,29 @@ function interact() {
   }
 }
 
+// árvore ao alcance da mão livre: a palma encosta no tronco e fica no mesmo ponto enquanto o braço alcança
+let _apT = 0;
+function apoiaMao(dt) {
+  const v = Math.hypot(player.vx, player.vy), l = player.weapon === 'arco' ? 1 : -1, c = Math.cos(player.angle), s = Math.sin(player.angle);
+  if (player.attack || player.salta || player.swimming || player.grounded === false || v > 150 || caveLight > 0.4) { player.apoio = null; return; }
+  const ox = player.x - s * l * 10, oy = player.y + c * l * 10, oz = player.z + 66; // ombro livre
+  if (player.apoio) {
+    const p = player.apoio.ponto, dx = p.x * 48 - ox, dy = p.z * 48 - oy;
+    if (Math.hypot(dx, dy) > 30 || dx * c + dy * s < -9 || world.cut.has(player.apoio.id)) player.apoio = null; else return;
+  }
+  if ((_apT -= dt) > 0) return;
+  _apT = 0.12;
+  let melhor = null, d = 27;
+  for (const q of world.streamer.propsNear(ox, oy, 110)) {
+    if (q.kind !== 'tree' || world.cut.has(q.id) || !(q.collider > 6)) continue;
+    const dx = q.x - ox, dy = q.y - oy, r = Math.hypot(dx, dy) - q.collider * 0.8;
+    if (r < d && dx * c + dy * s > -r * 0.3 - 4 && (-dx * s + dy * c) * l > -14) { d = r; melhor = q; }
+  }
+  if (!melhor) return;
+  const t = combat.toca(melhor, { x: ox + c * 6, y: oy + s * 6, z: oz }, -2 - 8 * Math.abs(Math.sin(melhor.x)));
+  if (Math.hypot(t.ponto.x - ox, t.ponto.z - oy) < 30) player.apoio = { ponto: t.ponto.multiplyScalar(1 / 48), normal: t.normal, id: melhor.id };
+}
+
 let hint = '', fps = 60, fpsAcc = 0, fpsN = 0, last = performance.now(), last0 = 0, reported = false;
 
 // a entrada é relativa à tela: com a câmera em 45° vale a mesma conversão do isométrico
@@ -423,7 +447,9 @@ function update(dt) {
     const d = ev.dino, s = toScreen(player.x, player.y, player.z + 95);
     player.hp = Math.max(0, player.hp - d.sp.bite);
     const kx = player.x - d.x, ky = player.y - d.y, kl = Math.hypot(kx, ky) || 1;
-    for (let k = 0; k < 6; k++) { const px = player.x, py = player.y; player.x += (kx / kl) * 14; player.y += (ky / kl) * 14; world.resolve(player, 14, px, py); }
+    player.vx += (kx / kl) * 620; player.vy += (ky / kl) * 620; player.attack = null; // empurrão com o corpo cedendo, em vez de aparecer mais longe
+    player.dor = { x: kx / kl, y: ky / kl, forca: Math.min(1.3, 0.6 + d.sp.bite / 40) };
+    som.toca('carne', 0.7, 0.8); gameCam.tranco(0.9);
     popups.add(s[0], s[1], `-${d.sp.bite} ${d.sp.nome}!`, { color: '#e2553d' });
     if (player.hp <= 0) {
       [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]);
@@ -454,6 +480,7 @@ function update(dt) {
     if (inv.madeira > 0) { inv.madeira--; inv.flechas += 5; popups.add(s[0], s[1], '+5 flechas', { color: '#d8c9a0' }); }
     else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
   }
+  apoiaMao(dt);
   combat.update(dt, player);
   for (const ev of combat.events) { const s = toScreen(ev.x, ev.y, ev.z); popups.add(s[0], s[1], ev.texto, { color: ev.cor }); }
   combat.events.length = 0;
@@ -516,6 +543,9 @@ function update(dt) {
   updateWind(world.time);
   water.update(player.x, player.y, 2, player);
   waterfall.update(dt, water);
+  // bichos também abrem a mata por onde passam
+  if (Math.hypot(capy.x - player.x, capy.y - player.y) < 300) encosta(capy, capy.x, capy.y, capy.z, 16);
+  for (const d of dinos.list) if (d.pelvis && Math.hypot(d.x - player.x, d.y - player.y) < 340) encosta(d, d.pelvis[0], d.pelvis[1], d.z, Math.min(44, (d.bodyR || 40) * 0.7));
   grass.update(player.x, player.y, player.z);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
