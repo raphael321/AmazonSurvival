@@ -51,6 +51,17 @@ ${LUZ_GLSL}
 ${SKY_GLSL}
 ${TEMPO_GLSL}
 uniform sampler2D uMap, uPerto, uOndas, uTela, uTelaP, uEspelho, uContato;
+// bolhas: anéis finos de tamanhos variados
+float bolhas(vec2 p) {
+  vec2 i = floor(p), f = fract(p); float d = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), q = i + g;
+    vec3 k = fract(sin(vec3(dot(q, vec2(127.1, 311.7)), dot(q, vec2(269.5, 183.3)), dot(q, vec2(74.7, 246.1)))) * 43758.5453);
+    float raio = 0.22 + 0.40 * k.z * k.z, e = length(g + k.xy * 0.8 + 0.1 - f) / raio;
+    d = max(d, smoothstep(0.55, 0.92, e) * smoothstep(1.12, 0.96, e) + 0.35 * smoothstep(0.30, 0.0, length(g + k.xy * 0.8 + 0.1 - f + vec2(0.3, 0.3) * raio) / raio));
+  }
+  return d;
+}
 uniform vec2 uNF; // perto e longe da câmera
 uniform vec3 uOrigin, uPertoO, uContatoO; // x, z do canto e tamanho
 uniform mat4 uEspelhoM;
@@ -109,7 +120,11 @@ void main() {
   // turbilhão da cachoeira: a água sai do pé em leque
   float queda = 0.0, dq = 1e5;
   if (uQueda.w > 0.0) {
-    vec2 q = xz - uQueda.xy; dq = length(q) / uQueda.z;
+    vec2 q = xz - uQueda.xy; 
+    // a espuma escorre em línguas correnteza abaixo e quase não sobe
+    float al = dot(q, uQuedaDir), la = dot(q, vec2(-uQuedaDir.y, uQuedaDir.x));
+    dq = length(vec2(la, al > 0.0 ? al * 0.60 : al * 1.25)) / uQueda.z;
+    dq = max(0.0, dq + (texture2D(uOndas, vec2(la / 310.0, al / 1500.0 - uTime * 0.004)).b - 0.5) * 1.3 * smoothstep(0.35, 1.2, dq));
     queda = uQueda.w * exp(-dq * dq * 1.4);
     flow = mix(flow, 0.30 * normalize(q / (length(q) + 1.0) + uQuedaDir * 0.6), clamp(1.6 * exp(-dq * 0.9), 0.0, 1.0) * step(dq, 5.0));
   }
@@ -155,7 +170,7 @@ void main() {
   if (uTemProf > 0.5) {
     // com a profundidade da tela, a margem, a pedra e a perna de quem nada entram na conta
     prof = max(0.0, dist * (zTela(suv) / vFogDepth - 1.0) * V.y + marola * 0.5);
-    des *= smoothstep(0.0, 14.0, prof);
+    des = incl * min(prof, 70.0) * 0.45 / dist;
     float z = zTela(clamp(suv + des, 0.001, 0.999));
     if (z < vFogDepth) { des = vec2(0.0); z = zTela(suv); } // não puxa para dentro d'água o que está fora dela
     caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;
@@ -167,7 +182,7 @@ void main() {
   float sombra = getShadowMask();
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
   vec3 luz = ceuLuz + solLuz;
-  vec3 corpo = mix(uBarro * (1.0 - 0.25 * uChuva), uClara, clara) * (ceuLuz * 0.8 + solLuz);
+  vec3 corpo = mix(uBarro * (1.0 - 0.25 * uChuva), uClara, clara) * (ceuLuz * 0.8 + mix(uSunCol * max(0.0, uSunDir.y) * 0.318309886, solLuz, mix(0.55, 0.85, clara))); // na água turva a luz se espalha e a sombra chega desbotada
   // onda contra o sol deixa a luz atravessar a crista
   corpo *= 1.0 + 1.6 * clamp(dot(incl, normalize(uSunDir.xz)) + 0.02, 0.0, 0.25);
   vec3 fundo;
@@ -197,8 +212,8 @@ void main() {
     vec4 pe = uEspelhoM * vec4(vP, 1.0);
     // inclinar a onda no sentido da vista estica o reflexo na vertical; de lado quase não mexe
     // de raspão a onda curta vira faixa: o deslocamento lateral não some e o reflexo é borrado ao longo da vista
-    vec2 off = vec2(dot(incl, vec2(-vh.y, vh.x)) * (0.16 + 0.84 * V.y), abs(dot(incl, vh)) * 0.85) * 1.15;
-    vec2 pu = pe.xy / pe.w + off; float bo = (0.012 + 0.32 * sig) * (1.0 - V.y), lo = clamp(0.4 + 5.0 * length(incl) + 14.0 * sig, 0.0, 3.5);
+    vec2 off = vec2(dot(incl, vec2(-vh.y, vh.x)) * (0.16 + 0.84 * V.y), abs(dot(incl, vh)) * 0.85) * vec2(0.72, 1.25);
+    vec2 pu = pe.xy / pe.w + off; float bo = (0.030 + 0.55 * sig) * (1.0 - V.y), lo = clamp(1.1 + 5.0 * length(incl) + 14.0 * sig, 0.0, 3.5);
     vec4 e = textureLod(uEspelho, clamp(pu, 0.002, 0.998), lo) * 0.44 + textureLod(uEspelho, clamp(pu + vec2(off.x * 0.35, bo), 0.002, 0.998), lo) * 0.28 + textureLod(uEspelho, clamp(pu - vec2(off.x * 0.35, bo), 0.002, 0.998), lo) * 0.28;
     refl = mix(refl, naTela(e.rgb / max(e.a, 0.02)), smoothstep(0.02, 0.98, e.a));
   } else {
@@ -216,7 +231,7 @@ void main() {
   float dd = nh * nh * (a2 - 1.0) + 1.0;
   float vis = 0.5 / max(1e-4, nl * sqrt(cosv * cosv * (1.0 - a2) + a2) + cosv * sqrt(nl * nl * (1.0 - a2) + a2));
   float esp = min(14.0, a2 / (3.14159265 * dd * dd) * vis * (0.0204 + 0.9796 * pow(1.0 - max(0.0, dot(V, Hs)), 5.0)) * nl);
-  col += naTela(min(uSunCol * esp, vec3(0.22)) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
+  col += naTela(uSunCol * esp / (1.0 + uSunCol * esp / 0.22) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
 
   // ---- espuma ----
   vec2 ea = a / 210.0, eb = b / 210.0;
@@ -224,13 +239,30 @@ void main() {
   renda = max(renda * 0.75, mix(texture2D(uOndas, ea.yx * 2.7).a, texture2D(uOndas, eb.yx * 2.7).a, mk));
   float grumo = mix(texture2D(uOndas, a / 390.0).b, texture2D(uOndas, b / 390.0).b, mk);
   // fio na beira, onde a marola lambe a margem
-  float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
+  float beira = smoothstep(4.6, 0.8, prof) * (0.34 + 0.45 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
   float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.12 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
+  float ferve = clamp(queda * 1.6 + uQueda.w * exp(-dq * 0.45) * 1.1, 0.0, 1.0);
+  float miudo = mix(texture2D(uOndas, a.yx / 61.0).b, texture2D(uOndas, b.yx / 61.0).b, mk) * 0.6 + texture2D(uOndas, xz / 23.0 + dv * 0.03).b * 0.4;
+  miudo = mix(miudo, texture2D(uOndas, xz / 47.0 + uTime * vec2(0.031, -0.023)).b * 0.55 + texture2D(uOndas, xz.yx / 29.0 - uTime * vec2(0.027, 0.036)).b * 0.45, exp(-dq * dq * 3.0));
+  vec2 torce = (texture2D(uOndas, xz / 97.0 - uTime * 0.017).rg - 0.5) * 0.55;
+  float bolha = texture2D(uOndas, xz / 33.0 + torce + dv * 0.02).b * 0.6 + texture2D(uOndas, xz.yx / 14.0 - torce + uTime * 0.03).b * 0.4;
+  miudo = clamp(mix(miudo, smoothstep(0.30, 0.70, miudo) * 0.75 + bolha * 0.45, 0.35 + 0.65 * perto), 0.0, 1.0);
+  vec2 pe = fwidth(xz); float junto = smoothstep(420.0, 130.0, dist) * (1.0 - smoothstep(0.25, 0.9, max(pe.x, pe.y))), bol = 0.0;
+  if (junto > 0.01 && ferve > 0.05) {
+    vec2 pa = a + torce * 9.0, pb = b + torce * 9.0;
+    bol = mix(max(bolhas(pa / 5.5), bolhas(pa / 12.0) * 0.8), max(bolhas(pb / 5.5), bolhas(pb / 12.0) * 0.8), mk);
+    miudo = mix(miudo, clamp(miudo * 0.82 + 0.34 * bol, 0.0, 1.0), junto);
+  }
+  renda = mix(renda, 0.25 + 0.95 * miudo, ferve * 0.85);
   float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45 + 0.42 * uQueda.w * exp(-dq * 0.75) * smoothstep(0.35, 0.65, grumo), 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
+  // longe do impacto a espuma abre vãos por onde aparece a água escura
+  espuma *= mix(1.0, smoothstep(0.24, 0.52, miudo), 0.7 * junto * ferve * (1.0 - exp(-dq * dq * 3.0)));
+  // fora do fervedouro o tapete se rasga em renda e a água de chá aparece no meio
+  espuma *= mix(1.0, smoothstep(0.36, 0.62, grumo * 0.55 + miudo * 0.45), 0.9 * smoothstep(0.30, 0.95, dq) * ferve);
   espuma = max(espuma, coroa * 0.55);
-  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), mix(vec3(0.66, 0.69, 0.67), vec3(0.46, 0.48, 0.46), min(1.0, queda * 1.5)), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
+  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz * mix(1.0, 1.35, queda) + mix(solLuz, uSunCol * max(0.0, uSunDir.y) * 0.318309886, 0.30) * mix(0.9, 0.50, queda))), espuma * 0.86);
 
   // a água acaba em nada na linha da margem
   float raso = smoothstep(0.0, 1.6, prof);
@@ -298,7 +330,7 @@ export class Water {
     this.fino = new Mapa(256, 2816, 560);
     this.contato = new Contato();
     this.respingos = new Respingos(scene);
-    this.reflexo = 0.42; // resolução do espelho (0 desliga)
+    this.reflexo = 0.34; // resolução do espelho (0 desliga)
     this.refracao = true;
     this.toques = [];
     this.ant = null;
