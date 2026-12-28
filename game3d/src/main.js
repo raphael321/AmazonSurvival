@@ -1,3 +1,4 @@
+import { filtroDaSombra, MAPA, LARGURA } from './sombra.js';
 import * as THREE from 'three';
 import { ARREMESSO } from './golpes.js';
 import { avanca, tenta } from './transpor.js';
@@ -61,6 +62,7 @@ renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false; // refeito quadro sim, quadro não (metade do custo)
 renderer.shadowMap.type = THREE.PCFShadowMap;
+filtroDaSombra(); // mais liso que o de fábrica
 host.appendChild(renderer.domElement);
 const hud = document.getElementById('hud');
 const hctx = hud.getContext('2d');
@@ -79,8 +81,8 @@ let caveLight = 0;
 for (const l of [hemi, sun]) l.layers.enable(2); // a camada da chuva também recebe luz
 const FUNDO_GRUTA = new THREE.Color('#0b0907');
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -1100, right: 1100, top: 1100, bottom: -1100, near: 50, far: 4000 });
+sun.shadow.mapSize.set(MAPA, MAPA);
+Object.assign(sun.shadow.camera, { left: -LARGURA / 2, right: LARGURA / 2, top: LARGURA / 2, bottom: -LARGURA / 2, near: 50, far: 4000 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
@@ -523,7 +525,7 @@ function update(dt) {
   sky.update(world.time, camera);
   // sombra: a cada 2 quadros, com o centro preso na grade de texels (sombra não treme ao andar)
   if (view.shadows && (quadro++ & 1) === 0) {
-    const tx = 2200 / 2048;
+    const tx = LARGURA / MAPA;
     _sx.set(-SUN_DIR.z, 0, SUN_DIR.x).normalize();
     _sy.crossVectors(SUN_DIR, _sx);
     const a = Math.round(target.dot(_sx) / tx) * tx - target.dot(_sx), b = Math.round(target.dot(_sy) / tx) * tx - target.dot(_sy);

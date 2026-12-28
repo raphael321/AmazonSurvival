@@ -427,7 +427,10 @@ Um avaliador que não fez nada do jogo filmou 19 cenas e deu 5,5 de 10 contra o 
 - **Luz:** sol mais forte em relação ao céu e curva final que abre a luz sem levantar o meio-tom. Medido na trilha às 10h e às 15h: preto 11 a 13, mediana 47 a 58, 1% mais claro 162 a 175 (capturas do Green Hell: 12 a 19, 47 a 56, 153 a 205).
 - **Câmera mais perto** (5,6 m em vez de 7 m). A roda do mouse continua mudando.
 
-**Fica em aberto:** sombra em blocos de perto (há um só mapa de sombra para 46 m), calça simples demais, chão ainda pobre no barranco, Oxalaia e Pycnonemosaurus sem modelo, FPS desta versão não medido na placa.
+- **Sombra do sol:** mapa de 3072 em vez de 2048 e filtro próprio (`src/sombra.js`). O de fábrica soma 17 leituras sem interpolar e desenhava uma grade de quadradinhos nas manchas de sol; o novo usa 16 leituras com peso contínuo.
+- **Medido na RTX 4050 (d9cd210, 1080p, qualidade 4):** 82 a 86 FPS andando, com uma queda a 69 a 76 que não se repetiu, contra 77 a 84 da web-integracao. O mapa de 3072 custou 0,2 a 0,4 ms na placa. O filtro novo ainda não foi medido lá.
+
+**Fica em aberto:** calça simples demais, chão pobre na trilha e no barranco (com a frente de terreno), Oxalaia e Pycnonemosaurus sem modelo, causa da queda de FPS que apareceu uma vez.
 
 ### 2026-12-28 · Chão da trilha e do barranco
 
