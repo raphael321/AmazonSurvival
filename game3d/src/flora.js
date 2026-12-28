@@ -1,3 +1,4 @@
+import { barrancoNu } from './barranco.js';
 import * as THREE from 'three';
 import { TEX } from './texturas.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
@@ -96,6 +97,12 @@ export function trecho(f, x, y) {
   const n = f.amz.n2, a = n.noise(x / 210 + 3.1, y / 210), b = n.noise(x / 230 - 7.7, y / 230 + 4.4);
   return BEIRA[Math.abs(a) < 0.10 ? 0 : a > 0 ? (b > 0 ? 1 : 2) : b > 0 ? 3 : 4];
 }
+// quanto o chão desce sob o lado de baixo do tronco: o pé, que é reto, aparecia cortado na beira do barranco
+const sobe = (f, x, y) => { // planta que nasceria na parede do barranco vai para a beirada, de onde pende
+  for (let k = 0; k < 6 && f.H(x, y) < 34 && f.slope(x, y) > 0.5; k++) { const a = f.H(x + 14, y) - f.H(x - 14, y), b = f.H(x, y + 14) - f.H(x, y - 14), m = Math.hypot(a, b) || 1; x += (a / m) * 7; y += (b / m) * 7; }
+  return [x, y];
+};
+const pende = (f, x, y, r) => Math.min(34, Math.max(0, f.slope(x, y) - 0.15) * r * 1.25);
 // direção e ângulo da descida do terreno: o que nasce no barranco deita com ele, virado para a água
 export function descida(f, x, y) {
   const gx = f.H(x - 14, y) - f.H(x + 14, y), gy = f.H(x, y - 14) - f.H(x, y + 14);
@@ -164,7 +171,7 @@ export function planta(world, ci, cj, soDossel, out) {
     const h = f.H(x, y);
     if (h < (sp === 'igapo' ? -26 : sp === 'buriti' || sp === 'acai' ? 0 : 3) || f.slope(x, y) > 0.75) return;
     const s = 0.8 + r1 * 0.38;
-    out.push({ id: 'a' + id, kind: 'tree', sp, x, y, z: h - 6, s, rot: r2 * 6.283, collider: ARVORES[sp].raio * s });
+    out.push({ id: 'a' + id, kind: 'tree', sp, x, y, z: h - 6 - pende(f, x, y, ARVORES[sp].raio * s), s, rot: r2 * 6.283, collider: ARVORES[sp].raio * s });
     // raízes à flor da terra, só onde o chão é plano o bastante para não ficarem no ar
     if (!soDossel && COM_RAIZ.has(sp) && h > 6 && f.slope(x, y) < 0.22 && !naTrilha(f, x, y, 130)) out.push({ id: 'r' + id, kind: 'planta', sp: 'raiz', forma: r1 > 0.5 ? 'raiz2' : null, x, y, z: h - 1, s: s * (0.9 + 0.5 * r2), rot: r2 * 30 });
     if (!soDossel && GALHO[sp]) for (let k = 0; k < 2; k++) if (hash2(i4(x), i4(y), seed + 1110 + k) < 0.55) {
@@ -183,7 +190,7 @@ export function planta(world, ci, cj, soDossel, out) {
       sp = escolhe(t, r2);
       if (!sp.startsWith('arvoreta')) s = 0.75 + r1 * 0.45;
     }
-    out.push({ id: 'j' + id, kind: 'tree', sp, x, y, z: h - 4, s, rot: r2 * 6.283, collider: Math.min(ARVORES[sp].raio, 30) * s });
+    out.push({ id: 'j' + id, kind: 'tree', sp, x, y, z: h - 4 - pende(f, x, y, Math.min(ARVORES[sp].raio, 30) * s), s, rot: r2 * 6.283, collider: Math.min(ARVORES[sp].raio, 30) * s });
   });
   // barranco alto: arvoretas agarradas na encosta íngreme, para o morro não aparecer pelado de longe
   camada(11, ENCOSTA, 1171, p.forestTrees, 1, (sp, x, y, r1, r2, id) => {
@@ -226,14 +233,16 @@ export function planta(world, ci, cj, soDossel, out) {
     for (let a = 0; a < 24; a++) {
       const i = ci * 24 + a, j = cj * 24 + b, r = hash2(i, j, seed + 1451);
       if (r > 0.8) continue;
-      const x = (i + hash2(i, j, seed + 1452)) * (B / 24), y = (j + hash2(i, j, seed + 1453)) * (B / 24), o = f.amz.at(x, y);
+      let x = (i + hash2(i, j, seed + 1452)) * (B / 24), y = (j + hash2(i, j, seed + 1453)) * (B / 24), o = f.amz.at(x, y);
       if (Math.min(o.e0, o.d1, o.d2) > 95) continue;
       const h = f.H(x, y), sl = f.slope(x, y);
       if (h < 2 || h > 40 || !longeDaQueda(x, y) || naTrilha(f, x, y, 30)) continue;
       const praia = f.habitat(x, y) === 'praia', r1 = hash2(i, j, seed + 1454), r2 = hash2(i, j, seed + 1455), dono = trecho(f, x, y);
       if (praia && (r > 0.56 || h < 5)) continue; // na praia, só capim e raiz lá no alto
       const sp = escolhe(praia ? { capim: 4, barranco: 1, debruca: 0.5 } : sl > 0.28 ? { barranco: 3, capim: 2.6, feto: 2, debruca: dono === BEIRA[0] ? 0.6 : 1.8, filodendro: 1 } : { capim: 4, feto: 1.5, taja: 1.2, debruca: 0.8 }, r1), d = descida(f, x, y), deitado = sp === 'barranco' || sp === 'debruca';
-      out.push({ id: 'z' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'capim' || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: h - (deitado ? 1 : 3), s: (sp === 'capim' ? 1 : 0.8) + 0.5 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.8 });
+      if (sl > 0.28 && r < 0.8 * 0.85 * barrancoNu(x, y) && sp !== 'barranco') continue; // trechos em que a terra e a beirada ficam à mostra
+      let hp = h; if (sl > 0.5 && !deitado) { [x, y] = sobe(f, x, y); hp = f.H(x, y); }
+      out.push({ id: 'z' + i + ',' + j, kind: 'planta', sp, forma: (deitado || sp === 'capim' || sp === 'filodendro') && r2 > 0.5 ? sp + '2' : null, x, y, z: hp - (deitado ? 1 : 3), s: (sp === 'capim' ? 1 : 0.8) + 0.5 * r2, rot: deitado ? d.rot + (r2 - 0.5) * 0.8 : r1 * 50, inc: sp === 'barranco' ? d.inc : sp === 'debruca' ? d.inc * 0.3 : 0, luz: 0.8 });
     }
   // vitória-régia nos lagos, pedras no leito e na serra, troncos caídos, camu-camu na beira
   for (let b = 0; b < 16; b++)
@@ -247,8 +256,9 @@ export function planta(world, ci, cj, soDossel, out) {
       if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6 - 15 * (0.5 + r1 * 0.9), s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
       // barranco da margem: plantas que se agarram e caem sobre a água, no lugar da faixa de terra lisa
       if (h > 2 && h < 34 && hab !== 'praia' && f.slope(x, y) > 0.3) {
-        const sp = r1 < 0.4 ? 'feto' : r1 < 0.7 ? 'filodendro' : r1 < 0.88 || vaoDoRio(f, x, y) ? 'taja' : 'sororoca';
-        out.push({ id: 'b' + id, kind: 'planta', sp, forma: sp === 'sororoca' ? 'sororoca2' : null, x, y, z: h - 5, s: 0.8 + 0.6 * hash2(i, j, seed + 1408), rot: r1 * 50, luz: 0.8 });
+        if (hash2(i, j, seed + 1409) < 0.8 * barrancoNu(x, y)) continue;
+        const sp = r1 < 0.4 ? 'feto' : r1 < 0.7 ? 'filodendro' : r1 < 0.88 || vaoDoRio(f, x, y) ? 'taja' : 'sororoca', [bx, by] = sobe(f, x, y);
+        out.push({ id: 'b' + id, kind: 'planta', sp, forma: sp === 'sororoca' ? 'sororoca2' : null, x: bx, y: by, z: f.H(bx, by) - 5, s: 0.8 + 0.6 * hash2(i, j, seed + 1408), rot: r1 * 50, luz: 0.8 });
         continue;
       }
       if (h < 4) continue;
