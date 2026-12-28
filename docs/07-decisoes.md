@@ -477,4 +477,4 @@ A calça do homem vinha do modelo com 196 pontos (nove por volta da perna) e par
 
 Para olhar roupa de perto sem abrir o jogo: `node tools/estudio/roupa.mjs m|f saida '[{"ang":0.5,"dist":80,"alt":36,"mira":29}]'` (5 segundos).
 
-Quem desmaia agora vê a tela escurecer: a mudança de lugar refaz água, capim e mapa num quadro de uns 90 ms, que fica escondido.
+Quem desmaia agora vê a tela escurecer: a mudança de lugar refaz água, capim e mapa num quadro de uns 90 ms, que fica escondido. Testado com uma mordida de onça: a pessoa acordava ainda arrastada pelo empurrão e com a onça na caça; agora acorda parada e o bicho volta para o lugar dele.

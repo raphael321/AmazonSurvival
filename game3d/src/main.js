@@ -458,6 +458,8 @@ function update(dt) {
       [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]);
       player.z = world.groundZ(player.x, player.y);
       player.hp = player.maxHp;
+      player.vx = player.vy = 0; player.dor = null; // acorda parado: o empurrão da mordida ainda o arrastava
+      d.angry = 0; d.medo = 25; d.target = d.home; d.setState('walk', 20); // e o bicho larga a caça, senão atacava quem acabou de acordar
       desmaio();
       const t = toScreen(player.x, player.y, player.z + 95);
       popups.add(t[0], t[1], 'Você desmaiou e acordou no acampamento', { color: '#f29a4b', life: 3 });
