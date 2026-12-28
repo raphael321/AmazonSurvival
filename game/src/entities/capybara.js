@@ -129,7 +129,7 @@ export class Capybara {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     const bx = this.x, by = this.y;
-    world.resolve(this, 20, px, py);
+    world.resolve(this, 16, px, py); // com 20 ela entalava entre os postes do meio da ponte
     if (world.stepZ) this.z = world.stepZ(this, dt);
     else this.z += (world.groundZ(this.x, this.y) - this.z) * (1 - Math.exp(-dt * 12));
     // se bateu em algo ao vagar, desiste do alvo
