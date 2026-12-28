@@ -528,7 +528,9 @@ function frame(now) {
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
     update(dt);
+    qualidade.inicio();
     pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
+    qualidade.fim();
     drawOverlay();
     input.endFrame();
     Object.assign(stats, { fps, chunks: world.streamer.chunks.size, fila: world.streamer.stats.queue, msChunk: world.streamer.stats.ms, draws: renderer.info.render.calls });

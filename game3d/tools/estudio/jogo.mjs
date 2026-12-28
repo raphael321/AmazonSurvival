@@ -247,7 +247,8 @@ try {
       await p.evaluate((a) => { const q = __game.qualidade; q.auto = a; if (!a) { q.n = 4; q.aplica(); } }, !!process.env.AUTO);
       // três relógios: o quadro inteiro, o tempo do código e o tempo da placa (consulta do WebGL). Sem os dois últimos não dá para saber quem segura
       console.log('relógio da placa', await p.evaluate(() => {
-        const g = __game, gl = g.renderer.getContext(), X = gl.getExtension('EXT_disjoint_timer_query_webgl2'), pend = []; window.__L = []; window.__G = []; window.__J = [];
+        if (__game.qualidade.inicio) __game.qualidade.aoMedir = (v) => __G.push(v); // o jogo já mede
+        const g = __game, gl = g.renderer.getContext(), X = !g.qualidade.inicio && gl.getExtension('EXT_disjoint_timer_query_webgl2'), pend = []; window.__L = []; window.__G = []; window.__J = [];
         const base = g.pos.render.bind(g.pos); window.__PR = base;
         window.__pinta = base;
         g.pos.render = (...x) => {
@@ -257,7 +258,7 @@ try {
         };
         const raf = window.requestAnimationFrame.bind(window); let a = performance.now();
         window.requestAnimationFrame = (cb) => raf((n) => { const t = performance.now(); if (cb.name === 'frame') { __L.push(t - a); a = t; } cb(n); if (cb.name === 'frame') __J.push(performance.now() - t); });
-        return !!X;
+        return !!X || !!g.qualidade.rel;
       }));
       const zera = () => p.evaluate(() => { __L.length = __G.length = __J.length = 0; });
       const med1 = `(L) => { const s = [...L].sort((a, b) => a - b); return s.length ? +s[s.length >> 1].toFixed(2) : null; }`;
@@ -319,6 +320,22 @@ try {
         }
         await p.evaluate(() => { __game.ponto(); });
       }
+    }
+    if (c === 'perfil') {
+      // para onde vai o tempo do código, andando: amostra de 25 s do processador, por função
+      await p.evaluate(() => { const q = __game.qualidade; q.auto = false; q.n = 4; q.aplica(); });
+      const cdp = await p.context().newCDPSession(p); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+      await p.keyboard.down('Shift'); await p.keyboard.down('w'); await p.waitForTimeout(3000);
+      await cdp.send('Profiler.start'); const q0 = await p.evaluate(() => __game.renderer.info.render.frame);
+      const quadros = p.evaluate(async () => { let n = 0; const f = performance.now() + 25000; while (performance.now() < f) { await new Promise(requestAnimationFrame); n++; } return n; });
+      for (let i = 0; i < 8; i++) { await p.waitForTimeout(3000); await p.evaluate((i) => { __game.player.hp = 100; __game.gameCam.yaw += [0.5, -0.9, 0.6, 0.8, -0.4, 1.2][i % 6]; }, i); }
+      const n = await quadros, { profile } = await cdp.send('Profiler.stop'); await p.keyboard.up('w'); await p.keyboard.up('Shift');
+      const N = new Map(profile.nodes.map((x) => [x.id, { ...x, eu: 0 }])); profile.samples.forEach((id, i) => { N.get(id).eu += profile.timeDeltas[i] / 1000; });
+      const pai = new Map(); for (const x of N.values()) for (const k of x.children || []) pai.set(k, x.id);
+      const proprio = new Map(), total = new Map(), nome = (x) => `${x.callFrame.functionName || '(anônima)'}:${x.callFrame.lineNumber + 1}`;
+      for (const x of N.values()) { if (!x.eu) continue; proprio.set(nome(x), (proprio.get(nome(x)) || 0) + x.eu); const viu = new Set(); for (let y = x; y; y = N.get(pai.get(y.id))) { const m = nome(y); if (!viu.has(m)) { viu.add(m); total.set(m, (total.get(m) || 0) + x.eu); } } }
+      const lista = (M, k) => [...M].sort((a, b) => b[1] - a[1]).slice(0, k).map(([m, v]) => `${(v / n).toFixed(2)} ${m}`).join('\n   ');
+      console.log('perfil', n, 'quadros; ms por quadro\n  por função, só ela:\n   ' + lista(proprio, 28) + '\n  com o que ela chama:\n   ' + lista(total, 60));
     }
     if (c === 'fpspontos') {
       // quadros por segundo nos pontos fixos: câmera, hora e clima iguais em qualquer versão
