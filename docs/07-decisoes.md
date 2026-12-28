@@ -332,3 +332,16 @@ O raphael disse que o jogo não estava "nada parecido com green hell". Foco num 
 - **Cachoeira:** cortina larga no meio e fios dos lados. Nenhum dinossauro nasce num cone de 28 graus para cada lado da vista inicial.
 - **Fogueira:** menor, sem tronco caído por cima.
 - **Crítico separado:** a cena nova está mais perto que a antiga, nota 6 no ponto inicial (antes das últimas correções). Falta fechar a margem do rio, melhorar a pele dos dinossauros, a pose do personagem e o chão molhado. A comparação foi feita sem capturas do Green Hell abertas: a rede da nuvem bloqueia a loja da Steam.
+
+## 2026-12-28: fogueira refeita e céu de temporal
+
+Pedido do raphael: nível que surpreenda profissionais, com referências reais, conferência quadro a quadro e revisão independente.
+
+- **Fogueira (`src/fogueira.js`):** a chama é um volume percorrido raio a raio, com passo que encurta dentro do fogo (passo fixo desenhava curvas de nível). Ela pulsa 1,75 vez por segundo e sobe mais depressa com a altura, como em chama livre. Pedras, lenha, cinza e brasas são feitas por código. Nenhum arquivo de fora foi usado.
+- **Luz do fogo:** mais clara perto e com queda mais rápida. Na tempestade ela volta a aparecer no chão.
+- **Fogo sem perder a cor:** à noite o `pos.js` tira cor da imagem; a luz quente agora escapa de 70% dessa perda. Sem isso o fogo saía bege.
+- **Chão pisado** de cerca de 1,5 a 2,5 m em volta da fogueira (`trilha.js`), combinado com a frente de terreno.
+- **Céu:** crepúsculo com azul em cima e brasa no poente; na chuva o teto é cinza, com barriga de nuvem escura; à noite o horizonte é mais claro que o morro.
+- **Chuva:** véu de riscos ao longe e respingos menores, que somem com a distância. O sorteio das gotas usa `flat varying`, senão o respingo quebra em listras.
+- **Brilho da noite:** as 28 capturas oficiais do Green Hell têm mediana de 21 a 59 nas cenas de noite com fogo. As nossas ficam perto de 27 a 37, então o brilho geral não mudou.
+- **Fica em aberto:** o fogo não projeta sombra (seriam seis desenhos da mata por quadro); o clarão ainda passa um pouco na frente do personagem; os anéis da chuva no rio são discretos.
