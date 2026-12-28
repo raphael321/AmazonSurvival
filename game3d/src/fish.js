@@ -21,7 +21,7 @@ function ondula(m) {
     shader.uniforms.uTime = windUniforms.uTime;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { float dorso = smoothstep(-0.1, 0.75, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); float cinza = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
-    diffuseColor.rgb = mix(mix(vec3(cinza), diffuseColor.rgb, 0.70), vec3(0.55, 0.62, 0.36) * cinza * 0.42, dorso); }`);
+    diffuseColor.rgb = mix(mix(vec3(cinza), diffuseColor.rgb, 0.28) * 0.80, vec3(0.55, 0.62, 0.36) * cinza * 0.42, dorso); }`);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -88,7 +88,7 @@ export class Fish {
       const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 1100;
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
       if (H(x, y) > (f.big ? -44 : -16)) continue; // só na água funda
-      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 17 + Math.random() * 13, nado: undefined, seed: Math.random() * 100, jump: -1, ar: 4 + Math.random() * 25, puxou: false, size: f.big ? 42 + Math.random() * 12 : 8 + Math.random() * 5 });
+      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 22 + Math.random() * 12, nado: undefined, seed: Math.random() * 100, jump: -1, ar: 4 + Math.random() * 25, puxou: false, size: f.big ? 42 + Math.random() * 12 : 8 + Math.random() * 5 });
       return;
     }
   }
