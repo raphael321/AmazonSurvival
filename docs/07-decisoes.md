@@ -412,3 +412,19 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 - **Oxalaia e Pycnonemosaurus saem de cena** (`GUARDADOS`, em `src/dinos.js`) até terem modelo novo. A escultura deles não aguenta ser vista de perto e estragava a primeira vista do jogo. Para voltar, basta tirar o nome da lista.
 - **A névoa sob as copas é azul-esverdeada e escura**, como nas capturas do Green Hell; antes era clara e amarelada. Dourado, só com o sol baixo. A folha voltou a brilhar com o sol forte; com a lua, não.
 - **Cristais da caverna viraram quartzo turvo**, com pouca luz própria. Os antigos pareciam plástico aceso.
+
+### 2026-12-28 · Segunda rodada, depois de uma revisão independente
+
+Um avaliador que não fez nada do jogo filmou 19 cenas e deu 5,5 de 10 contra o Green Hell. O que mudou por causa dele:
+
+- **O golpe vai para a árvore que a mira escolheu** (`attack.alvo`). Antes, um tronco fino ao lado ganhava do grosso à frente, e as lascas saíam das costas do personagem.
+- **Trocar de arma no meio do golpe cancela o golpe.** Antes a pose quebrava e o jogo parava. `arma.mjs` agora testa as trocas.
+- **Facão e machado feitos por código** (`src/ferramentas.js`), com fio gasto, ferrugem e madeira escurecida na pega. Os modelos antigos ficam no arquivo para a espada e o arco.
+- **Cabelo:** 1.500 fios soltos por cima da casca, raiz que desbota na testa, borda desfeita no pontilhado temporal. Pálpebra 2,6 mm mais baixa e pele menos laranja.
+- **O rio molha a roupa** até onde a água chegou, e ela seca em cerca de dois minutos.
+- **Troca de detalhe das árvores:** a faixa de transição só existe com a câmera andando. Parado, cada árvore fica inteira.
+- **Água de longe:** menos barro e mais reflexo. Espuma de margem só onde o terreno é raso.
+- **Luz:** sol mais forte em relação ao céu e curva final que abre a luz sem levantar o meio-tom. Medido na trilha às 10h e às 15h: preto 11 a 13, mediana 47 a 58, 1% mais claro 162 a 175 (capturas do Green Hell: 12 a 19, 47 a 56, 153 a 205).
+- **Câmera mais perto** (5,6 m em vez de 7 m). A roda do mouse continua mudando.
+
+**Fica em aberto:** sombra em blocos de perto (há um só mapa de sombra para 46 m), calça simples demais, chão ainda pobre no barranco, Oxalaia e Pycnonemosaurus sem modelo, FPS desta versão não medido na placa.
