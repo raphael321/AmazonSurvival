@@ -196,6 +196,12 @@ export class Amazonia {
     if (e0 < bi2) { const k = smooth(-ai, bi2, e0); h = -62 + (h + 62) * k; }
     if (d1 < 34) { const k = smooth(-w1 * 0.75 - 4, 34, d1); h = Math.min(h, -30 + (h + 30) * k); }
     if (d2 < 60) { const k = smooth(-70, 60, d2); h = Math.min(h, -44 + (h + 44) * k); }
+    // barranco solapado: na curva de fora a cheia corta a margem em degraus, com rampas onde a terra já desceu.
+    // Só muda a altura acima da linha d'água, então o contorno do rio fica igual.
+    if (h > 4 && e0 < 200 && inner < 0.3) {
+      const c = smooth(-0.10, 0.12, n1.noise(x / 330 + 63, y / 330 - 29)) * smooth(0.3, 0.05, inner) * smooth(200, 80, e0) * (1 - terra);
+      if (c > 0) h += c * (15 * smooth(6, 13, h) + 5 * smooth(20, 25, h + n2.noise(x / 26, y / 26) * 5) - 2.5 * smooth(4, 6, h));
+    }
     o.h = h - (p.waterLevel - 0.8) * 30;
     return o;
   }

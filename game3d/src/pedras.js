@@ -124,13 +124,19 @@ export function kitPedras() {
 const PERFIL = [[110, 128, 0], [170, 112, 0.05], [208, 104, 0.12], [226, 114, 0.30], [222, 150, 0.7], [200, 205, 1], [158, 250, 1], [80, 286, 1], [-40, 292, 1], [-170, 262, 1], [-300, 200, 1], [-390, 80, 1]];
 const curva = (t, k) => { const n = PERFIL.length - 1, x = Math.min(n - 1e-6, Math.max(0, t * n)), i = Math.floor(x), f = x - i, p = (j) => PERFIL[Math.min(n, Math.max(0, j))][k], [a, b, c, d] = [p(i - 1), p(i), p(i + 1), p(i + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); };
 function naRocha(t, a) { // ponto liso e normal
-  const f = (t2, a2) => { const r = curva(t2, 1), z = curva(t2, 0); return V(Math.cos(a2) * r * 1.02, 48 + Math.sin(a2) * r * 0.90, z); };
+  // por fora é um lajedo baixo e comprido, mais alto à esquerda e caindo em bancadas para a direita; a passagem não muda
+  const f = (t2, a2) => {
+    const r = curva(t2, 1), z = curva(t2, 0), c = Math.cos(a2), s = Math.sin(a2), m = passo(0.24, 0.52, t2), q = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+    const x = c + m * (q(c, 0.72) * (c > 0 ? 1.45 : 1.22) - c), cume = 0.98 - 0.30 * passo(-0.1, 0.5, c) - 0.20 * passo(0.55, 1.0, c) + 0.16 * passo(0.0, -0.45, c) - 0.22 * passo(-0.7, -1.0, c);
+    const y = s + m * (q(s, 0.55) * (s > 0 ? cume : 1) - s);
+    return V(x * r * 1.02, 48 + y * r * 0.90, z - m * (34 * passo(0.2, 0.9, c) + 60 * passo(0.45, 1, s) * passo(0.5, -0.2, c)));
+  };
   const p = f(t, a), n = f(t + (t > 0.99 ? -0.004 : 0.004), a).sub(p).cross(f(t, a + 0.01).sub(p)).multiplyScalar(t > 0.99 ? -1 : 1).normalize(); return [p, n];
 }
 function gasta(t, a) {
   const [p, n] = naRocha(t, a), k = curva(t, 2), [fenda, deg] = blocos(p.x / 118 + 9, p.y / 88, p.z / 118), f = passo(0, 0.13, fenda), cam = 0.5 + 0.5 * Math.sin(p.y / 15 + 5 * fbm(p.x / 150, p.y / 150, p.z / 150));
-  const d = k * (74 * (fbm(p.x / 190, p.y / 190 + 4, p.z / 190) - 0.42) + 34 * deg * f - 13 * (1 - f) + 6 * passo(0.25, 0.75, cam)) + (1 - k) * 9 * ruido(p.x / 30, p.y / 30, p.z / 30);
-  return [p.addScaledVector(n, Math.max(k < 0.35 ? 0 : -40, d)), n, 0.42 + 0.58 * f * (0.65 + 0.35 * cam)];
+  const laje = p.y / 62 + 0.8 * fbm(p.x / 260 + 3, 1, p.z / 260), beiral = 1 - Math.abs(2 * (laje - Math.floor(laje)) - 0.7), d = k * (70 * (fbm(p.x / 170, p.y / 170 + 4, p.z / 170) - 0.42) + 46 * deg * f - 15 * (1 - f) + 26 * passo(0.1, 0.9, beiral) + 6 * passo(0.25, 0.75, cam)) + (1 - k) * 9 * ruido(p.x / 30, p.y / 30, p.z / 30);
+  return [p.addScaledVector(n, Math.max(k < 0.35 ? 0 : -40, d + (k < 0.35 ? 34 * passo(0.10, 0.30, t) * fbm(p.x / 60 + 2, p.y / 60, 5) : 0))), n, 0.42 + 0.58 * f * (0.65 + 0.35 * cam)];
 }
 export function bocaPedra() {
   const NA = 132, NT = 74, A0 = -0.62, A1 = Math.PI + 0.62, pos = [], dado = [], idx = [];
@@ -139,13 +145,18 @@ export function bocaPedra() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); marca(g, dado);
   const partes = [g];
   // blocos que rolaram: dos lados da passagem e no alto, nunca no caminho
-  [[-232, 20, 205, 62, 52, 56], [-172, 4, 262, 34, 26, 32], [238, 26, 196, 70, 62, 60], [182, 2, 268, 30, 24, 34], [292, 6, 268, 26, 22, 28], [-306, 10, 120, 54, 48, 60], [70, 300, 60, 66, 40, 56], [-104, 286, 20, 58, 44, 62]].forEach(([x, y, z, a, b, c], i) => partes.push(bloco(200 + i * 17, [x, y, z], [a, b, c], 9)));
+  [[-292, 14, 215, 74, 50, 60], [-172, 4, 262, 34, 26, 32], [330, 16, 190, 84, 52, 66], [182, 2, 268, 30, 24, 34], [404, 2, 262, 40, 30, 44], [-306, 10, 120, 54, 48, 60], [70, 300, 60, 66, 40, 56], [-104, 286, 20, 58, 44, 62]].forEach(([x, y, z, a, b, c], i) => partes.push(bloco(200 + i * 17, [x, y, z], [a, b, c], 9)));
   const R = sorteio(77);
   for (let i = 0; i < 11; i++) { // raízes que descem do alto até o chão, ou pendem na boca
     const a = 0.35 + (2.45 * (i + 0.5 * R())) / 11, vai = (a < 1.57 ? -1 : 1) * (0.35 + 0.6 * R()), pts = [], cai = Math.abs(a - 1.57) < 0.5;
     for (let k = 0; k <= 13; k++) { const t = 0.66 - 0.385 * (k / 13), [p, n] = gasta(t, a + vai * (k / 13) ** 1.6 * (cai ? 0.25 : 1) + 0.05 * Math.sin(k * 1.3 + i)); pts.push(p.addScaledVector(n, 1.5)); }
     if (cai) { const u = pts[pts.length - 1]; for (let k = 1; k <= 4; k++) pts.push(V(u.x + 3 * Math.sin(k * 1.7 + i), u.y - (9 + 7 * R()) * k, u.z + 5 + 1.5 * k)); }
-    partes.push(raiz(pts, 5 + 7 * R() * R(), 1.4));
+    partes.push(raiz(pts, 3.2 + 5 * R() * R(), 0.9));
+    if (!cai) for (let q = 0; q < 2; q++) { // raízes finas que se abrem da grossa
+      const k0 = 3 + ((R() * 5) | 0), lado = R() < 0.5 ? -1 : 1, fino = [];
+      for (let k = 0; k <= 6; k++) { const t = 0.66 - 0.385 * ((k0 + k * 0.9) / 13), [p, n] = gasta(Math.max(0.29, t), a + vai * (k0 / 13) ** 1.6 + lado * 0.035 * k + 0.03 * Math.sin(k * 2 + i)); fino.push(p.addScaledVector(n, 1)); }
+      partes.push(raiz(fino, 1.9, 0.5));
+    }
   }
   // verde nas bancadas e na borda, em metros (o material balança com o vento)
   const T = new Malha(), F = new Malha(), P48 = (p) => p.clone().divideScalar(48);

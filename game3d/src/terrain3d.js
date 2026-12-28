@@ -88,6 +88,15 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   w *= vec4(0.25 + 2.4 * dot(capim, lum), 0.35 + 2.4 * dot(lama, lum), 0.4 + dot(areia, lum), 0.3 + 2.0 * dot(rocha, lum));
   f0 = f0 * f0; w = w * w;
   vec3 solo = (folhas * f0 + capim * w.x + lama * w.y + areia * w.z + rocha * w.w) / max(1e-4, f0 + w.x + w.y + w.z + w.w);
+  // barranco do rio: camadas de barro expostas, húmus escuro no alto e a faixa que a água deixou molhada embaixo
+  float corte = smoothstep(0.86, 0.66, an.y) * smoothstep(1.0, 5.0, vW.y) * smoothstep(58.0, 40.0, vW.y);
+  if (corte > 0.0) {
+    float ond = vW.y + 5.0 * (texture2D(tMusgo, P / 210.0).g - 0.2) * 8.0, cam = 0.5 + 0.5 * sin(ond * 0.95 + 2.0 * sin(ond * 0.37));
+    vec3 barro = deLado(tLama, 120.0, mL) * mix(vec3(0.92, 0.70, 0.50), vec3(1.42, 1.04, 0.70), cam) * (0.55 + 2.6 * torrao);
+    barro = mix(barro, deLado(tFolhas, 90.0, mL) * vec3(0.55, 0.47, 0.38), 0.75 * smoothstep(20.0, 30.0, ond));
+    solo = mix(solo, barro, 0.85 * corte);
+  }
+  solo *= mix(1.0, 0.58, smoothstep(8.5, 3.0, vW.y + 9.0 * (macro - 0.18))); // marca da cheia: terra escura rente ao rio
   // barranco da outra margem: o capim e as moitas que o cobrem são miúdos demais para desenhar de longe
   solo = mix(solo, deLado(tMusgo, 260.0, mL) * vec3(0.55, 0.78, 0.42), 0.8 * smoothstep(1100.0, 2100.0, dist) * smoothstep(5.0, 13.0, vW.y + 14.0 * (macro - 0.18)) * smoothstep(0.995, 0.96, an.y));
   solo *= 0.78 + 0.5 * macro / 0.35 * 0.55;

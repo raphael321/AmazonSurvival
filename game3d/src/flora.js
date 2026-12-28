@@ -8,6 +8,7 @@ import { CHAO_NR, CAMADAS } from './texturas.js';
 import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO, sombraFurada } from './materia.js';
 import { mudas } from './mudas.js';
 import { copas } from './copas.js';
+import { palmeiras } from './palmeiras.js';
 import { BEIRA_GLSL } from './beira.js';
 
 // Flora amazônica: modelos feitos no Blender (tools/blender/flora.py) em metros; 48 unidades = 1 m.
@@ -509,7 +510,7 @@ export function registra(pool, partes) {
     const k = lado(tb.geometry) / lado(ta.geometry);
     partes = { ...partes, tronco_b__R: { ...ta, geometry: ta.geometry.clone().scale(k, k, k).rotateY(2.1) } };
   }
-  partes = { ...partes, ...mudas(), ...copas() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
+  partes = { ...partes, ...mudas(), ...copas(), ...palmeiras() }; // o sub-bosque feito por código fica no lugar do modelo do GLB
   for (const [nome, { geometry, matName }] of Object.entries(partes)) {
     const [sp, tag] = nome.split('__'), arv = !!ARVORES[sp];
     geometry.computeBoundingBox();
