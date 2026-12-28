@@ -197,8 +197,8 @@ void main() {
     vec4 pe = uEspelhoM * vec4(vP, 1.0);
     // inclinar a onda no sentido da vista estica o reflexo na vertical; de lado quase não mexe
     // de raspão a onda curta vira faixa: o deslocamento lateral não some e o reflexo é borrado ao longo da vista
-    vec2 off = vec2(dot(incl, vec2(-vh.y, vh.x)) * (0.16 + 0.84 * V.y), abs(dot(incl, vh)) * 0.85) * 1.15;
-    vec2 pu = pe.xy / pe.w + off; float bo = (0.012 + 0.32 * sig) * (1.0 - V.y), lo = clamp(0.4 + 5.0 * length(incl) + 14.0 * sig, 0.0, 3.5);
+    vec2 off = vec2(dot(incl, vec2(-vh.y, vh.x)) * (0.16 + 0.84 * V.y), abs(dot(incl, vh)) * 0.85) * vec2(0.72, 1.25);
+    vec2 pu = pe.xy / pe.w + off; float bo = (0.030 + 0.55 * sig) * (1.0 - V.y), lo = clamp(1.1 + 5.0 * length(incl) + 14.0 * sig, 0.0, 3.5);
     vec4 e = textureLod(uEspelho, clamp(pu, 0.002, 0.998), lo) * 0.44 + textureLod(uEspelho, clamp(pu + vec2(off.x * 0.35, bo), 0.002, 0.998), lo) * 0.28 + textureLod(uEspelho, clamp(pu - vec2(off.x * 0.35, bo), 0.002, 0.998), lo) * 0.28;
     refl = mix(refl, naTela(e.rgb / max(e.a, 0.02)), smoothstep(0.02, 0.98, e.a));
   } else {
@@ -224,13 +224,20 @@ void main() {
   renda = max(renda * 0.75, mix(texture2D(uOndas, ea.yx * 2.7).a, texture2D(uOndas, eb.yx * 2.7).a, mk));
   float grumo = mix(texture2D(uOndas, a / 390.0).b, texture2D(uOndas, b / 390.0).b, mk);
   // fio na beira, onde a marola lambe a margem
-  float beira = smoothstep(4.6, 0.8, prof) * (0.20 + 0.55 * veloz) * smoothstep(0.30, 0.62, grumo);
+  float beira = smoothstep(4.6, 0.8, prof) * (0.34 + 0.45 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
   float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.12 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
+  float ferve = clamp(queda * 1.6 + uQueda.w * exp(-dq * 0.45) * 1.1, 0.0, 1.0);
+  float miudo = mix(texture2D(uOndas, a.yx / 61.0).b, texture2D(uOndas, b.yx / 61.0).b, mk) * 0.6 + texture2D(uOndas, xz / 23.0 + dv * 0.03).b * 0.4;
+  miudo = mix(miudo, texture2D(uOndas, xz / 47.0 + uTime * vec2(0.031, -0.023)).b * 0.55 + texture2D(uOndas, xz.yx / 29.0 - uTime * vec2(0.027, 0.036)).b * 0.45, exp(-dq * dq * 3.0));
+  vec2 torce = (texture2D(uOndas, xz / 97.0 - uTime * 0.017).rg - 0.5) * 0.55;
+  float bolha = texture2D(uOndas, xz / 33.0 + torce + dv * 0.02).b * 0.6 + texture2D(uOndas, xz.yx / 14.0 - torce + uTime * 0.03).b * 0.4;
+  miudo = clamp(mix(miudo, smoothstep(0.30, 0.70, miudo) * 0.75 + bolha * 0.45, 0.35 + 0.65 * perto), 0.0, 1.0);
+  renda = mix(renda, 0.25 + 0.95 * miudo, ferve * 0.85);
   float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45 + 0.42 * uQueda.w * exp(-dq * 0.75) * smoothstep(0.35, 0.65, grumo), 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
   espuma = max(espuma, coroa * 0.55);
-  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), mix(vec3(0.66, 0.69, 0.67), vec3(0.46, 0.48, 0.46), min(1.0, queda * 1.5)), max(clara, queda)) * (ceuLuz + solLuz * 0.9)), espuma * 0.86);
+  col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz * mix(1.0, 1.35, queda) + solLuz * mix(0.9, 0.50, queda))), espuma * 0.86);
 
   // a água acaba em nada na linha da margem
   float raso = smoothstep(0.0, 1.6, prof);
@@ -298,7 +305,7 @@ export class Water {
     this.fino = new Mapa(256, 2816, 560);
     this.contato = new Contato();
     this.respingos = new Respingos(scene);
-    this.reflexo = 0.42; // resolução do espelho (0 desliga)
+    this.reflexo = 0.34; // resolução do espelho (0 desliga)
     this.refracao = true;
     this.toques = [];
     this.ant = null;

@@ -332,3 +332,17 @@ O raphael disse que o jogo não estava "nada parecido com green hell". Foco num 
 - **Cachoeira:** cortina larga no meio e fios dos lados. Nenhum dinossauro nasce num cone de 28 graus para cada lado da vista inicial.
 - **Fogueira:** menor, sem tronco caído por cima.
 - **Crítico separado:** a cena nova está mais perto que a antiga, nota 6 no ponto inicial (antes das últimas correções). Falta fechar a margem do rio, melhorar a pele dos dinossauros, a pose do personagem e o chão molhado. A comparação foi feita sem capturas do Green Hell abertas: a rede da nuvem bloqueia a loja da Steam.
+
+## 2026-12-28: cachoeira refeita como as de Presidente Figueiredo (águas)
+
+Referência: fotos reais do Santuário e de outras quedas da região, só vistas, nada baixado para o jogo.
+
+- **Queda:** uma massa larga de um lado, outra média e dois fios finos no meio. A água sai lisa e cor de chá na beirada, abre vãos e clareia ao descer.
+- **Beirada:** irregular, com pedras no fio. O vale faz curva atrás, para não aparecer céu por cima da água.
+- **Pé:** a água cai dentro do poço, não na margem. A ponta some na espuma em vez de terminar em linha.
+- **Respingo:** nuvem baixa e densa no impacto. As plumas altas de antes pareciam capim.
+- **Profundidade:** a camada principal da queda grava profundidade. Sem isso, a sombra de contato da rocha era pintada por cima da água.
+- **Rocha molhada:** escura, com menos relevo e brilho mais largo. Com brilho fino ela parecia metal e mostrava quadradinhos.
+- **Rio:** o reflexo se dissolve na vertical, e a espuma usa menos sol direto, para a sombra do paredão não cortá-la em duas cores.
+- **Peixes pequenos:** nadam mais fundo e têm dorso escuro. De cima pareciam folhas laranja.
+- **Revisor separado:** nota 4,5 de 10 contra o Green Hell, de memória, antes das correções da beirada, do respingo, do pé e da rocha.
