@@ -85,3 +85,5 @@ A frente do terreno revisou `terrain3d.js` e `physics3d.js` e aprovou; a guarda 
 
 Com a segunda rodada do clima (a18ea20: sombra do fogo, relâmpago com direção): 82 a 83 FPS andando a 1920 x 1080, placa até 85 °C; a placa gasta perto de 1 ms a mais por quadro. Console sem erros de shader andando, nos pontos de foto (com chuva e de noite) e dentro da caverna.
 Não conferido aqui: o clarão do raio na tela. A cena `trovao` só avisa os bichos.
+
+Com a beirada do rio nova do terreno (1a55bcd): 83 a 85 FPS andando, console sem erros. Bichos na margem, 148 casos cada: onça parada querendo andar 6,9% do tempo (antes 5,8%) e Amazonssauro 4,8% (antes 4,4%); a onça afunda até 30 cm (antes 22). Os pontos sorteados mudam com o terreno, então a diferença é pequena demais para concluir piora.
