@@ -122,6 +122,15 @@ export class Physics {
 
   // empurra a cápsula para fora dos triângulos; só o deslocamento horizontal é aplicado
   pushOut(e, rad, height, bodies) {
+    // entrada da ponte: quem vem andando rente ao corrimão é levado para o meio, onde o passo maior alcança a tábua.
+    // Mede o avanço que a pessoa tentou dar, então quem está parado não desliza
+    for (const { ponte: b } of bodies) {
+      if (!b || !e.grounded || e.swimming) continue;
+      const u = (e.x - b.x) * b.dx + (e.y - b.y) * b.dy, v = (e.y - b.y) * b.dx - (e.x - b.x) * b.dy, fora = Math.abs(u) - b.length / 2, sai = Math.abs(v) - BEIRA_PONTE;
+      if (fora < -45 || fora > 30 || sai <= 0 || sai > 15) continue;
+      const anda = e.naEntrada === b ? e.foraDaPonte - fora : 0;
+      if (anda > 0.1) { const k = Math.sign(v) * Math.min(sai, anda, 4); e.x += b.dy * k; e.y -= b.dx * k; }
+    }
     for (let pass = 0; pass < 2; pass++) {
       for (const b of bodies) {
         const r = rad / b.s, passo = STEP + naPonta(b.ponte, e.x, e.y);
@@ -151,7 +160,9 @@ export class Physics {
         e.y += moved.z;
       }
     }
+    e.naEntrada = null;
     for (const { ponte: b } of bodies) {
+      if (b && Math.abs(Math.abs((e.x - b.x) * b.dx + (e.y - b.y) * b.dy) - b.length / 2) < 60) { e.naEntrada = b; e.foraDaPonte = Math.abs((e.x - b.x) * b.dx + (e.y - b.y) * b.dy) - b.length / 2; }
       if (!b || !e.grounded || e.swimming || e.z < DEEP) continue;
       const u = (e.x - b.x) * b.dx + (e.y - b.y) * b.dy, v = (e.y - b.y) * b.dx - (e.x - b.x) * b.dy, sai = Math.abs(v) - BEIRA_PONTE;
       if (sai <= 0 || sai > 16 || Math.abs(u) > b.length / 2 || this.world.field.H(e.x, e.y) > e.z - STEP) continue;

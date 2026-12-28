@@ -377,7 +377,7 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 - **Barranco do rio em degraus** (`amazonia.js`): só muda a altura acima da linha d'água, então o contorno do rio fica igual.
 - **Caverna em lajedo** (`pedras.js`, `naRocha`): largura limitada, porque mais larga ela invadia a margem e a câmera cortava a pedra.
 - **Copas**: menos cartas, tufos afastados e ramos soltos na borda; o reforço de opacidade ao longe caiu de 0,28 para 0,19, porque fechava os furos de céu.
-- **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa.
+- **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa. Na entrada, quem chega rente ao corrimão é levado para o meio enquanto avança; parado, não desliza. Simulação com 480 travessias: 479 passam (antes, 433). A que falha, na ponte@8,-1 a 22 do eixo, já falhava.
 - **Terceira crítica independente:** 5,8, antes da correção das copas, das raízes e da pedra que cortava a tela.
 
 ### Segunda rodada das águas (28/12, madrugada)
