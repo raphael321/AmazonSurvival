@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sombraLeve } from './sombra.js';
 
 // Alfaiataria da calça: a malha que veio do modelo tem nove pontos por volta da perna, lisa como um cano. Aqui ela é
 // refinada e ganha dobras de verdade: o pano que sobra em cima da bota, os vincos atrás do joelho, o repuxo da coxa e do
@@ -69,7 +70,9 @@ export function talhaCalca(o, { niveis = 3, cargo = true, forca = 1 } = {}) {
     for (const n of S) { const l = Math.hypot(...n) || 1; n[0] /= l; n[1] /= l; n[2] /= l; }
     return id.map((k) => S[k]);
   };
+  let grossa = I;
   for (let q = 0; q < niveis; q++) {
+    grossa = I; // o nível anterior usa os mesmos pontos, já esculpidos: basta para a sombra, com um quarto das faces
     const N = normais(), meio = new Map(), J = [];
     const parte = (a, b) => {
       const k = a < b ? a * 1e6 + b : b * 1e6 + a; if (meio.has(k)) return meio.get(k);
@@ -102,6 +105,6 @@ export function talhaCalca(o, { niveis = 3, cargo = true, forca = 1 } = {}) {
     const w = [...ossos[i]].sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((x, e) => x + e[1], 0) || 1; w.forEach(([b, x], k) => { B[i * 4 + k] = b; W[i * 4 + k] = x / t; });
   }
   for (const [k, a, t] of [['position', P, 3], ['normal', Q, 3], ['uv', U, 2], ['skinWeight', W, 4], ['aCalca', new Float32Array(calca), 3]]) novo.setAttribute(k, new THREE.BufferAttribute(a, t));
-  novo.setAttribute('skinIndex', new THREE.BufferAttribute(B, 4)); novo.setIndex(I);
-  novo.userData.talhada = true; o.geometry = novo;
+  novo.setAttribute('skinIndex', new THREE.BufferAttribute(B, 4)); novo.setIndex([...I, ...grossa]);
+  novo.userData.talhada = true; o.geometry = novo; sombraLeve(o, I.length);
 }
