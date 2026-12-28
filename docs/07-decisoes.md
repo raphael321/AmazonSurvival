@@ -399,3 +399,5 @@ Pedido do raphael: nível que surpreenda profissionais, com referências reais, 
 - **Relâmpago:** ganhou uma luz direcional do lado do raio, sem sombra. Forte demais ela pinta o chão molhado de branco; 1,1 é o limite que ficou bom.
 - **Véu de chuva ao longe:** some antes de tocar o chão ou a água, porque o corte desenhava um arco no rio.
 - **Fica em aberto:** os anéis da chuva no rio são discretos; os feixes de sol do amanhecer parecem fumaça laranja (`pos.js`).
+
+- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. Na qualidade 4 acontecia igual logo depois dos 720 de distância: oito ubins em foto, empilhadas entre 717 e 807, formavam o tufo que a frente de águas viu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.

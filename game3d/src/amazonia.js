@@ -200,7 +200,9 @@ export class Amazonia {
     // Só muda a altura acima da linha d'água, então o contorno do rio fica igual.
     if (h > 4 && e0 < 200 && inner < 0.3) {
       const c = smooth(-0.10, 0.12, n1.noise(x / 330 + 63, y / 330 - 29)) * smooth(0.3, 0.05, inner) * smooth(200, 80, e0) * (1 - terra);
-      if (c > 0) h += c * (15 * smooth(6, 13, h) + 5 * smooth(20, 25, h + n2.noise(x / 26, y / 26) * 5) - 2.5 * smooth(4, 6, h));
+      // a beirada desmancha em línguas e enxurradas: sem isto o degrau vira uma linha reta vista do outro lado do rio
+      const rasga = 0.25 + 1.0 * smooth(-0.30, 0.25, n1.noise(x / 62 + 9, y / 62 - 41) + 0.45 * n2.noise(x / 23 - 5, y / 23 + 13));
+      if (c > 0) h += c * rasga * (15 * smooth(6, 13, h + 3 * n2.noise(x / 31 + 2, y / 31)) + 5 * smooth(20, 25, h + n2.noise(x / 26, y / 26) * 5) - 2.5 * smooth(4, 6, h));
     }
     o.h = h - (p.waterLevel - 0.8) * 30;
     return o;
