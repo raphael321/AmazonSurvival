@@ -10,7 +10,9 @@ import { MeshBVH } from 'three-mesh-bvh';
 
 export const STEP = 24; // degrau que o personagem sobe sem pular
 const PONTA = 16; // a cabeceira mais alta da ponte passa do degrau comum: ali o passo é maior (só nos últimos 45 de cada ponta)
-const naPonta = (b, x, y) => b && Math.abs((x - b.x) * b.dx + (y - b.y) * b.dy) > b.length / 2 - 45 ? PONTA : 0;
+// e só no meio do tabuleiro: rente ao corrimão, o passo maior fazia subir na corda e cair na água
+const naPonta = (b, x, y) => b && Math.abs((x - b.x) * b.dx + (y - b.y) * b.dy) > b.length / 2 - 45 && Math.abs((y - b.y) * b.dx - (x - b.x) * b.dy) < 15 ? PONTA : 0;
+const BEIRA_PONTE = 13; // sobre o vão, quem anda no tabuleiro não passa daqui para o lado: o corrimão segura (pulando, passa)
 const FRESTA = 8; // meia largura do vão entre tábuas da ponte que o pé cobre
 export const DEEP = -6; // abaixo disso o chão está debaixo d'água funda: nada
 const GRAVITY = 1500;
@@ -135,6 +137,12 @@ export class Physics {
         e.x += moved.x;
         e.y += moved.z;
       }
+    }
+    for (const { ponte: b } of bodies) {
+      if (!b || !e.grounded || e.swimming || e.z < DEEP) continue;
+      const u = (e.x - b.x) * b.dx + (e.y - b.y) * b.dy, v = (e.y - b.y) * b.dx - (e.x - b.x) * b.dy, sai = Math.abs(v) - BEIRA_PONTE;
+      if (sai <= 0 || sai > 16 || Math.abs(u) > b.length / 2 || this.world.field.H(e.x, e.y) > e.z - STEP) continue;
+      const k = Math.sign(v) * sai; e.x += b.dy * k; e.y -= b.dx * k;
     }
     if (this.world.cave) this.world.cave.segura(e);
   }
