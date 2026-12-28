@@ -248,7 +248,7 @@ void main() {
   if (junto > 0.01 && ferve > 0.05) {
     vec2 pa = a + torce * 9.0, pb = b + torce * 9.0;
     bol = mix(max(bolhas(pa / 5.5), bolhas(pa / 12.0) * 0.8), max(bolhas(pb / 5.5), bolhas(pb / 12.0) * 0.8), mk);
-    miudo = mix(miudo, clamp(miudo * 0.78 + 0.42 * bol, 0.0, 1.0), junto);
+    miudo = mix(miudo, clamp(miudo * 0.82 + 0.34 * bol, 0.0, 1.0), junto);
   }
   renda = mix(renda, 0.25 + 0.95 * miudo, ferve * 0.85);
   float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45 + 0.42 * uQueda.w * exp(-dq * 0.75) * smoothstep(0.35, 0.65, grumo), 0.0, 1.4);

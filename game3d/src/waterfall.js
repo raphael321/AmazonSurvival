@@ -142,6 +142,8 @@ void main() {
   vec3 cor = mix(mix(vec3(0.085, 0.052, 0.022), vec3(0.30, 0.195, 0.092), smoothstep(0.15, 0.62, agua)), mix(vec3(0.68, 0.585, 0.44), vec3(0.84, 0.81, 0.74), smoothstep(0.10, 0.75, ar)), branco);
   cor = mix(cor, vec3(0.86, 0.83, 0.76), clamp(pe * 0.85 + 0.30 * ar * ar * agua, 0.0, 1.0));
   cor = mix(cor, vec3(0.76, 0.72, 0.64), max(estouro * 0.6, uCamada * 0.7));
+  // onde a lâmina se desfaz só resta ar e gota: clara, nunca um contorno escuro
+  cor = mix(cor, vec3(0.74, 0.70, 0.62), (1.0 - smoothstep(0.10, 0.75, a)) * rasga * (0.35 + 0.65 * ar) * (1.0 - uCamada));
   cor += vec3(0.20, 0.20, 0.19) * smoothstep(0.62, 0.90, pingo) * smoothstep(0.45, 0.75, grao) * rasga; // gota que pega a luz
   // relevo da lâmina: a cabeça do bloco pega o céu, o vão entre dois fica na sombra
   float lado = b1 - bloco(s + 1.5, t, 0.24, 7.5) + (g2 - n(vec2((s + 1.0) * 0.36 + 5.0, t * 5.0)));
@@ -149,6 +151,34 @@ void main() {
   vec3 nl = normalize(vec3(uFrente.x, 0.9, uFrente.y));
   vec3 luz = luzDifusa(nl) * sombra + uSunCol * 0.05 * max(0.0, -dot(nl.xz, uSunDir.xz)) * (1.0 - branco); // sol por trás atravessa a parte fina
   gl_FragColor = vec4(cor * luz + uSkyCol * 0.040 * g2 * g2 * (1.0 - rasga), a); // a curva da beirada espelha o céu
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+// grão da queda visto de perto: gotas e riscos curtos na velocidade da água. Fica fora do
+// antisserrilhado temporal, que borrava tudo e deixava a queda com cara de pano
+const GRAO_FRAG = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+${LUZ_GLSL}
+${RUIDO_GLSL}
+uniform float uTime, uFim;
+varying float vLado, vTempo, vY, vFio, vBate;
+void main() {
+  float px = fwidth(vLado) * 88.0, perto = 1.0 - smoothstep(0.16, 0.50, px);
+  if (perto < 0.02 || vTempo < 0.04) discard;
+  float t = vTempo - uTime, s = vLado * 88.0, ar = clamp(vTempo / max(0.3, uFim), 0.0, 1.0);
+  s += (n(vec2(s * 0.30, t * 6.0)) - 0.5) * 4.6 * ar + (n(vec2(s * 0.7, t * 19.0)) - 0.5) * 2.2 * ar;
+  float massa = n(vec2(s * 0.36 + 5.0, t * 5.0)) * 0.6 + n(vec2(s * 0.11, t * 2.4)) * 0.4;
+  float c1 = n(vec2(s * 1.1, t * 30.0)), c2 = n(vec2(s * 2.6 + 7.0, t * 62.0)), c3 = n(vec2(s * 5.2, t * 105.0));
+  float g = c1 * 0.40 + mix(0.5, c2, 1.0 - smoothstep(0.10, 0.32, px)) * 0.36 + mix(0.5, c3, 1.0 - smoothstep(0.05, 0.16, px)) * 0.24;
+  float borda = smoothstep(0.0, 0.30, 1.0 - abs(vFio) + (c1 - 0.5) * 0.5);
+  float claro = smoothstep(0.56, 0.76, g + (massa - 0.5) * 0.22), escuro = smoothstep(0.40, 0.24, g) * 0.45;
+  float a = max(claro, escuro) * perto * borda * smoothstep(0.03, 0.40, ar) * (0.35 + 0.35 * ar) * smoothstep(2.0, 16.0, vY);
+  if (a < 0.01) discard;
+  vec3 cor = mix(vec3(0.30, 0.25, 0.18), vec3(0.93, 0.91, 0.85), step(escuro, claro));
+  gl_FragColor = vec4(cor * luzDifusa(vec3(0.0, 1.0, 0.0)), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -516,13 +546,19 @@ export class Waterfall {
       q.setIndex(ix);
       q.computeBoundingSphere();
       const m = new THREE.Mesh(q, new THREE.ShaderMaterial({
-        vertexShader: CORTINA_VERT, fragmentShader: CORTINA_FRAG, transparent: true, side: THREE.DoubleSide, depthWrite: !camada, fog: true,
+        vertexShader: CORTINA_VERT, fragmentShader: CORTINA_FRAG, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: true, // sem gravar profundidade: a borda translúcida virava contorno na névoa e na sombra de contato
         uniforms: { uTime: windUniforms.uTime, uCamada: { value: camada }, uFim: { value: fim }, uFrente: frente, ...LUZ, ...fog },
       }));
       m.renderOrder = 1 + camada * 0.1;
       this.scene.add(m);
       return m;
     });
+    this.grao = new THREE.Mesh(this.cortinas[0].geometry, new THREE.ShaderMaterial({
+      vertexShader: CORTINA_VERT, fragmentShader: GRAO_FRAG, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+      uniforms: { uTime: windUniforms.uTime, uCamada: { value: 0 }, uFim: { value: fim }, uFrente: frente, ...LUZ, ...fog },
+    }));
+    this.grao.renderOrder = 1.5; this.grao.layers.set(2);
+    this.scene.add(this.grao);
     const tPe = meio.T + 5 + V0 * fim, pe = P(0, tPe);
     // um terço da névoa e das gotas nasce nas pedras em que os fios batem
     const onde = (n, cada, tam) => { const a = new Float32Array(n * 4); for (let i = 0; i < n; i += cada) { const [s, z, t, w] = batidas[(i / cada) % batidas.length]; a.set([s, z, t - tPe, tam * w], i * 4); } return a; };
