@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { rastroUniforms, RASTRO_GLSL, encosta, passoRastro } from './rastro.js';
+import { pegadas } from './pegadas.js';
 import { climaUniforms } from './clima.js';
 import { NORMAL_MACIA, CEU_REFLETIDO } from './materia.js';
 import { Tapete } from './tapete.js';
@@ -110,15 +111,17 @@ diffuseColor.rgb = verde * (0.10 + 0.92 * smoothstep(0.0, 0.95, vCap.x)) * mix(1
     }
   }
 
-  update(px, py, pz, budgetMs = 2.5) {
+  update(px, py, pz, passo = null, budgetMs = 2.5) {
     const s = grassSettings;
     this.uniforms.uPlayer.value.set(px, pz, py);
     this.uniforms.uRadius.value = s.radius;
     this.uniforms.uHeight.value = s.height;
     const t = performance.now();
     encosta(this, px, py, pz);
+    if (passo) for (const p of passo.pes) encosta(p, p.onde.x * passo.METRO, p.onde.z * passo.METRO, pz, 17); // a perna que avança sai de baixo do corpo
     passoRastro(px, py, (t - (this.antes || t)) / 1000);
     this.antes = t;
+    pegadas(px, py, this.world.field.trilha, passo);
     this.tapete.update(px, py, s.radius, budgetMs, (i, j, poe) => this.preenche(i, j, poe));
     this.folhas.update(px, py, pz);
   }
