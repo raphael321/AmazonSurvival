@@ -72,7 +72,7 @@ function* linhas(chao, i0, j0, n) {
 const CAMADAS = 11, g0 = {};
 /** Malha do barranco do pedaço (ci, cj), em fatias. Anota em chao a altura da beirada. Devolve { geo, beiras } ou null. */
 export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
-  const V = { p: [], n: [], c: [], s: [], m: [], i: [], j: [] }, x0 = ci * lado, y0 = cj * lado, dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado, beiras = [];
+  const V = { p: [], n: [], c: [], s: [], m: [], i: [], j: [], t: [] }, x0 = ci * lado, y0 = cj * lado, dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado, beiras = [];
   const casas = Math.round(lado / MALHA), ls = yield* linhas(chao, ci * casas - SOBRA, cj * casas - SOBRA, casas + 2 * SOBRA);
   yield;
   for (const l of ls) {
@@ -137,9 +137,10 @@ export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
   if (!V.i.length) return null;
   const geo = new THREE.BufferGeometry(), longe = new THREE.BufferGeometry(), nv = V.p.length / 3;
   for (const [k, a, t] of [['position', V.p, 3], ['normal', V.n, 3], ['color', V.c, 3], ['aSolo', V.s, 4], ['aSombra', V.m, 1]]) { const at = new THREE.Float32BufferAttribute(a, t); geo.setAttribute(k, at); longe.setAttribute(k, at); }
-  for (const [g, i] of [[geo, V.i], [longe, V.j]]) g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(i, 1) : new THREE.Uint16BufferAttribute(i, 1));
+  const vistos = V.i.length, cheio = V.i.concat(V.j, V.t); // no fim, o que só a sombra usa: a versão de longe e os torrões grandes
+  for (const [g, i] of [[geo, cheio], [longe, V.j]]) g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(i, 1) : new THREE.Uint16BufferAttribute(i, 1));
   geo.computeBoundingSphere(); longe.boundingSphere = geo.boundingSphere;
-  return { geo, longe, beiras };
+  return { geo, longe, beiras, vistos };
 }
 const RALAS = [0, 2, 4, 6, 8, 10, 13, 16, 19]; // fileiras do corte que ficam de longe
 const N0 = new THREE.Vector3();
@@ -186,6 +187,6 @@ function torrao(V, x, y, chao, t, ang, R, miudo = false) {
     return new THREE.Vector3(a * k * sx, b * k * sy, c * k * sz).applyQuaternion(Q).add(A.set(x, chaoZ + sy * 0.35, y));
   });
   const nor = pos.map(() => new THREE.Vector3());
-  for (let i = 0; i < CUBO.i.length; i += 3) { const [a, b, c] = [CUBO.i[i], CUBO.i[i + 1], CUBO.i[i + 2]]; B.subVectors(pos[b], pos[a]); C.subVectors(pos[c], pos[a]); B.cross(C); nor[a].add(B); nor[b].add(B); nor[c].add(B); V.i.push(o + a, o + b, o + c); }
+  for (let i = 0; i < CUBO.i.length; i += 3) { const [a, b, c] = [CUBO.i[i], CUBO.i[i + 1], CUBO.i[i + 2]]; B.subVectors(pos[b], pos[a]); C.subVectors(pos[c], pos[a]); B.cross(C); nor[a].add(B); nor[b].add(B); nor[c].add(B); V.i.push(o + a, o + b, o + c); if (t > 8 && !miudo) V.t.push(o + a, o + b, o + c); }
   pos.forEach((p, i) => { const n = nor[i].normalize(), topo = relva && CUBO.v[i][1] > 0.9 ? 1 : 0, luz = 0.72 + 0.35 * Math.max(0, n.y); V.p.push(p.x, p.y, p.z); V.n.push(n.x, n.y, n.z); V.c.push(luz * (0.86 + 0.14 * topo), luz * (0.72 + 0.28 * topo), luz * (0.58 + 0.42 * topo)); V.s.push(0.55 * topo, 1 - topo, 0, 0); V.m.push(0.4); });
 }

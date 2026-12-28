@@ -25,3 +25,11 @@ export function filtroDaSombra() {
   const linha = src.indexOf('\n', ini) + 1;
   THREE.ShaderChunk[nome] = src.slice(0, linha) + FILTRO + src.slice(fim);
 }
+
+/** Malha que projeta sombra com menos triângulos: o índice traz primeiro os da imagem (vistos) e, no fim, os da sombra. */
+export function sombraLeve(malha, vistos) {
+  const g = malha.geometry, sombra = g.index.count - vistos;
+  g.setDrawRange(0, vistos);
+  malha.onBeforeShadow = () => g.setDrawRange(vistos, sombra);
+  malha.onAfterShadow = () => g.setDrawRange(0, vistos);
+}

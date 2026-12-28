@@ -417,6 +417,13 @@ export class Waterfall {
     return best;
   }
 
+  /** Dentro da pedra ou atrás da cortina d'água? O terreno (field.H) não sabe do paredão, e bicho não pode entrar nele. */
+  rocha(x, y) {
+    if (!this.base) return false;
+    const { bx, by, dx, dy } = this.site, t = -(x - bx) * dx - (y - by) * dy, s = (x - bx) * dy - (y - by) * dx;
+    return t > -215 && t < this.tPe + 45 && /* meio corpo de bicho à frente da cortina */ Math.abs(s) < L * 0.85;
+  }
+
   // perfil do paredão em cada coluna: onde fica a beirada e a que altura
   coluna(s) {
     const { bx, by, dx, dy, hb } = this.site, f = this.world.field, fx = -dx, fy = -dy, sx = -fy, sy = fx;
@@ -573,7 +580,7 @@ export class Waterfall {
     const tPe = meio.T + 5 + V0 * fim, pe = P(0, tPe);
     // um terço da névoa e das gotas nasce nas pedras em que os fios batem
     const onde = (n, cada, tam) => { const a = new Float32Array(n * 4); for (let i = 0; i < n; i += cada) { const [s, z, t, w] = batidas[(i / cada) % batidas.length]; a.set([s, z, t - tPe, tam * w], i * 4); } return a; };
-    this.base = pe;
+    this.base = pe; this.tPe = tPe;
     this.top = [...P(0, meio.T), z0];
 
     const placa = new THREE.PlaneGeometry(2, 2), ng = new THREE.InstancedBufferGeometry();

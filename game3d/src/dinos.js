@@ -45,6 +45,7 @@ export const SPECIES = {
 // ---------- um dinossauro ----------
 let NEXT = 1;
 const ARMA = 0.55; // s de aviso antes do bote
+const SUBIDA = 62; // unidades de altura por segundo ao escalar barranco
 
 export class Dino {
   constructor(kind, x, y, world) {
@@ -78,6 +79,7 @@ export class Dino {
     const f = world.field, h = f.H(x, y);
     // água rasa (margem, igarapé) dá para atravessar; só a funda é do Oxalaia
     if (h < -30 && !this.sp.swim) return false;
+    if (world.naRocha && world.naRocha(x, y)) return false; // paredão da cachoeira
     if (h > 0 && f.slope(x, y) > (this.escala > 0 ? 3 : 1.5)) return false;
     return true;
   }
@@ -321,7 +323,13 @@ export class Dino {
     this.speed += clamp(this.want - this.speed, -acc * dt, acc * dt);
     const fx = Math.cos(this.a), fy = Math.sin(this.a);
     const eraAgua = this.naAgua, noAr = this.jz > 4;
-    const nx = this.x + fx * this.speed * dt, ny = this.y + fy * this.speed * dt;
+    let passo = this.speed * dt;
+    if (!noAr && !sp.cave && this.speed > 1) { // ladeira forte: o que limita é a altura ganha, não a corrida
+      const teto = (this.escala > 0 ? SUBIDA : 200) * dt;
+      const sobe = world.field.H(this.x + fx * passo, this.y + fy * passo) - world.field.H(this.x, this.y);
+      if (sobe > teto) { passo *= teto / sobe; this.speed = passo / dt; } // as patas acompanham o passo lento
+    }
+    const nx = this.x + fx * passo, ny = this.y + fy * passo;
     // quem já está em lugar proibido (empurrado, barranco) pode sair dele
     if (this.speed > 1 && (this.okGround(world, nx, ny) || (!sp.cave && !this.okGround(world, this.x, this.y) && world.field.H(nx, ny) > world.field.H(this.x, this.y) - 4))) { this.x = nx; this.y = ny; }
     else if (this.speed > 1) this.speed *= 0.5;
@@ -330,14 +338,16 @@ export class Dino {
     this.travado = anda && this.speed < 8 ? (this.travado || 0) + dt : Math.max(0, (this.travado || 0) - dt * 2);
     if (this.travado > 1.6) {
       this.travado = 0; this.lado = -(this.lado || 1);
-      // duas vezes seguidas no mesmo lugar: está preso na faixa entre a água funda e o barranco. Sobe o barranco no braço
-      if (this.presoEm && Math.hypot(this.x - this.presoEm[0], this.y - this.presoEm[1]) < 40) this.escala = 5;
+      // sem saída por lado nenhum, ou duas vezes seguidas no mesmo lugar: está preso na faixa entre a água funda e o barranco. Sobe o barranco no braço
+      const saida = [...Array(12)].some((_, k) => [30, 80, 140].every((m) => this.okGround(world, this.x + Math.cos(k * 0.524) * m, this.y + Math.sin(k * 0.524) * m)));
+      if (!saida || (this.presoEm && Math.hypot(this.x - this.presoEm[0], this.y - this.presoEm[1]) < 40)) this.escala = 5;
       this.presoEm = [this.x, this.y];
       if (this.state !== 'walk' && !(this.angry > 0)) this.medo = 4;
       // procura um lugar com o caminho livre na saída
       this.target = null;
       for (let k = 0; k < 6 && !this.target; k++) { const p = this.pickTarget(world), a = p && Math.atan2(p[1] - this.y, p[0] - this.x); if (p && [30, 80, 140].every((m) => this.okGround(world, this.x + Math.cos(a) * m, this.y + Math.sin(a) * m))) this.target = p; }
-      this.setState(this.target ? 'walk' : 'idle', this.target ? 8 : 1.5);
+      if (!this.target) this.escala = Math.max(this.escala, 5); // sem saída por lado nenhum: já começa a subir, em vez de ficar parada
+      this.setState(this.target ? 'walk' : 'idle', this.target ? 8 : 0.6);
     }
     // nadando: corpo afunda até as costas ficarem na linha d'água
     const h = world.field.H(this.x, this.y);

@@ -1,5 +1,6 @@
 import { raizesDoPedaco } from './raizes.js';
 import { Chao, barrancoDoPedaco } from './barranco.js';
+import { sombraLeve } from './sombra.js';
 import { smooth } from './amazonia.js';
 import { pegadasUniforms, PEGADAS_GLSL } from './pegadas.js';
 import * as THREE from 'three';
@@ -367,7 +368,7 @@ export class TerrainStreamer {
       // a cachoeira, a chegada da trilha e a boca da caverna ficam como estão
       const livre = (x, y) => (noBuraco(x, y) ? 0 : !tr ? 1 : smooth(440, 540, Math.hypot(x - tr.queda[0], y - tr.queda[1])) * smooth(20, 90, tr.margem(x, y)));
       const bar = yield* barrancoDoPedaco(field, i, j, CHUNK, chao, livre);
-      if (bar) for (const g of [bar.geo, bar.longe]) { const b = new THREE.Mesh(g, terrainMat); b.name = g === bar.geo ? 'barranco' : 'barranco-longe'; b.castShadow = g === bar.geo; b.receiveShadow = true; b.renderOrder = -1; /* antes do chão que ele tapa: o material é caro */ soltas.push(b); }
+      if (bar) for (const g of [bar.geo, bar.longe]) { const b = new THREE.Mesh(g, terrainMat); b.name = g === bar.geo ? 'barranco' : 'barranco-longe'; b.castShadow = g === bar.geo; if (b.castShadow) sombraLeve(b, bar.vistos); b.receiveShadow = true; b.renderOrder = -1; /* antes do chão que ele tapa: o material é caro */ soltas.push(b); }
       const m = yield* raizesDoPedaco(field, i, j, CHUNK, props.list, noBuraco, chao, bar ? bar.beiras : []);
       if (m) soltas.push(m);
       if (soltas.length) { props.group.add(...soltas); props.dispose = () => { for (const s of soltas) s.geometry.dispose(); }; }

@@ -497,3 +497,12 @@ Quem desmaia agora vê a tela escurecer: a mudança de lugar refaz água, capim 
 - **Bote com aviso.** Com a mira corrigida, a onça passou a acertar sempre, até quem corria. O raphael não pediu um jogo mais difícil: agora ela para, se encolhe e rosna por 0,55 s (estado `arma`), e a mira trava quando salta. Na simulação (`tools/estudio/bote.mjs`): parado, acerta 100%; andando, 42%; quem sai de lado ao ver o aviso, 5%; correndo de verdade, 0 de 6 (os outros casos eram o corredor preso num obstáculo).
 - **Tronco na beira.** Afunda até o ponto mais baixo do chão em volta dele; antes acabava num corte reto, no ar.
 - **Paredão do acampamento.** A face quase a pique era lisa e pelada, vista do rio. As plantas pendentes agora são distribuídas pela área da face, e não pela área no mapa. Montar cada pedaço continua custando o mesmo (cerca de 9 ms em média, na nuvem).
+
+### 2026-12-28 · Depois da medida de 741f1f4 na placa
+
+Medido na RTX 4050 contra ddbac03: andando, 81 contra 88 FPS de média; parado, cerca de 4% abaixo. Bote com teclado: parado, 9 de 9; correndo de lado depois do aviso, 0 de 19; andando de lado, 19 de 19 (escapar só correndo fica como regra).
+
+- **Sombra leve** (`sombraLeve` em `src/sombra.js`): a calça e o barranco projetam sombra com uma versão de menos faces sobre os mesmos pontos, guardada no fim do índice. São cerca de 120 mil triângulos a menos por quadro (conta feita na nuvem); a imagem não mudou.
+- **Onça**: não entra no paredão da cachoeira (`world.naRocha`); escalando, ganha 1,3 m de altura por segundo, em vez de quase 3, e começa a subir assim que percebe que não tem saída.
+- **Rosnado**: 5 dB mais baixo e mais fraco com a distância.
+- **Shader que nascia na caverna**: a abertura só termina depois de três mapas de sombra completos. Não reproduzido na nuvem; confirmar na placa.

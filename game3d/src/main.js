@@ -109,6 +109,7 @@ const wfSite = waterfall.find(0, 0);
 let spawn = null;
 if (wfSite) {
   waterfall.build(wfSite);
+  world.naRocha = (x, y) => waterfall.rocha(x, y);
   world.clearZones = waterfall.clearZones;
   world.fixed = waterfall.props;
   world.extras = [...world.fixed];
@@ -446,7 +447,7 @@ function update(dt) {
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);
   for (const d of dinos.list) { // rosnado de quem se encolhe para o bote: o aviso que dá tempo de sair do caminho
-    if (d.state === 'arma' && !d.sp.cave && !d.rosnou) som.toca('rosnado', 0.75, 0.95 + Math.random() * 0.12);
+    if (d.state === 'arma' && !d.sp.cave && !d.rosnou) som.toca('rosnado', 0.42 * Math.max(0, 1 - Math.max(0, Math.hypot(d.x - player.x, d.y - player.y) - 100) / 700), 0.95 + Math.random() * 0.12); // abaixo do trovão, e mais fraco de longe
     d.rosnou = d.state === 'arma';
   }
   for (const ev of dinoEvents) {
@@ -540,6 +541,7 @@ function update(dt) {
     sun.target.position.copy(target).addScaledVector(_sx, a).addScaledVector(_sy, b);
     sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 1800);
     renderer.shadowMap.needsUpdate = true;
+    if (world.pool.ensaio === 2 && pinta) sombrasDoEnsaio++;
   }
   atualizaLuz(hemi, sun);
   // a qualidade automática muda o detalhe aos poucos: de uma vez, um anel inteiro da mata trocaria junto
@@ -599,6 +601,7 @@ function desmaio() {
   breu.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 2200, easing: 'ease-out' });
 }
 
+let sombrasDoEnsaio = 0;
 let aberto = false, pinta = false; // na abertura nada é desenhado até os shaders ficarem prontos: desenhar antes os compilava um por um, com o jogo parado
 function frame(now) {
   requestAnimationFrame(frame);
@@ -630,7 +633,7 @@ scene.add(moldeDeRaiz());
 cargas.push(new Promise((r) => setTimeout(r, 0)).then(() => { som.inicia(); if (tempo.trovao.ctx) tempo.trovao.prepara(); }));
 abertura({
   renderer, scene, camera, alvo: () => pos.ajusta(), cargas, passes: () => pos.passes(camera),
-  ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return world.pool.ensaiados; },
+  ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
 }).then(() => { aberto = pinta = true; dinos.segura = false; });
 
 window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
