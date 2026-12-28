@@ -1,10 +1,11 @@
 # Junção de teste das quatro frentes (28/12/2026)
 
-Branch local `web-integracao`, a partir de `8377115`. Entraram, nesta ordem: `web-animais` 531b9f4, `web-aguas` 33920b5, `web-terreno` 8628926 e `web-clima` 6c5c2d9. A branch não foi enviada ao GitHub. A `claude/project-thread-61ep4w-web` e a página de jogar não foram tocadas.
+Branch local `web-integracao`, a partir de `8377115`. Entraram, nesta ordem: `web-animais` 531b9f4, `web-aguas` 33920b5, `web-terreno` 8628926, `web-clima` 6c5c2d9 e a segunda leva da `web-terreno`, d1b3b97. A branch não foi enviada ao GitHub. A `claude/project-thread-61ep4w-web` e a página de jogar não foram tocadas.
 
 ## Conflitos
 
-- Só `docs/07-decisoes.md`, duas vezes. Ficaram os textos de todas as frentes.
+- `docs/07-decisoes.md`, três vezes. Ficaram os textos de todas as frentes.
+- `physics3d.js`, no trecho de `naPonta`: vale a versão da terreno, que já contém a correção feita aqui.
 - `main.js`, `pos.js`, `trilha.js`, `world3d.js`, `props3d.js` e `terrain3d.js` foram juntados pelo Git sem conflito.
 
 ## O que foi conferido
@@ -15,8 +16,9 @@ Branch local `web-integracao`, a partir de `8377115`. Entraram, nesta ordem: `we
 
 ## O que quebrou ou piorou
 
-- **Ponte, corrigido aqui (`physics3d.js`):** com o passo maior nas pontas, quem entrava rente ao corrimão subia na corda e caía na água. O passo maior agora vale só no meio do tabuleiro. A dona do arquivo precisa conferir.
-- **Ponte, já existia:** rente ao corrimão ainda se cai às vezes, mais ou menos tanto quanto na versão atual (2 de 6 travessias aqui, 3 de 12 lá). São poucas travessias, então a comparação é fraca.
+- **Pontes, resolvido:** com o passo maior nas pontas, quem entrava rente ao corrimão subia na corda e caía na água. Com a trava da terreno (64842f4), 18 de 18 travessias no jogo terminaram sem queda.
+- **Bichos parados na margem, defeito antigo, corrigido aqui (`dinos.js`):** a onça passava 20% do tempo querendo andar e sem sair do lugar perto da água; agora 6%. O Amazonssauro foi de 7% para 4%. Na encosta, correndo, o corpo flutuava até 46 cm; agora até 24. O barranco novo não piorou nada disso. Prova: `tools/estudio/barranco-bichos.mjs`.
+- **Barranco novo do rio, visual (terreno):** de longe, à direita da cachoeira e no ponto "rio", ele aparece como blocos retos cor de tijolo.
 - **Montagem do mapa mais lenta:** o pior quadro com plantas, correndo, foi de 11 para 18 ms no teste sem navegador, e o de montar o chão de 7 para 11 a 14 ms. Pode aparecer como engasgo ao correr.
 
 ## Defeitos de imagem apontados pela frente de clima

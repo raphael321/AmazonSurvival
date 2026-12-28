@@ -237,6 +237,11 @@ try {
       const r = await p.evaluate(() => { const L = __J.slice(5).sort((a, b) => a - b); return { quadros: L.length, mediana: +L[L.length >> 1].toFixed(1), p99: +L[Math.floor(L.length * 0.99)].toFixed(1), acima50ms: L.filter((x) => x > 50).length, max: +L.at(-1).toFixed(0) }; });
       console.log('## joga', alvos.length ? 'NÃO chegou' : 'chegou à cachoeira', JSON.stringify(await onde()), JSON.stringify(r));
     }
+    if (c === 'fpspontos') {
+      // quadros por segundo nos pontos fixos: câmera, hora e clima iguais em qualquer versão
+      for (const n of ['trilha', 'rio', 'cachoeira', 'campo', 'noite']) { await p.evaluate((n) => { __game.ponto(n); }, n); await p.waitForTimeout(2500); console.log('fps', n, JSON.stringify(await mede(4))); }
+      await p.evaluate(() => { __game.ponto(); });
+    }
     if (c === 'pontes') {
       // entra em cada ponte pelas duas pontas e nas beiradas, só com teclado: sobe na hora certa? cai? prende?
       const L = await p.evaluate(() => { const B = __game.world.bridges, r = new Map(); for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) { const b = B.forChunk(i, j); if (b) r.set(b.id, { id: b.id, x: b.x, y: b.y, dx: b.dx, dy: b.dy, l: b.length, z: b.deckZ, m: B.halfWidth, H: [-1, 1].map((s) => Math.round(__game.world.field.H(b.x + s * b.dx * (b.length / 2 + 30), b.y + s * b.dy * (b.length / 2 + 30)))) }); } return [...r.values()].sort((a, b) => Math.hypot(a.x + 352, a.y - 608) - Math.hypot(b.x + 352, b.y - 608)).slice(0, 3); });
