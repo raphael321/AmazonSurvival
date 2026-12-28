@@ -359,3 +359,16 @@ Referência: fotos reais do Santuário e de outras quedas da região, só vistas
 - **Folhiço e capim em blocos de 2 por 2 células**: menos triângulos com o mesmo desenho.
 - **Críticas independentes:** 6,0 no meio da rodada e 5,7 numa segunda, de outro revisor. As correções feitas depois da segunda não receberam nota nova.
 - **Em aberto:** margem sem erosão de verdade, estipes de palmeira achatados, caverna que ainda lembra um domo, trilha com 1,55 a 1,59 milhão de triângulos (meta 1,3).
+
+## 2026-12-28: fogueira refeita e céu de temporal
+
+Pedido do raphael: nível que surpreenda profissionais, com referências reais, conferência quadro a quadro e revisão independente.
+
+- **Fogueira (`src/fogueira.js`):** a chama é um volume percorrido raio a raio, com passo que encurta dentro do fogo (passo fixo desenhava curvas de nível). Ela pulsa 1,75 vez por segundo e sobe mais depressa com a altura, como em chama livre. Pedras, lenha, cinza e brasas são feitas por código. Nenhum arquivo de fora foi usado.
+- **Luz do fogo:** mais clara perto e com queda mais rápida. Na tempestade ela volta a aparecer no chão.
+- **Fogo sem perder a cor:** à noite o `pos.js` tira cor da imagem; a luz quente agora escapa de 70% dessa perda. Sem isso o fogo saía bege.
+- **Chão pisado** de cerca de 1,5 a 2,5 m em volta da fogueira (`trilha.js`), combinado com a frente de terreno.
+- **Céu:** crepúsculo com azul em cima e brasa no poente; na chuva o teto é cinza, com barriga de nuvem escura; à noite o horizonte é mais claro que o morro.
+- **Chuva:** véu de riscos ao longe e respingos menores, que somem com a distância. O sorteio das gotas usa `flat varying`, senão o respingo quebra em listras.
+- **Brilho da noite:** as 28 capturas oficiais do Green Hell têm mediana de 21 a 59 nas cenas de noite com fogo. As nossas ficam perto de 27 a 37, então o brilho geral não mudou.
+- **Fica em aberto:** o fogo não projeta sombra (seriam seis desenhos da mata por quadro); os anéis da chuva no rio são discretos.
