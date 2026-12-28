@@ -145,7 +145,7 @@ export class Dino {
     if (hunting && (dp > 1500 || !sameSpace || player.dead || Math.hypot(this.x - this.home[0], this.y - this.home[1]) > 2600)) {
       this.target = this.home; this.setState('walk', 20);
     }
-    switch (this.state) {
+    if (!this.saiDaPedra(dt, world)) switch (this.state) {
       case 'idle':
         this.want = 0;
         if (alert) { this.setState('roar', 1.6); break; }
@@ -284,6 +284,28 @@ export class Dino {
     this.want = speed * this.scale;
   }
 
+  // nasceu ou foi parar dentro do paredão da cachoeira: larga o que fazia e anda reto até o chão livre mais perto
+  saiDaPedra(dt, world) {
+    if (this.sp.cave || !world.naRocha || !world.naRocha(this.x, this.y)) { this.fora = null; this.pulaFora = 0; return false; }
+    if (!this.fora) {
+      let pula = this.pulaFora || 0;
+      busca: for (let r = 20; r < 900; r += 20) for (let k = 0; k < 24; k++) {
+        const c = Math.cos(k * Math.PI / 12), s = Math.sin(k * Math.PI / 12);
+        if (![0, 30, 60].every((m) => this.okGround(world, this.x + c * (r + m), this.y + s * (r + m))) || pula-- > 0) continue;
+        this.fora = [this.x + c * (r + 60), this.y + s * (r + 60)];
+        break busca;
+      }
+      if (!this.fora) return false;
+      this.pulaFora = (this.pulaFora || 0) + 5; // se travar neste caminho, o próximo é outro
+    }
+    if (this.state !== 'walk') this.setState('walk', 12);
+    this.target = this.fora;
+    const rumo = Math.atan2(this.fora[1] - this.y, this.fora[0] - this.x), erro = angDiff(this.a, rumo);
+    this.a += clamp(erro, -2.5 * dt, 2.5 * dt);
+    this.want = Math.abs(erro) < 0.8 ? this.sp.walk * this.scale : 0;
+    return true;
+  }
+
   // dano: devolve true se morreu
   damage(n) {
     if (this.dead) return false;
@@ -331,13 +353,14 @@ export class Dino {
     }
     const nx = this.x + fx * passo, ny = this.y + fy * passo;
     // quem já está em lugar proibido (empurrado, barranco) pode sair dele
-    if (this.speed > 1 && (this.okGround(world, nx, ny) || (!sp.cave && !this.okGround(world, this.x, this.y) && world.field.H(nx, ny) > world.field.H(this.x, this.y) - 4))) { this.x = nx; this.y = ny; }
+    const pedra = (x, y) => !sp.cave && !!world.naRocha && world.naRocha(x, y);
+    if (this.speed > 1 && (this.okGround(world, nx, ny) || (this.fora && pedra(this.x, this.y)) || (!sp.cave && !pedra(nx, ny) && !this.okGround(world, this.x, this.y) && world.field.H(nx, ny) > world.field.H(this.x, this.y) - 4))) { this.x = nx; this.y = ny; }
     else if (this.speed > 1) this.speed *= 0.5;
     // quer andar e não sai do lugar: larga o que fazia (a caça do outro lado do rio, o passeio sem caminho)
     const anda = this.state === 'walk' || this.state === 'stalk' || this.state === 'charge' || this.state === 'retreat';
     this.travado = anda && this.speed < 8 ? (this.travado || 0) + dt : Math.max(0, (this.travado || 0) - dt * 2);
     if (this.travado > 1.6) {
-      this.travado = 0; this.lado = -(this.lado || 1);
+      this.travado = 0; this.lado = -(this.lado || 1); this.fora = null;
       // sem saída por lado nenhum, ou duas vezes seguidas no mesmo lugar: está preso na faixa entre a água funda e o barranco. Sobe o barranco no braço
       const saida = [...Array(12)].some((_, k) => [30, 80, 140].every((m) => this.okGround(world, this.x + Math.cos(k * 0.524) * m, this.y + Math.sin(k * 0.524) * m)));
       if (!saida || (this.presoEm && Math.hypot(this.x - this.presoEm[0], this.y - this.presoEm[1]) < 40)) this.escala = 5;
@@ -408,7 +431,7 @@ export class Dinos {
         if (h > 2 && h < 30 && near) return [x, y];
         continue;
       }
-      if (h < 10) continue;
+      if (h < 10 || (w.naRocha && w.naRocha(x, y))) continue;
       if ((kind === 'pycno' || kind === 'onca') && !f.forest(x, y) && k < 300) continue;
       if (kind === 'amazon' && f.forest(x, y) && k < 300) continue;
       return [x, y];
@@ -505,6 +528,7 @@ export class Dinos {
   // troncos de árvore e penhascos (círculos do mundo)
   separate() {
     const L = this.list, w = this.world;
+    for (const d of L) d.antes = !d.sp.cave && w.naRocha && !w.naRocha(d.x, d.y) ? [d.x, d.y] : null;
     const pts = (d) => {
       const r = (d.bodyR || 30) * 1.15;
       // longe ou escondido o corpo não se mexe e estes pontos ficam velhos: empurrariam sem parar
@@ -541,6 +565,7 @@ export class Dinos {
         }
       }
     }
+    for (const d of L) if (d.antes && w.naRocha(d.x, d.y)) [d.x, d.y] = d.antes; // um empurrão não põe ninguém dentro do paredão
   }
 
   nearest(x, y, r, z = null) {
