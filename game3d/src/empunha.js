@@ -51,10 +51,10 @@ export class Empunha {
     const sobra = nome === 'machado' ? 0.08 * guarda : 0, y0 = LAMINA[nome][0] + sobra, y1 = LAMINA[nome][1] + sobra;
     grupo.position.y = sobra;
     if (guarda > 0.001) this.gira(o[lado + 'Arm'], q1.setFromAxisAngle(t1.set(0, 0, 1), fora * lerp(7, this.abre, corre) * G * guarda).clone()); // cotovelo um pouco aberto
-    // guarda: ponta à frente e aberta para fora; na corrida ela sobe e desce um pouco com o antebraço
+    // guarda: ponta à frente e aberta para fora, subindo e descendo com o balanço do antebraço; parada no ar, a arma parece colada
     this.eixo(pega, dir);
     const braco = this.ponto(mao, new V()).sub(this.ponto(ante, new V())).normalize(), sobe = Math.asin(clamp(braco.y, -1, 1)) / G + 55;
-    const alto = nome === 'arco' ? clamp(sobe * 0.3, -15, 15) : nome === 'lanca' ? lerp(64, 14, corre) : lerp(-38, clamp(sobe * 0.4 - 8, -25, 24), corre), giro = (nome === 'arco' ? 4 : 20) * G * fora;
+    const alto = nome === 'arco' ? clamp(sobe * 0.3, -15, 15) : nome === 'lanca' ? lerp(64, 14, corre) : lerp(-38 + clamp((sobe + 15) * 0.6, -13, 13), clamp(sobe * 0.4 - 8, -25, 24), corre), giro = (nome === 'arco' ? 4 : 20) * G * fora;
     quer.set(Math.sin(giro) * Math.cos(alto * G), Math.sin(alto * G), Math.cos(giro) * Math.cos(alto * G));
     if (nome === 'arco') this.vira = (this.vira ?? (dir.z < 0 ? -1 : 1)), quer.multiplyScalar(this.vira); // o arco não tem ponta: vale o lado que já estava à frente
     const alvo = dir.clone().applyQuaternion(UM.clone().slerp(q1.setFromUnitVectors(dir, quer), guarda));
