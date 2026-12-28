@@ -111,17 +111,23 @@ void main() {
   float g1 = n(vec2(s * 0.11, t * 2.4)), g2 = n(vec2(s * 0.36 + 5.0, t * 5.0));
   float b1 = bloco(s, t, 0.24, 7.5), b2 = mix(0.33, bloco(s + 40.0, t, 0.75, 13.0), fino), b3 = mix(0.5, n(vec2(s * 2.3, t * 13.0)), fino);
   float agua = g1 * 0.30 + g2 * 0.22 + b1 * 0.42 + b2 * 0.30 + b3 * 0.12; // ~0.15 a 1.1
+  float grao = 0.5, pingo = 0.5;
+  if (fino > 0.01) {
+    float sg = s + (n(vec2(s * 0.5, t * 22.0)) - 0.5) * 3.0 * ar;
+    grao = mix(0.5, n(vec2(sg * 0.9, t * 46.0)), fino); pingo = mix(0.5, n(vec2(sg * 2.1, t * 96.0)), fino);
+  }
   float rasga = smoothstep(0.03, 0.34, ar + (g1 - 0.5) * 0.22);
   if (vBate >= 0.0) agua = agua * 1.15 - 0.10;
   agua = mix(0.10 + 0.34 * g1 + 0.20 * g2, agua, rasga);
+  agua += rasga * (0.35 + 0.65 * ar) * ((grao - 0.5) * 0.62 + (pingo - 0.5) * 0.42);
   float meio = 1.0 - abs(vFio), beirada = n(vec2(t * 3.4, sign(vFio) * 5.0 + 2.0)) * 0.6 + n(vec2(t * 9.0, sign(vFio) * 3.0)) * 0.4;
   // na beirada a lâmina é lisa e âmbar; descendo ela pega ar e fica creme
   float branco = clamp(rasga * smoothstep(0.26, 0.98, agua * 0.98 + 0.42 * ar - 0.04) + estouro * 0.7, 0.0, 1.0);
   float a;
   if (uCamada < 0.5) {
-    a = smoothstep(0.02 + 0.16 * ar, 0.10 + 0.46 * ar, agua * 0.85 + meio * 0.24); // abre vãos só embaixo
-    float solta = vBate < 0.0 ? 0.0 : 0.55, franja = beirada + (g2 - 0.5) * 0.8 * solta;
-    a *= smoothstep(0.0, 0.14 + 0.24 * ar + 0.35 * solta, meio - franja * (0.08 + 0.42 * ar + 0.40 * solta));
+    a = smoothstep(0.02 + 0.16 * ar, 0.10 + (0.46 + 0.34 * fino) * ar, agua * 0.85 + meio * 0.24); // abre vãos só embaixo
+    float solta = vBate < 0.0 ? 0.0 : 0.55, franja = beirada + (g2 - 0.5) * 0.8 * solta + ((grao - 0.5) * 0.9 + (pingo - 0.5) * 0.6) * ar;
+    a *= smoothstep(0.0, 0.14 + (0.24 + 0.22 * fino) * ar + 0.35 * solta, meio - franja * (0.08 + 0.42 * ar + 0.40 * solta));
     a = mix(a * mix(0.80, 0.97, branco), a, estouro);
   } else {
     // véu: borrifo macio que o ar da queda arranca da massa; dá volume e desfaz a silhueta
@@ -131,11 +137,12 @@ void main() {
   float pe = smoothstep(48.0, 4.0, vY + 22.0 * (g1 - 0.5));
   a *= smoothstep(-3.0, mix(15.0, 20.0, uCamada), vY + 7.0 * (g2 - 0.5));
   a *= smoothstep(-0.62, -0.40, vTempo);
-  if (a < mix(0.14 + 0.34 * n(vec2(s * 1.7, t * 16.0)) * (1.0 - pe), 0.004, uCamada)) discard;
+  if (a < mix(mix(0.14 + 0.34 * n(vec2(s * 1.7, t * 16.0)) * (1.0 - pe), 0.05, fino), 0.004, uCamada)) discard;
   // água de igarapé, cor de chá: fina deixa passar o âmbar, com ar vira creme
   vec3 cor = mix(mix(vec3(0.085, 0.052, 0.022), vec3(0.30, 0.195, 0.092), smoothstep(0.15, 0.62, agua)), mix(vec3(0.68, 0.585, 0.44), vec3(0.84, 0.81, 0.74), smoothstep(0.10, 0.75, ar)), branco);
   cor = mix(cor, vec3(0.86, 0.83, 0.76), clamp(pe * 0.85 + 0.30 * ar * ar * agua, 0.0, 1.0));
   cor = mix(cor, vec3(0.76, 0.72, 0.64), max(estouro * 0.6, uCamada * 0.7));
+  cor += vec3(0.20, 0.20, 0.19) * smoothstep(0.62, 0.90, pingo) * smoothstep(0.45, 0.75, grao) * rasga; // gota que pega a luz
   // relevo da lâmina: a cabeça do bloco pega o céu, o vão entre dois fica na sombra
   float lado = b1 - bloco(s + 1.5, t, 0.24, 7.5) + (g2 - n(vec2((s + 1.0) * 0.36 + 5.0, t * 5.0)));
   float sombra = clamp(0.10 + 1.08 * agua + lado * 0.60 * rasga + 0.10 * estouro, 0.20, 1.20);
@@ -306,7 +313,7 @@ ${BEIRA_GLSL}
   float lamina = n(vec2(cota * 0.17, vLado * 0.006)) * 0.6 + n(vec2(cota * 0.55, vLado * 0.014 + 4.0)) * 0.4;
   r *= mix(1.0, mix(0.50, 1.28, smoothstep(0.25, 0.72, lamina)), smoothstep(0.75, 0.35, abs(normalize(vWN).y)) * (1.0 - verde * 0.6));
   // acima da beirada é morro de mata, não pedra lavada: musgo e folha escura
-  r = mix(r, mu * 0.55, 0.88 * smoothstep(uAltura + 1.0, uAltura + 13.0, vW.y + 9.0 * n(vec2(vLado, vW.y) * 0.09)));
+  r = mix(r, mu * vec3(0.52, 0.66, 0.40), 0.94 * smoothstep(uAltura + 1.0, uAltura + 13.0, vW.y + 9.0 * n(vec2(vLado, vW.y) * 0.09)));
   r *= 1.0 - 0.50 * perto * smoothstep(uAltura + 2.0, uAltura - 18.0, vW.y);
   float molh = max(max(perto, molhaBeira(vW, uTime)), uMolhado * 0.8);
   r *= mix(vec3(1.0), vec3(0.46, 0.40, 0.33), molh);
@@ -408,7 +415,7 @@ export class Waterfall {
     const altoFio = hb + 5; // altura da água na beirada, de onde as pedras do caminho são contadas
     caminhos(altoFio);
     // o morro continua atrás da queda e abraça os lados; só o riacho corta um vale nele
-    const lombo = (s, t) => (34 + 40 * (ruido.noise(s / 90, t / 90 + 3) + 0.5)) * passo(-215, -150, t) * (1 - passo(tw0 - 190, tw0 - 95, t + ruido.noise(s / 35, 8) * 40)) * passo(0, 1, (Math.abs(s + 18 * Math.sin(t / 40)) - mix(24, 112, passo(-150, tw0 - 150, t))) / 80 + 1.2 * passo(-60, -140, t));
+    const lombo = (s, t) => (34 + 40 * (ruido.noise(s / 90, t / 90 + 3) + 0.5)) * (0.72 + 0.34 * blocos(s / 37 + t / 60, 9)) * passo(-215, -150, t) * (1 - passo(tw0 - 190, tw0 - 95, t + ruido.noise(s / 35, 8) * 40)) * passo(0, 1, (Math.abs(s + 18 * Math.sin(t / 40)) - mix(24, 112, passo(-150, tw0 - 150, t))) / 80 + 1.2 * passo(-60, -140, t));
     const pos = [], lado = [], idx = [];
     for (let i = 0; i <= C; i++) {
       const s = ((i / C) * 2 - 1) * L, b = beira(s, i), c = cols[i];
@@ -579,6 +586,11 @@ export class Waterfall {
       const [x, y] = P(s, t);
       if (z < f.H(x, y) - 2) continue;
       props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp: ['feto', 'anturio', 'feto2', 'ubim', 'taja', 'calateia', 'feto'][k % 7], x, y, z: z - 3, s: 0.6 + Math.abs(a) * 0.5, rot: k * 1.9 });
+    }
+    for (let k = 0; k < 90; k++) {
+      const s = (k % 2 ? 1 : -1) * (95 + sorte(k, 11) * 205), t = -185 + sorte(k, 13) * 150, z = alt(s, t), [x, y] = P(s, t);
+      if (z < f.H(x, y) - 2) continue;
+      props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp: ['ubim', 'feto', 'calateia', 'feto2', 'anturio', 'taja'][k % 6], x, y, z: z - 7, s: 1.0 + sorte(k, 17) * 0.8, rot: k * 2.1 });
     }
     // capoeira agarrada no talude dos lados: é o que faz a pedra parecer parte do morro
     for (let k = 0; k < 130; k++) {

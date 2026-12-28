@@ -21,7 +21,7 @@ function ondula(m) {
     shader.uniforms.uTime = windUniforms.uTime;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { float dorso = smoothstep(-0.1, 0.75, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); float cinza = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
-    diffuseColor.rgb = mix(mix(vec3(cinza), diffuseColor.rgb, 0.70), vec3(0.55, 0.62, 0.36) * cinza * 0.42, dorso); }`);
+    diffuseColor.rgb = mix(mix(vec3(cinza), diffuseColor.rgb, 0.42), vec3(0.55, 0.62, 0.36) * cinza * 0.42, dorso); }`);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>

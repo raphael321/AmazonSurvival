@@ -51,6 +51,17 @@ ${LUZ_GLSL}
 ${SKY_GLSL}
 ${TEMPO_GLSL}
 uniform sampler2D uMap, uPerto, uOndas, uTela, uTelaP, uEspelho, uContato;
+// bolhas: anéis finos de tamanhos variados
+float bolhas(vec2 p) {
+  vec2 i = floor(p), f = fract(p); float d = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), q = i + g;
+    vec3 k = fract(sin(vec3(dot(q, vec2(127.1, 311.7)), dot(q, vec2(269.5, 183.3)), dot(q, vec2(74.7, 246.1)))) * 43758.5453);
+    float raio = 0.22 + 0.40 * k.z * k.z, e = length(g + k.xy * 0.8 + 0.1 - f) / raio;
+    d = max(d, smoothstep(0.55, 0.92, e) * smoothstep(1.12, 0.96, e) + 0.35 * smoothstep(0.30, 0.0, length(g + k.xy * 0.8 + 0.1 - f + vec2(0.3, 0.3) * raio) / raio));
+  }
+  return d;
+}
 uniform vec2 uNF; // perto e longe da câmera
 uniform vec3 uOrigin, uPertoO, uContatoO; // x, z do canto e tamanho
 uniform mat4 uEspelhoM;
@@ -155,7 +166,7 @@ void main() {
   if (uTemProf > 0.5) {
     // com a profundidade da tela, a margem, a pedra e a perna de quem nada entram na conta
     prof = max(0.0, dist * (zTela(suv) / vFogDepth - 1.0) * V.y + marola * 0.5);
-    des *= smoothstep(0.0, 14.0, prof);
+    des = incl * min(prof, 70.0) * 0.45 / dist;
     float z = zTela(clamp(suv + des, 0.001, 0.999));
     if (z < vFogDepth) { des = vec2(0.0); z = zTela(suv); } // não puxa para dentro d'água o que está fora dela
     caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;
@@ -233,9 +244,17 @@ void main() {
   vec2 torce = (texture2D(uOndas, xz / 97.0 - uTime * 0.017).rg - 0.5) * 0.55;
   float bolha = texture2D(uOndas, xz / 33.0 + torce + dv * 0.02).b * 0.6 + texture2D(uOndas, xz.yx / 14.0 - torce + uTime * 0.03).b * 0.4;
   miudo = clamp(mix(miudo, smoothstep(0.30, 0.70, miudo) * 0.75 + bolha * 0.45, 0.35 + 0.65 * perto), 0.0, 1.0);
+  vec2 pe = fwidth(xz); float junto = smoothstep(420.0, 130.0, dist) * (1.0 - smoothstep(0.25, 0.9, max(pe.x, pe.y))), bol = 0.0;
+  if (junto > 0.01 && ferve > 0.05) {
+    vec2 pa = a + torce * 9.0, pb = b + torce * 9.0;
+    bol = mix(max(bolhas(pa / 5.5), bolhas(pa / 12.0) * 0.8), max(bolhas(pb / 5.5), bolhas(pb / 12.0) * 0.8), mk);
+    miudo = mix(miudo, clamp(miudo * 0.78 + 0.42 * bol, 0.0, 1.0), junto);
+  }
   renda = mix(renda, 0.25 + 0.95 * miudo, ferve * 0.85);
   float quant = clamp(beira + cordao * mix(1.0, 0.4, clara) + min(rastro, 0.75) * 0.42 + queda * 1.45 + 0.42 * uQueda.w * exp(-dq * 0.75) * smoothstep(0.35, 0.65, grumo), 0.0, 1.4);
   float espuma = smoothstep(1.02 - quant, 1.42 - quant, renda * 0.72 + grumo * 0.42) * clamp(quant * 1.7, 0.0, 1.0);
+  // longe do impacto a espuma abre vãos por onde aparece a água escura
+  espuma *= mix(1.0, smoothstep(0.24, 0.52, miudo), 0.7 * junto * ferve * (1.0 - exp(-dq * dq * 3.0)));
   espuma = max(espuma, coroa * 0.55);
   col = mix(col, naTela(mix(vec3(0.62, 0.56, 0.44), vec3(0.70, 0.65, 0.55) * (0.30 + 1.05 * miudo), max(clara, queda)) * (ceuLuz * mix(1.0, 1.35, queda) + solLuz * mix(0.9, 0.50, queda))), espuma * 0.86);
 
