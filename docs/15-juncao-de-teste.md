@@ -1,6 +1,6 @@
 # Junção de teste das quatro frentes (28/12/2026)
 
-Branch local `web-integracao`, a partir de `8377115`. Entraram, nesta ordem: `web-animais` 531b9f4, `web-aguas` 33920b5, `web-terreno` 8628926, `web-clima` 6c5c2d9 e a segunda leva da `web-terreno`, d1b3b97. A branch não foi enviada ao GitHub. A `claude/project-thread-61ep4w-web` e a página de jogar não foram tocadas.
+Branch local `web-integracao`, a partir de `8377115`. Entraram, nesta ordem: `web-animais` 531b9f4, `web-aguas` 33920b5, `web-terreno` 8628926, `web-clima` 6c5c2d9 e as levas seguintes da `web-terreno`, até 02f4b70. A branch não foi enviada ao GitHub. A `claude/project-thread-61ep4w-web` e a página de jogar não foram tocadas.
 
 ## Conflitos
 
@@ -18,7 +18,7 @@ Branch local `web-integracao`, a partir de `8377115`. Entraram, nesta ordem: `we
 
 - **Pontes, resolvido:** com o passo maior nas pontas, quem entrava rente ao corrimão subia na corda e caía na água. Com a trava da terreno (64842f4), 18 de 18 travessias no jogo terminaram sem queda.
 - **Bichos parados na margem, defeito antigo, corrigido aqui (`dinos.js`):** a onça passava 20% do tempo querendo andar e sem sair do lugar perto da água; agora 6%. O Amazonssauro foi de 7% para 4%. Na encosta, correndo, o corpo flutuava até 46 cm; agora até 24. O barranco novo não piorou nada disso. Prova: `tools/estudio/barranco-bichos.mjs`.
-- **Barranco novo do rio, visual (terreno):** de longe, à direita da cachoeira e no ponto "rio", ele aparece como blocos retos cor de tijolo.
+- **Barranco novo do rio, visual (terreno):** de longe parecia um bloco cor de tijolo. A cor foi corrigida em 0fa9efd; no ponto "rio" a beirada ainda é um pouco reta.
 - **Montagem do mapa mais lenta:** o pior quadro com plantas, correndo, foi de 11 para 18 ms no teste sem navegador, e o de montar o chão de 7 para 11 a 14 ms. Pode aparecer como engasgo ao correr.
 
 ## Defeitos de imagem apontados pela frente de clima
@@ -33,4 +33,22 @@ Branch local `web-integracao`, a partir de `8377115`. Entraram, nesta ordem: `we
 
 ## Quadros por segundo
 
-(a medir)
+RTX 4050 do notebook, 1920 x 1080, qualidade 4, sem limite de quadros. Ordem: base, junção, junção, base. Cada medida começou com a placa abaixo de 61 °C e sem o Unity usando a placa. A junção medida foi a e86ce0a; os dois últimos commits do terreno, só de cor, vieram depois.
+
+| Trecho | Base 8377115 | Junção |
+|---|---|---|
+| Andando, mediana | 11,3 e 10,7 ms | 12,4 e 12,1 ms |
+| Andando, 1% pior | 43,7 e 25,8 ms | 21,5 e 21,2 ms |
+| Nadando, mediana | 11,2 e 10,9 ms | 12,1 e 12,0 ms |
+| Cachoeira, mediana | 10,3 e 9,5 ms | 10,5 e 10,3 ms |
+| Cachoeira, pior quadro | 513 e 800 ms | 18 e 17 ms |
+| Ponto trilha | 90 e 97 FPS | 93 e 92 FPS |
+| Ponto rio | 97 e 107 FPS | 97 e 95 FPS |
+| Ponto cachoeira | 78 e 87 FPS | 91 e 96 FPS |
+| Ponto campo | 98 e 103 FPS | 93 e 97 FPS |
+| Ponto noite | 97 e 97 FPS | 97 e 86 FPS |
+
+- A junção custa cerca de 1,2 ms a mais por quadro andando e fica abaixo do limite de 16,6 ms.
+- As paradas longas na cachoeira aparecem na base nas três medidas feitas e em nenhuma das três da junção. Não sabemos qual mudança as tirou.
+- O valor de 17,2 ms visto antes foi com a placa a 85 °C e não se repetiu.
+- Com a placa quente e as fotos em sequência, o contador da tela já marcou 39 FPS na cachoeira.
