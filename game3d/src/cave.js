@@ -325,7 +325,7 @@ export class Cave {
       }
       if (i % 2 === 0) {
         const L = new THREE.PointLight(i % 4 ? '#c79bff' : '#7fe3ff', 7, 1000, 1.1);
-        L.position.copy(T3(px, py, floor + 60));
+        L.position.copy(T3(px, py, floor + 135));
         g.add(L);
         this.crystals.push(L);
       }
