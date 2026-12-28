@@ -16,7 +16,7 @@ Branch local `web-integracao`, a partir de `8377115`. Entraram, nesta ordem: `we
 
 ## O que quebrou ou piorou
 
-- **Pontes, resolvido:** com o passo maior nas pontas, quem entrava rente ao corrimão subia na corda e caía na água. Com a trava da terreno (64842f4), 18 de 18 travessias no jogo terminaram sem queda.
+- **Pontes, resolvido:** com o passo maior nas pontas, quem entrava rente ao corrimão subia na corda e caía na água. Com a trava da terreno (64842f4), nenhuma das 18 travessias no jogo terminou em queda, e 17 chegaram ao outro lado. A que falta está abaixo, em "Fica em aberto na ponte".
 - **Bichos parados na margem, defeito antigo, corrigido aqui (`dinos.js`):** a onça passava 20% do tempo querendo andar e sem sair do lugar perto da água; agora 6%. O Amazonssauro foi de 7% para 4%. Na encosta, correndo, o corpo flutuava até 46 cm; agora até 24. O barranco novo não piorou nada disso. Prova: `tools/estudio/barranco-bichos.mjs`.
 - **Barranco novo do rio, visual (terreno):** de longe parecia um bloco cor de tijolo. A cor foi corrigida em 0fa9efd; no ponto "rio" a beirada ainda é um pouco reta.
 - **Montagem do mapa mais lenta:** o pior quadro com plantas, correndo, foi de 11 para 18 ms no teste sem navegador, e o de montar o chão de 7 para 11 a 14 ms. Pode aparecer como engasgo ao correr.
@@ -87,3 +87,7 @@ Com a segunda rodada do clima (a18ea20: sombra do fogo, relâmpago com direção
 Não conferido aqui: o clarão do raio na tela. A cena `trovao` só avisa os bichos.
 
 Com a beirada do rio nova do terreno (1a55bcd): 83 a 85 FPS andando, console sem erros. Bichos na margem, 148 casos cada: onça parada querendo andar 6,9% do tempo (antes 5,8%) e Amazonssauro 4,8% (antes 4,4%); a onça afunda até 30 cm (antes 22). Os pontos sorteados mudam com o terreno, então a diferença é pequena demais para concluir piora.
+
+### Fica em aberto na ponte
+
+Na ponte `ponte@-4,0`, quem chega rente ao corrimão do lado baixo para em frente à cabeceira: o chão está em 6 a 7, a tábua em 25, e o passo maior só vale a menos de 15 do eixo. No teste o jogador parou a 17 do eixo. Repete igual antes e depois da beirada nova (17 de 18 nas duas vezes). Pela conta, basta dar um passo para o meio ou pular; isso não foi testado. O ajuste é em `naPonta` (`physics3d.js`), da frente do terreno; alargar a faixa sem cuidado traz de volta a queda na água.
