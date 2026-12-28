@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { build } from 'esbuild';
 
 const aqui = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -24,7 +25,8 @@ await new Promise((ok) => srv.once('listening', ok));
 // sem trava de 60: o número mostra a folga que sobra na placa
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--force_high_performance_gpu', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.LIMITE ? [] : ['--disable-frame-rate-limit']), ...(process.env.LIMITE ? [] : ['--disable-gpu-vsync'])] });
 try {
-  const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+  const dpr = +(process.env.DPR || 1); // DPR=1.25 imita o Windows com a tela em 125%: mesmos pixels, outra conta na qualidade automática
+  const p = await b.newPage({ viewport: { width: Math.round(1920 / dpr), height: Math.round(1080 / dpr) }, deviceScaleFactor: dpr });
   p.on('console', (m) => m.type() === 'error' && console.log('página:', m.text()));
   p.on('pageerror', (e) => console.log('erro:', e.message));
   const t0 = Date.now();
@@ -236,6 +238,87 @@ try {
       await p.keyboard.up('w'); await p.keyboard.up('Shift'); await foto('joga-fim');
       const r = await p.evaluate(() => { const L = __J.slice(5).sort((a, b) => a - b); return { quadros: L.length, mediana: +L[L.length >> 1].toFixed(1), p99: +L[Math.floor(L.length * 0.99)].toFixed(1), acima50ms: L.filter((x) => x > 50).length, max: +L.at(-1).toFixed(0) }; });
       console.log('## joga', alvos.length ? 'NÃO chegou' : 'chegou à cachoeira', JSON.stringify(await onde()), JSON.stringify(r));
+    }
+    if (c === 'longo') {
+      // jogo contínuo: anda sem parar entre os lugares conhecidos por MINUTOS e mostra onde o FPS estabiliza com a placa quente.
+      // AUTO=1 deixa a qualidade automática ligada. Depois, com a placa ainda quente, desliga uma parte por vez (PARTES=1).
+      const placa = () => new Promise((ok) => execFile('nvidia-smi', ['--query-gpu=temperature.gpu,clocks.gr,power.draw,utilization.gpu', '--format=csv,noheader,nounits'], { timeout: 8000 }, (e, s) => ok(e ? null : s.trim().split(',').map((v) => +(+v).toFixed(0)))));
+      const TETO = +(process.env.TETO || 87); let quente = false;
+      await p.evaluate((a) => { const q = __game.qualidade; q.auto = a; if (!a) { q.n = 4; q.aplica(); } }, !!process.env.AUTO);
+      // três relógios: o quadro inteiro, o tempo do código e o tempo da placa (consulta do WebGL). Sem os dois últimos não dá para saber quem segura
+      console.log('relógio da placa', await p.evaluate(() => {
+        const g = __game, gl = g.renderer.getContext(), X = gl.getExtension('EXT_disjoint_timer_query_webgl2'), pend = []; window.__L = []; window.__G = []; window.__J = [];
+        const base = g.pos.render.bind(g.pos); window.__PR = base;
+        window.__pinta = base;
+        g.pos.render = (...x) => {
+          const q = X && pend.length < 8 ? gl.createQuery() : null; if (q) gl.beginQuery(X.TIME_ELAPSED_EXT, q);
+          window.__pinta(...x); if (q) { gl.endQuery(X.TIME_ELAPSED_EXT); pend.push(q); }
+          while (pend.length && gl.getQueryParameter(pend[0], gl.QUERY_RESULT_AVAILABLE)) { const o = pend.shift(); if (!gl.getParameter(X.GPU_DISJOINT_EXT)) __G.push(gl.getQueryParameter(o, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(o); }
+        };
+        const raf = window.requestAnimationFrame.bind(window); let a = performance.now();
+        window.requestAnimationFrame = (cb) => raf((n) => { const t = performance.now(); if (cb.name === 'frame') { __L.push(t - a); a = t; } cb(n); if (cb.name === 'frame') __J.push(performance.now() - t); });
+        return !!X;
+      }));
+      const zera = () => p.evaluate(() => { __L.length = __G.length = __J.length = 0; });
+      const med1 = `(L) => { const s = [...L].sort((a, b) => a - b); return s.length ? +s[s.length >> 1].toFixed(2) : null; }`;
+      const lugares = [[555, 1010], [1000, 1330], [470, 262], [-545, 700], [-352, 608]]; let k = 0, ant = [0, 0], preso = 0, desvio = 0, tx = 0;
+      const t0 = Date.now(), fim = (+process.env.MINUTOS || 10) * 60000; let marca = t0, temps = [];
+      await p.keyboard.down('Shift'); await p.keyboard.down('w');
+      while (Date.now() - t0 < fim && !quente) {
+        const [ax, ay] = lugares[k % lugares.length];
+        const o = await p.evaluate(([x, y, d]) => { const P = __game.player; P.hp = 100; __game.gameCam.yaw = Math.atan2(y - P.y, x - P.x) + d; return [P.x, P.y]; }, [ax, ay, desvio]);
+        if (Math.hypot(ax - o[0], ay - o[1]) < 90 || Date.now() - tx > 40000) { k++; tx = Date.now(); }
+        if (Math.hypot(o[0] - ant[0], o[1] - ant[1]) < 12) { preso++; desvio = (preso % 2 ? 1 : -1) * Math.min(1.6, 0.5 + 0.3 * preso); } else if (preso) { preso--; if (!preso) desvio = 0; }
+        ant = o; await p.waitForTimeout(500);
+        if (Date.now() - marca > 30000) {
+          marca = Date.now(); const g = await placa(); if (g && g[0] > TETO) quente = true; if (!g) { console.log('placa não responde'); break; }
+          const m = await p.evaluate(() => { const M = (L) => { const s = L.splice(0).sort((a, b) => a - b); return s.length ? +s[s.length >> 1].toFixed(1) : null; }, placaMs = M(__G), codigoMs = M(__J), L = __L.splice(0).sort((a, b) => a - b), s = L.reduce((a, b) => a + b, 0), q = __game.qualidade; return { fps: Math.round(1000 * L.length / s), mediana: +L[L.length >> 1].toFixed(1), p99: +L[Math.floor(L.length * 0.99)].toFixed(1), placaMs, codigoMs, desenhos: __game.renderer.info.render.calls, nivel: q.n, res: __game.pos.w + 'x' + __game.pos.h }; });
+          console.log('longo', ((Date.now() - t0) / 60000).toFixed(1) + ' min', JSON.stringify(m), 'placa °C, MHz, W, %:', g?.join(' '));
+        }
+      }
+      await p.keyboard.up('w'); await p.keyboard.up('Shift');
+      if (quente) console.log('PAROU: passou de ' + TETO + ' °C');
+      if (process.env.PARTES && !quente) {
+        const nomes = await p.evaluate(() => {
+          const g = __game, E = [...g.world.pool.entries.entries()], peso = new Map();
+          const grupo = (n) => 'mata ' + n.replace(/@.*/, '').replace(/^\w:/, '').replace(/[-_\d].*/, '');
+          for (const [n, e] of E) { const gr = grupo(n), t = (e.geo.index?.count || e.geo.attributes.position.count) / 3 * (e.mesh?.userData.vistas || 0); peso.set(gr, (peso.get(gr) || 0) + t); }
+          const some = (lista) => { const A = lista.map((m) => m && [m, m.layers.mask]).filter(Boolean); for (const [m] of A) m.layers.mask = 0; return () => { for (const [m, k] of A) m.layers.mask = k; }; };
+          const PR = window.__PR, Q = g.qualidade, F = (window.__F = {
+            sombra: () => { g.view.shadows = false; return () => { g.view.shadows = true; }; },
+            'sombra toda': () => { g.renderer.shadowMap.enabled = false; for (const m of g.scene.children) if (m.isLight) m.castShadow = false; return () => { g.renderer.shadowMap.enabled = true; for (const m of g.scene.children) if (m.isDirectionalLight) m.castShadow = true; }; },
+            espelho: () => { const v = g.water.reflexo; g.water.reflexo = 0; return () => { g.water.reflexo = v; }; },
+            'água inteira': () => some([g.water.mesh]),
+            feixes: () => { const v = g.pos.constructor && g.pos; const a = g.imagem.feixes; g.imagem.feixes = 0; return () => { g.imagem.feixes = a; }; },
+            'oclusão e feixes': () => { window.__pinta = (s, c, o) => PR(s, c, { ...o, nivel: 0 }); return () => { window.__pinta = PR; }; },
+            capim: () => some([g.grass.mesh]),
+            céu: () => some([g.sky.mesh]),
+            'detalhe 0,75': () => { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Q), 'detalhe'); Object.defineProperty(Q, 'detalhe', { get: () => 0.75, configurable: true }); g.world.pool.detalhe = 0.75; return () => { delete Q.detalhe; g.world.pool.detalhe = 1; }; },
+            'mata inteira': () => some(E.map(([, e]) => e.mesh)),
+            'resolução 0,9': () => { Q.n = 3; Q.aplica(); return () => { Q.n = 4; Q.aplica(); }; },
+            'resolução 0,8': () => { Q.n = 2; Q.aplica(); return () => { Q.n = 4; Q.aplica(); }; },
+          });
+          const pes = [...peso].sort((a, b) => b[1] - a[1]).slice(0, 7);
+          for (const [gr] of pes) F[gr] = () => some(E.filter(([n]) => grupo(n) === gr).map(([, e]) => e.mesh));
+          return { nomes: Object.keys(F), pes: pes.map(([n, t]) => n + ' ' + Math.round(t / 1000) + 'k') };
+        });
+        console.log('triângulos à vista', nomes.pes.join(', '));
+        await p.evaluate(() => { __game.qualidade.auto = false; __game.qualidade.n = 4; __game.qualidade.aplica(); });
+        const med = async () => { await p.waitForTimeout(500); await zera(); await p.waitForTimeout(1300); return p.evaluate(`[__L, __G, __J].map(${med1})`); };
+        const meio = (v) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1]; };
+        for (const onde of (process.env.ONDE || 'cachoeira campo trilha').split(' ')) {
+          await p.evaluate((n) => { __game.ponto(n); }, onde); await p.waitForTimeout(6000); const T = {}; let ref = await med(); const R0 = [ref];
+          for (let volta = 0; volta < 3; volta++) for (const n of nomes.nomes) {
+            await p.evaluate((n) => { window.__volta = __F[n](); }, n); const sem = await med(); await p.evaluate(() => { __volta(); }); const depois = await med();
+            (T[n] ||= []).push([0, 1, 2].map((i) => (ref[i] + depois[i]) / 2 - sem[i])); ref = depois; R0.push(ref);
+          }
+          const L = Object.entries(T).map(([n, v]) => [n, ...[0, 1, 2].map((i) => meio(v.map((x) => x[i])))]);
+          console.log('partes', onde, 'quadro, placa, código (ms):', [0, 1, 2].map((i) => meio(R0.map((x) => x[i])).toFixed(1)).join(' ')); for (const [n, a, b, c] of L.sort((a, b) => b[2] - a[2])) console.log('   ', n.padEnd(18), 'quadro', a.toFixed(1), ' placa', b.toFixed(1), ' código', c.toFixed(1));
+          const g = await placa(); console.log('   placa °C, MHz, W, %:', g?.join(' '));
+          if (g && g[0] > TETO) { console.log('PAROU: passou de ' + TETO + ' °C'); break; }
+        }
+        await p.evaluate(() => { __game.ponto(); });
+      }
     }
     if (c === 'fpspontos') {
       // quadros por segundo nos pontos fixos: câmera, hora e clima iguais em qualquer versão
