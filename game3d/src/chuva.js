@@ -113,13 +113,16 @@ void main() {
     }));
     // chuva ao longe: dois véus em volta da câmera, com fios que não se contam mais um a um
     const veu = [560, 1050].map((r, i) => { const c = new THREE.CylinderGeometry(r, r, 1400, 48, 1, true); c.setAttribute('aR', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2).map((_, k) => (k % 2 ? i : r)), 2)); return c; });
-    this.veu = new THREE.Mesh(mergeGeometries(veu), new THREE.ShaderMaterial({
+    const gv = mergeGeometries(veu);
+    this.pe = new THREE.BufferAttribute(new Float32Array(gv.attributes.position.count), 1).setUsage(THREE.DynamicDrawUsage); // altura do chão ou da água embaixo de cada coluna
+    gv.setAttribute('aPe', this.pe);
+    this.veu = new THREE.Mesh(gv, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.BackSide,
-      vertexShader: 'attribute vec2 aR; varying vec3 vP; varying vec2 vR; void main() { vP = position; vR = aR; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
+      vertexShader: 'attribute vec2 aR; attribute float aPe; varying vec3 vP; varying vec2 vR; varying float vPe; void main() { vP = position; vR = aR; vPe = position.y + cameraPosition.y - aPe; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
       fragmentShader: /* glsl */ `
 ${LUZ_GLSL}
 uniform vec3 uHor; uniform vec2 uWindDir; uniform float uTime, uChuva, uRelampago, uWindStr;
-varying vec3 vP; varying vec2 vR;
+varying vec3 vP; varying vec2 vR; varying float vPe;
 float h1(float n) { return fract(sin(mod(n, 6151.0) * 12.9898) * 43758.5453); }
 void main() {
   float an = atan(vP.z, vP.x), y = vP.y, soma = 0.0;
@@ -133,7 +136,7 @@ void main() {
   }
   // cortinas largas que passam com o vento
   float cortina = 0.55 + 0.45 * sin(an * 3.0 + uTime * 0.35 + 1.7 * sin(an * 2.0 - uTime * 0.21));
-  float a = (soma * 0.085 + 0.034 * uChuva) * mix(0.8, 1.35 * cortina, smoothstep(0.6, 1.0, uChuva)) * smoothstep(0.12, 0.55, uChuva) * smoothstep(700.0, 380.0, abs(vP.y));
+  float a = (soma * 0.085 + 0.034 * uChuva) * mix(0.8, 1.35 * cortina, smoothstep(0.6, 1.0, uChuva)) * smoothstep(0.12, 0.55, uChuva) * smoothstep(700.0, 380.0, abs(vP.y)) * smoothstep(12.0, 200.0, vPe); // some antes de tocar o chão: o corte desenhava um arco no rio
   gl_FragColor = vec4(max(uSkyCol * 0.34, uHor * 0.95) + vec3(0.75, 0.85, 1.0) * uRelampago * 1.1, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -148,6 +151,8 @@ void main() {
     scene.add(this.riscos, this.resp);
   }
 
+  piso(x, y) { return Math.max(this.world.field.H(x, y), this.world.nivelPoca?.(x, y) ?? 2.5); }
+
   update(dt, t, camera, altura, visivel, detalhe) {
     const f = CLIMA.chuva, on = visivel && f > 0.02;
     this.riscos.visible = this.resp.visible = on; this.veu.visible = visivel && f > 0.12;
@@ -156,12 +161,17 @@ void main() {
     this.uniforms.uDet.value = detalhe;
     this.uniforms.uHor.value.copy(SKY.horizon);
     this.uniforms.uPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / altura; // tamanho de 1 pixel a 1 unidade
+    if (this.veu.visible) {
+      const p = this.veu.geometry.attributes.position, h = this.pe.array;
+      for (let i = 0; i < p.count; i++) h[i] = p.getY(i) < 0 && i >= 49 && p.getX(i) === p.getX(i - 49) ? h[i - 49] : this.piso(camera.position.x + p.getX(i), camera.position.z + p.getZ(i));
+      this.pe.needsUpdate = true;
+    }
     // respingos caem à frente da câmera, mais densos perto
     this.falta += dt * RESP * 3.6 * f;
     const e = camera.matrixWorld.elements, ang = Math.atan2(-e[10], -e[8]);
     for (; this.falta > 1; this.falta--) {
       const a = ang + (Math.random() - 0.5) * 1.7, d = 90 + 620 * Math.random() ** 1.5, x = camera.position.x + Math.cos(a) * d, y = camera.position.z + Math.sin(a) * d;
-      this.r.set([x, Math.max(this.world.field.H(x, y), this.world.nivelPoca?.(x, y) ?? 2.5) + 0.5, y, t - Math.random() * dt], this.i * 4);
+      this.r.set([x, this.piso(x, y) + 0.5, y, t - Math.random() * dt], this.i * 4);
       this.i = (this.i + 1) % RESP;
     }
     this.rAttr.needsUpdate = true;
