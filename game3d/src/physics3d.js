@@ -10,7 +10,8 @@ import { MeshBVH } from 'three-mesh-bvh';
 
 export const STEP = 24; // degrau que o personagem sobe sem pular
 const PONTA = 16; // a cabeceira mais alta da ponte passa do degrau comum: ali o passo é maior (só nos últimos 45 de cada ponta)
-const naPonta = (b, x, y) => b && Math.abs((x - b.x) * b.dx + (y - b.y) * b.dy) > b.length / 2 - 45 ? PONTA : 0;
+// e só no meio do tabuleiro: rente ao corrimão, o passo maior fazia subir na corda e cair na água
+const naPonta = (b, x, y) => b && Math.abs((x - b.x) * b.dx + (y - b.y) * b.dy) > b.length / 2 - 45 && Math.abs((y - b.y) * b.dx - (x - b.x) * b.dy) < 15 ? PONTA : 0;
 const FRESTA = 8; // meia largura do vão entre tábuas da ponte que o pé cobre
 export const DEEP = -6; // abaixo disso o chão está debaixo d'água funda: nada
 const GRAVITY = 1500;

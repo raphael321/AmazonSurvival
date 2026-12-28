@@ -237,6 +237,23 @@ try {
       const r = await p.evaluate(() => { const L = __J.slice(5).sort((a, b) => a - b); return { quadros: L.length, mediana: +L[L.length >> 1].toFixed(1), p99: +L[Math.floor(L.length * 0.99)].toFixed(1), acima50ms: L.filter((x) => x > 50).length, max: +L.at(-1).toFixed(0) }; });
       console.log('## joga', alvos.length ? 'NÃO chegou' : 'chegou à cachoeira', JSON.stringify(await onde()), JSON.stringify(r));
     }
+    if (c === 'pontes') {
+      // entra em cada ponte pelas duas pontas e nas beiradas, só com teclado: sobe na hora certa? cai? prende?
+      const L = await p.evaluate(() => { const B = __game.world.bridges, r = new Map(); for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) { const b = B.forChunk(i, j); if (b) r.set(b.id, { id: b.id, x: b.x, y: b.y, dx: b.dx, dy: b.dy, l: b.length, z: b.deckZ, m: B.halfWidth, H: [-1, 1].map((s) => Math.round(__game.world.field.H(b.x + s * b.dx * (b.length / 2 + 30), b.y + s * b.dy * (b.length / 2 + 30)))) }); } return [...r.values()].sort((a, b) => Math.hypot(a.x + 352, a.y - 608) - Math.hypot(b.x + 352, b.y - 608)).slice(0, 3); });
+      console.log('pontes', L.length);
+      for (const [n, b] of L.entries()) for (const s of [-1, 1]) for (const lado of (process.env.DESVIOS || '0 0.75 1.5').split(' ').map(Number)) {
+        await limpa();
+        await p.evaluate(([b, s, lado]) => {
+          const g = __game, D = b.l / 2 + 110; g.dinos.update = () => {}; const px = -b.dy * lado * b.m, py = b.dx * lado * b.m;
+          g.player.x = b.x + s * b.dx * D + px; g.player.y = b.y + s * b.dy * D + py; g.player.z = g.world.field.H(g.player.x, g.player.y) + 4; g.player.hp = 100; g.gameCam.yaw = Math.atan2(-s * b.dy, -s * b.dx);
+        }, [b, s, lado]);
+        await p.waitForTimeout(n || lado || s > 0 ? 700 : 5000);
+        await p.evaluate(([b, s]) => { const g = __game, R = (window.__P = { liga: true, q: [] }); (function r() { if (!R.liga) return; const P = g.player; R.q.push([((P.x - b.x) * b.dx + (P.y - b.y) * b.dy) * s, P.z, g.world.field.H(P.x, P.y), -(P.x - b.x) * b.dy + (P.y - b.y) * b.dx]); requestAnimationFrame(r); })(); }, [b, s]);
+        await p.keyboard.down('w'); await p.waitForTimeout(((b.l + 220) / 115) * 1000 + 600); await p.keyboard.up('w');
+        const r = await p.evaluate(([b, rastro]) => { __P.liga = false; const q = __P.q; let sobe = 0, em = 0, cedo = 0; for (let i = 1; i < q.length; i++) { const d = q[i][1] - q[i - 1][1]; if (d > sobe) { sobe = d; em = q[i][0]; } if (Math.abs(q[i][0]) > b.l / 2 + 6 && q[i][1] - Math.max(0, q[i][2]) > 12) cedo++; } const meio = q.filter((v) => Math.abs(v[0]) < b.l / 2 - 20).map((v) => v[1]); return { passou: q.at(-1)[0] < -b.l / 2, fim: Math.round(q.at(-1)[0]), maiorSubida: +sobe.toFixed(1), aDaPonta: Math.round(em - b.l / 2), suspensoAntes: cedo, menorNoMeio: Math.round(Math.min(...meio)), ...(rastro ? { rastro: q.filter((_, i) => i % 14 === 0).map((v) => v.map(Math.round).join(' ')).join(' | ') } : {}) }; }, [b, !!process.env.RASTRO]);
+        console.log('ponte', b.id, 'tabua', Math.round(b.z), 'margens', b.H.join('/'), 'lado', s, 'desvio', lado, JSON.stringify(r)); if (!lado && s < 0) await foto(`ponte-${n}`);
+      }
+    }
     if (c === 'some') {
       // nada pode sumir nem trocar à vista: corre reto e gira, contando por quadro as peças carregadas e as desenhadas
       await p.evaluate(() => {
