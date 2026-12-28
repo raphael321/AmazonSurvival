@@ -46,7 +46,7 @@ export class Physics {
     let e = M.find((q) => q.v === v && t - q.t < 250 && Math.abs(q.x - x) + r <= q.r && Math.abs(q.y - y) + r <= q.r);
     if (!e) {
       e = { v, t, x, y, r: r + FOLGA, l: S.propsNear(x, y, r + FOLGA).filter((p) => p.phys) };
-      if (M.length > 7) M.shift();
+      if (M.length > 23) M.shift();
       M.push(e);
     }
     return e.l;

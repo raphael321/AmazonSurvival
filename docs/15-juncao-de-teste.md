@@ -79,3 +79,6 @@ Mudanças propostas, já nesta branch, todas sem mudar a imagem:
 Com a resolução automática corrigida, quatro minutos a 1920 x 1080 ficaram entre 88 e 92 FPS, sem baixar a imagem. `tools/estudio/vizinhos.mjs` confere que a busca nova devolve as mesmas plantas: 3000 buscas, nenhuma diferença.
 
 Falta conferir: jogar em navegador sem o relógio da placa (Firefox, Safari), onde vale o caminho reserva da resolução automática.
+
+Qualidade mais baixa (`NIVEL=0`, 1152 x 648), três minutos seguidos na versão final: 92 a 98 FPS. Fotos da cachoeira, campo, trilha e rio sem o tufo verde acima da queda.
+A frente do terreno revisou `terrain3d.js` e `physics3d.js` e aprovou; a guarda de sólidos passou de 8 para 24 lugares, por sugestão dela. A ordem dos vizinhos mudou: vendo cada uso, só o empurrão dos bichos contra troncos soma na ordem, e a diferença é mínima.

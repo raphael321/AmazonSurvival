@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { build } from 'esbuild';
+const NIVEL = +(process.env.NIVEL ?? 4); // nível fixo de qualidade: 0 é o mais baixo
 
 const aqui = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const raiz = process.env.RAIZ ? path.resolve(process.env.RAIZ) : aqui; // RAIZ = outra versão do game3d, para o "antes"
@@ -34,7 +35,7 @@ try {
   await p.waitForFunction(() => window.__game?.dinos.rigs && window.__game.capyMesh.body && window.__game.fish.big, null, { timeout: 60000 });
   await p.waitForFunction(() => !document.body.innerText.includes('Preparando a mata'), null, { timeout: 40000 });
   // a qualidade automática cai durante a abertura: resolução cheia e fixa, senão a foto sai borrada
-  await p.evaluate(() => { const q = __game.qualidade; q.auto = false; q.n = 4; q.aplica(); });
+  await p.evaluate((n) => { const q = __game.qualidade; q.auto = false; q.n = n; q.aplica(); }, NIVEL);
   console.log('abriu em', ((Date.now() - t0) / 1000).toFixed(1), 's');
   console.log('placa:', await p.evaluate(() => { const g = __game.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e.UNMASKED_RENDERER_WEBGL); }));
   await p.waitForTimeout(3500);
@@ -244,7 +245,7 @@ try {
       // AUTO=1 deixa a qualidade automática ligada. Depois, com a placa ainda quente, desliga uma parte por vez (PARTES=1).
       const placa = () => new Promise((ok) => execFile('nvidia-smi', ['--query-gpu=temperature.gpu,clocks.gr,power.draw,utilization.gpu', '--format=csv,noheader,nounits'], { timeout: 8000 }, (e, s) => ok(e ? null : s.trim().split(',').map((v) => +(+v).toFixed(0)))));
       const TETO = +(process.env.TETO || 87); let quente = false;
-      await p.evaluate((a) => { const q = __game.qualidade; q.auto = a; if (!a) { q.n = 4; q.aplica(); } }, !!process.env.AUTO);
+      await p.evaluate(([a, n]) => { const q = __game.qualidade; q.auto = a; if (!a) { q.n = n; q.aplica(); } }, [!!process.env.AUTO, NIVEL]);
       // três relógios: o quadro inteiro, o tempo do código e o tempo da placa (consulta do WebGL). Sem os dois últimos não dá para saber quem segura
       console.log('relógio da placa', await p.evaluate(() => {
         if (__game.qualidade.inicio) __game.qualidade.aoMedir = (v) => __G.push(v); // o jogo já mede
@@ -323,7 +324,7 @@ try {
     }
     if (c === 'perfil') {
       // para onde vai o tempo do código, andando: amostra de 25 s do processador, por função
-      await p.evaluate(() => { const q = __game.qualidade; q.auto = false; q.n = 4; q.aplica(); });
+      await p.evaluate((n) => { const q = __game.qualidade; q.auto = false; q.n = n; q.aplica(); }, NIVEL);
       const cdp = await p.context().newCDPSession(p); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
       await p.keyboard.down('Shift'); await p.keyboard.down('w'); await p.waitForTimeout(3000);
       await cdp.send('Profiler.start'); const q0 = await p.evaluate(() => __game.renderer.info.render.frame);
