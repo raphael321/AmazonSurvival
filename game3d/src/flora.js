@@ -336,7 +336,7 @@ if (uMole > 0.5 && distance(worg.xz, uRastroC) < 700.0) {
 ${fade ? `{ // planta rente à câmera se abaixa e abre caminho, em vez de tapar a tela ou virar pontilhado
   vec3 dc = wpos.xyz - cameraPosition; float longe = length(dc), aperta = 1.0 - smoothstep(48.0, 135.0, longe);
   wpos.y -= aperta * min(max(0.0, wpos.y - worg.y) * 0.8, 70.0); }` : ''}
-${rigido ? '' : `if (uMole < 1.5) { float cv = curvaVista(wpos.xyz, uMole > 0.5 ? 0.0 : 1.0); ${folha ? '' : 'if (uMole < 0.5) cv *= smoothstep(110.0, 240.0, wpos.y - worg.y) * smoothstep(18.0, 70.0, distance(wpos.xz, worg.xz)); /* só o galho, longe do tronco: raiz-escora e tronco ficam no lugar */ '}wpos.y += max(cv, -0.9 * max(0.0, wpos.y - worg.y)); }`}
+${rigido ? '' : `if (uMole < 1.5) { float cv = curvaVista(wpos.xyz, uMole > 0.5 ? 0.0 : 1.0); ${folha ? '' : 'if (uMole < 0.5) cv *= smoothstep(110.0, 240.0, wpos.y - worg.y) * smoothstep(8.0, 120.0, distance(wpos.xz, worg.xz)); /* só o galho, longe do tronco: raiz-escora e tronco ficam no lugar */ '}wpos.y += max(cv, -0.9 * max(0.0, wpos.y - worg.y)); }`}
 vec4 mvPosition = viewMatrix * wpos;
 gl_Position = projectionMatrix * mvPosition;
 vCamD = -mvPosition.z;

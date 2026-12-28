@@ -458,6 +458,7 @@ function update(dt) {
       [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]);
       player.z = world.groundZ(player.x, player.y);
       player.hp = player.maxHp;
+      desmaio();
       const t = toScreen(player.x, player.y, player.z + 95);
       popups.add(t[0], t[1], 'Você desmaiou e acordou no acampamento', { color: '#f29a4b', life: 3 });
     }
@@ -581,6 +582,15 @@ function drawOverlay() {
   popups.draw(hctx);
   drawHud(hctx, sw, sh, { player, capy, hint, fps, showFps: true });
   inv.draw(hctx, sw, sh);
+}
+
+// desmaiou: tudo escurece e volta aos poucos, já no acampamento
+const breu = document.createElement('div');
+breu.style.cssText = 'position:fixed;inset:0;z-index:4;background:#000;opacity:0;pointer-events:none';
+document.body.append(breu);
+function desmaio() {
+  breu.getAnimations().forEach((a) => a.cancel());
+  breu.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 2200, easing: 'ease-out' });
 }
 
 let aberto = false, pinta = false; // na abertura nada é desenhado até os shaders ficarem prontos: desenhar antes os compilava um por um, com o jogo parado
