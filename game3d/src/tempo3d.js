@@ -36,9 +36,9 @@ const CHAVES = [
   [-1, '#ff8442', 0.5, '#a89ab8', '#6b5646', 2.7, '#8f8893'],
   [4, '#ff9a55', 2.4, '#bdb6c8', '#7d6846', 2.7, '#b8a8a0'],
   [12, '#ffc489', 2.9, '#c9cdca', '#80744c', 2.55, '#c4bfae'],
-  [28, '#ffe2b8', 3.7, '#cfd8d6', '#8a8452', 2.45, '#bdcac6'],
-  [48, '#ffedd0', 4.0, '#d1dbd6', '#8f8a55', 2.60, '#c0ccc9'],
-  [90, '#fff4e2', 4.2, '#d3ddd9', '#8f8a55', 2.70, '#c1cfd0'],
+  [28, '#ffe2b8', 4.6, '#cfd8d6', '#8a8452', 2.25, '#bdcac6'],
+  [48, '#ffedd0', 5.0, '#d1dbd6', '#8f8a55', 2.35, '#c0ccc9'],
+  [90, '#fff4e2', 5.2, '#d3ddd9', '#8f8a55', 2.45, '#c1cfd0'],
 ].map(([g, s, si, c, t, ci, h]) => ({ g, sol: new THREE.Color(s), si, ceu: new THREE.Color(c), chao: new THREE.Color(t), ci, hor: srgb(h) }));
 function srgb(hex) { const n = parseInt(hex.slice(1), 16); return new THREE.Vector3(n >> 16, (n >> 8) & 255, n & 255).divideScalar(255); }
 

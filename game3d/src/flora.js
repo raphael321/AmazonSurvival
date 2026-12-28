@@ -369,10 +369,10 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
     float contra = max(0.0, -dot(normal, directionalLights[0].direction));
     float olho = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 4.0);
     float forte = smoothstep(1.2, 2.8, dot(directionalLights[0].color, vec3(0.333))); // sol a pino faz a folha faiscar; o luar não
-    reflectedLight.directSpecular *= mix(0.30, 0.85, forte); // folhas vizinhas tapam boa parte do sol rasante
+    reflectedLight.directSpecular *= mix(0.30, 1.5, forte); // folhas vizinhas tapam boa parte do sol rasante
     // e o brilho não passa da luz que a folha recebe: rasante, a borda ficava branca (visível de noite, ao luar)
     float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
-    reflectedLight.directSpecular *= min(1.0, mix(0.8, 2.6, forte) * dD / max(dS, 1e-5));
+    reflectedLight.directSpecular *= min(1.0, mix(0.8, 4.0, forte) * dD / max(dS, 1e-5));
     reflectedLight.directDiffuse += passa * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (0.30 * contra + 0.42 * olho)${larga ? ' * gPassa' : ''} * RECIPROCAL_PI * 2.0;
   #endif`);
     }
@@ -391,7 +391,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   rX = rX * 2.0 - 1.0; rY = rY * 2.0 - 1.0; rZ = rZ * 2.0 - 1.0;
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -rX.y, rX.x) * pN.x + vec3(rY.x, 0.0, -rY.y) * pN.y + vec3(rZ.x, -rZ.y, 0.0) * pN.z, 0.0)).xyz * 1.1);` : ''))
       // debaixo da copa quase não há céu para refletir; o lado de baixo da folha não vê nenhum
-      .replace('#include <lights_fragment_maps>', CEU_REFLETIDO(folha ? '(0.06 + 0.30 * smoothstep(0.0, 0.9, vNW.y)) * mix(1.0, 0.45, uMolhado) + filme' : '(0.10 + 0.30 * smoothstep(-0.2, 0.8, vNW.y)) * mix(1.0, 0.6, uMolhado) + filme')
+      .replace('#include <lights_fragment_maps>', CEU_REFLETIDO(folha ? '(0.06 + 0.22 * smoothstep(0.0, 0.9, vNW.y)) * mix(1.0, 0.45, uMolhado) + filme' : '(0.10 + 0.30 * smoothstep(-0.2, 0.8, vNW.y)) * mix(1.0, 0.6, uMolhado) + filme')
         // película de água: brilha só onde o espelho aponta para o céu aberto; a curva da folha, as nervuras e o relevo da casca quebram o brilho (manchas desenhadas pareciam estampa)
         .replace('#if defined(RE_IndirectDiffuse)', `vec3 rW = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
   float filme = gMolha * ${folha
@@ -400,10 +400,10 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   #if defined(RE_IndirectDiffuse)`));
     // perto do chão, as outras plantas tapam o céu: o pé da planta escurece e assenta no solo
     fs = fs.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.40, 1.0, smoothstep(-5.0, 150.0, vPe));'
-      + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.45) * vec3(0.95, 1.0, 0.94); // na mata a folha reflete outras folhas e um pouco do céu' : ''));
+      + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.40) * vec3(0.84, 1.0, 0.76); // na mata a folha reflete outras folhas e um pouco do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora19', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora20', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro

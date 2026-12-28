@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGlb } from './assets.js';
 import { afinaMaterial } from './real.js';
-import { veste } from './veste.js';
+import { veste, fios } from './veste.js';
 import { Esqueleto } from './esqueleto.js';
 import { Empunha } from './empunha.js';
 import { fazLanca } from './lanca.js';
+import { fazFacao, fazMachado } from './ferramentas.js';
 import { Passo } from './passo.js';
 
 // Personagem de verdade: malha com esqueleto, roupa e gestos (modelos MakeHuman, CC0, preparados no
@@ -58,11 +59,13 @@ export class PersonMesh {
     const corpo = [];
     raiz.traverse((o) => { if (o.isSkinnedMesh) corpo.push(o); });
     const topo = corpo.reduce((t, o) => (o.material.name === 'corpo' ? o.skeleton.boneInverses[0].elements[14] + o.skeleton.boneInverses[0].elements[6] : t), 1.78);
-    for (const o of corpo) veste(o, topo, this.pedido !== 'f');
+    this.rio = new THREE.Vector2(); // altura molhada (m) e quanto ainda está molhado
+    this.rosto(raiz, corpo, topo);
+    for (const o of corpo) veste(o, topo, this.pedido !== 'f', this.rio, this.olhos);
     // ferramentas presas aos ossos de pega (Y = cabo, Z = gume)
     this.armas = {};
     for (const [nome, mao, ponta] of [['facao', 'pega_d', 0.57], ['machado', 'pega_d', 0.6], ['espada', 'pega_d', 0.82], ['arco', 'pega_e', 0], ['lanca', 'pega_d', 1.38]]) {
-      const o = nome === 'lanca' ? fazLanca(itens.scene) : itens.scene.getObjectByName(nome).clone();
+      const o = nome === 'lanca' ? fazLanca(itens.scene) : nome === 'facao' ? fazFacao() : nome === 'machado' ? fazMachado() : itens.scene.getObjectByName(nome).clone();
       o.traverse((m) => { if (m.isMesh) { afinaMaterial(m.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
       const g = new THREE.Group();
       g.add(o);
@@ -100,6 +103,30 @@ export class PersonMesh {
     this.empunha = new Empunha(raiz);
     this.dedos = null;
     this.pronto = true;
+  }
+
+  // marca, na pele da cabeça, a distância até o cabelo (a raiz desbota em vez de acabar em linha) e solta fios por cima da casca
+  rosto(raiz, corpo, topo) {
+    const acha = (r) => corpo.find((o) => r.test(o.material.name)), pele = acha(/^corpo/), cab = acha(/cabelo/), olho = acha(/olhos/);
+    const metros = (o) => { const M = new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(o.skeleton.boneInverses[0]), a = o.geometry.attributes.position, L = []; for (let i = 0; i < a.count; i++) L.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(M)); return L; };
+    this.olhos = null;
+    if (olho) { // centro e frente de cada olho
+      const P = metros(olho), E = [1, -1].map((s) => new THREE.Box3().setFromPoints(P.filter((v) => v.x * s > 0)));
+      this.olhos = E.map((b) => new THREE.Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z));
+    }
+    if (!pele || !cab) return;
+    const H = metros(cab), casa = new Map(), C = 0.03, ch = (v) => `${Math.floor(v.x / C)},${Math.floor(v.y / C)},${Math.floor(v.z / C)}`;
+    for (const v of H) { const k = ch(v); if (!casa.has(k)) casa.set(k, []); casa.get(k).push(v); }
+    const S = metros(pele), a = new Float32Array(S.length).fill(1);
+    S.forEach((v, i) => {
+      if (topo - v.y > 0.34) return;
+      let m = 1;
+      for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const h of casa.get(ch({ x: v.x + x * C, y: v.y + y * C, z: v.z + z * C })) || []) m = Math.min(m, h.distanceTo(v));
+      a[i] = m;
+    });
+    pele.geometry.setAttribute('aCabelo', new THREE.BufferAttribute(a, 1));
+    const cabeca = raiz.getObjectByName('Head'), f = fios(cab, H, topo, cabeca);
+    if (f) { cabeca.add(f); }
   }
 
   // altura do tornozelo e distância até o calcanhar, medidas na bota
@@ -182,8 +209,12 @@ export class PersonMesh {
     for (const n of ['arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
     this.passo.devolve();
     this.mixer.update(0);
-    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, salta: p.salta, vz: p.vz, apoio: p.apoio, dor: p.dor, ataque: p.attack, armaNome: p.weapon || 'facao', semGesto: !!this.gesto || p.weapon === 'arco', arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
+    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, salta: p.salta, vz: p.vz, seco: p.subsolo, apoio: p.apoio, dor: p.dor, ataque: p.attack, armaNome: p.weapon || 'facao', semGesto: !!this.gesto || p.weapon === 'arco', arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
     this.fase = this.passo.fase; // 0 = pé esquerdo toca o chão, 0,5 = o direito
+    // o rio molha até onde a água chegou; fora dela a roupa seca de cima para baixo em uns dois minutos
+    const agua = p.subsolo ? 0 : p.swimming ? 1.62 : Math.max(0, -p.z / METRO), R = this.rio;
+    if (agua > 0.03 && agua + 0.06 > R.x) { R.x = Math.min(1.9, Math.max(R.x, agua + 0.06)); R.y = 1; } else R.y = Math.max(0, R.y - dt / 130);
+    if (R.y === 0) R.x = 0;
     // arma na mão (guardada ao nadar e ao colher)
     const arma = nada > 0.5 || (this.gesto && this.gesto.nome === 'coletar') || p.semArma ? null : p.weapon || 'facao';
     for (const [n, o] of Object.entries(this.armas)) o.visible = n === arma;

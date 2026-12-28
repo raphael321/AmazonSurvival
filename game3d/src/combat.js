@@ -163,6 +163,7 @@ export class Combat {
     const G = L[i];
     this.ultimo = { t: this.relogio, i, arma: id };
     if (a) ataque.aim = a.ang; // vira para o alvo
+    ataque.alvo = a; // a pancada vai para quem a mira escolheu, não para o tronco fino ao lado
     ataque.anda = a ? Math.max(-14, Math.min(G.avanca * 48 * 1.7, a.sup - G.longe * 48)) : G.avanca * 48;
     return G;
   }
@@ -205,12 +206,13 @@ export class Combat {
     }
     if (hitAnimal || !(w.arvore > 0)) return hitAnimal;
     // árvore: tronco à frente, dentro do alcance
-    let best = null, bd = Infinity;
-    for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) {
+    const mira = p.attack && p.attack.alvo, q0 = mira && mira.tipo === 'arvore' && !this.world.cut.has(mira.quem.id) ? mira.quem : null;
+    let best = q0 && Math.hypot(q0.x - p.x, q0.y - p.y) - (q0.collider || 24) < w.alcance + 12 ? q0 : null, bd = Infinity;
+    if (!best) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) {
       if (q.kind !== 'tree' || this.world.cut.has(q.id)) continue;
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
-      const r = (q.collider || 24) * 0.8 + w.alcance;
-      if (d < r && (dx * fx + dy * fy) / (d || 1) > 0.15 && d < bd) { bd = d; best = q; }
+      const sup = d - (q.collider || 24) * 0.8;
+      if (sup < w.alcance && (dx * fx + dy * fy) / (d || 1) > 0.5 && sup < bd) { bd = sup; best = q; }
     }
     if (!best) return false;
     const c = this.toca(best, p, this.inv.id === 'machado' ? 46 : 58), lado = new THREE.Vector3(-c.normal.z, this.inv.id === 'lanca' ? 0 : -0.55, c.normal.x).normalize();

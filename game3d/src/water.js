@@ -165,6 +165,7 @@ void main() {
   // ---- fundo visto através da água ----
   float marola = onda(xz / 260.0 + vec2(uTime * 0.05, -uTime * 0.04)).x * 1.3 + sin(uTime * 0.9 + xz.x * 0.013 + xz.y * 0.017) * 0.7;
   float prof = max(0.0, m.r * ${FUNDO}.0 - ${BEIRA}.0 + marola);
+  float profT = prof; // fundura do terreno: braço e arma na água não contam como margem
   float cosr = sqrt(1.0 - (1.0 - V.y * V.y) * 0.565), caminho = prof / cosr;
   vec2 suv = gl_FragCoord.xy / uTelaT, des = incl * clamp(prof / 22.0, 0.0, 1.0) * min(0.10, 42.0 / dist);
   if (uTemProf > 0.5) {
@@ -183,6 +184,7 @@ void main() {
   vec3 ceuLuz = uSkyCol * 0.318309886, solLuz = uSunCol * max(0.0, uSunDir.y) * 0.318309886 * sombra;
   vec3 luz = ceuLuz + solLuz;
   vec3 corpo = mix(uBarro * (1.0 - 0.25 * uChuva), uClara, clara) * (ceuLuz * 0.8 + mix(uSunCol * max(0.0, uSunDir.y) * 0.318309886, solLuz, mix(0.55, 0.85, clara))); // na água turva a luz se espalha e a sombra chega desbotada
+  corpo *= mix(1.0, 0.58, smoothstep(250.0, 1300.0, dist)); // de longe a vista rasante mal entra na água: manda o reflexo, não o barro
   // onda contra o sol deixa a luz atravessar a crista
   corpo *= 1.0 + 1.6 * clamp(dot(incl, normalize(uSunDir.xz)) + 0.02, 0.0, 0.25);
   vec3 fundo;
@@ -200,7 +202,7 @@ void main() {
   float cosv = max(0.0, dot(nn, V));
   // rugosidade = inclinação das ondinhas menores que o pixel; alarga o brilho e segura o Fresnel (Bruneton 2010)
   vec2 dix = dFdx(incl), diy = dFdy(incl);
-  float var = 0.0012 + 0.0016 * uWindStr + 0.0030 * uChuva + min(0.03, 0.25 * (dot(dix, dix) + dot(diy, diy))) + 0.012 * (1.0 - alisa);
+  float var = 0.0012 + 0.0016 * uWindStr + 0.0030 * uChuva + min(0.012, 0.16 * (dot(dix, dix) + dot(diy, diy))) + 0.004 * (1.0 - alisa);
   float sig = sqrt(var);
   float fres = 0.0204 + 0.9796 * pow(1.0 - cosv, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5));
   vec3 R = reflect(-V, nn);
@@ -231,7 +233,7 @@ void main() {
   float dd = nh * nh * (a2 - 1.0) + 1.0;
   float vis = 0.5 / max(1e-4, nl * sqrt(cosv * cosv * (1.0 - a2) + a2) + cosv * sqrt(nl * nl * (1.0 - a2) + a2));
   float esp = min(14.0, a2 / (3.14159265 * dd * dd) * vis * (0.0204 + 0.9796 * pow(1.0 - max(0.0, dot(V, Hs)), 5.0)) * nl);
-  col += naTela(uSunCol * esp / (1.0 + uSunCol * esp / 0.22) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
+  col += naTela(uSunCol * esp / (1.0 + uSunCol * esp / 0.75) * sombra * (1.0 - 0.7 * uNoite)) * step(0.0005, esp);
 
   // ---- espuma ----
   vec2 ea = a / 210.0, eb = b / 210.0;
@@ -239,7 +241,7 @@ void main() {
   renda = max(renda * 0.75, mix(texture2D(uOndas, ea.yx * 2.7).a, texture2D(uOndas, eb.yx * 2.7).a, mk));
   float grumo = mix(texture2D(uOndas, a / 390.0).b, texture2D(uOndas, b / 390.0).b, mk);
   // fio na beira, onde a marola lambe a margem
-  float beira = smoothstep(4.6, 0.8, prof) * (0.34 + 0.45 * veloz) * smoothstep(0.30, 0.62, grumo);
+  float beira = smoothstep(4.6, 0.8, prof) * smoothstep(16.0, 7.0, profT) * (0.34 + 0.45 * veloz) * smoothstep(0.30, 0.62, grumo);
   // cordões que a correnteza leva
   float cordao = smoothstep(0.66, 0.86, grumo) * veloz * 0.12 * smoothstep(2200.0, 500.0, dist) * smoothstep(120.0, 500.0, dist);
   float ferve = clamp(queda * 1.6 + uQueda.w * exp(-dq * 0.45) * 1.1, 0.0, 1.0);

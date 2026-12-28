@@ -94,7 +94,7 @@ export class Passo {
     if (est.dor && est.dor !== this.dorVista) { this.dorVista = est.dor; ct.pancada(new V(est.dor.x, 0, est.dor.y).applyAxisAngle(V_Y, -this.giro).multiplyScalar(-1), est.dor.forca); }
     ct.tronco(dt);
     this.pernas(est, f, pesClipe, dt);
-    const sup = -this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
+    const sup = est.seco ? -1 : -this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
     if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
     const ap = est.apoio, livre = ap && wg < 0.05 && est.solo && !est.nada && !fundo;
     ct.mao(dt, est.arma === 1 ? 'Right' : 'Left', livre ? { ponto: this.paraCorpo(ap.ponto), normal: ap.normal.clone().applyAxisAngle(V_Y, -this.giro) } : null);

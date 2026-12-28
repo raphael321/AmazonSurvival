@@ -503,6 +503,7 @@ function update(dt) {
   gameCam.follow(dt, player.angle, Math.hypot(player.vx || 0, player.vy || 0) > 20);
   // dentro da caverna: o terreno é o teto (não empurra a câmera) e a rocha limita a distância
   const inCave = cave.ready && cave.inside(player.x, player.y, player.z);
+  player.subsolo = inCave; // na caverna, estar abaixo do nível do rio não é estar na água
   const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
   gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : troncoNaFrente;
   gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
@@ -533,7 +534,7 @@ function update(dt) {
   atualizaLuz(hemi, sun);
   // a qualidade automática muda o detalhe aos poucos: de uma vez, um anel inteiro da mata trocaria junto
   world.pool.detalhe += Math.max(-0.04 * dt, Math.min(0.04 * dt, qualidade.detalhe - world.pool.detalhe));
-  world.pool.cull(camera);
+  world.pool.cull(camera, dt);
   // círculo livre em volta do personagem na tela (em pixels do buffer)
   {
     const pr = renderer.getPixelRatio(), v = _sx.set(player.x, player.z + 50, player.y), prof = v.distanceTo(camera.position);

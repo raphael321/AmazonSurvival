@@ -13,7 +13,7 @@ export class GameCamera {
     this.mode = 'terceira';
     this.yaw = -Math.PI * 0.75; // olhando para noroeste (mesmo lado da visão tática)
     this.pitch = 0.3; // radianos acima do horizonte
-    this.dist = 340;
+    this.dist = 270;
     this.tactical = { dist: 1150, pitch: 38 };
     this.target = new THREE.Vector3();
     this.locked = false;

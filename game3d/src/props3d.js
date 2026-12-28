@@ -29,7 +29,7 @@ const TARGET_H = {
 };
 const FAR = { big: 3400, mid: 2000, small: 1100 };
 const FOTO_LONGE = 2200; // até onde se vê a foto das plantas do chão (as árvores vão até o fim do mapa carregado)
-const FAIXA = 0.85; // a troca de detalhe ocupa os últimos 15% da distância
+const LARGA = 0.15; // andando, a troca de detalhe ocupa os últimos 15% da distância; parado ela fecha e cada árvore fica inteira
 const LOD_NEAR = 700; // além disso usa a versão de baixo detalhe
 const SIZE = (name) => (TARGET_H[name] || 0) >= 130 ? 'big' : (TARGET_H[name] || 0) >= 58 ? 'mid' : 'small';
 // objetos que colidem pela forma real da malha (física), e não por um círculo
@@ -101,6 +101,7 @@ export class PropPool {
     this.velho = false; // refaz aos poucos (entrou ou saiu um pedaço do mapa); até lá vale a lista anterior
     this.obra = null;
     this.detalhe = 1; // qualidade automática: encurta a distância do detalhe máximo
+    this.faixa = LARGA; this.move = 0;
     this.view = { x: 1e9, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 0 };
     this.frustum = new THREE.Frustum();
   }
@@ -246,9 +247,12 @@ export class PropPool {
   }
 
   // recorte pela câmera: copia para a GPU só o que aparece (e o que faz sombra por perto)
-  cull(camera) {
+  cull(camera, dt = 0.016) {
     const V = this.view, c = camera.position, q = camera.quaternion;
-    if (Math.abs(c.x - V.x) + Math.abs(c.y - V.y) + Math.abs(c.z - V.z) < 6 && Math.abs(q.x * V.qx + q.y * V.qy + q.z * V.qz + q.w * V.qw) > 0.99996 && V.k === this.detalhe) return;
+    const an = this.camAntes ||= c.clone(); this.move = c.distanceTo(an) > 30 * dt ? 0.25 : this.move - dt; an.copy(c);
+    const quer = this.move > 0 ? LARGA : 0.002, fx = this.faixa; this.faixa += Math.max(-dt * 0.4, Math.min(dt * 0.4, quer - fx));
+    const FAIXA = 1 - this.faixa;
+    if (fx === this.faixa && Math.abs(c.x - V.x) + Math.abs(c.y - V.y) + Math.abs(c.z - V.z) < 6 && Math.abs(q.x * V.qx + q.y * V.qy + q.z * V.qz + q.w * V.qw) > 0.99996 && V.k === this.detalhe) return;
     Object.assign(V, { x: c.x, y: c.y, z: c.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w, k: this.detalhe });
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(_m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

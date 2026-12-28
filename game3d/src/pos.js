@@ -232,7 +232,7 @@ void main() {
   float media = exp(texture2D(tExp, vec2(0.5)).r);
   // abre a sombra onde a vizinhança toda é escura e segura o céu: o detalhe fica, o clima também
   float volta = dot(texture2D(tBrilho, vUv).rgb, vec3(0.2126, 0.7152, 0.0722));
-  c *= clamp(pow((media + 0.002) / (volta + 0.002), 0.24), 0.72, 1.9);
+  c *= clamp(pow((media + 0.002) / (volta + 0.002), 0.17), 0.84, 1.7);
   vec2 mp = uP * 0.5; // média dos vizinhos: esta camada não passa pelo temporal e a borda saía em degraus
   vec4 ch = 0.25 * (texture2D(tChuva, vUv + mp) + texture2D(tChuva, vUv - mp) + texture2D(tChuva, vUv + vec2(mp.x, -mp.y)) + texture2D(tChuva, vUv + vec2(-mp.x, mp.y)));
   c = c * (1.0 - clamp(ch.a, 0.0, 1.0)) + ch.rgb;
