@@ -360,3 +360,25 @@ Referência: fotos reais do Santuário e de outras quedas da região, só vistas
 - **Salto dos peixes:** caiu de 4% para 0,6% de chance por segundo por peixe. Antes havia quase sempre um no ar, e nas fotos parecia parado.
 - **Medir cintilação:** repetir com a câmera andando mais devagar. Se cai junto com a velocidade, é detalhe passando pelo pixel, não defeito.
 - **Revisor separado:** notas de 3,5 a 6 antes das correções acima. Não houve nova nota depois delas.
+## 2026-12-28: terreno e mata, rodada de qualidade
+
+- **Árvores grandes por código** (`src/copas.js`): tufos em massas irregulares, galhos que crescem até eles, sapopemas e epífitas. As fotos de longe saem dos mesmos modelos, com `tools/foto-longe.js` e `tools/foto-longe.py`. Mudou uma árvore, refaça a folha `tex/longe.webp`.
+- **Pedra por código** (`src/pedras.js`): boca da caverna e penhascos, com textura projetada dos três lados, musgo e raízes.
+- **Encosta íngreme tem plantio próprio** (`ENCOSTA` e `PAREDE` em `flora.js`): as camadas comuns recusam inclinação alta, e o morro ao lado da cachoeira aparecia pelado.
+- **Brilho das poças miúdas tem teto** (`terrain3d.js`): sem ele, o barro ao sol virava papel picado branco.
+- **Folha rente à câmera se abaixa** em vez de ficar pontilhada (`vento` em `flora.js`).
+- **Feixes de sol na caverna** (`pos.js`, `VISTA.uBoca`): o breu de dentro baixava a média de ar aberto e o buraco acendia inteiro. As amostras de dentro e logo na frente da boca não contam mais.
+- **Pontes** (`physics3d.js`): o pé não cai na fresta entre as tábuas; árvore e pedra não nascem na chegada.
+- **Folhiço e capim em blocos de 2 por 2 células**: menos triângulos com o mesmo desenho.
+- **Críticas independentes:** 6,0 no meio da rodada e 5,7 numa segunda, de outro revisor. As correções feitas depois da segunda não receberam nota nova.
+- **Em aberto:** margem sem erosão de verdade, estipes de palmeira achatados, caverna que ainda lembra um domo, trilha com 1,55 a 1,59 milhão de triângulos (meta 1,3).
+
+### Segunda rodada, no mesmo dia
+
+- **Palmeiras por código** (`src/palmeiras.js`): estipe redondo com anéis, palmito, folhas de idades diferentes. A folha do atlas e a casca são pintadas por `tools/palma.py`. O buriti ainda é o modelo antigo.
+- **Barranco do rio em degraus** (`amazonia.js`): só muda a altura acima da linha d'água, então o contorno do rio fica igual.
+- **Caverna em lajedo** (`pedras.js`, `naRocha`): largura limitada, porque mais larga ela invadia a margem e a câmera cortava a pedra.
+- **Copas**: menos cartas, tufos afastados e ramos soltos na borda; o reforço de opacidade ao longe caiu de 0,28 para 0,19, porque fechava os furos de céu.
+- **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa. Na entrada, quem chega rente ao corrimão é levado para o meio enquanto avança; parado, não desliza. Simulação com 480 travessias: 479 passam (antes, 433). A que falha, na ponte@8,-1 a 22 do eixo, já falhava.
+- **Terceira crítica independente:** 5,8, antes da correção das copas, das raízes e da pedra que cortava a tela.
+- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. Na qualidade 4 acontecia igual logo depois dos 720 de distância: oito ubins em foto, empilhadas entre 717 e 807, formavam o tufo que a frente de águas viu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.

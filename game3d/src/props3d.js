@@ -1,7 +1,8 @@
+import { kitPedras } from './pedras.js';
 import * as THREE from 'three';
 import { deckHeight } from './physics3d.js';
 import { swaying } from './wind.js';
-import { planta, M, RIGIDOS, foto, pedraLimosa, ateOnde } from './flora.js';
+import { planta, M, RIGIDOS, foto, ateOnde } from './flora.js';
 import { trocavel } from './vista.js';
 
 // Objetos do mundo. Um InstancedMesh por peça para o mundo inteiro (PropPool); a cada
@@ -75,8 +76,13 @@ export function buildProps(world, ci, cj, lod = 0) {
     }
   // tronco e pedra ocupam bem mais que o centro: sem isto um tronco caído atravessava a ponte
   const meio = (q) => (MEIO_COMP[q.sp] || 0) * (q.s || 1);
+  // e a chegada da ponte: árvore, pedra ou tronco logo na saída empurrava o jogador para fora dela
+  const naChegada = (q) => { const r = q.collider || q.foot || meio(q); return r > 0 && world.bridges.near(q.x, q.y).some((b) => { const dx = q.x - b.x, dy = q.y - b.y; return Math.abs(dx * b.dx + dy * b.dy) < b.length / 2 + 120 + r && Math.abs(-dx * b.dy + dy * b.dx) < 24 + r; }); };
   // clareiras especiais (cachoeira, boca da caverna) e cabeceiras de ponte ficam livres
-  const keep = list.filter((q) => !world.inClearZone(q.x, q.y, q) && (soDossel || world.bridges.distToDeck(q.x, q.y) > world.bridges.halfWidth + (q.collider || q.foot || meio(q)) + 8));
+  const keep = list.filter((q) => !world.inClearZone(q.x, q.y, q) && (soDossel || world.bridges.distToDeck(q.x, q.y) > world.bridges.halfWidth + (q.collider || q.foot || meio(q)) + 8) && !naChegada(q));
+  // cipó pende da árvore: sem ela (clareira, vista da cachoeira) ficaria pendurado no céu
+  const ficou = new Set(keep.map((q) => q.id));
+  for (let i = keep.length - 1; i >= 0; i--) if (keep[i].arv && !ficou.has(keep[i].arv)) keep.splice(i, 1);
   for (const q of keep) {
     q.z ??= q.zBase ?? field.H(q.x, q.y);
     q.picked = world.picked.has(q.id);
@@ -106,13 +112,13 @@ export class PropPool {
   }
 
   setModels(models) {
+    Object.assign(models, kitPedras()); // penhascos, falésias e blocos feitos por código no lugar do kit de desenho
     this.models = models;
     for (const [name, m] of Object.entries(models)) {
       if (name.startsWith('boca_')) continue; // boca da caverna (cave.js)
       m.scale = (TARGET_H[name] || 60) / Math.max(0.001, m.size.y);
       // pedras, troncos, tocos e construções ficam firmes; moitas balançam
       const sway = !MESH_PHYS.has(name) && name !== 'ponte' && name !== 'ouricos_castanha', far = FAR[SIZE(name)];
-      if (MODEL_SETS.cliff.includes(name)) for (const k of [m, m.lod]) if (k && k.material.map) k.material = pedraLimosa(k.material.map);
       const cast = SIZE(name) !== 'small' && !name.startsWith('moita') && !name.startsWith('samambaia');
       this.define('m:' + name, { geo: m.geometry, mat: sway ? swaying(m.material) : m.material, cast, far: m.lod ? LOD_NEAR : far });
       if (m.lod) this.define('m:' + name + '@lod', { geo: m.lod.geometry, mat: sway ? swaying(m.lod.material) : m.lod.material, near: LOD_NEAR, far });
@@ -133,14 +139,14 @@ export class PropPool {
     if (p.kind === 'tree' || p.kind === 'planta') {
       const e = E && (E[p.forma] || E[p.sp] || E[p.sp.replace(/2$/, '')]);
       if (!e) { p.falta = true; p.parts = out; return; }
-      const m = compose(p.x, p.z, p.y, p.rot, M * p.s, M * p.s);
+      const m = compose(p.x, p.z, p.y, p.rot, M * p.s, M * (p.alto || p.s), p.inc);
       for (const n of e.pecas) out.push([n, m]);
       const f = foto(p.sp);
       if (f) {
         const [w, h, t, n] = f, k = new THREE.Matrix4();
         k.elements[0] = w * M * p.s; k.elements[1] = h * M * p.s; k.elements[2] = t + (n > 1 && p.rot * 10 % 2 > 1 ? 1 : 0);
-        k.elements[4] = (p.luz ?? 1) * (p.sp.startsWith('taja') ? 0.7 : 1);
-        k.elements[12] = p.x; k.elements[13] = p.z; k.elements[14] = p.y;
+        k.elements[4] = (p.luz ?? (p.kind === 'tree' ? 1 : 0.85)) * (p.sp.startsWith('taja') ? 0.7 : 1);
+        k.elements[12] = p.x; k.elements[13] = p.z - (p.kind === 'tree' ? 0 : p.sp.startsWith('capim') ? 0.3 : 0.08) * h * M * p.s; k.elements[14] = p.y; // a foto tem o pé reto: ele fica debaixo da terra
         out.push(['longe', k, (h * M * p.s) / 2, Math.max(w, h) * M * p.s * 0.6, ateOnde(p.forma || p.sp), p.kind === 'tree']);
       }
       if (RIGIDOS.has(p.sp) && this.flora[p.sp]) p.phys = { name: 'f:' + p.sp, model: this.flora[p.sp], m, reach: Math.max(this.flora[p.sp].size.x, this.flora[p.sp].size.z) * M * p.s };
@@ -313,8 +319,9 @@ export class PropPool {
 const _so = [];
 function comSombra() { this.count = this.userData.todas; }
 function semSombra() { this.count = this.userData.vistas; }
-const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _m4 = new THREE.Matrix4();
-function compose(x, y, z, rot, sc, sy) {
+const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _frente = new THREE.Vector3(0, 0, 1), _q2 = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
+function compose(x, y, z, rot, sc, sy, inc = 0) {
   _q.setFromAxisAngle(_up, rot);
+  if (inc) _q.multiply(_q2.setFromAxisAngle(_frente, inc)); // deitado na inclinação do chão
   return new THREE.Matrix4().compose(_v.set(x, y, z), _q, _s.set(sc, sy, sc));
 }
