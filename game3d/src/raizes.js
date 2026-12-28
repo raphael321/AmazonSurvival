@@ -1,23 +1,12 @@
 import * as THREE from 'three';
 import { TEX } from './texturas.js';
 import { climaUniforms } from './clima.js';
+import { Chao } from './barranco.js';
 import { rng } from '../../game/src/engine/math.js';
 
 // Raízes que acompanham o chão: saem das árvores e atravessam a trilha, ou descem pelo barranco até a água.
 // Uma malha só por pedaço do mapa, calculada sobre os mesmos triângulos do terreno de perto: assentada na
 // altura exata do campo, a raiz boiava ou sumia no meio de cada triângulo.
-
-const MALHA = 1024 / 80; // passo da malha do chão no detalhe de perto (terrain3d.js)
-
-class Chao {
-  constructor(field) { this.f = field; this.g = new Map(); }
-  v(i, j) { const k = i * 1e6 + j; let h = this.g.get(k); if (h === undefined) this.g.set(k, h = this.f.H(i * MALHA, j * MALHA)); return h; }
-  z(x, y) {
-    const a = x / MALHA, b = y / MALHA, i = Math.floor(a), j = Math.floor(b), u = a - i, w = b - j;
-    if (u + w < 1) { const o = this.v(i, j); return o + (this.v(i + 1, j) - o) * u + (this.v(i, j + 1) - o) * w; }
-    const o = this.v(i + 1, j + 1); return o + (this.v(i, j + 1) - o) * (1 - u) + (this.v(i + 1, j) - o) * (1 - w);
-  }
-}
 
 const T = new THREE.Vector3(), L = new THREE.Vector3(), N = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 // pts: [x, altura, y, raio, exposta 0..1]
@@ -75,8 +64,8 @@ function corre(chao, r, x, y, ang, comp, r0, r1, guia, solta = 0, some = 0.55) {
 const TONS = [[0.92, 0.80, 0.62], [0.74, 0.62, 0.48], [1.05, 0.90, 0.68], [0.66, 0.50, 0.36]];
 
 /** Raízes do pedaço (ci, cj), em fatias. lista: plantas do pedaço. Devolve a malha ou null. */
-export function* raizesDoPedaco(field, ci, cj, lado, lista, buraco) {
-  const M = { p: [], n: [], u: [], c: [], i: [] }, chao = new Chao(field), tr = field.trilha, x0 = ci * lado, y0 = cj * lado;
+export function* raizesDoPedaco(field, ci, cj, lado, lista, buraco, chao = new Chao(field), beiras = []) {
+  const M = { p: [], n: [], u: [], c: [], i: [] }, tr = field.trilha, x0 = ci * lado, y0 = cj * lado;
   const r = rng(Math.imul(ci, 40503) ^ Math.imul(cj, 2654435) ^ 0x3c6ef372), dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado;
   if (tr && tr.x1 > x0 && tr.x0 < x0 + lado && tr.y1 > y0 && tr.y0 < y0 + lado) {
     const naPoca = (x, y) => tr.pocas.some((q) => Math.hypot(x - q.x, y - q.y) < q.r * q.al * 1.25), naAgua = (x, y) => field.H(x, y) < 4 || buraco(x, y);
@@ -126,6 +115,15 @@ export function* raizesDoPedaco(field, ci, cj, lado, lista, buraco) {
         tubo(M, pts, tom);
         if (pts.length > 8 && r() < 0.6) { const q = pts[(pts.length * 0.4) | 0]; tubo(M, corre(chao, r, q[0], q[2], a + (r() < 0.5 ? 0.9 : -0.9), 50 + 40 * r(), q[3] * 0.6, 0.35, desce, 1, 0.25), tom); }
       }
+    }
+  }
+  // radicelas penduradas por baixo da beirada, onde a água levou a terra
+  for (const b of beiras) {
+    if (b.a < 9 || r() > 0.16) continue;
+    for (let m = 0, n = 2 + ((r() * 5) | 0); m < n; m++) {
+      const l = 4 + 17 * r() * r(), x = b.x + (r() - 0.7) * b.a * 0.4 * b.ox + (r() - 0.5) * 7, y = b.y + (r() - 0.7) * b.a * 0.4 * b.oy + (r() - 0.5) * 7, f = r() * 6.3, g = 0.18 + 0.4 * r() * r(), pts = [];
+      for (let k = 0; k < 6; k++) { const t = k / 5; pts.push([x + Math.sin(f + t * 4) * l * 0.2 * t, b.z + 4 - (l + 4) * t, y + Math.cos(f * 1.7 + t * 3) * l * 0.2 * t, g * (1 - 0.7 * t), 0.8]); }
+      tubo(M, pts, [0.42, 0.32, 0.22]);
     }
   }
   if (!M.i.length) return null;

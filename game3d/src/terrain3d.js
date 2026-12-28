@@ -1,4 +1,6 @@
 import { raizesDoPedaco } from './raizes.js';
+import { Chao, barrancoDoPedaco } from './barranco.js';
+import { smooth } from './amazonia.js';
 import { pegadasUniforms, PEGADAS_GLSL } from './pegadas.js';
 import * as THREE from 'three';
 import { TEX, CHAO_NR } from './texturas.js';
@@ -206,7 +208,7 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     reflectedLight.directSpecular *= min(1.0, mix(0.35, 1.1, gAgua * gAgua) * dD / max(dS, 1e-5)); } // poça miúda ao sol também tem teto: virava papel picado branco`)
     // o céu só chega onde a copa deixa; na poça quem reflete é o bloco abaixo, com a mata de verdade
     .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('mix(0.42, 0.20, vSombra) * (1.0 - gAgua)'))
-    .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, 0.58, vSombra) * (1.0 - 0.45 * gMarca.z) * (1.0 + 0.6 * clamp(gMarca.y * 0.35 + gMarca.x * 0.2, -0.5, 0.5)); // a copa fecha o céu').replace('#include <opaque_fragment>', `
+    .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(1.0, 0.58, vSombra) * (1.0 - 0.72 * gMarca.z) * (1.0 + 0.45 * gMarca.w) * (1.0 + clamp(gMarca.y * 0.5 + gMarca.x * 0.3, -0.55, 0.7)); // a copa fecha o céu').replace('#include <opaque_fragment>', `
   if (gAgua > 0.01) {
     vec3 VW = normalize(cameraPosition - vW), RW = reflect(-VW, wn);
     RW = normalize(vec3(RW.x, max(RW.y, 0.03), RW.z));
@@ -360,15 +362,21 @@ export class TerrainStreamer {
     const mesmas = antes && antes.lod < 2 && lod < 2 && this.chunks.get(k) === antes;
     const props = mesmas ? antes.props : buildProps(this.world, i, j, lod);
     if (!mesmas && lod < 2) { // raízes no chão da trilha e no barranco: malha do pedaço, em fatias
-      const m = yield* raizesDoPedaco(field, i, j, CHUNK, props.list, noBuraco);
-      if (m) { props.group.add(m); props.dispose = () => m.geometry.dispose(); }
+      const chao = new Chao(field), tr = field.trilha, soltas = [];
+      // a cachoeira, a chegada da trilha e a boca da caverna ficam como estão
+      const livre = (x, y) => (noBuraco(x, y) ? 0 : !tr ? 1 : smooth(440, 540, Math.hypot(x - tr.queda[0], y - tr.queda[1])) * smooth(20, 90, tr.margem(x, y)));
+      const bar = yield* barrancoDoPedaco(field, i, j, CHUNK, chao, livre);
+      if (bar) { const b = new THREE.Mesh(bar.geo, terrainMat); b.name = 'barranco'; b.castShadow = b.receiveShadow = true; b.renderOrder = -1; /* antes do chão que ele tapa: o material é caro */ soltas.push(b); }
+      const m = yield* raizesDoPedaco(field, i, j, CHUNK, props.list, noBuraco, chao, bar ? bar.beiras : []);
+      if (m) soltas.push(m);
+      if (soltas.length) { props.group.add(...soltas); props.dispose = () => { for (const s of soltas) s.geometry.dispose(); }; }
     }
     const group = new THREE.Group();
     const mesh = new THREE.Mesh(geo, terrainMat);
     mesh.receiveShadow = lod < 2;
     group.add(mesh);
     group.add(props.group);
-    for (const m of props.group.children) if (m.name === 'raizes') m.visible = lod === 0; // seguem os triângulos de perto
+    for (const m of props.group.children) if (m.name === 'raizes' || m.name === 'barranco') m.visible = lod === 0; // seguem os triângulos de perto
     if (this.chunks.has(k)) this.dispose(k, mesmas); // troca de nível de detalhe
     this.scene.add(group);
     this.chunks.set(k, { i, j, group, mesh, props, lod });
