@@ -44,10 +44,10 @@ export class Inventory {
     ctx.save();
     for (let i = 0; i < n; i++) {
       const x = x0 + i * (S + gap), eu = L[i] === this.sel, im = icone(L[i]);
-      ctx.fillStyle = eu ? 'rgba(38,42,33,0.82)' : 'rgba(16,19,15,0.62)';
+      ctx.fillStyle = eu ? 'rgba(74,80,64,0.85)' : 'rgba(44,49,40,0.66)';
       ctx.fillRect(x, y0, S, S);
       if (eu) { ctx.fillStyle = '#c9b27a'; ctx.fillRect(x, y0 + S - 2, S, 2); }
-      ctx.globalAlpha = eu ? 1 : 0.72;
+      ctx.globalAlpha = eu ? 1 : 0.85;
       if (im && im.width) ctx.drawImage(im, x + 5, y0 + 4, S - 10, S - 10);
       ctx.globalAlpha = 1;
       ctx.fillStyle = 'rgba(226,224,210,0.75)'; ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';

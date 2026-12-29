@@ -546,3 +546,19 @@ Raphael mostrou em vídeo: as folhas entre a câmera e o personagem viravam tira
 - **Regra nova: nenhuma folha muda de forma para abrir a vista.** Todo ponto de um talo e das folhas presas a ele recebe o mesmo giro em volta do pé (`deitaVista` em `src/vista.js`; pé e rumo do talo gravados em `aHaste` e `aRumo` por `src/rastro.js`). As normais giram junto.
 - **Árvores**: tronco e raiz ficam no lugar; cada folha sobe inteira, movida pelo centro (`aMeio`). Folha rente à lente se afasta inteira para fora da tela. Nada some.
 - **Lado da inclinação**: para fora da vista; no meio, para o lado da câmera. Com a passagem de um lado ao outro em 100 unidades, a ponta da planta anda por quadro 7,5% da altura (percentil 90, câmera girando 90 graus por segundo); com 30 unidades eram 43% e a planta chicoteava.
+
+### 2026-12-29 · Mochila, fabricação e casa peça por peça
+
+O raphael pediu o jogo mais interativo: construções, inventário e cavernas com minério. Esta parte é a mochila e a construção (as cavernas e a fome são de outras frentes).
+
+- **Itens num lugar só** (`src/itens.js`): 30 casas, pilhas, receitas e custos de obra. Quem dá um item chama `recebe(id, n)`, que devolve o que não coube. Nada se perde: a sobra fica no chão (`coleta.larga`).
+- **Catar do mundo** (`src/coleta.js`, `src/catados.js`): galhos e pedras saem da semente, sempre no mesmo lugar, e voltam em 10 minutos. Planta colhida fica rala até rebrotar, nunca some. Com o facão a colheita dobra.
+- **Árvore derrubada deixa toco e toras**, em vez de a madeira cair direto na barra. O toco fica salvo.
+- **Casa de palafita, em módulos de 3 x 3 m** (`src/casa.js` tem as regras, `src/obras.js` o jogo): assoalho sobre esteios, paxiúba amarrada com corda, telhado de palha. É a arquitetura ribeirinha, sem cópia de um povo específico. Os esteios resolvem terreno torto e beira de rio sem mexer no relevo.
+- **Clique coloca e gasta na hora**; desmontar devolve tudo. O castigo por errar atrapalharia quem está aprendendo a montar.
+- **Peça sem apoio cai** e devolve o material.
+- **Desenho pelo PropPool**, como a mata: um material só (`src/obra-material.js`, sete camadas de textura) e duas versões de cada peça. Nenhum shader ou luz nasce depois da abertura. A luz e a fumaça do fogo são uma só e vão para a fogueira mais perto.
+- **Corpos de colisão são caixas**, não a malha: ninguém engancha em nó de corda.
+- **Progresso salvo no navegador** (`src/salvo.js`), um por semente: mochila, casas, móveis, baús, tocos e o que está largado.
+- **Teclas**: Tab ou I mochila, C fabricar, B construir, X segurado desmonta; R ou roda gira a peça, só no modo de construir.
+- **Peças** são geradas por `tools/construcao/kit.mjs`; texturas, por `tools/construcao/texturas.py`. Testes: `tools/estudio/itens.mjs`, `casa.mjs` (regras) e `construir.mjs` (no jogo, com teclado e mouse).

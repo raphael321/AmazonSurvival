@@ -39,12 +39,13 @@ const matriz = (x, y, z, a, s = M) => new THREE.Matrix4().compose(_v.set(x, z, y
 
 function materialFantasma() {
   return new THREE.ShaderMaterial({
-    transparent: true, side: THREE.DoubleSide, uniforms: { uCor: { value: new THREE.Color() }, uT: { value: 0 } },
+    transparent: true, side: THREE.DoubleSide, uniforms: { uCor: { value: new THREE.Color() }, uT: { value: 0 }, uForca: { value: 1 } },
     vertexShader: 'varying vec3 vN, vP; void main() { vN = normalMatrix * normal; vec4 mv = modelViewMatrix * vec4(position, 1.0); vP = mv.xyz; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: `uniform vec3 uCor; uniform float uT; varying vec3 vN, vP;
+    fragmentShader: `uniform vec3 uCor; uniform float uT, uForca; varying vec3 vN, vP;
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP); float beira = 1.0 - abs(dot(n, v));
   gl_FragColor = vec4(uCor * (0.10 + 0.28 * abs(n.y) + 0.45 * beira * beira), 0.42 + 0.30 * beira + 0.05 * sin(uT * 3.0));
+  gl_FragColor.a *= uForca;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -63,6 +64,10 @@ export class Obras {
     this.molde = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.matSolto); // nasce na abertura para o shader ficar pronto
     this.molde.geometry.setAttribute('aPeca', new THREE.Float32BufferAttribute(new Float32Array(72).fill(0.5), 3));
     this.molde.castShadow = this.molde.receiveShadow = true;
+    // o contorno fraco atravessa a folhagem: na mata fechada a peça inteira ficaria escondida
+    const vulto = new THREE.Mesh(this.fantasma.geometry, materialFantasma()); vulto.frustumCulled = false; this.vulto = vulto;
+    Object.assign(vulto.material, { depthFunc: THREE.GreaterDepth, depthWrite: false }); vulto.material.uniforms.uForca.value = 0.3; vulto.material.uniforms.uCor = this.fantasma.material.uniforms.uCor;
+    this.fantasma.material.depthWrite = false; this.fantasma.add(vulto);
     for (const o of [this.fantasma, this.molde]) { o.visible = false; o.matrixAutoUpdate = false; o.frustumCulled = false; scene.add(o); }
     this.fogos = [{ x: fogo.x, y: fogo.y, z: fogo.z, cinza: fogo.cinza.geometry, grupo: null, tipo: 'fogueira' }]; this.aceso = this.fogos[0];
     for (const n of Object.keys(CORPOS)) this.corpos[n] = corpo(n);
@@ -194,7 +199,7 @@ export class Obras {
   limpa(x, y, r) {
     const W = this.world;
     for (const q of W.streamer.propsNear(x, y, r + 90)) {
-      if (q.kind === 'tree' || q.kind === 'cliff' || (q.phys && q.kind !== 'catar') || W.cut.has(q.id) || !this.ocupa(q.x, q.y, q.kind === 'catar' ? 0 : 22)) continue;
+      if (q.kind === 'tree' || q.kind === 'cliff' || (q.phys && q.kind !== 'catar') || W.cut.has(q.id) || !this.ocupa(q.x, q.y, q.kind === 'catar' ? 0 : 46)) continue;
       W.cut.add(q.id);
     }
     W.pool.velho = true;
@@ -225,12 +230,13 @@ export class Obras {
   escolhe(tipo) {
     this.modo = tipo; this.giro = 0; this.giroLivre = 0; this.alvo.motivo = null;
     this.fantasma.geometry = tipo ? this.geo[tipo] : this.fantasma.geometry;
-    this.fantasma.visible = false;
+    this.vulto.geometry = this.fantasma.geometry; this.fantasma.visible = false;
   }
   gira(n) { this.giro = (this.giro + (n < 0 ? 3 : 1)) % 4; this.giroLivre += (Math.sign(n) * Math.PI) / 12; this.som('madeira', 0.12, 1.8); }
 
-  mira(camera, player, yaw) {
-    const o = camera.position, dir = camera.getWorldDirection(new THREE.Vector3()), peito = new THREE.Vector3(player.x, player.z + 60, player.y), ini = o.distanceTo(peito), max = ini + ALCANCE;
+  mira(camera, player, yaw, sobe = 0) {
+    const o = camera.position, dir = camera.getWorldDirection(new THREE.Vector3()); dir.y += sobe; dir.normalize();
+    const peito = new THREE.Vector3(player.x, player.z + 60, player.y), ini = o.distanceTo(peito), max = ini + ALCANCE;
     const c = this.raioChao(o, dir, max), h = this.raio(o, dir, c ?? max, (p) => p.tipo !== 'toco'), d = h && h.d > ini * 0.6 ? h.d : c ?? max;
     return { o, dir, ini, d, n: h && d === h.d ? h.n : Y, prop: h && d === h.d ? h.prop : null, bateu: d < max, yaw, ponto: o.clone().addScaledVector(dir, d) };
   }
@@ -256,13 +262,23 @@ export class Obras {
       if (t === 'fundacao') this.assentavel(A, false);
       if (t === 'escada') { _v.set(0, -2.2, 1.9).applyMatrix4(A.m); if (this.world.field.H(_v.x, _v.z) < _v.y - 6) { A.pode = false; A.motivo = 'Daqui a escada não alcança o chão'; } }
     } else if (t === 'fundacao') {
-      A.m.copy(matriz(r.ponto.x, r.ponto.z, r.ponto.y, ang)); A.pode = true;
+      // nasce à frente de quem constrói, nunca em volta dele
+      const fx = Math.cos(yaw), fy = Math.sin(yaw), f = (r.ponto.x - player.x) * fx + (r.ponto.z - player.y) * fy, k = Math.max(0, 2.3 * M - f);
+      A.m.copy(matriz(r.ponto.x + fx * k, r.ponto.z + fy * k, r.ponto.y, ang)); A.pode = true;
       this.assentavel(A, true);
       A.ang = ang;
     } else {
       A.m.copy(matriz(r.ponto.x, r.ponto.z, r.ponto.y, ang));
       A.motivo = { telhado: 'O telhado precisa de uma parede embaixo', porta: 'A porta encaixa na parede com vão', escada: 'A escada encaixa na beira da fundação', chao: 'O piso de cima precisa de paredes embaixo' }[camadaDe(t)] || (t === 'empena' ? 'A empena vai em cima de uma parede' : 'Encaixe na beira de uma fundação');
     }
+  }
+
+  /** A peça mirada prenderia o jogador dentro dela? */
+  prende(player) {
+    const A = this.alvo, b = this.corpos[this.modo].geometry.boundingBox;
+    _v.set(player.x, player.z + 44, player.y).applyMatrix4(_m.copy(A.m).invert());
+    const f = this.modo === 'fogueira' ? 1 : M, r = 15 / f, h = 40 / f, y0 = this.modo === 'fundacao' ? -0.22 : b.min.y;
+    return _v.x > b.min.x - r && _v.x < b.max.x + r && _v.z > b.min.z - r && _v.z < b.max.z + r && _v.y > y0 - h && _v.y < b.max.y + h;
   }
 
   /** A fundação cabe no terreno? A primeira da casa também escolhe a altura. */
@@ -321,7 +337,9 @@ export class Obras {
 
   /** Segurar X. Devolve 0..1 do tempo, ou null se não há nada mirado. */
   desmonta(dt, camera, player, derrama) {
-    const r = this.mira(camera, player, 0), p = r.prop;
+    let r = this.mira(camera, player, 0);
+    for (const k of [0.05, -0.05, 0.11, -0.11]) if (!r.prop) r = this.mira(camera, player, 0, k); // a mira passou raspando
+    const p = r.prop;
     if (!p || !p.phys || p.tipo === 'toco' || r.ponto.distanceTo(_v.set(player.x, player.z + 50, player.y)) > 4.5 * M) { this.tDesmonta = 0; return null; }
     if (this.mirado !== p) { this.mirado = p; this.tDesmonta = 0; }
     if (this.tDesmonta < 0) return 0; // espera soltar a tecla
@@ -385,6 +403,7 @@ export class Obras {
     const f = this.fantasma;
     if (!this.modo) { f.visible = false; return; }
     this.encaixa(camera, player, this.yaw);
+    if (this.alvo.pode && this.modo !== 'telhado' && this.modo !== 'escada' && this.prende(player)) { this.alvo.pode = false; this.alvo.motivo = 'Você está no caminho da peça'; }
     f.visible = true; f.matrix.copy(this.alvo.m); f.matrixWorldNeedsUpdate = true;
     f.material.uniforms.uT.value += dt;
     f.material.uniforms.uCor.value.set(this.alvo.pode && mochila.tem(OBRAS[this.modo].pede) ? '#b9d98a' : '#e07a55');

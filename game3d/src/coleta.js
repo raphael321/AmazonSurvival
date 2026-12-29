@@ -39,7 +39,7 @@ export class Coleta {
       if (d > (q.item === 'madeira' ? 82 : 72) || Math.abs((q.z || 0) - player.z) > 70) return;
       const o = this.oferta(q); if (!o) return;
       const f = (dx * fx + dy * fy) / (d || 1); if (f < 0 && d > 30) return;
-      const v = d - 34 * f + (o.planta ? 26 : 0); // o que está solto vem antes da planta
+      const v = d - 34 * f + (o.planta ? 48 : 0); // o que está solto vem antes da planta
       if (v < nota) { nota = v; melhor = q; dela = o; }
     };
     for (const q of this.world.streamer.propsNear(player.x, player.y, 90)) ve(q);
