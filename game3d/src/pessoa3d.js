@@ -8,6 +8,7 @@ import { Empunha } from './empunha.js';
 import { fazLanca } from './lanca.js';
 import { fazFacao, fazMachado } from './ferramentas.js';
 import { Passo } from './passo.js';
+import { Maos } from './maos.js';
 
 // Personagem de verdade: malha com esqueleto, roupa e gestos (modelos MakeHuman, CC0, preparados no
 // Blender por tools/blender/exporta.py). As pernas e o tronco tocam clipes separados, para golpear
@@ -101,6 +102,7 @@ export class PersonMesh {
     const esq = new Esqueleto(raiz);
     this.passo = new Passo(esq, METRO, this.sola(raiz, esq));
     this.empunha = new Empunha(raiz);
+    this.maos = new Maos(this, raiz);
     this.dedos = null;
     this.pronto = true;
   }
@@ -209,19 +211,20 @@ export class PersonMesh {
     for (const n of ['arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
     this.passo.devolve();
     this.mixer.update(0);
-    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, salta: p.salta, vz: p.vz, seco: p.subsolo, apoio: p.apoio, dor: p.dor, ataque: p.attack, armaNome: p.weapon || 'facao', semGesto: !!this.gesto || p.weapon === 'arco', arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
+    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, salta: p.salta, vz: p.vz, seco: p.subsolo, apoio: p.apoio, dor: p.dor, ataque: p.attack, armaNome: p.attack?.golpe?.livre ? 'maos' : p.weapon || 'facao', semGesto: !!this.gesto || p.weapon === 'arco', arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
     this.fase = this.passo.fase; // 0 = pé esquerdo toca o chão, 0,5 = o direito
     // o rio molha até onde a água chegou; fora dela a roupa seca de cima para baixo em uns dois minutos
     const agua = p.subsolo ? 0 : p.swimming ? 1.62 : Math.max(0, -p.z / METRO), R = this.rio;
     if (agua > 0.03 && agua + 0.06 > R.x) { R.x = Math.min(1.9, Math.max(R.x, agua + 0.06)); R.y = 1; } else R.y = Math.max(0, R.y - dt / 130);
     if (R.y === 0) R.x = 0;
     // arma na mão (guardada ao nadar e ao colher)
-    const arma = nada > 0.5 || (this.gesto && this.gesto.nome === 'coletar') || p.semArma ? null : p.weapon || 'facao';
+    const arma = nada > 0.5 || (this.gesto && this.gesto.nome === 'coletar') || p.semArma || this.maos.atualiza(p) ? null : p.weapon || 'facao';
     for (const [n, o] of Object.entries(this.armas)) o.visible = n === arma;
     if (arma) this.empunha.atualiza(arma, this.armas[arma], (1 - fc) * (1 - nada) * (1 - this.passo.gesto.peso), this.passo.corre * this.passo.anda, dt, this.passo.gesto);
     const cabo = arma ? this.passo.gesto.cabo : 0;
     if (cabo > 0.01) this.passo.seguraCabo(...this.empunha.cabo(this.armas[arma]));
     this.passo.amacia(dt, arma);
-    this.fecha('Right', arma && arma !== 'arco' ? 1 : 0, dt); this.fecha('Left', arma === 'arco' ? 1 : cabo, dt);
+    const livre = p.attack?.golpe?.livre && this.passo.gesto; // mãos livres: quem fecha os dedos é o gesto
+    this.fecha('Right', arma && arma !== 'arco' ? 1 : livre ? livre.pega('f') : 0, dt); this.fecha('Left', arma === 'arco' ? 1 : livre ? livre.pega('f', 1) : cabo, dt);
   }
 }

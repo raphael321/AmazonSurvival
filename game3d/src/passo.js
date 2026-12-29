@@ -82,7 +82,8 @@ export class Passo {
     const wg = this.gesto.peso * (1 - (est.nada || 0)) * (est.semGesto ? 0 : 1);
     if (wg > 0) {
       const parado = wg * (1 - this.anda);
-      this.gesto.aplica(wg, this.anda);
+      const al = est.ataque?.alvo;
+      this.gesto.aplica(wg, this.anda, al ? this.paraCorpo(new V(al.x / M, al.z / M, al.y / M)) : null);
       this.pes.forEach((p, i) => { // o golpe escolhe onde cada pé fica; quem dá o passo até lá é parado()
         const c = pesClipe[i], [x, z, g] = this.gesto.pe(p.L);
         c.pos.lerp(new V(x, e.tornozelo, z), parado); c.D.slerp(gira(0, p.lado * g, 0), parado);
@@ -247,6 +248,7 @@ export class Passo {
       const a = alvo[i], ponta = angulo(a.giro - this.giro) + p.lado * PARA_FORA, D = gira(-a.inclina, ponta / G, 0); // ponta do pé; o joelho aponta entre ela e a bacia
       const frente = new V(Math.sin(ponta), 0, Math.cos(ponta)).lerp(frenteBacia, 0.5).normalize();
       const onde = this.paraCorpo(a.pos);
+      if (this.gesto.peso > 0) { const h = e.P[p.L + 'UpLeg']; frente.y += 2 * this.gesto.peso * suave(0.6, 0.95, (onde.z - h.z) / onde.distanceTo(h)); } // sentado, a perna vai deitada para a frente: o joelho aponta para cima
       if (!p.noChao) this.folga(onde, e.P[p.L + 'UpLeg'], Math.min(1, 3 * (p.voo || 0)));
       e.perna(p.L, onde, frente, D, a.dedo);
       // tornozelo no fim do curso com o pé no chão: quem cede é o calcanhar, que sobe rodando na junta dos dedos
