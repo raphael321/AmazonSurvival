@@ -6,7 +6,7 @@
 //   const sobrou = recebe('hematita', 2);   // devolve quantos NÃO couberam (0 = guardou tudo)
 // O aviso na tela ("+2 Hematita") sai sozinho.
 
-/** tipos: material, comida, ferramenta (uma por casa, vai para a barra), municao, obra (peça ou móvel da base) */
+/** tipos: material, comida, remedio, utensilio, ferramenta (uma por casa, vai para a barra), municao */
 export const ITENS = {};
 const item = (tipo, pilha, lista) => { for (const [id, nome, sobre, mais] of lista) ITENS[id] = { id, nome, sobre, tipo, pilha, icone: id, ...mais }; };
 
@@ -33,7 +33,11 @@ item('comida', 30, [
   ['castanha', 'Castanha-do-pará', 'Cai em ouriços ao pé da castanheira.', { vida: 10 }],
   ['carne_crua', 'Carne crua', 'Melhor assar antes de comer.', { vida: -6 }],
   ['carne_assada', 'Carne assada', 'Sustenta bem.', { vida: 35 }],
+  ['peixe_cru', 'Peixe cru', 'Fisgado no rio. Melhor assar.'],
+  ['peixe_assado', 'Peixe assado', 'Assado na brasa, no espeto.'],
 ]);
+item('remedio', 30, [['casca_ipe', 'Casca de ipê-roxo', 'Fervida na cuia, vira um chá amargo contra a febre.']]);
+item('utensilio', 1, [['cuia', 'Cuia', 'Metade de um fruto de cuieira. Pega água e vai ao fogo para ferver.']]);
 item('ferramenta', 1, [
   ['facao', 'Facão', 'Abre caminho na mata e colhe fibra em dobro.'],
   ['machado', 'Machado', 'Derruba árvores depressa.'],
@@ -134,7 +138,8 @@ export class Mochila {
   volta(lista) { this.casas = this.casas.map((_, i) => { const c = lista[i]; return c && ITENS[c[0]] && c[1] > 0 ? { id: c[0], n: Math.min(c[1], ITENS[c[0]].pilha) } : null; }); this.avisa(null, 0); }
 }
 
-/** A mochila do jogador: uma só no jogo inteiro. */
+/** A mochila do jogador: uma só no jogo inteiro.
+ *  mochila.aoUsar = (id) => true: chamada ao clicar em "Comer" ou "Usar" na tela. Devolver true gasta um item. */
 export const mochila = new Mochila();
 /** Dá um item ao jogador. Devolve quantos não couberam: quem chamou deixa esse resto no mundo. */
 export const recebe = (id, n = 1) => mochila.poe(id, n);
