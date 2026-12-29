@@ -461,9 +461,9 @@ function update(dt) {
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
   // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
   const pediuPulo = controles.aperta('pula');
-  if (!player.salta && !view.fly) tenta(world, player, dt, quer, pediuPulo);
+  if (!player.salta && !view.fly && !vida.ocupado) tenta(world, player, dt, quer, pediuPulo);
   // alto ou largo demais para passar por cima: agarra a beirada e sobe (E sobe também no que é baixo)
-  if (!player.salta && !view.fly && (pediuPulo || (controles.aperta('interage') && !temComQuem()))) escala(world, player, quer);
+  if (!player.salta && !view.fly && !vida.ocupado && (pediuPulo || (controles.aperta('interage') && !temComQuem() && !vida.acao()))) escala(world, player, quer);
   procuraBeira(dt);
   if (player.salta) {
     player.time += dt; if (player.running) player.lastRun = player.time;
@@ -527,7 +527,7 @@ function update(dt) {
   const bicho = dinos.nearest(player.x, player.y, 700, player.z), perigo = bicho && !bicho.dead && bicho.sp.aggressive;
   if (dCapy < 85 && capy.state !== 'flee') hint = capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)';
   else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
-  else if (!perigo && (ajuda = [vida.dica(), beira && !player.salta && !vida.ocupado ? beira : ''].filter(Boolean).join(' · '))) hint = ajuda;
+  else if (!perigo && (ajuda = [vida.dica(), beira && !player.salta && !vida.ocupado ? (vida.acao() ? beira.replace(' ou E', '').replace(' · E — subir', '') : beira) : ''].filter(Boolean).join(' · '))) hint = ajuda;
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = bicho;

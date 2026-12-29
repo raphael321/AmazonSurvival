@@ -33,7 +33,7 @@ const CONCHA = { l: [-0.95, 0.1, 0.25], g: [0.1, -0.25, 0.95], m: [0.95, 0.1, 0.
 
 export const GESTOS = {
   // duas conchas de água: as mãos entram no rio, sobem juntas, a cabeça vai atrás ao virar
-  beber: { baixo: 22, dura: 4.9, separa: [0.055, 0, 0], boca: [-0.035, -0.03, 0.15], marcos: { pega: [0.85, 2.85], bebe: [1.95, 3.95] }, quadros: [
+  beber: { baixo: 22, dura: 4.9, separa: [0.042, 0, 0], boca: [-0.035, -0.03, 0.15], marcos: { pega: [0.85, 2.85], bebe: [1.95, 3.95] }, quadros: [
     { t: 0.6, ...AGACHA, ...CONCHA, d: [-0.05, -0.45, 0.38], e: [0.05, -0.45, 0.38], a: [0, 0.75, 0, 0.75], q: [-0.8, -0.5, 0] },
     { t: 0.85, a: [0, 1, 0, 1] },
     { t: 1.28, a: [0, 1, 0, 1], p: [78, 0, 0] },
@@ -47,7 +47,7 @@ export const GESTOS = {
     { t: 4.45, a: [0, 0, 0, 0], d: [-0.14, -0.35, 0.3], e: [0.14, -0.35, 0.3], b: [0, -0.3, 0, 12, 0, 0] },
   ] },
   // com água pela canela ou pelo joelho não dá para agachar: dobra o corpo
-  beberEmPe: { dura: 3.2, separa: [0.055, 0, 0], boca: [-0.035, -0.03, 0.15], marcos: { pega: [0.9], bebe: [1.95] }, quadros: [
+  beberEmPe: { dura: 3.2, separa: [0.042, 0, 0], boca: [-0.035, -0.03, 0.15], marcos: { pega: [0.9], bebe: [1.95] }, quadros: [
     { t: 0.6, ...CONCHA, b: [0, -0.2, -0.12, 44, 0, 0], p: [92, 0, 0], c: [58, 0], d: [-0.05, -0.45, 0.3], e: [0.05, -0.45, 0.3], a: [0, 0.75, 0, 0.75], q: [-0.8, -0.3, 0.3], fe: [0.15, 0.16, 10], fd: [-0.15, -0.1, 16] },
     { t: 0.9, a: [0, 1, 0, 1] }, { t: 1.25, a: [0, 1, 0, 1] },
     { t: 1.7, a: [1, 0, 1, 0], b: [0, -0.08, -0.02, 14, 0, 0], p: [30, 0, 0], c: [20, 0], l: [-0.65, 0.1, 0.75], m: [0.65, 0.1, 0.75], g: [0.75, 0.15, 0.65], n: [-0.75, 0.15, 0.65], q: [-0.6, -0.8, 0] },

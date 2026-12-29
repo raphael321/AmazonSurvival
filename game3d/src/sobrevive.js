@@ -61,7 +61,8 @@ export class Sobrevive {
     if (!a) return quer;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
     if (Math.hypot(...quer) > 0.3 || (a.t > 2.2 && d > 20) || p.attack || p.swimming) { this.vai = null; return quer; }
-    if (d < 5 || (a.t > 0.9 && d < 14 && Math.hypot(p.vx, p.vy) < 12) || a.t > 2.2) // chegou, ou algo barrou bem perto: o braço alcança { this.vai = null; if (Math.hypot(p.vx, p.vy) > 60) { p.vx *= 0.5; p.vy *= 0.5; } a.comeca(Math.atan2(a.ponto.y - p.y, a.ponto.x - p.x)); return [0, 0]; }
+    // chegou, ou algo barrou bem perto: o braço alcança
+    if (d < 5 || (a.t > 0.9 && d < 14 && Math.hypot(p.vx, p.vy) < 12) || a.t > 2.2) { this.vai = null; if (Math.hypot(p.vx, p.vy) > 60) { p.vx *= 0.5; p.vy *= 0.5; } a.comeca(Math.atan2(a.ponto.y - p.y, a.ponto.x - p.x)); return [0, 0]; }
     const k = Math.min(0.9, 0.25 + d / 40);
     return [(dx / d) * k, (dy / d) * k];
   }
@@ -303,7 +304,7 @@ export class Sobrevive {
     for (const c of [1.15, -1.15, 0.8, -0.8, 1.6, -1.6, 2.1, -2.1, 0.4, -0.4]) {
       const fx = -Math.cos(aim + c), fy = -Math.sin(aim + c); let n = Math.abs(Math.atan2(Math.sin(c - d), Math.cos(c - d))) * 0.5 + (Math.abs(c) < 0.6 ? 1.2 : 0) + (Math.abs(c) > 1.9 ? 0.4 : 0);
       for (const q of tr) { const x = q.x - p.x, y = q.y - p.y, t = x * fx + y * fy, l = Math.abs(x * fy - y * fx), r = q.collider + 14 + t * 0.06; if (t > 12 && t < D + 25 && l < r + 12) n += l < r ? 3 : 1; }
-      for (const t of [0.35, 0.7, 1]) if (this.world.groundZ(p.x + fx * D * t, p.y + fy * D * t) > p.z + 45 + D * t * 0.2) n += 3;
+      for (const t of [0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1.05]) if (this.world.groundAt(p.x + fx * D * t, p.y + fy * D * t, p.z + 200) > p.z + 34 + D * t * 0.2) n += 1.5; // barranco, tronco caído, pedra
       if (n < nota) { nota = n; m = c; }
     }
     return m;
