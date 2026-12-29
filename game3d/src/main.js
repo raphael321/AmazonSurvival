@@ -2,7 +2,7 @@ import { filtroDaSombra, MAPA, LARGURA } from './sombra.js';
 import * as THREE from 'three';
 import { moldeDeRaiz } from './raizes.js';
 import { ARREMESSO } from './golpes.js';
-import { avanca, tenta } from './transpor.js';
+import { avanca, tenta, escala, beiraDeSubir, sonda } from './transpor.js';
 import { encosta } from './rastro.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
@@ -349,6 +349,18 @@ function inCaveHint() {
   return cave.inside(player.x, player.y, player.z);
 }
 
+// há bicho ou fruta ao alcance do E? Eles vêm antes de subir
+const temComQuem = () => Math.hypot(capy.x - player.x, capy.y - player.y) < 85 || !!world.nearestFruitBush(player.x, player.y, 80);
+// aviso de que dá para subir: olha à frente do corpo quatro vezes por segundo
+let beira = null, _beiraT = 0;
+function procuraBeira(dt) {
+  if ((_beiraT -= dt) > 0) return;
+  _beiraT = 0.25;
+  const c = Math.cos(player.angle), s = Math.sin(player.angle), livre = !player.salta && !player.swimming && player.grounded !== false && !player.attack && !view.fly;
+  const b = livre && beiraDeSubir(world, player, c, s, 48), t = b && sonda(world, player, c, s, 48);
+  beira = b ? (t ? 'Espaço — passar por cima · E — subir' : 'Espaço ou E — subir') : null;
+}
+
 function interact() {
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
   const at = toScreen(capy.x, capy.y, capy.z + 55);
@@ -438,7 +450,11 @@ function update(dt) {
   world.update(dt, player.x, player.y);
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
   // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
-  if (!player.salta && !view.fly) tenta(world, player, dt, quer, controles.aperta('pula'));
+  const pediuPulo = controles.aperta('pula');
+  if (!player.salta && !view.fly) tenta(world, player, dt, quer, pediuPulo);
+  // alto ou largo demais para passar por cima: agarra a beirada e sobe (E sobe também no que é baixo)
+  if (!player.salta && !view.fly && (pediuPulo || (controles.aperta('interage') && !temComQuem()))) escala(world, player, quer);
+  procuraBeira(dt);
   if (player.salta) {
     player.time += dt; if (player.running) player.lastRun = player.time;
     const fez = avanca(player, dt);
@@ -506,6 +522,7 @@ function update(dt) {
   hint = player.semArma ? 'Recolha a lança (chegue perto) ou C — fazer outra com 1 madeira' : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : '';
   if (dCapy < 85 && capy.state !== 'flee') hint = capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)';
   else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
+  else if (beira && !player.salta) hint = beira;
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = dinos.nearest(player.x, player.y, 700, player.z);
@@ -650,5 +667,5 @@ abertura({
   ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
 }).then(() => { aberto = pinta = true; dinos.segura = false; });
 
-window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { escala, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
