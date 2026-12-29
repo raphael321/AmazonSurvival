@@ -130,6 +130,24 @@ try {
       await p.evaluate(() => { window.__poe = {}; window.__cam = [60, 34]; Object.assign(__c, { x: 505, y: 236, a: 2.2, speed: 0 }); __c.damage(50); }); await p.waitForTimeout(2500); await foto('cutia-abatida');
       console.log('cutia', JSON.stringify(await mede()));
     }
+    if (c === 'paca') {
+      // a paca de perto na mata, de dia para ver a pele e de noite como ela vive; depois na beira do rio, nadando e mergulhando
+      await p.evaluate(() => __game.ponto('onca')); await p.waitForTimeout(1500);
+      await p.evaluate(() => {
+        const g = __game; for (const d of g.dinos.list) if (!d.sp.cave) d.x = 1e5; g.capy.x += 1e4;
+        const d = window.__c = g.dinos.spawn('paca', 505, 236); d.a = 2.2; d.scale = 1; d.think = (dt) => { const e = window.__poe || {}, vai = (k, a) => { d[k] = (d[k] || 0) + (a - (d[k] || 0)) * Math.min(1, dt * 5); }; Object.assign(d, e); vai('fareja', e.state === 'come' ? 1 : 0); vai('rest', e.state === 'rest' ? 1 : 0); vai('fundo', e.mergulha ? 1 : 0); };
+        g.gameCam.corpo = () => {};
+        g.gameCam.update = () => { const [r, h, b = 0.75] = window.__cam || [58, 16]; g.camera.position.set(d.x + Math.cos(b) * r, d.z + h, d.y + Math.sin(b) * r); g.camera.lookAt(d.x, d.z + 7, d.y); g.gameCam.target.set(g.player.x, g.player.z + 72, g.player.y); };
+      });
+      for (const [nome, est, cam] of [['parada', { state: 'idle', want: 0 }], ['cara', { state: 'idle', want: 0 }, [40, 14, 1.75]], ['costas', { state: 'idle', want: 0 }, [55, 34, -0.6]], ['come', { state: 'come', want: 0 }], ['deitada', { state: 'rest', want: 0 }]]) {
+        await p.evaluate(([e, c]) => { window.__poe = { ...e, timer: 9 }; window.__cam = c; }, [est, cam || [58, 16]]); await p.waitForTimeout(2400); await foto('paca-' + nome);
+      }
+      await p.evaluate(() => { window.__cam = [100, 30]; window.__poe = { state: 'walk', want: 24 }; }); await p.waitForTimeout(1200); await foto('paca-anda'); await p.evaluate(() => { window.__poe = { state: 'flee', want: 265 }; }); await p.waitForTimeout(500); for (let i = 0; i < 2; i++) await foto('paca-corre' + i);
+      await p.evaluate(() => { const g = __game, f = g.world.field; let m = null; for (let r = 100; r < 2600 && !m; r += 40) for (let a = 0; a < 6.28 && !m; a += 0.2) { const x = 505 + Math.cos(a) * r, y = 236 + Math.sin(a) * r; if ([0, 1, 2, 3].every((k) => f.H(x + Math.cos(k * 1.57) * 120, y + Math.sin(k * 1.57) * 120) < -40)) m = [x, y]; }
+        Object.assign(__c, { x: m[0], y: m[1], z: 0, speed: 0, swim: 1 }); Object.assign(g.player, { x: m[0] + 300, y: m[1] }); window.__cam = [90, 30]; window.__poe = { state: 'walk', want: 30 }; }); await p.waitForTimeout(3500); await foto('paca-nada'); await p.evaluate(() => { window.__poe = { state: 'flee', want: 60, mergulha: true }; }); await p.waitForTimeout(1800); await foto('paca-mergulha');
+      await p.evaluate(() => { window.__poe = {}; window.__cam = [70, 34]; Object.assign(__game.player, { x: 505 + 200, y: 236 }); Object.assign(__c, { x: 505, y: 236, a: 2.2, speed: 0, swim: 0, fundo: 0 }); __c.damage(50); }); await p.waitForTimeout(3500); await foto('paca-abatida');
+      console.log('paca', JSON.stringify(await mede()));
+    }
     if (c === 'cutia-foge') {
       // a cutia disparando, de lado e de perto, num corredor livre de plantas: quadros seguidos da arrancada e do galope
       await p.evaluate(() => __game.ponto('onca')); await p.waitForTimeout(1500);

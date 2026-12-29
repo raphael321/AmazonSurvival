@@ -17,7 +17,7 @@ import { Quadrupede, MARCHAS } from './marcha4.js';
 export const RIG_FILES = {
   amazon: 'assets/bicho-amazonssauro.glb', onca: 'assets/bicho-onca.glb', cobra: 'assets/bicho-sucuri.glb',
   oxalaia: 'assets/bicho-oxalaia.glb', pycno: 'assets/bicho-pycnonemosaurus.glb',
-  cutia: 'assets/bicho-cutia.glb', aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
+  cutia: 'assets/bicho-cutia.glb', paca: 'assets/bicho-paca.glb', aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
 };
 
 export async function loadRigs(base = '', guardados = new Set()) {
@@ -220,7 +220,7 @@ export class RigBody {
     const crouchDrop = (d.crouch || 0) * this.height * k * 0.18;
     // quem tem física própria (capivara) já sabe a sua altura: ponte, nado, pulo
     const chao = d.proprioZ ? d.z : Math.min(gC, (gB + gF) / 2) - 2;
-    this.group.position.set(d.x, chao - restDrop - crouchDrop - d.swim * this.height * k * 0.6 + (d.jz || 0), d.y);
+    this.group.position.set(d.x, chao - restDrop - crouchDrop - d.swim * this.height * k * (0.6 + 1.1 * (d.fundo || 0)) + (d.jz || 0), d.y);
     // no pulo o corpo sobe de nariz e desce de nariz
     const leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
     // sentada nas ancas (cutia): o tronco gira para trás e vai para a frente, de modo que a bacia desce no lugar
