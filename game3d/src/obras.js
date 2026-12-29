@@ -388,19 +388,19 @@ export class Obras {
   // ---------- usar ----------
   /** O que dá para usar à frente: { texto, faz } ou null. abre(tipo, movel): abre a tela. */
   usa(player, yaw, abre) {
-    const fx = Math.cos(yaw), fy = Math.sin(yaw); let melhor = null, nota = 1e9;
+    const fx = Math.cos(yaw), fy = Math.sin(yaw); let melhor = null, nota = 1e9, onde = null;
     for (const p of [this.fogos[0], ...this.world.obras]) {
       if (!['porta', 'bancada', 'bau', 'rede', 'fogueira'].includes(p.tipo)) continue;
       const k = p.fechada ? p.fechada.elements : null, x = k ? p.x + (k[0] / M) * 24 : p.x, y = k ? p.y + (k[2] / M) * 24 : p.y, dx = x - player.x, dy = y - player.y, d = Math.hypot(dx, dy);
       if (d > (p.tipo === 'rede' ? 110 : 92) || Math.abs(p.z - player.z) > 60) continue;
       const f = (dx * fx + dy * fy) / (d || 1); if (f < 0.1 && d > 40) continue;
-      const q = d - 50 * f; if (q < nota) { nota = q; melhor = p; }
+      const q = d - 50 * f; if (q < nota) { nota = q; melhor = p; onde = { x, y, z: p.z + ({ porta: 56, bancada: 58, bau: 40, rede: 48, fogueira: 46 })[p.tipo] }; }
     }
     if (!melhor) return null;
     const p = melhor;
-    if (p.tipo === 'porta') return { texto: p.peca.aberta ? 'E — fechar a porta' : 'E — abrir a porta', faz: () => { p.peca.aberta = !p.peca.aberta; this.mudou = true; this.som('madeira', 0.3, p.peca.aberta ? 0.55 : 0.7); } };
-    if (p.tipo === 'rede') return this.lar === p ? null : { texto: 'E — dormir aqui (se desmaiar, você acorda nesta rede)', faz: () => { this.lar = p; this.mudou = true; this.aviso('Esta rede agora é o seu lar'); } };
-    return { texto: { bancada: 'E — usar a bancada', bau: 'E — abrir o baú', fogueira: 'E — usar a fogueira' }[p.tipo], faz: () => abre(p.tipo, p) };
+    if (p.tipo === 'porta') return { texto: p.peca.aberta ? 'E — fechar' : 'E — abrir', onde, faz: () => { p.peca.aberta = !p.peca.aberta; this.mudou = true; this.som('madeira', 0.3, p.peca.aberta ? 0.55 : 0.7); } };
+    if (p.tipo === 'rede') return this.lar === p ? null : { texto: 'E — dormir aqui', onde, faz: () => { this.lar = p; this.mudou = true; this.aviso('Esta rede agora é o seu lar: se desmaiar, você acorda aqui'); } };
+    return { texto: { bancada: 'E — usar a bancada', bau: 'E — abrir o baú', fogueira: 'E — usar a fogueira' }[p.tipo], onde, faz: () => abre(p.tipo, p) };
   }
 
   acende(f) {
