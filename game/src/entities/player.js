@@ -67,7 +67,7 @@ export class Player {
     if (this.running) this.lastRun = this.time;
 
     let speed = (this.running ? 230 : 115) * (this.speedMul || 1);
-    if (this.attack) speed *= 0.3;
+    if (this.attack) speed *= this.attack.golpe?.passo ?? 0.3; // comer dá para fazer andando; beber no rio, não
     // arranque e parada: a conta exata da curva, e não velocidade x tempo do quadro, dá o mesmo caminho a 30, 60 ou 144 Hz
     const k = 1 - Math.exp(-dt * 14), wx = ax * speed, wy = ay * speed;
     const passo = [wx * dt + ((this.vx - wx) * k) / 14, wy * dt + ((this.vy - wy) * k) / 14];

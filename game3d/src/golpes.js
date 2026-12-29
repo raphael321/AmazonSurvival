@@ -6,9 +6,12 @@
 //   l  para onde a lâmina aponta     g  para onde vai o gume         q  para onde aponta o cotovelo direito
 //   e  mão esquerda (m)              k  [quanto ela segura no cabo, a que distância da direita (m)]
 //   fe, fd  pés esquerdo e direito [x, z (m), ponta para fora (graus)]
+// Só nos gestos de mãos livres (gestos-vida.js):
+//   m, n   lado do polegar e ponta dos dedos da mão esquerda (zerados: a mão cai solta)      f  quanto cada mão fecha [direita, esquerda]
+//   a      quanto cada mão vai a um ponto de verdade [direita à boca, direita ao alvo, esquerda à boca, esquerda ao alvo]
 // Gira positivo = para a esquerda. A força nasce no chão: o quadril abre primeiro, depois o peito, por último a mão.
 
-export const CAMPOS = { b: 6, p: 3, c: 2, d: 3, l: 3, g: 3, q: 3, e: 3, k: 2, fe: 3, fd: 3 };
+export const CAMPOS = { b: 6, p: 3, c: 2, d: 3, l: 3, g: 3, q: 3, e: 3, k: 2, fe: 3, fd: 3, m: 3, n: 3, f: 2, a: 4 };
 
 export const GUARDAS = {
   facao: { b: [0, -0.05, 0, 4, -16, 0], p: [9, -20, 0], c: [2, 0], d: [-0.2, -0.27, 0.34], l: [0.16, 0.7, 0.69], g: [0, -0.7, 0.71], q: [-0.75, -0.65, -0.1], e: [0.2, -0.24, 0.27], k: [0, 0], fe: [0.1, 0.17, 6], fd: [-0.1, -0.17, 28] },

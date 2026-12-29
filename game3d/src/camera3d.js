@@ -101,7 +101,7 @@ export class GameCamera {
 
   // ground(x, y) = altura do chão: a câmera nunca entra no terreno
   update(dt, px, py, pz, ground) {
-    const goal = new THREE.Vector3(px, pz + (this.mode === 'terceira' ? 72 : 40), py);
+    const goal = new THREE.Vector3(px, pz + (this.mode === 'terceira' ? 72 - (this.agacha || 0) : 40), py);
     this.target.lerp(goal, 1 - Math.exp(-dt * (this.mode === 'terceira' ? 10 : 6)));
     const cam = this.camera;
     let pos;
