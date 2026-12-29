@@ -115,8 +115,10 @@ try {
   });
   await roda('rio', async () => {
     await vai(beira.x, beira.y, beira.ax, beira.ay); await espera(1500); const a = await estado(); console.log(a.dica);
+    // só um registro, quadro a quadro, sem julgar: distância da mão ao ponto da água em cada instante do gesto
+    await p.evaluate(() => { const g = __game, L = (g.registroMao = []), v = g.camera.position.clone(), passo = () => { const a = g.player.attack; if (a?.ponto) { g.playerMesh.maos.pega.d.getWorldPosition(v); L.push([a.t - a.golpe.comeco, Math.hypot(v.x - a.ponto.x, v.y - a.ponto.z, v.z - a.ponto.y) / 0.48]); } if (L.length < 3000 && (a || !L.length)) requestAnimationFrame(passo); }; passo(); });
     await tecla('KeyE'); await ate(0.3); await foto('rio-1'); await ate(1.0); await foto('rio-2'); const d = await mao(); await ate(1.75); await foto('rio-3'); await ate(2.2); await foto('rio-4'); await fim();
-    const b = await estado(); mede(b.sede > a.sede + 18, `beber: sede de ${a.sede} para ${b.sede}`); mede(d !== null && d < 8, `mão a ${d} cm da água`);
+    const b = await estado(); mede(b.sede > a.sede + 18, `beber: sede de ${a.sede} para ${b.sede}`); mede(d !== null && d < 8, `mão a ${d} cm da água`); console.log('registro da mão (s: cm)', await p.evaluate(() => { const L = __game.registroMao; return [0.6, 0.7, 0.8, 0.85, 0.9, 1, 1.1, 1.2, 1.28, 1.4, 1.5, 1.6].map((t) => { const q = L.find((q) => q[0] >= t); return t + ': ' + (q ? q[1].toFixed(1) : '-'); }).join('  '); }));
   });
   await roda('cuia', async () => {
     await vai(F.x + 120, F.y - 60, F.x + 66, F.y - 34); await espera(1200); console.log((await estado()).dica); await foto('cuia-0'); await tecla('KeyE'); await ate(1.05); await foto('cuia-1'); await ate(1.7); await foto('cuia-2'); await fim();

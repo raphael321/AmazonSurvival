@@ -83,6 +83,15 @@ export class Gesto {
     const peito = gira(g('p'), g('p', 1) * (1 - 0.25 * anda), g('p', 2)), h = e.D.Hips.clone();
     const D2 = e.D.Spine2.clone().slerp(peito, w);
     for (const [n, k] of [['Spine', 0.34], ['Spine1', 0.67], ['Spine2', 1]]) { e.poe(n, h.clone().slerp(D2, k)); e.limita(n); }
+    // barranco alto, água embaixo: o corpo se dobra o que falta ao braço
+    const quanto = this.atual?.golpe.alcanca && alvo ? U.clamp(Math.max(g('a', 1), g('a', 3)), 0, 1) * parado : 0;
+    const braco = e.desvio.RightForeArm.length() + e.desvio.RightHand.length(), sobra = alvo ? U.lerp(0.2, 0.07, U.smoothstep(e.P.RightArm.y - alvo.y, braco * 1.36, braco * 1.36 + 0.16)) : 0; // perto, o punho precisa de folga; longe, o braço estica
+    for (let i = 0, soma = 0; i < 5 && quanto > 0; i++) {
+      const falta = Math.min(alvo.distanceTo(e.P.RightArm) - (braco + sobra), 0.5 - soma) * quanto; if (falta < 0.004) break;
+      soma += falta; e.poe('Hips', gira(falta * 45, 0, 0).multiply(e.D.Hips));
+      for (const n of ['Spine', 'Spine1', 'Spine2']) { e.poe(n, gira(falta * 75, 0, 0).multiply(e.D[n])); e.limita(n); }
+      e.anda();
+    }
     const olha = gira(g('c'), g('c', 1), 0);
     e.poe('Neck', e.D.Spine2.clone().slerp(olha, 0.5)); e.limita('Neck');
     e.poe('Head', olha); e.limita('Head');

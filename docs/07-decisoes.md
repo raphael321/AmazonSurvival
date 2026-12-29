@@ -630,3 +630,9 @@ Raphael: colher deveria aparecer no local da planta ou da árvore, em vez da cai
 - **Bicho perigoso continua no pé da tela**: o aviso em cima dele entregaria onde está escondido.
 - **Machado na mão**: "Clique — cortar" aparece no tronco ao alcance.
 - **Prova sem placa**: `tools/estudio/avisos.mjs`.
+
+## 2026-12-29 — Peixe inteiro na água e vitória-régia que abre caminho
+
+- O raphael viu peixes "bugados", como folhas rasgadas. O modelo estava certo: a refração em `src/water.js` usava as rugas curtas da onda e a fundura de cada ponto da tela, e isso picava o peixe em tiras. Agora usa só a onda larga e a fundura do leito, com a força de uma água de verdade.
+- O dorso do peixe ficou mais escuro (`src/fish.js`): visto de cima, um dorso claro parecia folha pálida.
+- A vitória-régia era atravessada pelo corpo. Agora flutua presa por um cabo (`src/regia.js`): quem anda ou nada a empurra para o lado, ela encosta nas vizinhas, afunda se não tem para onde ir e volta ao lugar em poucos segundos. Vale para o jogador, a capivara e os outros bichos. Prova: `tools/estudio/regia.mjs`.

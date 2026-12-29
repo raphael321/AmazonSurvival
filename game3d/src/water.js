@@ -73,6 +73,8 @@ uniform vec4 uQueda; // pé da cachoeira: x, z, raio, força
 uniform vec2 uQuedaDir; // para onde a água da queda corre
 varying vec3 vP;
 
+// a mesma onda sem as rugas curtas: é a que entorta o que se vê através da água
+vec2 ondaLisa(vec2 p) { return textureLod(uOndas, p, 4.0).xy * 2.0 - 1.0; }
 vec2 onda(vec2 p) { return texture2D(uOndas, p).xy * 2.0 - 1.0; }
 float zTela(vec2 p) { return uNF.x * uNF.y / (uNF.y - texture2D(uTelaP, p).r * (uNF.y - uNF.x)); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -143,6 +145,7 @@ void main() {
   n += onda(xz.yx / 71.0 + dv.yx * 0.10).yx * 0.35 * perto;
   float forca = 0.072 + 0.036 * veloz + 0.035 * uWindStr * uWindStr + 0.05 * uChuva;
   vec2 incl = n * forca + queda * 0.22 * (onda(a / 120.0) + onda(b / 67.0 + uTime * 0.21));
+  vec2 lente = (mix(ondaLisa(a / 520.0), ondaLisa(b / 520.0), mk) * (0.35 + 0.65 * veloz) + ondaLisa(xz / 1310.0 + dv * 0.008) * 0.55 + ondaLisa(xz / 340.0 - dv * 0.035) * 0.45 * uWindStr) * forca;
   float coroa = 0.0;
   if (uChuva > 0.01 && dist < 1500.0) {
     vec3 p = pingos(xz, 21.0, 0.0) + pingos(xz * 1.03 + 11.0, 29.0, 7.0);
@@ -156,6 +159,7 @@ void main() {
     float e = 1.0 / 256.0;
     vec3 c = texture2D(uContato, uc).rgb;
     incl += vec2(texture2D(uContato, uc - vec2(e, 0.0)).r - texture2D(uContato, uc + vec2(e, 0.0)).r, texture2D(uContato, uc - vec2(0.0, e)).r - texture2D(uContato, uc + vec2(0.0, e)).r) * 0.55;
+    lente += vec2(texture2D(uContato, uc - vec2(e, 0.0)).r - texture2D(uContato, uc + vec2(e, 0.0)).r, texture2D(uContato, uc - vec2(0.0, e)).r - texture2D(uContato, uc + vec2(0.0, e)).r) * 0.35;
     rastro = c.b;
   }
   float alisa = 1.0 / (1.0 + dist / 2400.0);
@@ -171,7 +175,9 @@ void main() {
   if (uTemProf > 0.5) {
     // com a profundidade da tela, a margem, a pedra e a perna de quem nada entram na conta
     prof = max(0.0, dist * (zTela(suv) / vFogDepth - 1.0) * V.y + marola * 0.5);
-    des = incl * min(prof, 70.0) * 0.45 / dist;
+    // refração de verdade: um quarto da inclinação vezes a fundura. A fundura é a do leito, igual dentro e fora do
+    // peixe: com a do próprio pixel, e com as rugas curtas, ele saía picado em tiras
+    des = lente * min(profT, 36.0) * 0.36 / dist;
     float z = zTela(clamp(suv + des, 0.001, 0.999));
     if (z < vFogDepth) { des = vec2(0.0); z = zTela(suv); } // não puxa para dentro d'água o que está fora dela
     caminho = max(0.0, dist * (z / vFogDepth - 1.0)) * V.y / cosr;

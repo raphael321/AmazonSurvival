@@ -23,7 +23,7 @@ export function gesto(nome, arma) {
   const desloca = (q) => ({ ...q, t: q.t + S });
   const volta = {}; for (const k of ['b', 'p', 'c', 'd', 'l', 'g', 'q', 'e', 'fe', 'fd', 'm', 'n', 'f', 'a']) volta[k] = base[k];
   const quadros = [{ t: GUARDA, ...C }, ...F.quadros.map(desloca), { t: fim, ...volta }, { t: fim + GUARDA, ...C }];
-  const g = { nome, livre: true, anima: true, passo: F.passo ?? 0, toca: 1e9, solta: 1e9, guardou: GUARDA, saca: fim + GUARDA, dura: fim + GUARDA + 0.3, comeco: S, quadros, boca: F.boca, separa: F.separa, baixo: F.baixo, solto: fim };
+  const g = { nome, livre: true, anima: true, passo: F.passo ?? 0, toca: 1e9, solta: 1e9, guardou: GUARDA, saca: fim + GUARDA, dura: fim + GUARDA + 0.3, comeco: S, quadros, boca: F.boca, separa: F.separa, baixo: F.baixo, alcanca: F.alcanca, solto: fim };
   feitos.set(chave, g);
   return g;
 }
@@ -33,7 +33,7 @@ const CONCHA = { l: [-0.95, 0.1, 0.25], g: [0.1, -0.25, 0.95], m: [0.95, 0.1, 0.
 
 export const GESTOS = {
   // duas conchas de água: as mãos entram no rio, sobem juntas, a cabeça vai atrás ao virar
-  beber: { baixo: 22, dura: 4.9, separa: [0.042, 0, 0], boca: [-0.035, -0.03, 0.15], marcos: { pega: [0.85, 2.85], bebe: [1.95, 3.95] }, quadros: [
+  beber: { baixo: 22, alcanca: true, dura: 4.9, separa: [0.042, 0, 0], boca: [-0.035, -0.03, 0.15], marcos: { pega: [0.85, 2.85], bebe: [1.95, 3.95] }, quadros: [
     { t: 0.6, ...AGACHA, ...CONCHA, d: [-0.05, -0.45, 0.38], e: [0.05, -0.45, 0.38], a: [0, 0.75, 0, 0.75], q: [-0.8, -0.5, 0] },
     { t: 0.85, a: [0, 1, 0, 1] },
     { t: 1.28, a: [0, 1, 0, 1], p: [78, 0, 0] },
