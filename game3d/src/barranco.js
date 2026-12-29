@@ -72,7 +72,7 @@ function* linhas(chao, i0, j0, n) {
 const CAMADAS = 11, CASAS = 3, g0 = {}, noLimite = (v) => Math.max(0, Math.min(CASAS - 1, Math.floor(v * CASAS)));
 /** Malha do barranco do pedaço (ci, cj), em fatias. Anota em chao a altura da beirada. Devolve { malhas, beiras } ou null. */
 export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
-  const V = { p: [], n: [], c: [], s: [], m: [], casas: Array.from({ length: CASAS * CASAS }, () => ({ i: [], u: [], m: [], t: [], j: [] })) }, x0 = ci * lado, y0 = cj * lado, dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado, beiras = [];
+  const V = { p: [], n: [], c: [], s: [], m: [], casas: Array.from({ length: CASAS * CASAS }, () => ({ i: [], u: [], m: [], t: [], j: [], h: [] })) }, x0 = ci * lado, y0 = cj * lado, dentro = (x, y) => x >= x0 && y >= y0 && x < x0 + lado && y < y0 + lado, beiras = [];
   const casas = Math.round(lado / MALHA), ls = yield* linhas(chao, ci * casas - SOBRA, cj * casas - SOBRA, casas + 2 * SOBRA);
   yield;
   for (const l of ls) {
@@ -139,18 +139,19 @@ export function* barrancoDoPedaco(field, ci, cj, lado, chao, livre) {
   if (!cheias.length) return null;
   yield;
   // cada casa do pedaço é uma malha, para o que está fora da tela não custar nada. No índice, do fino ao grosso:
-  // parede inteira, farelo, torrões, torrões grandes, parede rala; cada distância usa um trecho seguido dele
+  // parede inteira, farelo, torrões, torrões grandes, parede rala; cada distância usa um trecho seguido dele.
+  // A meia parede (todas as camadas, metade dos passos) vem à parte, com os torrões repetidos: sem as camadas de baixo, um degrau rente à água surgia de uma vez
   const at = [['position', V.p, 3], ['normal', V.n, 3], ['color', V.c, 3], ['aSolo', V.s, 4], ['aSombra', V.m, 1]].map(([k, a, t]) => [k, new THREE.Float32BufferAttribute(a, t)]), malhas = [];
-  for (const c of cheias) { c.o = I.length; for (const l of [c.i, c.u, c.m, c.t, c.j]) for (const v of l) I.push(v); }
+  for (const c of cheias) { c.o = I.length; for (const l of [c.i, c.u, c.m, c.t, c.j, c.h, c.u, c.m, c.t]) for (const v of l) I.push(v); }
   const inicio = I.length; for (const l of ['m', 't', 'j']) { cheias[l] = I.length; for (const c of cheias) for (const v of c[l]) I.push(v); } // pedaço inteiro numa malha só, para longe
   const indice = nv > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1), caixa = new THREE.Box3();
   for (const c of cheias) {
-    const geo = new THREE.BufferGeometry(), a = c.o, b = a + c.i.length, d = b + c.u.length, e = d + c.m.length, h = e + c.t.length, f = h + c.j.length; let r = 0;
+    const geo = new THREE.BufferGeometry(), a = c.o, b = a + c.i.length, e = b + c.u.length + c.m.length, h = e + c.t.length, f = h + c.j.length, g = f + c.h.length + h - b; let r = 0;
     for (const [k, x] of at) geo.setAttribute(k, x);
     geo.setIndex(indice); caixa.makeEmpty();
     for (let k = a; k < h; k++) caixa.expandByPoint(A.fromArray(V.p, I[k] * 3));
     geo.boundingSphere = new THREE.Sphere(caixa.getCenter(new THREE.Vector3())); for (let k = a; k < h; k++) r = Math.max(r, A.fromArray(V.p, I[k] * 3).distanceTo(geo.boundingSphere.center)); geo.boundingSphere.radius = r;
-    malhas.push({ geo, faixas: [[330, a, h - a], [800, b, f - b], [1000, d, f - d], [1e9, e, f - e]], sombra: [e, f - e] });
+    malhas.push({ geo, faixas: [[650, a, h - a], [1100, f, g - f], [1e9, e, f - e]], sombra: [e, f - e] });
   }
   const longe = new THREE.BufferGeometry(); for (const [k, x] of at) longe.setAttribute(k, x);
   longe.setIndex(indice); caixa.makeEmpty(); for (const m of malhas) caixa.union(m.geo.boundingSphere.getBoundingBox(new THREE.Box3())); longe.boundingSphere = caixa.getBoundingSphere(new THREE.Sphere());
@@ -186,6 +187,7 @@ function faixa(V, linha, PTS, est, dentro, field, chao, casa) {
     const e = est[Math.min(k + 1, est.length - 1)], c = casa(e.x, e.y);
     for (const [ok, s] of [[u, k], [v, k + 1]]) if (ok) for (let q = 0; q + 1 < PTS; q++) faces(c.i, s, s + 1, q, q + 1);
     for (let m = 0; m + 1 < RALAS.length; m++) { const q = RALAS[m], q2 = RALAS[m + 1]; if (u && v) faces(c.j, k, k + 2, q, q2); else faces(c.j, u ? k : k + 1, u ? k + 1 : k + 2, q, q2); }
+    for (let q = 0; q + 1 < PTS; q++) faces(c.h, u ? k : k + 1, v ? k + 2 : k + 1, q, q + 1);
   }
 }
 

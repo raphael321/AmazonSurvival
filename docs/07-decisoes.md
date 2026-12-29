@@ -532,3 +532,9 @@ O raphael pediu três coisas: velocidade igual a 60 e 144 Hz com o tempo do quad
 - **`src/controles.js`** é o único arquivo que conhece teclas e botões (tabela `LIGACOES`). **`src/andar.js`** tem as contas (tempo do quadro, direção, limite do mapa). O `Player` recebe só a ordem: direção, corre, pula.
 - **Controle de videogame** (mapeamento padrão): direcional esquerdo anda, com meia velocidade a meio curso; apertar o direcional corre; direito gira a câmera; A pula, X interage, Y fabrica, gatilhos golpeiam e arremessam, LB e RB trocam de item, botão de menu esquerdo abre o mapa. Testado só com um controle simulado.
 - **Limite do mapa**: 1 km de lado, com o acampamento perto do meio (`LIMITE` em `andar.js`). O mundo era infinito. Quem encosta para de ir para fora, continua andando ao longo dele e vê um aviso; o mapa escurece do lado de fora. O tamanho é escolha nossa.
+
+### 2026-12-29 · Depois da medida de 5018ac9 na placa
+
+`docs/medida-5018ac9.md`: 83,5 FPS andando (ddbac03: 89,4). O barranco leve não aumentou a média; o que pesa em (420, 860) não foi achado. A meta é 60, então paramos aqui com o desempenho.
+
+- **Degrau que surgia rente à água** ao chegar a 7 m da parede, de dentro do rio: a versão rala pulava as camadas de baixo. Como as faces quase não pesam na placa, o detalhe inteiro agora vai até 13 m e a versão do meio (até 23 m) tem todas as camadas, com metade dos passos ao longo da margem. As distâncias da seção "Barranco leve" valiam até aqui. Conferido na nuvem, a 6 e a 13 m, com os dois detalhes no mesmo lugar.
