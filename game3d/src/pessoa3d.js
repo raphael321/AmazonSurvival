@@ -211,7 +211,7 @@ export class PersonMesh {
     for (const n of ['arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
     this.passo.devolve();
     this.mixer.update(0);
-    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, salta: p.salta, vz: p.vz, seco: p.subsolo, apoio: p.apoio, dor: p.dor, ataque: p.attack, armaNome: p.attack?.golpe?.livre ? 'maos' : p.weapon || 'facao', semGesto: !!this.gesto || p.weapon === 'arco', arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
+    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, salta: p.salta, vz: p.vz, seco: p.subsolo, apoio: p.apoio, dor: p.dor, abatido: p.abatido, ataque: p.attack, armaNome: p.attack?.golpe?.livre ? 'maos' : p.weapon || 'facao', semGesto: !!this.gesto || p.weapon === 'arco', arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
     this.fase = this.passo.fase; // 0 = pé esquerdo toca o chão, 0,5 = o direito
     // o rio molha até onde a água chegou; fora dela a roupa seca de cima para baixo em uns dois minutos
     const agua = p.subsolo ? 0 : p.swimming ? 1.62 : Math.max(0, -p.z / METRO), R = this.rio;

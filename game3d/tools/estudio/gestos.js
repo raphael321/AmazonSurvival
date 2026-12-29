@@ -1,13 +1,13 @@
-import { gesto, CORTAR } from '../../src/gestos-vida.js';
+import { gesto, CORTAR, LASCAR, FISGAR, SOLTAR } from '../../src/gestos-vida.js';
 import './roupa.js';
 import * as THREE from 'three';
 // quadros de um gesto de vida lado a lado. Quem comanda é gestos.mjs
 window.gesto = (nome, arma, tempos, v, w, h, extra = {}) => {
   const p = (window.p ||= { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, grounded: true }); p.weapon = arma; p.attack = null;
   const P = window.P; for (let i = 0; i < 90; i++) P.update(p, 1 / 60);
-  const g = nome === 'cortar' ? CORTAR : gesto(nome, arma), c = document.createElement('canvas'), n = tempos.length; c.width = w * n; c.height = h; const x = c.getContext('2d');
+  const g = { cortar: CORTAR, lascar: LASCAR, fisgar: FISGAR, soltar: SOLTAR }[nome] || gesto(nome, arma), c = document.createElement('canvas'), n = tempos.length; c.width = w * n; c.height = h; const x = c.getContext('2d');
   const s = (q) => ({ ...q, de: q.de + g.comeco, ate: q.ate + g.comeco, mordidas: q.mordidas?.map((t) => t + g.comeco), bebe: q.bebe?.map((t) => t + g.comeco) });
-  p.attack = { t: 0, golpe: g, alvo: extra.alvo, segura: extra.segura?.map(s) };
+  p.attack = { t: 0, golpe: g, ponto: extra.alvo, mira: extra.mira, segura: extra.segura?.map(s) };
   let t = 0; const erro = {};
   tempos.forEach((q, i) => {
     const ate = q < 0 ? g.dura + q : q;

@@ -69,14 +69,14 @@ export class Vitais {
     this.febre = preso(this.febre + sobe * dt * (sobe > 0 && a.senta ? 0.3 : 1), 0, this.sede < 15 ? 100 : 85);
   }
 
-  /** sorte: 0 a 1; muda um pouco o risco para não dar para contar os goles. */
-  toma(efeito, sorte = 0.5) {
+  /** sorte: 0 a 1; muda um pouco o risco para não dar para contar os goles. parte: fração (uma mordida, um gole). */
+  toma(efeito, sorte = 0.5, parte = 1) {
     const E = EFEITOS[efeito];
     if (!E) return 0;
-    this.fome = preso(this.fome + (E.fome || 0)); this.sede = preso(this.sede + (E.sede || 0));
-    if (E.germes) this.germes += E.germes * (0.6 + 0.8 * sorte);
+    this.fome = preso(this.fome + parte * (E.fome || 0)); this.sede = preso(this.sede + parte * (E.sede || 0));
+    if (E.germes) this.germes += parte * E.germes * (0.6 + 0.8 * sorte);
     if (E.cura) { this.cha = 110; this.doente *= 0.25; this.germes = 0; }
-    return E.vida || 0;
+    return parte * (E.vida || 0);
   }
 
   dorme() { this.descanso = 100; this.folego = this.teto; this.fome = preso(this.fome - 16, 8); this.sede = preso(this.sede - 20, 8); this.doente *= 0.4; this.febre *= 0.4; this.frio = 0; }

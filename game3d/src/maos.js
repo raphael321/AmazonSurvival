@@ -4,7 +4,7 @@ import { casca, cuia, fruta, naco, noEspeto, peixeSolto } from './comidas.js';
 // O que a pessoa tem nas mãos quando não é arma, e a arma guardada no corpo enquanto as mãos trabalham:
 // facão e espada vão para a cintura, o resto para as costas. A mão vai até lá buscar (gestos-vida.js).
 
-const { Vector3: V } = THREE;
+const { Vector3: V } = THREE, _q = new THREE.Quaternion();
 export const GUARDA = 0.34; // segundos até a mão chegar ao coldre; o mesmo no fim, para sacar
 // onde a arma fica, no corpo em pé (m): osso, ponto da pega, para onde vai a lâmina, para onde vai o gume
 const COLDRE = {
@@ -46,6 +46,7 @@ export class Maos {
       if (!s) continue;
       if (o.parent !== this.pega[s.mao || 'd']) this.pega[s.mao || 'd'].add(o);
       o.position.set(...(s.em || [0, 0, 0])); o.rotation.set(...(s.gira || [0, 0, 0]));
+      if (s.reta) { o.parent.updateWorldMatrix(true, false); o.quaternion.copy(o.parent.getWorldQuaternion(_q).invert()); } // cuia com água: a borda fica sempre para cima
       let etapa = 0; for (const m of s.mordidas || []) if (a.t >= m) etapa++;
       o.poe(s.assado || 0, etapa);
       if (n === 'cuia') { const k = s.enche ? THREE.MathUtils.smoothstep(a.t, ...s.enche) : s.bebe ? 1 - 0.95 * THREE.MathUtils.smoothstep(a.t, ...s.bebe) : s.cheia || 0; o.agua(k * 0.9, s.tipo); }

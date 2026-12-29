@@ -73,7 +73,7 @@ export class Gesto {
   v3(k) { return new V(this.pega(k), this.pega(k, 1), this.pega(k, 2)); }
 
   /** Põe a pose no esqueleto, depois da marcha e antes das pernas. w: peso; anda: quanto a marcha manda na bacia. */
-  aplica(w, anda, alvo = null) {
+  aplica(w, anda, alvo = null, mira = null) {
     const e = this.e, g = this.pega.bind(this), parado = w * (1 - anda), resp = Math.sin(this.t * 2.2) * 0.006;
     for (const n of OSSOS) this.antes[n].copy(e.local[n]);
     // bacia: parada, é toda do golpe; em marcha fica com as pernas
@@ -88,6 +88,7 @@ export class Gesto {
     e.poe('Head', olha); e.limita('Head');
     const d = this.v3('d'), dir = this.v3('l').normalize(), meio = () => e.P.LeftArm.clone().add(e.P.RightArm).multiplyScalar(0.5);
     d.y += resp;
+    if (mira && g('a', 1) > 0.001) dir.lerp(mira, U.clamp(g('a', 1), 0, 1)).normalize();
     // clavícula: acompanha a mão que vai longe ou alto
     const c0 = meio(), el = c0.clone().add(d);
     for (const [L, p] of [['Right', el], ['Left', g('k') > 0.5 ? el.clone().addScaledVector(dir, g('k', 1)) : c0.clone().add(this.v3('e'))]]) {

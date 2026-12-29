@@ -1,0 +1,119 @@
+// Vive no jogo de verdade: bebe, come, assa, corta, pesca e descansa, com foto de cada momento.
+// Uso: node tools/estudio/vida.mjs <pasta de saída> [cena ...]   (cenas: rio cuia fogo cha caca pesca ipe castanha come senta febre fps)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { build } from 'esbuild';
+const NIVEL = +(process.env.NIVEL ?? 4); // nível fixo de qualidade: 0 é o mais baixo
+
+const aqui = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const raiz = process.env.RAIZ ? path.resolve(process.env.RAIZ) : aqui; // RAIZ = outra versão do game3d, para o "antes"
+const [saida, ...cenas] = process.argv.slice(2);
+const { chromium } = createRequire(path.join(process.env.PLAYWRIGHT || aqui, 'x.js'))('playwright-core');
+const js = (await build({ nodePaths: [path.join(aqui, 'node_modules')], stdin: { contents: "import './main.js'; import * as itens from './itens.js'; window.__game.itens = itens;", resolveDir: path.join(raiz, 'src') }, bundle: true, format: 'esm', write: false, logLevel: 'error' })).outputFiles[0].text;
+const MIME = { '.html': 'text/html', '.js': 'text/javascript' };
+const srv = createServer(async (q, s) => {
+  const u = q.url.split('?')[0];
+  try {
+    s.setHeader('content-type', MIME[path.extname(u === '/' ? '.html' : u)] || (u === '/' ? 'text/html' : 'application/octet-stream'));
+    s.end(u === '/main.js' ? js : await readFile(path.join(raiz, 'www', u === '/' ? 'index.html' : path.normalize(u))));
+  } catch { s.statusCode = 404; s.end(); }
+}).listen(0, '127.0.0.1');
+await new Promise((ok) => srv.once('listening', ok));
+// sem trava de 60: o número mostra a folga que sobra na placa
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--force_high_performance_gpu', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.LIMITE ? [] : ['--disable-frame-rate-limit']), ...(process.env.LIMITE ? [] : ['--disable-gpu-vsync'])] });
+try {
+  const dpr = +(process.env.DPR || 1); // DPR=1.25 imita o Windows com a tela em 125%: mesmos pixels, outra conta na qualidade automática
+  const p = await b.newPage({ viewport: { width: Math.round(1920 / dpr), height: Math.round(1080 / dpr) }, deviceScaleFactor: dpr }); let falhas = 0;
+  p.on('console', (m) => m.type() === 'error' && console.log('página:', m.text()));
+  p.on('pageerror', (e) => console.log('erro:', e.message));
+  const t0 = Date.now();
+  await p.goto(`http://127.0.0.1:${srv.address().port}/${process.env.BUSCA || ''}`, { timeout: 90000 });
+  await p.waitForFunction(() => window.__game?.dinos.rigs && window.__game.capyMesh.body && window.__game.fish.big, null, { timeout: 60000 });
+  await p.waitForFunction(() => !document.body.innerText.includes('Preparando a mata'), null, { timeout: 40000 });
+  // a qualidade automática cai durante a abertura: resolução cheia e fixa, senão a foto sai borrada
+  await p.evaluate((n) => { const q = __game.qualidade; q.auto = false; q.n = n; q.aplica(); }, NIVEL);
+  console.log('abriu em', ((Date.now() - t0) / 1000).toFixed(1), 's');
+  console.log('placa:', await p.evaluate(() => { const g = __game.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e.UNMASKED_RENDERER_WEBGL); }));
+  console.log('abertura', JSON.stringify(await p.evaluate(() => window.__abertura || null)));
+  await p.waitForTimeout(3500);
+  const foto = async (nome) => { await p.screenshot({ path: `${saida}/${nome}.jpg`, quality: 90, type: 'jpeg' }); };
+  const quer = (n) => !cenas.length || cenas.includes(n);
+  const espera = (ms) => p.waitForTimeout(ms);
+  await p.evaluate(() => { const g = __game; g.dinos.enabled = false; for (const d of g.dinos.todos) d.body?.dispose(); g.dinos.todos = []; g.tempoSettings.automatico = false; g.tempoSettings.relogio = false; g.tempo.pula('sol', 9.5); g.item = (id, n) => g.itens.recebe(id, n); });
+  // põe a pessoa num lugar, virada para um ponto, com a câmera de lado
+  const vai = (x, y, ax, ay, lado = 1.1, dist = 190, alto = 0.22) => p.evaluate(([x, y, ax, ay, lado, dist, alto]) => { const g = __game, q = g.player; Object.assign(q, { x, y, vx: 0, vy: 0, attack: null, z: g.world.groundAt ? g.world.groundAt(x, y, 1e3) : g.world.groundZ(x, y) }); q.angle = Math.atan2(ay - y, ax - x); g.gameCam.yaw = q.angle + lado; g.gameCam.pitch = alto; g.gameCam.dist = dist; }, [x, y, ax, ay, lado, dist, alto]);
+  const estado = () => p.evaluate(() => { const g = __game, v = g.vida.v, q = g.player; return { fome: +v.fome.toFixed(1), sede: +v.sede.toFixed(1), febre: +v.febre.toFixed(1), germes: +v.germes.toFixed(2), vida: +q.hp.toFixed(0), ato: g.vida.ato?.nome || null, dica: g.vida.dica(), z: +q.z.toFixed(1), cuia: g.vida.cuia, bolsa: Object.fromEntries(g.itens.mochila.casas.filter(Boolean).map((c) => [c.id, c.n])) }; });
+  const mede = (cond, texto) => { console.log(cond ? 'ok    ' : 'FALHOU', texto); if (!cond) falhas++; };
+  // distância entre a mão (ou o que ela segura) e o alvo do gesto, na hora marcada
+  const mao = (L = 'd') => p.evaluate((L) => { const g = __game, a = g.player.attack; if (!a?.ponto) return null; const m = g.playerMesh.maos.pega[L].getWorldPosition(g.camera.position.clone()); return +(Math.hypot(m.x - a.ponto.x, m.y - a.ponto.z, m.z - a.ponto.y) / 0.48).toFixed(1); }, L);
+  const tecla = async (k) => { await p.keyboard.down(k); await espera(50); await p.keyboard.up(k); };
+  const ate = (t, max = 9000) => p.waitForFunction((t) => __game.player.attack && __game.player.attack.t - (__game.player.attack.golpe.comeco || 0) >= t, t, { timeout: max }).catch(() => console.log('não chegou em', t));
+  const fim = () => p.waitForFunction(() => !__game.vida.ocupado && !__game.player.attack, null, { timeout: 12000 }).catch(() => console.log('gesto não acabou'));
+  // beira do rio: chão baixo com água logo à frente
+  const beira = await p.evaluate(() => { const g = __game, H = (x, y) => g.world.field.H(x, y), P = g.campfire; let m = null; for (let r = 150; r < 4500 && !m; r += 40) for (let k = 0; k < 40; k++) { const a = k * 0.157, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, h = H(x, y); if (h < 0.5 || h > 3) continue; for (let j = 0; j < 12; j++) { const b = j * 0.524; if (H(x + Math.cos(b) * 25, y + Math.sin(b) * 25) < -4 && H(x + Math.cos(b) * 90, y + Math.sin(b) * 90) < -30 && g.world.isFree(x, y, 14)) { m = { x, y, ax: x + Math.cos(b) * 60, ay: y + Math.sin(b) * 60, r }; break; } } if (m) break; } return m; });
+  console.log('beira', JSON.stringify(beira));
+  const F = await p.evaluate(() => ({ x: __game.campfire.x, y: __game.campfire.y }));
+  const roda = async (nome, f) => { if (!quer(nome)) return; try { await f(); } catch (e) { falhas++; console.log('FALHOU', nome, e.message.split('\n')[0]); } };
+
+  await roda('rio', async () => {
+    await vai(beira.x, beira.y, beira.ax, beira.ay); await espera(1500); const a = await estado(); console.log(a.dica);
+    await tecla('KeyE'); await ate(0.3); await foto('rio-1'); await ate(1.0); await foto('rio-2'); const d = await mao(); await ate(1.75); await foto('rio-3'); await ate(2.2); await foto('rio-4'); await fim();
+    const b = await estado(); mede(b.sede > a.sede + 18, `beber: sede de ${a.sede} para ${b.sede}`); mede(d !== null && d < 8, `mão a ${d} cm da água`);
+  });
+  await roda('cuia', async () => {
+    await vai(F.x + 120, F.y - 60, F.x + 66, F.y - 34); await espera(1200); console.log((await estado()).dica); await foto('cuia-0'); await tecla('KeyE'); await ate(1.05); await foto('cuia-1'); await ate(1.7); await foto('cuia-2'); await fim();
+    mede((await estado()).cuia.onde === 'mao', 'cuia na mão');
+    await vai(beira.x, beira.y, beira.ax, beira.ay); await espera(1500); await tecla('KeyR'); await ate(1.2); await foto('cuia-3'); await ate(1.8); await foto('cuia-4'); await fim(); mede((await estado()).cuia.nivel === 1, 'cuia cheia');
+  });
+  await roda('fogo', async () => {
+    await p.evaluate(() => { __game.item('carne_crua', 2); __game.item('peixe_cru', 1); });
+    for (let i = 0; i < 3; i++) { await vai(F.x + 75, F.y + 30, F.x, F.y, 1.0); await espera(700); if (!i) console.log((await estado()).dica); await tecla('KeyE'); await ate(1.12); await foto(`fogo-${i}-finca`); await fim(); }
+    await vai(F.x + 80, F.y + 60, F.x, F.y, 0.7, 170, 0.3); await espera(700); await foto('fogo-cru');
+    mede(await p.evaluate(() => __game.vida.cozinha.noFogo.length) === 3, 'três espetos no fogo');
+    await p.evaluate(() => { for (const e of __game.vida.cozinha.noFogo) e.t = 23; }); await espera(400); await foto('fogo-pronto');
+    await tecla('KeyE'); await ate(1.25); await foto('fogo-tira'); await fim(); await p.evaluate(() => { for (const e of __game.vida.cozinha.noFogo) e.t = 62; }); await espera(300); await foto('fogo-queimado');
+    const e = await estado(); mede((e.bolsa.carne_assada || 0) + (e.bolsa.peixe_assado || 0) === 1, 'assado na mochila ' + JSON.stringify(e.bolsa));
+  });
+  await roda('cha', async () => {
+    await p.evaluate(() => { const g = __game; g.vida.cozinha.noFogo.slice().forEach((e) => g.vida.cozinha.tira(e)); g.itens.mochila.casas.fill(null); g.item('casca_ipe', 2); g.vida.v.febre = 60; g.vida.v.doente = 300; g.vida.cuia = { onde: 'mao', nivel: 1, tipo: 'barrenta' }; });
+    await vai(F.x + 75, F.y + 30, F.x, F.y, 1.0); await espera(700); console.log((await estado()).dica); await foto('cha-febre'); await tecla('KeyE'); await ate(1.1); await foto('cha-1'); await fim(); await foto('cha-2');
+    await p.evaluate(() => { __game.vida.cozinha.panela.t = 23.5; }); await espera(1200); await foto('cha-3'); await tecla('KeyE'); await fim(); const a = await estado(); mede(a.cuia.tipo === 'cha', 'chá pronto'); await tecla('KeyQ'); await ate(1.4); await foto('cha-4'); await ate(2.3); await foto('cha-5'); await fim(); await espera(3000);
+    const b = await estado(); mede(b.febre < a.febre - 2, `febre de ${a.febre} para ${b.febre}`);
+  });
+  await roda('caca', async () => {
+    await vai(F.x + 200, F.y + 200, F.x + 400, F.y + 300); await espera(500);
+    const d = await p.evaluate(() => { const g = __game, P = g.player; g.dinos.enabled = true; const d = g.dinos.spawn('onca', P.x + 80, P.y + 40); d.z = g.world.groundZ(d.x, d.y); g.combat.hitAnimal(d, 999, d.x, d.y, d.z + 60); return [d.x, d.y]; });
+    await espera(2600); await vai(d[0] + 62, d[1] + 25, d[0], d[1], 1.0); await espera(400); console.log((await estado()).dica); await foto('caca-0');
+    for (let i = 0; i < 4; i++) { await tecla('KeyE'); if (!i) { await ate(0.9); await foto('caca-1'); await ate(1.5); await foto('caca-2'); console.log('mão que puxa a', await mao('e'), 'cm'); await ate(2.45); await foto('caca-3'); await ate(2.8); await foto('caca-4'); } await fim(); }
+    const e = await estado(); mede(e.bolsa.carne_crua >= 4, 'carne ' + JSON.stringify(e.bolsa)); await p.evaluate(() => { const g = __game; g.dinos.enabled = false; });
+  });
+  await roda('pesca', async () => {
+    await vai(beira.x, beira.y, beira.ax, beira.ay); await tecla('Digit5'); await p.evaluate(() => { __game.gameCam.pitch = 0.5; });
+    let ok = false; const t = Date.now(); while (Date.now() - t < 40000 && !(ok = await p.evaluate(() => { const g = __game; return !!g.vida.pesca.alvo(g.gameCam.yaw); }))) { await p.evaluate(([x, y]) => { const g = __game; g.gameCam.yaw = Math.atan2(y - g.player.y, x - g.player.x); }, [beira.ax, beira.ay]); await espera(250); }
+    mede(ok, `peixe ao alcance em ${((Date.now() - t) / 1000).toFixed(0)} s`); await foto('pesca-0');
+    let pegou = false; for (let i = 0; i < 8 && !pegou; i++) { await p.waitForFunction(() => { const g = __game; return !g.player.attack && g.vida.pesca.alvo(g.gameCam.yaw); }, null, { timeout: 25000 }).catch(() => {}); await p.mouse.move(960, 500); await p.mouse.down(); await espera(30); await p.mouse.up(); await espera(170); await foto('pesca-1'); await espera(260); await foto('pesca-2'); pegou = await p.evaluate(() => !!__game.vida.pesca.na); console.log('tentativa', i + 1, pegou); if (!pegou) await fim(); }
+    if (pegou) { await p.waitForFunction(() => __game.vida.ato?.nome === 'soltar', null, { timeout: 5000 }); await ate(0.9); await foto('pesca-3'); await ate(1.35); await foto('pesca-4'); await ate(1.8); await foto('pesca-5'); await fim(); }
+    mede((await estado()).bolsa.peixe_cru >= 1, 'peixe na mochila'); await tecla('Digit1');
+  });
+  for (const [cena, teste, item] of [['ipe', "q.kind === 'tree' && q.sp === 'ipe'", 'casca_ipe'], ['castanha', "q.kind === 'deco' && q.variant === 1", 'castanha']]) await roda(cena, async () => {
+    const q = await p.evaluate((t) => { const g = __game, f = new Function('q', 'return ' + t); for (let r = 600; r < 9000; r += 900) { const L = g.world.streamer.propsNear(g.campfire.x, g.campfire.y, r).filter(f); if (L[0]) return { x: L[0].x, y: L[0].y, c: L[0].collider || 0, r }; } return null; }, teste);
+    if (!q) return console.log(cena, 'nenhum por perto');
+    await vai(q.x + q.c + 45, q.y + 5, q.x, q.y, 1.2); await espera(3500); console.log((await estado()).dica); await tecla('KeyE'); await ate(1.0); await foto(cena + '-1'); await ate(1.7); await foto(cena + '-2'); await ate(2.1, 1500); await foto(cena + '-3'); await fim(); const e = await estado(); mede(e.bolsa[item] >= 1, item + ' ' + JSON.stringify(e.bolsa));
+  });
+  await roda('come', async () => {
+    await p.evaluate(() => { __game.item('carne_assada', 1); __game.item('camucamu', 1); __game.vida.v.fome = 40; }); await vai(F.x + 160, F.y + 90, F.x, F.y, 2.3, 130, 0.12); await espera(700); const a = await estado(); await tecla('KeyQ'); await ate(0.6); await foto('come-1'); await ate(0.95); await foto('come-2'); await ate(1.7); await foto('come-3'); await ate(3.4); await foto('come-4'); await fim();
+    const b = await estado(); mede(b.fome > a.fome + 28, `fome de ${a.fome} para ${b.fome}`); await p.evaluate(() => { __game.vida.v.fome = 80; __game.vida.v.sede = 60; }); await tecla('KeyQ'); await ate(0.85); await foto('come-5'); await fim();
+  });
+  await roda('senta', async () => {
+    await p.evaluate(() => { __game.vida.v.descanso = 30; __game.tempo.pula('sol', 19.5); }); await vai(F.x + 95, F.y + 40, F.x, F.y, 1.3, 190, 0.2); await espera(900); await tecla('KeyR'); await ate(0.7); await foto('senta-1'); await ate(2.5); await foto('senta-2'); const a = await p.evaluate(() => __game.vida.v.descanso); await espera(3000); const b = await p.evaluate(() => __game.vida.v.descanso); mede(b > a + 3, `descanso de ${a.toFixed(0)} para ${b.toFixed(0)}`); console.log((await estado()).dica);
+    await tecla('KeyR'); await espera(4000); const h = await p.evaluate(() => __game.CLIMA.hora); mede(h < 7 && h > 6, 'acordou às ' + h.toFixed(1)); await foto('senta-3'); await p.keyboard.down('KeyW'); await espera(500); await foto('senta-4'); await espera(1500); await p.keyboard.up('KeyW'); await fim(); mede(!(await estado()).ato, 'levantou');
+  });
+  await roda('fps', async () => {
+    for (const [n, x, y] of [['fogueira', F.x + 90, F.y + 40], ['rio', beira.x, beira.y]]) { await vai(x, y, F.x, F.y, 0, 250); await espera(2500); console.log('fps', n, JSON.stringify(await p.evaluate(async () => { const t = []; let a = performance.now(); const f = a + 5000; while (a < f) { await new Promise(requestAnimationFrame); t.push(performance.now() - a); a = performance.now(); } t.sort((x, y) => x - y); return { fps: Math.round((1000 * t.length) / t.reduce((x, y) => x + y, 0)), pior1: +t[Math.floor(t.length * 0.99)].toFixed(1) }; }))); }
+  });
+  console.log(falhas ? falhas + ' falha(s)' : 'tudo ok');
+} finally { await b.close(); srv.close(); }

@@ -74,6 +74,7 @@ export class Passo {
     } else if (this.andando) this.fase = (this.fase + d.length() / (f.passada * this.k)) % 1;
 
     const b = bacia(f, this.fase), t = tronco(f, this.fase);
+    if (est.abatido) { t.inclina += 11 * est.abatido; f.passada *= 1 - 0.12 * est.abatido; } // cansado ou com febre: ombros caídos e passo curto
     this.corpo(f, b, t, peso, est.arma);
     if (est.salta) { this.emSalto(est, dt); return; }
     this.plano = null;
@@ -82,8 +83,8 @@ export class Passo {
     const wg = this.gesto.peso * (1 - (est.nada || 0)) * (est.semGesto ? 0 : 1);
     if (wg > 0) {
       const parado = wg * (1 - this.anda);
-      const al = est.ataque?.alvo;
-      this.gesto.aplica(wg, this.anda, al ? this.paraCorpo(new V(al.x / M, al.z / M, al.y / M)) : null);
+      const al = est.ataque?.ponto, mira = est.ataque?.mira; // lugar e direção de verdade que o gesto tem de acertar (sobrevive.js)
+      this.gesto.aplica(wg, this.anda, al ? this.paraCorpo(new V(al.x / M, al.z / M, al.y / M)) : null, mira ? new V(...mira).applyAxisAngle(V_Y, -this.giro) : null);
       this.pes.forEach((p, i) => { // o golpe escolhe onde cada pé fica; quem dá o passo até lá é parado()
         const c = pesClipe[i], [x, z, g] = this.gesto.pe(p.L);
         c.pos.lerp(new V(x, e.tornozelo, z), parado); c.D.slerp(gira(0, p.lado * g, 0), parado);
