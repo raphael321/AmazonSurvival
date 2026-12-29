@@ -32,7 +32,7 @@ function text(ctx, s, x, y, size = 14, color = PAL.ui.text, align = 'left') {
   ctx.fillText(s, x, y);
 }
 
-export function drawHud(ctx, sw, sh, { player, capy, hint, fps, showFps }) {
+export function drawHud(ctx, sw, sh, { player, capy, hint, fps, showFps, teclas = 'WASD mover · Shift correr · Clique golpe · E interagir' }) {
   const s = sw < 600 ? 0.85 : 1;
   ctx.save();
   ctx.scale(s, s);
@@ -63,6 +63,6 @@ export function drawHud(ctx, sw, sh, { player, capy, hint, fps, showFps }) {
     text(ctx, hint, sw / 2, sh - 53, 15, PAL.ui.text, 'center');
   }
 
-  if (sw > 700) text(ctx, 'WASD mover · Shift correr · Clique golpe · E interagir', 14, sh - 18, 12, 'rgba(244,234,210,0.85)');
+  if (sw > 700) text(ctx, teclas, 14, sh - 18, 12, 'rgba(244,234,210,0.85)');
   if (showFps) text(ctx, `${fps.toFixed(0)} FPS`, sw - 14, 22, 13, PAL.ui.straw, 'right');
 }

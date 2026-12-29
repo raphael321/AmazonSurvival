@@ -595,3 +595,8 @@ Mesmo pedido do raphael (jogo mais interativo). Referência: Green Hell. Regra q
 - **Teclas**: E faz o que o lugar oferece, Q come ou bebe o que mais falta, R senta, enche a cuia no rio e, à noite ao pé do fogo, dorme até amanhecer.
 - **Ouriços de castanha refeitos por código**: o modelo antigo era laranja e tinha meio metro.
 - **Ver sem abrir o jogo**: `tools/estudio/gestos.mjs` desenha um gesto quadro a quadro. No jogo, `tools/estudio/vida.mjs` joga cada parte com o teclado e fotografa.
+
+Ao juntar com a versão do navegador (mesmo dia):
+
+- **Subir e construir**: dá para subir no assoalho de até 2,35 m pela beira, mas não através de parede. `beiraDeSubir` passou a cruzar as malhas com duas linhas na altura do corpo (`Physics.barra`). Com a casa sem paredes, 33 de 44 pontos em volta deixam subir; com paredes, 2, os do vão da porta.
+- **Malha esticada numa foto da frente**: apareceu só com os bichos apagados à força pelo teste. Repetido o mesmo corte aqui, não voltou, e nenhuma pele nem peça repetida estava esticada. Foi fechada uma sobra encontrada na procura: a cópia de um bicho já retirado continuava no cálculo do borrão de movimento por até 40 quadros (`src/movimento.js`). Não está provado que era a causa.

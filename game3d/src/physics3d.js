@@ -92,6 +92,15 @@ export class Physics {
     return hit ? hit.point.applyMatrix4(b.m).y : -Infinity;
   }
 
+  /** Esta malha corta a linha deitada que sai de (x, y, z) por d unidades? */
+  barra(b, x, y, z, dx, dy, d) {
+    _ray.set(_o.set(x, z, y).applyMatrix4(b.inv), _d.set(dx, 0, dy).transformDirection(b.inv));
+    const h = b.bvh.raycastFirst(_ray, THREE.DoubleSide);
+    if (!h) return false;
+    const q = h.point.applyMatrix4(b.m);
+    return Math.hypot(q.x - x, q.z - y) < d;
+  }
+
   // maior superfície de malha sob (x, y) que esteja abaixo de zTop
   meshGround(x, y, zTop, bodies) {
     let best = -Infinity;
