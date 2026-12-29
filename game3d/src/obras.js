@@ -73,6 +73,7 @@ export class Obras {
     for (const n of Object.keys(CORPOS)) this.corpos[n] = corpo(n);
     this.corpos.fogueira = FOGO; FOGO.geometry.computeBoundingBox();
     world.ocupado = (x, y, folga) => this.ocupa(x, y, folga);
+    world.coberto = (x, y, z) => this.coberto(x, y, z); world.teto = (x, y) => this.teto(x, y);
   }
 
   async carrega(base = '') {
@@ -130,6 +131,22 @@ export class Obras {
       for (const p of c.casa.pecas) if ((p.tipo === 'telhado' || p.tipo === 'piso') && p.vaga[2] * ALTO + 1 > ly && Math.abs(lx - p.vaga[0] * 3) < 1.5 && Math.abs(lz - p.vaga[1] * 3) < 1.6) return true;
     }
     return false;
+  }
+
+  /** Altura do telhado (ou do assoalho a céu aberto) sobre este ponto: é onde a chuva bate. null = nada construído. */
+  teto(x, y) {
+    let alto = null;
+    for (const c of this.casas) {
+      if (Math.abs(x - c.x) > c.r || Math.abs(y - c.y) > c.r) continue;
+      const [lx, , lz] = this.local(c, x, y);
+      for (const p of c.casa.pecas) {
+        if (!['telhado', 'piso', 'fundacao'].includes(p.tipo) || Math.abs(lx - p.vaga[0] * 3) > 1.55 || Math.abs(lz - p.vaga[1] * 3) > 1.55) continue;
+        const e = p.prop.m.elements; let z = p.prop.z;
+        if (p.tipo === 'telhado') z += Math.max(0, 1.5 - ((x - e[12]) * e[8] + (y - e[14]) * e[10]) / (M * M)) * 0.57 * M + 6; // sobe da beira até a cumeeira
+        if (alto === null || z > alto) alto = z;
+      }
+    }
+    return alto;
   }
 
   /** Raio contra as construções, em coordenadas three. Devolve { d, prop, n } ou null. */
@@ -441,5 +458,6 @@ export class Obras {
   volta({ casas = [], moveis = [] }) {
     for (const [x, y, z, ang, pecas] of casas) { const c = { x, y, z, ang, r: 4 * M, casa: Casa.volta(pecas.filter((p) => CORPOS[p[0]])) }; this.casas.push(c); for (const p of c.casa.pecas) this.ergue(c, p, true); }
     for (const [tipo, m, itens, lar] of moveis) if (this.corpos[tipo]) { const p = this.poeMovel(tipo, new THREE.Matrix4().fromArray(m), { itens }, true); if (lar) this.lar = p; }
+    for (const p of this.world.obras) if (p.tipo === 'fundacao' || p.noChao) this.limpa(p.x, p.y, 130); // a mata pode ter nascido antes
   }
 }

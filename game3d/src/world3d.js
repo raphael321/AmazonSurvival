@@ -149,7 +149,7 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
       if (z.rasteira) { if (!(o && o.kind === 'tree') && Math.hypot(x - z.x, y - z.y) < z.r) return true; continue; } // tira só o mato baixo
       if (Math.hypot(x - z.x, y - z.y) < z.r + k) return true;
     }
-    if (this.ocupado !== null && !(o && o.kind === 'tree') && this.ocupado(x, y, 24)) return true;
+    if (this.ocupado !== null && !(o && o.kind === 'tree') && this.ocupado(x, y, 46)) return true;
     return this.field.trilha !== null && this.field.trilha.ocupa(x, y, o);
   }
 

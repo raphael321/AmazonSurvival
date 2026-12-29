@@ -138,6 +138,7 @@ export class Bolsa {
         e.append(iconeNaTela(c.id, 50)); if (c.n > 1) e.append(el('b', '', c.n)); e.title = ITENS[c.id].nome; e.setAttribute('aria-label', `${ITENS[c.id].nome}, ${c.n}`);
         e.draggable = true; e.ondragstart = (ev) => { this.arrasta = { m, i }; ev.dataTransfer.setData('text/plain', c.id); ev.dataTransfer.setDragImage(e.firstChild, 25, 25); };
       }
+      e.ondragend = () => { this.arrasta = null; };
       const usa = (ev) => {
         if (c && this.bau && ev.shiftKey) { this.passa(m, i, dona ? this.bau.mochila : mochila); return; }
         this.casa = c ? { m, i } : null; this.desenha();

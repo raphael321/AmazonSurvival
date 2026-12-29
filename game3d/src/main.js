@@ -529,7 +529,7 @@ function update(dt) {
       const lar = obras.lar; // a rede marcada como lar; sem ela, o acampamento
       if (lar) { const e = lar.m.elements; player.x = lar.x + (e[8] / 48) * 44; player.y = lar.y + (e[10] / 48) * 44; player.z = lar.z + 2; }
       else { [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]); player.z = world.groundZ(player.x, player.y); }
-      player.hp = player.maxHp;
+      player.hp = player.maxHp; bolsa.fecha(); obras.escolhe(null);
       player.vx = player.vy = 0; player.dor = null; // acorda parado: o empurrão da mordida ainda o arrastava
       d.angry = 0; d.medo = 25; d.target = d.home; d.setState('walk', 20); // e o bicho larga a caça, senão atacava quem acabou de acordar
       desmaio();
@@ -540,7 +540,8 @@ function update(dt) {
   // vida volta devagar
   player.hp = Math.min(player.maxHp, player.hp + dt * 1.5);
   if (controles.aperta('interage')) interact();
-  if (obras.modo) {
+  const construindo = !!obras.modo; // vale o quadro inteiro: o clique que sai do modo não arremessa a lança
+  if (construindo) {
     if (controles.aperta('golpe')) obras.coloca();
     if (controles.aperta('gira')) obras.gira(1);
     if (input.clicked2 || player.swimming || player.subsolo) obras.escolhe(null);
@@ -551,10 +552,10 @@ function update(dt) {
   // itens: 1–6 trocam; com o arco, o clique atira
   inv.update(controles);
   player.weapon = inv.id;
-  if (controles.aperta('golpe') && !obras.modo && !inv.atual.melee && !inv.vazia && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
+  if (controles.aperta('golpe') && !construindo && !inv.atual.melee && !inv.vazia && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
   // lança: botão direito (com o mouse preso) ou F arremessa; quem fica sem ela faz outra com madeira ou vai buscar
   player.semArma = inv.vazia && !(player.attack && player.attack.golpe === ARREMESSO && !player.attack.hit);
-  if (inv.id === 'lanca' && inv.lancas > 0 && !obras.modo && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
+  if (inv.id === 'lanca' && inv.lancas > 0 && !construindo && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
   const at = player.attack;
   if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
   apoiaMao(dt);
@@ -718,6 +719,5 @@ abertura({
   ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
 }).then(() => { aberto = pinta = true; dinos.segura = false; });
 
-window.__game = { escala, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
-window.__game = { mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)

@@ -22,13 +22,13 @@ export class Chuva {
     g.setIndex([0, 1, 2, 2, 1, 3]);
     g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
     g.instanceCount = RISCOS;
-    this.uniforms = { ...LUZ, uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr, uWindDeslF: windUniforms.uWindDeslF, uChuva: climaUniforms.uChuva, uRelampago: climaUniforms.uRelampago, uDet: { value: 1 }, uHor: { value: new THREE.Color() }, uPx: { value: 0.001 }, uMove: { value: new THREE.Vector3() } };
+    this.uniforms = { ...LUZ, uTime: windUniforms.uTime, uWindDir: windUniforms.uWindDir, uWindStr: windUniforms.uWindStr, uWindDeslF: windUniforms.uWindDeslF, uChuva: climaUniforms.uChuva, uRelampago: climaUniforms.uRelampago, uDet: { value: 1 }, uAbrigo: { value: 0 }, uHor: { value: new THREE.Color() }, uPx: { value: 0.001 }, uMove: { value: new THREE.Vector3() } };
     const cx = CAIXA.map((v) => v.toFixed(1)).join();
     this.riscos = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
 attribute vec4 aS;
-uniform float uTime, uChuva, uPx, uWindStr, uDet;
+uniform float uTime, uChuva, uPx, uWindStr, uDet, uAbrigo;
 uniform vec2 uWindDir, uWindDeslF;
 varying float vA, vX, vY;
 void main() {
@@ -47,7 +47,7 @@ void main() {
   p += lado * position.x * w - dir * position.y * (8.0 + 20.0 * gr);
   // no temporal a chuva vem em cortinas que passam com o vento
   float cortina = 0.5 + 0.5 * sin(dot(p.xz - uWindDeslF * 150.0, uWindDir) * 0.011 + sin(p.x * 0.004 + p.z * 0.003) * 2.0);
-  vA = smoothstep(gr, gr + 0.04, uChuva * 1.04) * sqrt(larg / w) * smoothstep(110.0, 340.0, d) * smoothstep(750.0, 480.0, d) * (0.35 + 0.65 * position.y);
+  vA = smoothstep(gr, gr + 0.04, uChuva * 1.04) * sqrt(larg / w) * smoothstep(110.0 + uAbrigo, 340.0 + uAbrigo, d) * smoothstep(750.0, 480.0, d) * (0.35 + 0.65 * position.y);
   vA *= mix(1.0, 0.55 + 0.75 * cortina, smoothstep(0.6, 1.0, uChuva));
   vX = position.x;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -154,7 +154,7 @@ void main() {
     scene.add(this.riscos, this.resp);
   }
 
-  piso(x, y) { return Math.max(this.world.field.H(x, y), this.world.nivelPoca?.(x, y) ?? 2.5); }
+  piso(x, y) { return this.world.teto?.(x, y) ?? Math.max(this.world.field.H(x, y), this.world.nivelPoca?.(x, y) ?? 2.5); }
 
   update(dt, t, camera, altura, visivel, detalhe) {
     const f = CLIMA.chuva, on = visivel && f > 0.02;
@@ -162,6 +162,9 @@ void main() {
     if (!on) return;
     this.riscos.geometry.instanceCount = Math.ceil(RISCOS * detalhe * Math.min(1, f + 0.02));
     this.uniforms.uDet.value = detalhe;
+    // debaixo de telhado os riscos só existem lá fora
+    const abrigo = this.world.coberto?.(camera.position.x, camera.position.z, camera.position.y) ? 230 : 0;
+    this.uniforms.uAbrigo.value += (abrigo - this.uniforms.uAbrigo.value) * Math.min(1, dt * 6);
     this.uniforms.uHor.value.copy(SKY.horizon);
     this.uniforms.uPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / altura; // tamanho de 1 pixel a 1 unidade
     if (this.veu.visible) {

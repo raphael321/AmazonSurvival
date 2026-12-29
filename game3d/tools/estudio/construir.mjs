@@ -84,7 +84,9 @@ try {
   }
   if (cenas.includes('casa') || cenas.includes('fps')) {
     await p.evaluate(() => { const O = __game.obras; O.escolhe(null); for (const q of [...__game.world.obras]) O.esconde(q); O.casas.length = 0; O.moveis.length = 0; });
-    const L = await lugar(); await p.waitForTimeout(2500);
+    const L = await lugar();
+    const deFora = () => p.evaluate(([x, y]) => { const g = __game, P = g.player; P.x = x + 330; P.y = y - 180; P.z = g.world.groundZ(P.x, P.y); g.gameCam.yaw = P.angle = Math.atan2(180, -330); g.gameCam.idle = -99; g.gameCam.pitch = 0.12; g.gameCam.dist = 230; }, L);
+    await deFora(); await p.waitForTimeout(2500);
     const antes = cenas.includes('fps') && await mede();
     // casa de 2 x 2 módulos pelas mesmas regras do jogo
     const n = await p.evaluate(([x, y]) => {
@@ -118,12 +120,30 @@ try {
       await p.evaluate(() => { __game.gameCam.yaw = Math.PI; }); await tecla('KeyW', 1500); const lx = await p.evaluate(() => (__game.player.x - __game.obras.casas[0].x) / 48); ok(lx > -1.5, 'não atravessa a parede: x = ' + lx.toFixed(2));
       await olha('casa_porta', 3.6, 0, 0, 0.12, 200); await tecla('KeyE'); await p.waitForTimeout(900); await foto('casa_porta_aberta'); ok(await p.evaluate(() => __game.world.obras.find((q) => q.tipo === 'porta').peca.aberta), 'E abre a porta');
       await p.evaluate(() => { __game.gameCam.yaw = 0; }); await tecla('KeyW', 2600); const s = await p.evaluate(() => { const g = __game, c = g.obras.casas[0], P = g.player; return [(P.x - c.x) / 48, (P.z - c.z) / 48, (P.z - g.world.groundZ(P.x, P.y)) / 48].map((v) => +v.toFixed(2)); }); ok(s[0] > 5.5 && s[1] < -0.3, 'sai pela porta e desce a escada ' + s); await foto('casa_escada');
-      await p.evaluate(() => { const g = __game, c = g.obras.casas[0], P = g.player; P.x = c.x + 7.4 * 48; P.y = c.y; P.z = g.world.groundZ(P.x, P.y); g.gameCam.yaw = Math.PI; }); await p.waitForTimeout(300); await tecla('KeyW', 2300); ok((await p.evaluate(() => __game.player.z - __game.obras.casas[0].z)) > -6, 'sobe a escada de volta'); await foto('casa_volta');
+      await p.evaluate(() => { const g = __game, c = g.obras.casas[0], P = g.player; P.x = c.x + 7.4 * 48; P.y = c.y; P.z = g.world.groundZ(P.x, P.y); g.gameCam.yaw = P.angle = Math.PI; g.gameCam.idle = -9; }); await p.waitForTimeout(300);
+      const anda = tecla('KeyW', 2300), rota = []; for (let i = 0; i < 8; i++) { rota.push(await p.evaluate(() => { const g = __game, c = g.obras.casas[0], P = g.player; return [(P.x - c.x) / 48, (P.y - c.y) / 48, (P.z - c.z) / 48].map((v) => +v.toFixed(1)).join(' '); })); await p.waitForTimeout(260); } await anda; console.log('rota da subida', rota.join(' | ')); ok((await p.evaluate(() => __game.player.z - __game.obras.casas[0].z)) > -6, 'sobe a escada de volta'); await foto('casa_volta');
     }
     if (cenas.includes('fps')) {
-      await p.evaluate(() => { const g = __game, c = g.obras.casas[0], P = g.player; P.x = c.x + 72 + 330; P.y = c.y + 72 - 180; P.z = g.world.groundZ(P.x, P.y); g.gameCam.yaw = Math.atan2(c.y + 72 - P.y, c.x + 72 - P.x); g.gameCam.pitch = 0.12; g.gameCam.dist = 230; }); await p.waitForTimeout(1500);
+      await deFora(); await p.waitForTimeout(1500);
       console.log('sem a casa', JSON.stringify(antes), '· com a casa', JSON.stringify(await mede()));
     }
+  }
+  if (cenas.includes('chuva')) {
+    await p.evaluate(() => { const g = __game, c = g.obras.casas[0], P = g.player; g.tempo.pula('chuva', 14); P.x = c.x + 2 * 48; P.y = c.y + 0.6 * 48; P.z = c.z + 1; g.gameCam.yaw = 0.5; g.gameCam.pitch = 0.1; g.gameCam.dist = 200; });
+    await p.waitForTimeout(3000); await foto('chuva_dentro'); console.log('chuva', await p.evaluate(() => __game.CLIMA.chuva.toFixed(2)), 'coberto', await p.evaluate(() => { const o = __game.camera.position; return __game.world.coberto(o.x, o.z, o.y); }));
+    await p.evaluate(() => { const g = __game, c = g.obras.casas[0], P = g.player; P.x = c.x + 72 + 330; P.y = c.y + 72 - 180; P.z = g.world.groundZ(P.x, P.y); g.gameCam.yaw = Math.atan2(c.y + 72 - P.y, c.x + 72 - P.x); g.gameCam.dist = 230; }); await p.waitForTimeout(1500); await foto('chuva_fora');
+  }
+  if (cenas.includes('arvore')) { // derruba uma árvore com o machado, junta as toras e faz uma fogueira
+    await p.evaluate(() => { const g = __game, P = g.player; g.mochila.casas.fill(null); for (const [i, n] of [['machado', 1], ['madeira', 20], ['pedra', 20]]) g.mochila.poe(i, n); g.inv.sel = 'machado'; const q = g.world.streamer.propsNear(P.x, P.y, 1500).filter((q) => q.kind === 'tree' && q.collider > 9 && !g.world.cut.has(q.id)).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0]; window.__arv = q; P.x = q.x - q.collider - 26; P.y = q.y; P.z = g.world.groundZ(P.x, P.y); P.angle = 0; g.gameCam.yaw = 0; g.gameCam.pitch = 0.3; g.gameCam.dist = 260; });
+    await p.waitForTimeout(700);
+    for (let i = 0; i < 26 && !(await p.evaluate(() => __game.world.cut.has(__arv.id))); i++) { await p.mouse.down(); await p.waitForTimeout(50); await p.mouse.up(); await p.waitForTimeout(850); }
+    ok(await p.evaluate(() => __game.world.cut.has(__arv.id)), 'o machado derruba a árvore'); await p.waitForTimeout(3600);
+    const t = await p.evaluate(() => __game.world.obras.filter((q) => q.item).length); ok(t > 0, `ficam ${t} toras e ${await p.evaluate(() => __game.coleta.tocos.length)} toco`); await foto('arvore_toras');
+    await p.evaluate(() => { const g = __game, q = g.world.obras.find((q) => q.item), P = g.player; P.x = q.x - 45; P.y = q.y; P.z = g.world.groundZ(P.x, P.y); }); await p.waitForTimeout(400);
+    const n = await conta('madeira'); await tecla('KeyE'); await p.waitForTimeout(300); ok((await conta('madeira')) > n, `E pega a tora: ${n} → ${await conta('madeira')}`);
+    await p.evaluate(() => { const g = __game; g.gameCam.pitch = 0.5; g.obras.escolhe('fogueira'); }); await p.waitForTimeout(300); console.log('fogueira:', await p.evaluate(() => __game.obras.alvo.motivo));
+    for (let i = 0; i < 8 && !(await p.evaluate(() => __game.obras.alvo.pode)); i++) { await p.evaluate(() => { __game.gameCam.yaw += 0.8; }); await p.waitForTimeout(250); }
+    await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); await p.evaluate(() => __game.obras.escolhe(null)); await p.waitForTimeout(2500); ok((await p.evaluate(() => __game.obras.fogos.length)) === 2, 'a fogueira nova acende'); await foto('arvore_fogueira');
   }
   if (cenas.includes('salvo')) {
     const antes = await p.evaluate(() => { __game.salvo.grava(); return [__game.obras.casas[0]?.casa.pecas.length, __game.obras.moveis.length, __game.mochila.conta('madeira')]; });
