@@ -28,7 +28,7 @@ uniform highp sampler3D tVol; uniform vec3 uVolA, uVolB; varying vec3 vPG, vNG;
 float arG(vec3 p) { return (texture(tVol, (p.xzy - uVolA) * uVolB).r - 0.5) * 128.0; } // quanto falta até a parede; negativo dentro da pedra
 float sombraG(vec3 p, vec3 n, vec3 luz) {
   vec3 o = p + n * 20.0, v = luz - o; float l = length(v), q = 8.0, s = 1.0; v /= l;
-  for (int i = 0; i < 14; i++) { if (q > l - 8.0 || s < 0.03) break; float e = arG(o + v * q); s = min(s, clamp((e + 8.0) / (3.0 + q * 0.1), 0.0, 1.0)); q += clamp(e * 0.9, 10.0, 60.0); }
+  for (int i = 0; i < 14; i++) { if (q > l - 8.0 || s < 0.03) break; float e = arG(o + v * q); s = min(s, clamp((e + 8.0 + 34.0 * smoothstep(60.0, 8.0, l - q)) / (3.0 + q * 0.1), 0.0, 1.0)); /* perto da luz o teto não conta: senão o último passo salta e desenha um disco */ q += clamp(e * 0.9, 10.0, 60.0); }
   return s * s * (3.0 - 2.0 * s); }`;
 
 /** Põe a sombra da gruta num material comum (minérios). mexe(sh): o que mais mudar no shader. */
@@ -64,7 +64,7 @@ export function rochaGruta() {
   diffuseColor.rgb *= gC * (0.75 + 1.5 * gG) * mix(vec3(1.0), vec3(0.52, 0.52, 0.50), umido);
   float poca = smoothstep(0.35, 0.75, vG3.z); diffuseColor.rgb *= 1.0 - 0.55 * poca;
   float gM = texture2D(tRocha, vec2(vPG.x + vPG.z, vPG.y * 1.9) / 88.0).g, gF = texture2D(tRocha, vec2((vPG.x + vPG.z) / 120.0, vPG.y / 26.0)).g; // fios deitados na camada, não uma mancha
-  float minerio = smoothstep(0.34, 0.86, vV.a * 0.85 + (gM - 0.40) * 0.55 + (gF - 0.40) * 0.95) * smoothstep(0.03, 0.30, vV.a) * 0.85;
+  float minerio = smoothstep(0.30, 0.75, vV.a * 0.9 + (gM - 0.20) * 0.7 + (gF - 0.20) * 1.1) * smoothstep(0.03, 0.30, vV.a) * 0.72;
   diffuseColor.rgb = mix(diffuseColor.rgb, vV.rgb * (0.35 + 1.0 * gM + 0.9 * dot(gC, vec3(0.3333))), minerio);`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `vec3 nX = texture(tNR, vec3(gP.zy, ${c})).xyz, nY = texture(tNR, vec3(gP.xz, ${c})).xyz, nZ = texture(tNR, vec3(gP.xy, ${c})).xyz;
   float roughnessFactor = clamp(mix(dot(vec3(nX.z, nY.z, nZ.z), gW), 0.3, umido * 0.7), 0.1, 1.0);
@@ -106,17 +106,18 @@ vec3 mW; float triG(vec3 p) { return texture2D(tRocha, p.zy).g * mW.x + texture2
   vec3 mP = vL * 0.19 + vS; float g1 = triG(mP), g2 = triG(mP * 3.1 + 0.37), g3 = triG(mP * 0.45 + 0.71), mR = 0.8, mM = 0.0;
   vec3 mC, arenito = vec3(0.30, 0.20, 0.13) * (0.25 + 1.9 * g1) * (0.6 + 0.9 * g2);
   if (uTipo < 0.5) { // hematita: aço escuro com grão que brilha e ferrugem nas falhas
-    float f = smoothstep(0.30, 0.52, g3 * 0.6 + g1 * 0.5);
-    mC = mix(vec3(0.115, 0.030, 0.016) * (0.5 + 1.6 * g2), vec3(0.085, 0.080, 0.084) * (0.35 + 1.9 * g2), f); mM = 0.55 * f; mR = mix(0.9, 0.30 + 0.5 * (1.0 - g2), f);
+    float f = smoothstep(0.12, 0.19, g3 * 0.6 + g2 * 0.5);
+    mC = mix(vec3(0.105, 0.036, 0.021) * (0.4 + 3.0 * g2), vec3(0.150, 0.140, 0.146) * (0.25 + 3.4 * g2), f); mM = 0.55 * f; mR = mix(0.9, 0.30 + 0.5 * (1.0 - g2), f);
   } else if (uTipo < 1.5) { // malaquita: faixas em volta de centros
-    vec3 q = vL - vec3(0.45, 0.5, -0.3); float b = 0.5 + 0.5 * sin((min(length(q), length(vL + vec3(0.5, -0.35, -0.35)) + 0.13) + (g3 - 0.4) * 0.35) * 58.0);
+    vec3 q = vL - vec3(0.45, 0.5, -0.3); float b = 0.5 + 0.5 * sin((min(length(q), length(vL + vec3(0.5, -0.35, -0.35)) + 0.13) + (g3 - 0.4) * 0.35) * 27.0);
     mC = mix(vec3(0.010, 0.062, 0.036), vec3(0.060, 0.235, 0.135), b * b * 0.8 + 0.2 * g2) * (0.45 + 1.4 * g1); mR = 0.38 + 0.45 * g2;
   } else if (uTipo < 2.5) { // quartzo leitoso, manchas de ferro e fios de ouro
-    float fio = 1.0 - smoothstep(0.0, 0.022, abs(g3 - 0.42 + (g2 - 0.4) * 0.07)), ferro = smoothstep(0.40, 0.62, g3 * 0.5 + g1 * 0.6);
-    fio *= smoothstep(0.28, 0.40, g1); mC = mix(vec3(0.40, 0.355, 0.30), vec3(0.24, 0.105, 0.035), ferro * 0.75) * (0.4 + 1.3 * g2);
-    mC = mix(mC, vec3(0.80, 0.47, 0.11), fio); mM = fio; mR = mix(0.32 + 0.5 * g1, 0.28, fio);
-  } else { mC = vColor.rgb * (0.45 + 1.25 * g2); mR = 0.13 + 0.45 * g1; }
-  float solta = uTipo > 2.5 ? 1.0 : smoothstep(0.02, 0.42, vL.y + (g1 - 0.4) * 1.3 + (g2 - 0.4) * 0.5); // perto da parede ainda é arenito
+    float fio = 1.0 - smoothstep(0.03, 0.13, abs(sin(dot(vL, vec3(2.6, 1.1, 1.9)) + vS + (g3 - 0.145) * 26.0 + (g2 - 0.145) * 3.5))), ferro = smoothstep(0.15, 0.25, g3 * 0.5 + g1 * 0.6);
+    fio *= smoothstep(0.05, 0.12, g1); mC = mix(vec3(0.40, 0.355, 0.30), vec3(0.24, 0.105, 0.035), ferro * 0.75) * (0.4 + 1.3 * g2);
+    mC = mix(mC, vec3(0.80, 0.47, 0.11), fio); mM = 0.35 * fio; mR = mix(0.36 + 1.2 * g1, 0.30, fio);
+  } else if (vColor.r > 1.5) { mC = arenito * vColor.rgb * 0.25; mR = 0.9; // base dos cristais e toco
+  } else { mC = vColor.rgb * (0.40 + 1.9 * g2); mR = 0.12 + 1.1 * g1; }
+  float solta = uTipo > 2.5 ? 1.0 : smoothstep(0.0, 0.35, vL.y + (g1 - 0.2) * 1.1 + (g2 - 0.2) * 0.5); // perto da parede ainda é arenito
   diffuseColor.rgb = mix(arenito, mC, solta) * mix(0.45, 1.0, smoothstep(-0.25, 0.5, vL.y));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.9, mR, solta);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mM * solta;')

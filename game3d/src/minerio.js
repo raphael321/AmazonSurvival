@@ -89,12 +89,12 @@ function drusa(s, quantos, faz) { // cristais saindo de uma base de rocha
   }
   return L;
 }
-const ROCHA = [0.30, 0.21, 0.14], tom = (c, k) => c.map((v) => v * k), base = (s) => { const g = pedra(s, 3, quebra, true); g.scale(0.95, 0.5, 0.95); g.translate(0, -0.22, 0); return pinta(g, (x, y, z) => tom(ROCHA, 0.7 + 0.6 * ruido(x * 4, y * 4, z * 4 + s))); };
+const tom = (c, k) => c.map((v) => v * k), base = (s) => { const g = pedra(s, 3, quebra, true); g.scale(0.95, 0.5, 0.95); g.translate(0, -0.22, 0); return pinta(g, () => [4, 4, 4]); }; // 4 = rocha comum, ver peleMinerio
 const FORMA = {
   hematita: (s) => pinta(pedra(s, 9, quebra), () => [1, 1, 1]), // cor, faixas e fios vêm de peleMinerio
   malaquita: (s) => pinta(pedra(s + 3, 9, cachos), () => [1, 1, 1]),
   cassiterita: (s) => mergeGeometries([base(s), ...drusa(s, 9, (t) => pinta(cristal(4, 0.27 * t + 0.08, 0.95 * t, 0.5, 0.12), (x, y) => tom([0.10, 0.052, 0.03], 0.35 + 1.1 * y)))]),
-  ametista: (s) => mergeGeometries([base(s), ...drusa(s, 17, (t) => pinta(cristal(6, 0.17 * t + 0.05, 1.15 * t, 0.68, 0.05), (x, y) => { const k = Math.min(1, y / 0.9); return [0.10 + 0.20 * k, 0.05 + 0.055 * k, 0.17 + 0.36 * k]; }))]),
+  ametista: (s) => mergeGeometries([base(s), ...drusa(s, 17, (t) => pinta(cristal(6, 0.17 * t + 0.05, 1.15 * t, 0.68, 0.05), (x, y) => { const k = Math.min(1, y / 0.9); return [0.045 + 0.20 * k * k, 0.028 + 0.105 * k * k, 0.075 + 0.255 * k * k]; }))]),
   ouro: (s) => pinta(pedra(s + 6, 9, quebra), () => [1, 1, 1]),
 };
 const PELE = { hematita: 0, malaquita: 1, ouro: 2, cassiterita: 3, ametista: 3 };
