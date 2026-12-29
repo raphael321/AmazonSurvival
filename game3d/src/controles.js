@@ -14,6 +14,7 @@ export const LIGACOES = {
   golpe: { teclas: ['Mouse0'], botoes: [7] }, // gatilho direito
   arremessa: { teclas: ['KeyF', 'Mouse2'], botoes: [6] }, // gatilho esquerdo
   mapa: { teclas: ['KeyM'], botoes: [8] },
+  imagem: { teclas: ['KeyG'], botoes: [] },
   itemAntes: { teclas: [], botoes: [4] },
   itemDepois: { teclas: [], botoes: [5] },
   ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => ['item' + n, { teclas: ['Digit' + n, 'Numpad' + n], botoes: [] }])),

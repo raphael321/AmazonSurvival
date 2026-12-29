@@ -39,7 +39,7 @@ import { loadFlora } from './assets.js';
 import { registra } from './flora.js';
 import { VISTA } from './vista.js';
 import { LUZ, atualizaLuz } from './luz.js';
-import { Qualidade } from './qualidade.js';
+import { MODOS, Qualidade } from './qualidade.js';
 import { Chuva } from './chuva.js';
 import { Pos, imagem } from './pos.js';
 import { Som } from './som.js';
@@ -99,6 +99,7 @@ const gameCam = new GameCamera(camera, renderer.domElement);
 const sky = new Sky(scene);
 const tempo = new Tempo(scene, renderer, sky, lightRefs, camera); // hora do dia, nuvens, chuva, vento e raios
 const qualidade = new Qualidade(renderer);
+try { const m = +localStorage.getItem(STORE + '-imagem'); if (m === 1 || m === 2) qualidade.escolhe(m); } catch { /* sem armazenamento */ }
 const pos = new Pos(renderer, sun);
 
 // ---------- mundo e entidades ----------
@@ -303,8 +304,9 @@ function resize() {
   sw = host.clientWidth || innerWidth;
   sh = host.clientHeight || innerHeight;
   if (!sw || !sh) return;
+  qualidade.aplica(); // a resolução depende do tamanho da janela
   renderer.setSize(sw, sh, false);
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
   hud.width = Math.round(sw * dpr);
   hud.height = Math.round(sh * dpr);
   camera.aspect = sw / sh;
@@ -423,6 +425,11 @@ function update(dt) {
   gameCam.gira(controles.olha[0] * Math.abs(controles.olha[0]) * 3.2 * dt, controles.olha[1] * Math.abs(controles.olha[1]) * 2 * dt);
   quer = paraOMundo(controles.eixo(), gameCam.basis());
   if (controles.aperta('mapa')) gameMap.toggle();
+  if (controles.aperta('imagem')) {
+    qualidade.escolhe((qualidade.modo + 1) % 3);
+    try { localStorage.setItem(STORE + '-imagem', qualidade.modo); } catch { /* sem armazenamento */ }
+    popups.add(sw / 2, sh * 0.3, `Imagem ${MODOS[qualidade.modo]}`, { color: '#d8e4e6', life: 2 });
+  }
   player.noclip = view.fly;
   // na água o passo pesa: teto de velocidade pela profundidade (medido em piscina: com água no peito, metade do passo em terra)
   const agua = view.fly || (player.z || 0) > 0 ? 0 : -player.z, solta = controles.segura('corre') && !player.attack ? 230 : 115;
@@ -589,6 +596,13 @@ function drawOverlay() {
   }
   popups.draw(hctx);
   drawHud(hctx, sw, sh, { player, capy, hint, fps, showFps: true });
+  // o que a placa está desenhando de verdade: serve para saber por que a imagem borrou
+  const b = renderer.domElement, linha = (t, y, cor) => { hctx.font = '12px system-ui, sans-serif'; hctx.textAlign = 'right'; hctx.lineWidth = 3; hctx.strokeStyle = 'rgba(12,10,6,0.75)'; hctx.strokeText(t, sw - 14, y); hctx.fillStyle = cor; hctx.fillText(t, sw - 14, y); };
+  let y = sw < 760 ? 128 : 42; // janela estreita: embaixo do quadro de vida
+  const avisos = qualidade.integrada ? ['Vídeo integrado, não a placa dedicada.', 'No Windows: Configurações, Sistema, Tela,', 'Elementos gráficos, este aplicativo,', 'Alto desempenho. Depois abra de novo.'] : [];
+  linha(`${b.width} × ${b.height} · imagem ${MODOS[qualidade.modo]} (G muda)`, y, 'rgba(244,234,210,0.85)');
+  for (const t of [qualidade.nome, ...avisos]) if (t) linha(t, (y += 16), qualidade.integrada ? '#f29a4b' : 'rgba(244,234,210,0.6)');
+  hctx.textAlign = 'left';
   inv.draw(hctx, sw, sh);
 }
 
@@ -618,7 +632,7 @@ function frame(now) {
     update(dt);
     if (!pinta) { scene.updateMatrixWorld(); input.endFrame(); return; }
     qualidade.inicio();
-    pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
+    pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n - 1 }); // os reflexos caros saem antes de a imagem borrar
     qualidade.fim();
     drawOverlay();
     input.endFrame();
