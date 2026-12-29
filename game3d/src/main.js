@@ -205,10 +205,15 @@ if (cave.ready) populateCave(dinos, cave);
 // inventário (1–4: facão, machado, espada, arco) e combate
 const inv = new Inventory();
 const combat = new Combat(scene, world, dinos, inv);
+combat.corpo = () => params.corpo;
+if (cave.ready) { // minério: a picareta solta, E recolhe
+  combat.minerios = cave.minerios;
+  cave.minerios.aoCair = (p) => som.toca('pedra', 0.35 * Math.max(0.1, 1 - Math.hypot(p.pos.x - player.x, p.pos.z - player.y) / 700), 0.6);
+}
 player.escolheGolpe = (p, a) => combat.escolhe(p, a);
 combat.aoBater = (tipo, longe) => {
   const v = longe ? Math.max(0.1, 1 - longe.distanceTo(camera.position) / 1800) : 1;
-  som.toca(tipo === 'carne' ? 'carne' : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
+  som.toca(tipo === 'carne' || tipo === 'pedra' ? tipo : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
   if (!longe) gameCam.tranco(tipo === 'carne' ? 0.45 : 0.7);
 };
 // animais com esqueleto (onça, amazonssauro): trocam o corpo assim que o arquivo chega
@@ -347,7 +352,16 @@ function inCaveHint() {
   return cave.inside(player.x, player.y, player.z);
 }
 
+/** Pedaço de minério solto ao alcance da mão. */
+const minerioPerto = () => (player.subsolo && cave.ready ? cave.minerios.solto(player.x, player.y, player.z) : null);
+
 function interact() {
+  const m = minerioPerto();
+  if (m) {
+    if (cave.minerios.recolhe(m) > 0) { player.angle = Math.atan2(m.pos.z - player.y, m.pos.x - player.x); playerMesh.faz('coletar'); }
+    else { const s = toScreen(player.x, player.y, player.z + 95); popups.add(s[0], s[1], 'Mochila cheia', { color: '#f29a4b' }); }
+    return;
+  }
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
   const at = toScreen(capy.x, capy.y, capy.z + 55);
   if (dCapy < 85) {
@@ -490,6 +504,7 @@ function update(dt) {
     else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
   }
   apoiaMao(dt);
+  combat.impactos.gruta = player.subsolo;
   combat.update(dt, player);
   for (const ev of combat.events) { const s = toScreen(ev.x, ev.y, ev.z); popups.add(s[0], s[1], ev.texto, { color: ev.cor }); }
   combat.events.length = 0;
@@ -498,6 +513,8 @@ function update(dt) {
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
   hint = player.semArma ? 'Recolha a lança (chegue perto) ou C — fazer outra com 1 madeira' : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : '';
   if (dCapy < 85 && capy.state !== 'flee') hint = capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)';
+  else if (minerioPerto()) hint = `E — recolher ${minerioPerto().tipo}`;
+  else if (player.subsolo && cave.ready && cave.minerios.naFrente(player.x, player.y, player.z, player.angle, 104)) hint = inv.id === 'picareta' ? 'Clique — quebrar o minério' : 'Minério na rocha: precisa de uma picareta';
   else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {

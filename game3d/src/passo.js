@@ -129,7 +129,7 @@ export class Passo {
     const e = this.e, g = this.gesto, w = g.cabo, nomes = ['LeftArm', 'LeftForeArm', 'LeftHand'];
     e.le();
     const antes = nomes.map((n) => e.local[n].clone());
-    e.agarra('Left', ponto.clone().addScaledVector(dir, g.pega('k', 1)), dir, g.arma === 'machado' ? null : _polo, null, g.arma === 'lanca' ? -1 : 1);
+    e.agarra('Left', ponto.clone().addScaledVector(dir, g.pega('k', 1)), dir, g.arma === 'machado' || g.arma === 'picareta' ? null : _polo, null, g.arma === 'lanca' ? -1 : 1);
     nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], w)); e.anda([n]); e.limita(n); e.o[n].quaternion.copy(e.local[n]); });
   }
 

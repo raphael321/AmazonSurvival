@@ -277,9 +277,10 @@ export class Cave {
     const depth = inside ? Math.max(0, this.world.field.H(player.x, player.y) - player.z) : 0;
     const target = inside ? Math.min(1, 0.35 + depth / 220) : 0;
     this.f = (this.f || 0) + (target - (this.f || 0)) * (1 - Math.exp(-dt * 2.5));
-    const f = this.f, t = performance.now();
+    const f = this.f, t = performance.now(), ensaia = !!this.world.pool.ensaio;
+    if (ensaia !== this.ensaia) { this.ensaia = ensaia; for (const g of [this.mesh, this.minerios.grupo]) g.traverse((o) => { if (o.isMesh) o.frustumCulled = !ensaia; }); } // na abertura tudo é desenhado uma vez, para nada subir à placa na entrada
     // o fundo só é desenhado para quem está dentro ou diante da boca
-    this.fundo.visible = this.minerios.grupo.visible = inside || f > 0.01 || Math.hypot(player.x - this.mouth.x, player.y - this.mouth.y) < 1500;
+    this.fundo.visible = this.minerios.grupo.visible = ensaia || inside || f > 0.01 || Math.hypot(player.x - this.mouth.x, player.y - this.mouth.y) < 1500;
     this.torch.intensity = f * (120 + 9 * Math.sin(t * 0.011) * Math.sin(t * 0.0047));
     this.torch.position.set(player.x + Math.cos(player.angle || 0) * 14, player.z + 92, player.y + Math.sin(player.angle || 0) * 14);
     const dia = light.hemiBase / 2.6; // o dia lá fora: de noite a chaminé apaga

@@ -8,7 +8,7 @@ const M = await abre("export { PersonMesh } from './pessoa3d.js'; export { GOLPE
 const METRO = 48, TETO = 1.5, TRANCO = 25, so = process.argv.find((a) => a.startsWith('--so='))?.slice(5), tudo = process.argv.includes('--tudo');
 const PARTES = [['Hips', 'Spine1', 'quadril'], ['Spine1', 'Neck', 'peito'], ['Neck', 'Head', 'pescoço'], ['Head', null, 'cabeça'],
   ...['Left', 'Right'].flatMap((L) => [[L + 'UpLeg', L + 'Leg', 'coxa'], [L + 'Leg', L + 'Foot', 'canela']]), ['LeftArm', 'LeftForeArm', 'braço esq.'], ['LeftForeArm', 'LeftHand', 'antebraço esq.'], ['LeftHand', null, 'mão esq.']];
-const COMP = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], espada: [-0.13, 0.82], arco: [-0.75, 0.75], lanca: [-0.62, 1.38] }; // trecho da arma no eixo do cabo (m)
+const COMP = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], picareta: [-0.12, 0.6], espada: [-0.13, 0.82], arco: [-0.75, 0.75], lanca: [-0.62, 1.38] }; // trecho da arma no eixo do cabo (m)
 
 async function pessoa(corpo) {
   const P = new PersonMesh(new THREE.Scene()), g = await modelo(M, `assets/pessoa-${corpo}.glb`), itens = new THREE.Group();
@@ -51,7 +51,7 @@ const cenas = {
 let ruim = 0;
 const corpos = process.argv.slice(2).filter((a) => /^[mf]$/.test(a));
 const soArma = process.argv.slice(2).find((a) => /^--arma=/.test(a))?.slice(7);
-for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['facao', 'machado', 'espada', 'lanca', 'arco']) for (const [nome, c] of Object.entries(cenas)) {
+for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['facao', 'machado', 'picareta', 'espada', 'lanca', 'arco']) for (const [nome, c] of Object.entries(cenas)) {
   if ((soArma && arma !== soArma) || (so && !nome.includes(so)) || (arma === 'arco' && c.faz === golpe)) continue;
   const { P, partes, osso } = await (pessoa[corpo] ||= pessoa(corpo)), p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, grounded: true, weapon: arma }, dt = 1 / 60, pior = {};
   let n = 0, fora = 0, gira = 0, cede = 0, antes = null;
@@ -84,7 +84,7 @@ for (const corpo of corpos.length ? corpos : ['m', 'f']) for (const arma of ['fa
 }
 // trocar de arma no meio de um golpe (o jogador aperta 1 a 5 quando quer): a pose não pode quebrar
 if (!so && !soArma) for (const corpo of corpos.length ? corpos : ['m', 'f']) {
-  const { P } = await (pessoa[corpo] ||= pessoa(corpo)), armas = ['facao', 'machado', 'espada', 'lanca']; let quebrou = '';
+  const { P } = await (pessoa[corpo] ||= pessoa(corpo)), armas = ['facao', 'machado', 'picareta', 'espada', 'lanca']; let quebrou = '';
   for (const de of armas) for (const para of [...armas, 'arco']) for (const quando of [0, 0.1, 0.3]) {
     const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, grounded: true, weapon: de, attack: { t: 0, golpe: M.GOLPES[de][0] } };
     try { for (let t = 0; t < 1.2; t += 1 / 60) { if (t >= quando) p.weapon = para; if (p.attack && (p.attack.t += 1 / 60) > p.attack.golpe.dura) p.attack = null; P.attack = p.attack; P.update(p, 1 / 60); } if (!P.passo.gesto.vec.every(Number.isFinite)) quebrou = `${de} para ${para}: pose inválida`; } catch (e) { quebrou = `${de} para ${para} em ${quando} s: ${e.message}`; }

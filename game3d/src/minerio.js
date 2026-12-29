@@ -31,10 +31,11 @@ export function escolheVeios(G) {
       if (onde === 'tunel') { const q = G.caminho[Math.floor(12 + u * (G.caminho.length - 21))]; o = [q.x, q.y, q.floor]; }
       else if (onde === 'salao') o = [G.salao.x + Math.cos(a) * 190 * u, G.salao.y + Math.sin(a) * 190 * u, G.salao.floor];
       else { const c = u < 0.65 ? g.cam : g.pts[4 + Math.floor(u * (g.pts.length - 5))]; o = [c.x, c.y, c.floor]; }
-      const z = o[2] + 44 + 16 * sorte(S + k * 97 + t, 3), l = G.raio_(o[0], o[1], z, Math.cos(a), Math.sin(a), 0, 620); if (l === null || l < 50) continue;
+      const z = o[2] + 32 + 16 * sorte(S + k * 97 + t, 3), l = G.raio_(o[0], o[1], z, Math.cos(a), Math.sin(a), 0, 620); if (l === null || l < 50) continue;
       const x = o[0] + Math.cos(a) * l, y = o[1] + Math.sin(a) * l, n = G.normal(x, y, z, 16); if (Math.abs(n[2]) > 0.45) continue;
       const h = Math.hypot(n[0], n[1]), nx = n[0] / h, ny = n[1] / h, c = G.chao(x + nx * 46, y + ny * 46, z + 8), c2 = G.chao(x + nx * 90, y + ny * 90, z + 8);
-      if (c === null || c2 === null || z - c < 34 || z - c > 66 || Math.abs(c - c2) > 20 || G.d(x + nx * 48, y + ny * 48, c + 50) > -16 || veios.some((v) => Math.hypot(v.x - x, v.y - y) < 170)) continue;
+      if (c === null || c2 === null || z - c < 33 || z - c > 49 || Math.abs(c - c2) > 20 || G.d(x + nx * 48, y + ny * 48, c + 50) > -16 || veios.some((v) => Math.hypot(v.x - x, v.y - y) < 170)) continue;
+      if ([-0.45, 0.45].some((g) => { const e = Math.atan2(ny, nx) + g; return G.d(x + Math.cos(e) * 82, y + Math.sin(e) * 82, c + 50) > -16; })) continue; // dá para chegar pelos dois lados
       const v = { tipo, x, y, z, n: [nx, ny, 0], lado: [-ny, nx, 0], chao: c, pedacos: [] }; veios.push(v);
       G.bolsos.push({ x: x + nx * 12, y: y + ny * 12, z, r: 30 });
       break;
@@ -159,7 +160,8 @@ export class Minerios {
         p.t += dt; p.vel.y -= 620 * dt; const x = p.pos.x, y = p.pos.z; p.pos.addScaledVector(p.vel, dt);
         if (this.cave.gruta.d(p.pos.x, p.pos.z, p.pos.y) > -p.r * 0.45 && p.vel.y > -40) { p.pos.x = x; p.pos.z = y; p.vel.x *= -0.2; p.vel.z *= -0.2; }
         p.rot.premultiply(_g.setFromAxisAngle(p.eixo, p.w * dt));
-        const h = this.cave.floorAt(p.pos.x, p.pos.z, p.pos.y) + p.r * 0.52;
+        let c = this.cave.floorAt(p.pos.x, p.pos.z, p.pos.y - 44); if (c < p.veio.chao - 60) c = this.cave.floorAt(p.pos.x, p.pos.z, p.pos.y); // rente à parede, o raio pode nascer dentro da pedra
+        const h = c + p.r * 0.52;
         if (p.pos.y < h) { p.pos.y = h; if (p.vel.y < -90) { p.vel.y *= -0.24; p.vel.x *= 0.45; p.vel.z *= 0.45; p.w *= 0.5; this.aoCair?.(p); } else { p.estado = 'chao'; fica = false; } }
         if (p.t > 6) { p.estado = 'chao'; fica = false; }
         this.poe(p);
