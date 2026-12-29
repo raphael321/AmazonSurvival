@@ -84,7 +84,11 @@ export class RigBody {
     // pele: pelo em camadas ou escamas, conforme a espécie
     for (const o of peles) {
       envolve(o);
-      if (o.material.name === 'olho') continue;
+      if (o.material.name === 'olho') {
+        // olho pequeno e preto: com o reflexo cheio do céu ele vira uma bolinha de metal
+        if (sp.reflexo) { const m = o.material; o.material = new THREE.MeshPhysicalMaterial({ name: 'olho', color: m.color, map: m.map, vertexColors: m.vertexColors, roughness: 0.16, specularIntensity: sp.reflexo }); }
+        continue;
+      }
       if (sp.pelo) pelagem(o, this.scale, this.fwd, { len: this.len, ...sp.pelo });
       if (sp.escamas) escamas(o, this.scale, this.fwd, { ...sp.escamas, cabeca: sp.escamas.cabeca && head ? [head, ...sp.escamas.cabeca] : null });
       if (sp.pele) pele(o, { ...preparo(o, this.scale, this.fwd), len: this.len }, sp.pele);
@@ -219,7 +223,7 @@ export class RigBody {
     const leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
     // sentada nas ancas (cutia): o tronco gira para trás e vai para a frente, de modo que a bacia desce no lugar
     const senta = sp.senta ? (d.senta || 0) * (d.dead ? Math.exp(-d.deadT * 6) : 1) : 0;
-    if (senta) { this.group.position.x += fx * sp.senta.avanca * L * senta; this.group.position.z += fy * sp.senta.avanca * L * senta; this.group.position.y -= sp.senta.desce * L * senta; }
+    if (senta) { this.group.position.x += fx * sp.senta.avanca * L * senta; this.group.position.z += fy * sp.senta.avanca * L * senta; this.group.position.y += (G(d.x + fx * sp.senta.avanca * L * senta, d.y + fy * sp.senta.avanca * L * senta) - G(d.x, d.y)) - sp.senta.desce * L * senta; }
     // abatido: tomba de lado
     const roll = d.dead ? Math.min(1, d.deadT * 1.6) ** 2 * (this.spine ? 2.6 : 1.4) : 0;
     if (roll) this.group.position.y += Math.sin(Math.min(roll, 1.4)) * this.meiaLarg * k * (this.spine ? 0.5 : 0.8);
