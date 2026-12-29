@@ -43,7 +43,7 @@ export const SPECIES = {
   // cutia: caça pequena, de dia, no chão da mata. Não enfrenta ninguém: para, escuta e dispara em zigue-zague. ~55 cm
   cutia: {
     nome: 'Cutia', marcha: 'cutia', biped: false, rig: 'cutia', presa: true, aggressive: false, habitat: 'mata', length: 27, walk: 27, run: 330, turn: 8, hp: 10, carne: 2,
-    bodyW: 4, bodyH: 9, galopa: true, onda: 9, vista: 1900, deita: 0.46, pasta: 1.2, senta: { gira: 0.7, avanca: 0.185, desce: -0.07, abaixa: 0.13 }, tomba: -0.42, cai: [-0.42, 0.3], reflexo: 0.3, maos: [0.205, -0.085, 0.017],
+    bodyW: 4, bodyH: 9, corpo: 16, galopa: true, onda: 9, vista: 1900, deita: 0.46, pasta: 1.2, senta: { gira: 0.7, avanca: 0.185, desce: -0.07, abaixa: 0.13 }, tomba: -0.42, cai: [-0.42, 0.3], reflexo: 0.3, maos: [0.205, -0.085, 0.017],
     pelo: { compr: 0.85, fio: 0.1, cai: 1.5, gris: 0.75, camadas: 0.8, alcance: 0.5 }, pele: { tam: 0.7, forca: 0.15, rugas: 0.15 },
   },
 };
@@ -52,6 +52,9 @@ export const SPECIES = {
 let NEXT = 1;
 const ARMA = 0.55; // s de aviso antes do bote
 const SUBIDA = 62; // unidades de altura por segundo ao escalar barranco
+
+// onde bicho nenhum entra: o paredão da cachoeira e o que o jogador construiu
+const barrado = (w, x, y, corpo = 20) => (!!w.naRocha && w.naRocha(x, y)) || (!!w.ocupado && w.ocupado(x, y, corpo * 0.7));
 
 export class Dino {
   constructor(kind, x, y, world) {
@@ -87,7 +90,7 @@ export class Dino {
     const f = world.field, h = f.H(x, y);
     // água rasa (margem, igarapé) dá para atravessar; só a funda é do Oxalaia
     if (h < (this.sp.presa ? -6 : -30) && !this.sp.swim) return false; // a caça pequena não corre por cima do rio
-    if (world.naRocha && world.naRocha(x, y)) return false; // paredão da cachoeira
+    if (barrado(world, x, y, this.bodyR)) return false;
     if (h > 0 && f.slope(x, y) > (this.escala > 0 ? 3 : 1.5)) return false;
     return true;
   }
@@ -364,7 +367,7 @@ export class Dino {
 
   // nasceu ou foi parar dentro do paredão da cachoeira: larga o que fazia e anda reto até o chão livre mais perto
   saiDaPedra(dt, world) {
-    if (this.sp.cave || !world.naRocha || !world.naRocha(this.x, this.y)) { this.fora = null; this.pulaFora = 0; return false; }
+    if (this.sp.cave || !barrado(world, this.x, this.y, this.bodyR)) { this.fora = null; this.pulaFora = 0; return false; }
     if (!this.fora) {
       let pula = this.pulaFora || 0;
       busca: for (let r = 20; r < 900; r += 20) for (let k = 0; k < 24; k++) {
@@ -431,7 +434,7 @@ export class Dino {
     }
     const nx = this.x + fx * passo, ny = this.y + fy * passo;
     // quem já está em lugar proibido (empurrado, barranco) pode sair dele
-    const pedra = (x, y) => !sp.cave && !!world.naRocha && world.naRocha(x, y);
+    const pedra = (x, y) => !sp.cave && barrado(world, x, y, this.bodyR);
     if (this.speed > 1 && (this.okGround(world, nx, ny) || (this.fora && pedra(this.x, this.y)) || (!sp.cave && !pedra(nx, ny) && !this.okGround(world, this.x, this.y) && world.field.H(nx, ny) > world.field.H(this.x, this.y) - 4))) { this.x = nx; this.y = ny; }
     else if (this.speed > 1) this.speed *= 0.5;
     // quer andar e não sai do lugar: larga o que fazia (a caça do outro lado do rio, o passeio sem caminho)
@@ -467,7 +470,8 @@ export class Dino {
       const hit = sp.biped
         ? Math.hypot(player.x - this.mouth[0], player.y - this.mouth[1]) < 90 * this.scale && Math.abs((player.z || 0) + 40 - this.mouth[2]) < 200
         : this.chest && Math.hypot(player.x - this.chest[0], player.y - this.chest[1]) < (this.bodyR || 60) + (this.state === 'leap' ? 45 : 70); // no ar só pega quem está mesmo embaixo
-      if (hit) {
+      // de pé no alto (casa, pedra, tronco) ou atrás de parede, a boca não chega
+      if (hit && ((player.z || 0) - this.z < 96 + (this.jz || 0)) && !(world.parede && world.parede(player, this))) {
         this.biteCd = 1.6;
         this.bit = true;
         if (this.state === 'charge') this.setState('retreat', 1.6);
@@ -509,7 +513,7 @@ export class Dinos {
         if (h > 2 && h < 30 && near) return [x, y];
         continue;
       }
-      if (h < 10 || (w.naRocha && w.naRocha(x, y))) continue;
+      if (h < 10 || barrado(w, x, y, 80)) continue;
       if ((kind === 'pycno' || kind === 'onca' || kind === 'cutia') && !f.forest(x, y) && k < 300) continue;
       if (kind === 'amazon' && f.forest(x, y) && k < 300) continue;
       return [x, y];
@@ -610,7 +614,7 @@ export class Dinos {
   // troncos de árvore e penhascos (círculos do mundo)
   separate() {
     const L = this.list, w = this.world;
-    for (const d of L) d.antes = !d.sp.cave && w.naRocha && !w.naRocha(d.x, d.y) ? [d.x, d.y] : null;
+    for (const d of L) d.antes = !d.sp.cave && !barrado(w, d.x, d.y, d.bodyR) ? [d.x, d.y] : null;
     const pts = (d) => {
       const r = (d.bodyR || 30) * 1.15;
       // longe ou escondido o corpo não se mexe e estes pontos ficam velhos: empurrariam sem parar
@@ -647,7 +651,7 @@ export class Dinos {
         }
       }
     }
-    for (const d of L) if (d.antes && w.naRocha(d.x, d.y)) [d.x, d.y] = d.antes; // um empurrão não põe ninguém dentro do paredão
+    for (const d of L) if (d.antes && barrado(w, d.x, d.y, d.bodyR)) [d.x, d.y] = d.antes; // um empurrão não põe ninguém dentro do paredão
   }
 
   // quem importa para o jogador: abatido não conta, e a caça pequena só aparece se não houver bicho perigoso no raio

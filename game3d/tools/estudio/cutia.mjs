@@ -1,7 +1,7 @@
 // Prova do comportamento da cutia, sem navegador: node tools/estudio/cutia.mjs
 // De que distância ela foge de quem vem parado, andando e correndo, se foge também da onça, e se o jogador a alcança.
 import { abre } from './cru.mjs';
-const { THREE, World3D, Dinos } = await abre("export { World3D } from './world3d.js'; export { Dinos } from './dinos.js';"), HZ = 60;
+const { THREE, World3D, Dinos, Obras, Casa } = await abre("export { World3D } from './world3d.js'; export { Dinos } from './dinos.js'; export { Obras } from './obras.js'; export { Casa } from './casa.js';"), HZ = 60;
 const mundo = { groundZ: () => 40, floorAt: () => 40, naRocha: () => false, streamer: { propsNear: () => [] }, field: { H: () => 40, slope: () => 0, forest: () => true } };
 const media = (a) => a.reduce((s, x) => s + x, 0) / a.length, f0 = (x) => Math.round(x);
 let falhou = 0; const confere = (nome, ok, txt) => { if (!ok) falhou++; console.log(`${ok ? 'ok ' : 'NÃO'} ${nome}: ${txt}`); };
@@ -41,4 +41,17 @@ confere('devagarinho', devagar.n === N && devagar.d < 220, txt(devagar)); confer
       if (i % HZ === HZ - 1) { s = c.state === 'flee' && Math.hypot(c.x - ant[0], c.y - ant[1]) < 6 ? s + 1 : 0; m = Math.max(m, s); ant = [c.x, c.y]; } }
     pior = Math.max(pior, m); if (m >= 4) presas++; }
   confere('barranco', !presas && agua / t < 0.05, `${presas} de ${casos} presas por 4 s ou mais (pior ${pior} s), ${(100 * agua / t).toFixed(1)}% do tempo na água rasa`); }
+// casa no caminho da fuga: quatro paredes entre ela e o mato. Ela tem de contornar, sem atravessar
+{ const W = new World3D(new THREE.Scene(), {}), nada = { geometry: new THREE.BoxGeometry() }, O = new Obras(new THREE.Scene(), W, { aviso() {}, som() {}, relva: { tapete: { apaga() {} } }, impactos: { solta() {} }, fogo: { x: 1e6, y: 1e6, z: 0, cinza: nada, base: nada } });
+  O.mostra = () => {}; O.malha = () => new THREE.Object3D();
+  const c = { x: -852.25, y: 784.66, z: 261.23, ang: 0, r: 192, casa: new Casa() }; O.casas.push(c); let faltou = 0;
+  const poe = (t, x, y, z) => { const v = t === 'fundacao' ? [x / 3, z / 3, 0, -1] : c.casa.procura(t, x, y, z, 2.4); if (v) O.ergue(c, c.casa.poe(t, v, 0), true); else faltou++; };
+  for (const [x, z] of [[0, 0], [3, 0], [0, 3], [3, 3]]) poe('fundacao', x, 0, z);
+  for (const z of [0, 3]) { poe('parede', -1.5, 1.4, z); poe('parede', 4.5, 1.4, z); } for (const x of [0, 3]) { poe('parede', x, 1.4, -1.5); poe('parede', x, 1.4, 4.5); }
+  const X = c.x + 72, Y = c.y + 72; let dentro = 0, perto = 0, casos = 24;
+  for (let n = 0; n < casos; n++) {
+    let a = n * 0.262, x, y; const D = new Dinos(null, W); D.spotFor = () => null; const c1 = D.spawn('cutia', X, Y); for (let j = 0; j < 24; j++) { x = X + Math.cos(a) * 230; y = Y + Math.sin(a) * 230; if (c1.okGround(W, x, y)) break; a += 0.262; }
+    Object.assign(c1, { x, y, home: [x, y], bodyR: 16 }); const P = { x: x + Math.cos(a) * 200, y: y + Math.sin(a) * 200, z: 40 };
+    for (let i = 0; i < 12 * HZ; i++) { const dx = c1.x - P.x, dy = c1.y - P.y, d = Math.hypot(dx, dy); if (d > 30) { P.x += dx / d * 190 / HZ; P.y += dy / d * 190 / HZ; } D.update(1 / HZ, P, []); if (W.ocupado(c1.x, c1.y, 0)) dentro++; if (Math.hypot(c1.x - X, c1.y - Y) < 190) perto++; } }
+  confere('casa', !faltou && !dentro && perto > 0 && W.ocupado(c.x - 72, c.y, 10), `${dentro} quadros dentro da parede, ${f0(perto / HZ)} s correndo rente à casa em ${casos} fugas`); }
 process.exit(falhou ? 1 : 0);

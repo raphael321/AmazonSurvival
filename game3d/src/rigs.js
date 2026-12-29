@@ -309,7 +309,7 @@ export class RigBody {
     if (head) d.mouth = toGame(w(head));
     d.pelvis = toGame(w(this.bones.Spine_0 || this.bones.Root));
     d.chest = toGame(w(this.neck[0] || this.bones.Spine_1 || this.bones.Root));
-    d.bodyR = this.height * k * 0.3;
+    d.bodyR = Math.max(this.height * k * 0.3, sp.corpo || 0); // bicho baixo e comprido: sem o mínimo, o focinho entrava na parede
     // dentro d'água o corpo empurra ondas (quem desenha é a frente de águas)
     if (!sp.cave && d.speed > 6 && gC < 1.5 && d.z < 14 && !(d.jz > 6)) tocaAgua(d.x, d.y, sp.onda || 25, clamp(v / sp.run + 0.15, 0, 1));
   }

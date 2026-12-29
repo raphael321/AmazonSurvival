@@ -53,7 +53,7 @@ import { baseDosIcones } from './icones.js';
 import { Obras } from './obras.js';
 import { Coleta } from './coleta.js';
 import { Bolsa } from './bolsa.js';
-import { Salvo, abreSalvo } from './salvo.js';
+import { Salvo, perguntaNaTela } from './salvo.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
 // com IK, lógica do jogador e da capivara, HUD. Coordenadas do jogo -> three: (x, z, y).
@@ -237,17 +237,52 @@ const bolsa = new Bolsa({
 });
 addEventListener('wheel', (e) => { if (!obras.modo || bolsa.aberta) return; e.preventDefault(); e.stopPropagation(); obras.gira(Math.sign(e.deltaY)); }, { capture: true, passive: false });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && obras.modo) obras.escolhe(null); }); // Esc
-cargas.push(obras.carrega(window.__ASSET_BASE || '').catch((e) => console.error('construções não carregaram', e)).then(() => {
-  const s = abreSalvo(params.seed);
-  if (s) { mochila.volta(s.mochila || []); obras.volta(s.obras || {}); coleta.volta(s.coleta || {}); }
-  bolsa.mudo = false; coleta.mudou = obras.mudou = false; salvo.pronto = true;
-}));
-let mexeu = false; mochila.ouve(() => { mexeu = true; });
-const salvo = new Salvo(params.seed, () => {
-  if (!salvo.pronto || !(mexeu || coleta.mudou || obras.mudou) || params.seed !== salvo.semente) return null;
-  mexeu = coleta.mudou = obras.mudou = false;
-  return { mochila: mochila.guarda(), obras: obras.guarda(), coleta: coleta.guarda() };
+// progresso salvo: cada parte guarda e devolve o seu estado (como acrescentar uma: salvo.js)
+const salvo = new Salvo(params.seed, { vale: () => params.seed === salvo.semente, aviso, pergunta: perguntaNaTela });
+salvo.parte('mochila', mochila);
+salvo.parte('obras', obras);
+salvo.parte('coleta', coleta);
+// onde o jogador esteve firme pela última vez: no meio de um salto, de uma escalada ou do modo voo vale o lugar de antes
+const firme = { x: player.x, y: player.y, z: player.z, gruta: false };
+let chegada = null; // lugar salvo, seguro até tudo carregar: antes disso o chão e a caverna ainda não existem
+const _r = (v) => Math.round(v * 10) / 10;
+// 'vida' é a parte da sobrevivência (fome, sede); aqui o personagem no mundo
+salvo.parte('jogador', {
+  guarda: () => ({ x: _r(firme.x), y: _r(firme.y), z: _r(firme.z), gruta: firme.gruta, hp: Math.round(player.hp), olha: Math.round(gameCam.yaw * 100) / 100, arma: inv.sel, corpo: params.corpo }),
+  volta: (d) => {
+    if (d.hp > 0) player.hp = Math.min(player.maxHp, d.hp);
+    if (Number.isFinite(d.olha)) gameCam.yaw = player.angle = d.olha;
+    if (mochila.conta(d.arma) > 0) inv.sel = d.arma;
+    if ((d.corpo === 'm' || d.corpo === 'f') && d.corpo !== params.corpo) { params.corpo = d.corpo; saveParams(params); vestePessoa(); }
+    if ([d.x, d.y, d.z].every(Number.isFinite)) { chegada = { x: d.x, y: d.y, z: d.z, gruta: !!d.gruta }; Object.assign(firme, chegada); segura(); }
+  },
 });
+// lança arremessada e não recolhida volta para a mão
+salvo.parte('lancas', { guarda: () => combat.lancas.length, volta: (n) => { const sobra = n > 0 ? recebe('lanca', Math.min(n, 20)) : 0; if (sobra) coleta.larga('lanca', sobra, firme.x, firme.y); } });
+salvo.parte('capivara', { passivo: true, guarda: () => ({ x: _r(capy.x), y: _r(capy.y), confianca: capy.trust, domada: capy.tamed }), volta: (d) => {
+  capy.trust = d.confianca || 0; capy.tamed = !!d.domada;
+  if (capy.tamed && Number.isFinite(d.x) && Number.isFinite(d.y)) { capy.x = d.x; capy.y = d.y; capy.z = world.groundZ(d.x, d.y); capy.home = [d.x, d.y]; }
+} });
+salvo.parte('tempo', { passivo: true, guarda: () => ({ hora: Math.round(CLIMA.hora * 100) / 100, estado: CLIMA.estado }), volta: (d) => {
+  if (Number.isFinite(d.hora) && TEMPOS[d.estado] && !/[?&](clima|hora)=/.test(location.search)) tempo.pula(d.estado, d.hora);
+} });
+function segura() { Object.assign(player, { x: chegada.x, y: chegada.y, z: chegada.z, subsolo: chegada.gruta, vx: 0, vy: 0, vz: 0 }); }
+const acampa = () => { [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]); player.z = world.groundZ(player.x, player.y); player.vx = player.vy = player.vz = 0; player.salta = null; };
+/** Tudo carregado: solta o jogador no lugar salvo. Se o mundo mudou ali numa versão nova, procura chão. */
+function chega() {
+  if (!chegada) return;
+  segura();
+  const H = world.field.H(chegada.x, chegada.y);
+  if (chegada.gruta && !cave.inside(chegada.x, chegada.y, chegada.z)) acampa();
+  else if (!chegada.gruta && chegada.z < H - 10) player.z = world.groundZ(player.x, player.y); // o terreno subiu
+  chegada = null;
+}
+cargas.push(Promise.all([obras.carrega(window.__ASSET_BASE || '').catch((e) => console.error('construções não carregaram', e)), salvo.abre()]).then(async () => {
+  salvo.volta();
+  bolsa.mudo = false;
+  // o lugar salvo pode ser longe do começo: espera a mata dali nascer atrás da tela de abertura
+  if (chegada) for (let i = 0, vazia = 0; i < 100 && vazia < 3; i++) { await new Promise((r) => setTimeout(r, 100)); vazia = i > 4 && !world.streamer.stats.queue ? vazia + 1 : 0; }
+}));
 // animais com esqueleto (onça, amazonssauro): trocam o corpo assim que o arquivo chega
 cargas.push(loadRigs(window.__ASSET_BASE || '', GUARDADOS).then((r) => { dinos.rigs = r; }));
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
@@ -324,6 +359,7 @@ camF.addBinding(view, 'shadows', { label: 'sombras' }).on('change', () => { sun.
 camF.addBinding(params, 'seed', { label: 'seed', min: 1, max: 99999, step: 1 }).on('change', rebuild);
 camF.addButton({ title: 'Nova seed' }).on('click', () => { params.seed = 1 + Math.floor(Math.random() * 99998); pane.refresh(); rebuild(); });
 camF.addButton({ title: 'Padrão' }).on('click', () => { Object.assign(params, DEFAULTS3D); pane.refresh(); rebuild(); });
+camF.addButton({ title: 'Voltar ao acampamento' }).on('click', acampa); // saída para quem salvou preso em algum lugar
 camF.addButton({ title: 'Copiar JSON' }).on('click', () => navigator.clipboard?.writeText(JSON.stringify(params, null, 2)).catch(() => {}));
 pane.hidden = true;
 addEventListener('keydown', (e) => {
@@ -528,7 +564,7 @@ function update(dt) {
     if (player.hp <= 0) {
       const lar = obras.lar; // a rede marcada como lar; sem ela, o acampamento
       if (lar) { const e = lar.m.elements; player.x = lar.x + (e[8] / 48) * 44; player.y = lar.y + (e[10] / 48) * 44; player.z = lar.z + 2; }
-      else { [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]); player.z = world.groundZ(player.x, player.y); }
+      else acampa();
       player.hp = player.maxHp; bolsa.fecha(); obras.escolhe(null);
       player.vx = player.vy = 0; player.dor = null; // acorda parado: o empurrão da mordida ainda o arrastava
       d.angry = 0; d.medo = 25; d.target = d.home; d.setState('walk', 20); // e o bicho larga a caça, senão atacava quem acabou de acordar
@@ -548,7 +584,8 @@ function update(dt) {
   }
   const desmonta = controles.segura('desmonta') ? obras.desmonta(dt, camera, player, (id, n) => { const sobra = recebe(id, n); if (sobra) coleta.larga(id, sobra); }) : ((obras.tDesmonta = 0), null);
   bolsa.modo(obras.modo, obras.alvo.motivo, desmonta);
-  bolsa.update(dt); coleta.update(dt); salvo.update(dt);
+  bolsa.update(dt); coleta.update(dt);
+  if (aberto && !chegada && !player.salta && !view.fly && (player.swimming || player.grounded !== false)) { firme.x = player.x; firme.y = player.y; firme.z = player.z; firme.gruta = !!player.subsolo; }
   // itens: 1–6 trocam; com o arco, o clique atira
   inv.update(controles);
   player.weapon = inv.id;
@@ -670,7 +707,7 @@ function drawOverlay() {
   let y = sw < 760 ? 128 : 42; // janela estreita: embaixo do quadro de vida
   const avisos = qualidade.integrada ? ['Vídeo integrado, não a placa dedicada.', 'No Windows: Configurações, Sistema, Tela,', 'Elementos gráficos, este aplicativo,', 'Alto desempenho. Depois abra de novo.'] : [];
   linha(`${b.width} × ${b.height} · imagem ${MODOS[qualidade.modo]} (G muda)`, y, 'rgba(244,234,210,0.85)');
-  for (const t of [qualidade.nome, ...avisos]) if (t) linha(t, (y += 16), qualidade.integrada ? '#f29a4b' : 'rgba(244,234,210,0.6)');
+  for (const t of [qualidade.nome, salvo.onde && `progresso salvo ${salvo.onde}`, ...avisos]) if (t) linha(t, (y += 16), qualidade.integrada ? '#f29a4b' : 'rgba(244,234,210,0.6)');
   hctx.textAlign = 'left';
   inv.draw(hctx, sw, sh);
 }
@@ -696,8 +733,10 @@ function frame(now) {
     fpsN++;
     last = now;
     if (aberto) qualidade.mede(now - (last0 || now)); // durante a abertura os quadros não valem
+    if (aberto) salvo.update((now - (last0 || now)) / 1000); // tempo do relógio: com o jogo lento, grava igual
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
+    if (chegada) segura();
     update(dt);
     if (!pinta) { scene.updateMatrixWorld(); input.endFrame(); return; }
     qualidade.inicio();
@@ -717,7 +756,11 @@ cargas.push(new Promise((r) => setTimeout(r, 0)).then(() => { som.inicia(); if (
 abertura({
   renderer, scene, camera, alvo: () => pos.ajusta(), cargas, passes: () => pos.passes(camera),
   ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
-}).then(() => { aberto = pinta = true; dinos.segura = false; });
+}).then(() => {
+  aberto = pinta = true; dinos.segura = false;
+  // em computador lento a abertura desiste de esperar antes de tudo carregar; quem tem lugar salvo fica nele até o chão existir
+  Promise.race([Promise.allSettled(cargas), new Promise((r) => setTimeout(r, 90000))]).then(() => { chega(); if (salvo.achou) aviso('Seu jogo continua de onde parou'); });
+});
 
-window.__game = { escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
