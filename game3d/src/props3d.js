@@ -1,4 +1,5 @@
 import { kitPedras } from './pedras.js';
+import { ouricos } from './comidas.js';
 import * as THREE from 'three';
 import { deckHeight } from './physics3d.js';
 import { swaying } from './wind.js';
@@ -116,7 +117,7 @@ export class PropPool {
   }
 
   setModels(models) {
-    Object.assign(models, kitPedras()); // penhascos, falésias e blocos feitos por código no lugar do kit de desenho
+    Object.assign(models, kitPedras(), { ouricos_castanha: ouricos() }); // penhascos, falésias e blocos feitos por código no lugar do kit de desenho
     this.models = models;
     for (const [name, m] of Object.entries(models)) {
       if (name.startsWith('boca_')) continue; // boca da caverna (cave.js)

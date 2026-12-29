@@ -36,7 +36,7 @@ item('comida', 30, [
   ['peixe_cru', 'Peixe cru', 'Fisgado no rio. Melhor assar.'],
   ['peixe_assado', 'Peixe assado', 'Assado na brasa, no espeto.'],
 ]);
-item('remedio', 30, [['casca_ipe', 'Casca de ipê-roxo', 'Fervida na cuia, vira um chá amargo contra a febre.', { icone: 'madeira', tom: '#8a4a3c' }]]);
+item('remedio', 30, [['casca_ipe', 'Casca de ipê', 'Fervida na cuia, vira um chá amargo contra a febre.', { icone: 'madeira', tom: '#8a4a3c' }]]);
 item('utensilio', 1, [['cuia', 'Cuia', 'Metade de um fruto de cuieira. Pega água e vai ao fogo para ferver.', { icone: 'cantil' }]]);
 item('ferramenta', 1, [
   ['facao', 'Facão', 'Abre caminho na mata e colhe fibra em dobro.'],
@@ -77,7 +77,6 @@ rec('facao', 1, 'bancada', 3, { madeira: 1, ferro: 3, corda: 1 });
 rec('machado', 1, 'bancada', 3, { madeira: 2, ferro: 4, corda: 1 });
 rec('espada', 1, 'bancada', 4, { madeira: 1, ferro: 6, couro: 1 });
 rec('arco', 1, 'bancada', 3, { madeira: 3, corda: 2 });
-rec('carne_assada', 1, 'fogueira', 3, { carne_crua: 1 });
 rec('carvao', 2, 'fogueira', 3, { madeira: 2 });
 rec('ferro', 1, 'fogueira', 4, { hematita: 2, carvao: 1 });
 

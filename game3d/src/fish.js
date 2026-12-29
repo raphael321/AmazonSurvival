@@ -36,6 +36,7 @@ function ondula(m) {
 export class Fish {
   constructor(scene, world, base = '') {
     this.world = world;
+    this.guia = null; // (peixe) → { ang, pressa } quando a pescaria manda nele (pesca.js), ou nada
     this.fish = [];
     this.carrega(scene, base).catch((e) => console.error('peixes não carregaram', e));
     for (let k = 0; k < SMALL + BIG; k++) this.fish.push({ big: k >= SMALL, alive: false });
@@ -104,15 +105,16 @@ export class Fish {
       if (!f.alive) continue;
       // a favor da correnteza, com volteios; pirarucu nada devagar
       const [fx, fy] = this.flowAt(f.x, f.y);
-      const want = Math.atan2(fy, fx) + noise.noise(f.seed, t * 0.25) * 1.4;
+      const G = this.guia?.(f), want = G ? G.ang : Math.atan2(fy, fx) + noise.noise(f.seed, t * 0.25) * 1.4;
       let d = ((want - f.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      f.ang += d * Math.min(1, dt * 1.5);
-      const sp = f.big ? 45 : 70 + noise.noise(f.seed + 9, t) * 30;
+      f.ang += d * Math.min(1, dt * (G ? 4 : 1.5));
+      const sp = (f.big ? 45 : 70 + noise.noise(f.seed + 9, t) * 30) * (G ? G.pressa : 1); f.vel = sp;
       let nx = f.x + Math.cos(f.ang) * sp * dt, ny = f.y + Math.sin(f.ang) * sp * dt;
       // margem à frente: dá a volta nadando, para o lado mais fundo (antes virava de um quadro para o outro)
       const raso = f.big ? -36 : -13;
       f.volta = (f.volta || 0) - dt;
-      if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > raso) {
+      if (G) f.volta = 0; // quem pesca manda: o peixe vem até a beira
+      else if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > raso) {
         if (f.volta <= 0) { // procura em volta por onde a água continua funda
           let nota = 1e9;
           for (let k = -6; k < 6; k++) {
