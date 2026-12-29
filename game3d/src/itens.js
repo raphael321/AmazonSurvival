@@ -3,8 +3,8 @@
 //
 // Para outra parte do jogo dar um item ao jogador:
 //   import { recebe } from './itens.js';
-//   const sobrou = recebe('minerio_ferro', 2);   // devolve quantos NÃO couberam (0 = guardou tudo)
-// O aviso na tela ("+2 Minério de ferro") sai sozinho.
+//   const sobrou = recebe('hematita', 2);   // devolve quantos NÃO couberam (0 = guardou tudo)
+// O aviso na tela ("+2 Hematita") sai sozinho.
 
 /** tipos: material, comida, ferramenta (uma por casa, vai para a barra), municao, obra (peça ou móvel da base) */
 export const ITENS = {};
@@ -20,14 +20,12 @@ item('material', 100, [
   ['carvao', 'Carvão', 'Madeira queimada na fogueira.'],
   ['ferro', 'Ferro', 'Minério fundido na fogueira com carvão.'],
 ]);
-// da caverna: quem põe na mochila é cave.js
+// da caverna: quem extrai é minerio.js
 item('material', 100, [
-  ['minerio_ferro', 'Minério de ferro', 'Hematita, cinza-avermelhada e pesada. Funde com carvão.', { icone: 'minerio', minerio: true }],
-  ['minerio_manganes', 'Manganês', 'Pedra preta que suja a mão de fuligem.', { minerio: true, tom: '#3b3a40' }],
+  ['hematita', 'Hematita', 'Minério de ferro, cinza-avermelhado e pesado. Funde com carvão.', { icone: 'minerio', minerio: true }],
   ['cassiterita', 'Cassiterita', 'Minério de estanho, marrom e brilhante.', { minerio: true, tom: '#6a4a32' }],
-  ['minerio_cobre', 'Minério de cobre', 'Verde de malaquita por fora, cor de latão por dentro.', { minerio: true, tom: '#3f8a6b' }],
-  ['ouro', 'Ouro', 'Pepitas presas no quartzo.', { minerio: true, tom: '#d9a83a' }],
-  ['quartzo', 'Quartzo', 'Cristal claro e duro. Risca o aço.', { minerio: true, tom: '#d5d9da' }],
+  ['malaquita', 'Malaquita', 'Minério de cobre, verde em faixas.', { minerio: true, tom: '#3f8a6b' }],
+  ['ouro', 'Ouro', 'Pepitas presas na rocha.', { minerio: true, tom: '#d9a83a' }],
   ['ametista', 'Ametista', 'Quartzo roxo, de geodos.', { minerio: true, tom: '#7d5aa6' }],
 ]);
 item('comida', 30, [
@@ -59,7 +57,7 @@ rec('espada', 1, 'bancada', 4, { madeira: 1, ferro: 6, couro: 1 });
 rec('arco', 1, 'bancada', 3, { madeira: 3, corda: 2 });
 rec('carne_assada', 1, 'fogueira', 3, { carne_crua: 1 });
 rec('carvao', 2, 'fogueira', 3, { madeira: 2 });
-rec('ferro', 1, 'fogueira', 4, { minerio_ferro: 2, carvao: 1 });
+rec('ferro', 1, 'fogueira', 4, { hematita: 2, carvao: 1 });
 
 export class Mochila {
   constructor(casas = 30) { this.casas = new Array(casas).fill(null); this.ouvintes = new Set(); }
