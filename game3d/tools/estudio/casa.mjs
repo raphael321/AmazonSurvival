@@ -1,0 +1,24 @@
+// Prova das regras de encaixe, sem navegador: node tools/estudio/casa.mjs
+import { Casa } from '../../src/casa.js';
+let ruim = 0; const ok = (v, t) => { if (!v) ruim++; console.log(v ? 'ok  ' : 'ERRO', t); }, B = [[0, 0, 0, 0], [0, 0, 0, 1], [0, 1, 0, 0], [1, 0, 0, 1]];
+const k = new Casa();
+ok(!k.cabe('parede', [0, 0, 0, 0]), 'parede não fica no ar');
+ok(k.poe('fundacao', [0, 0, 0, -1]) && k.poe('fundacao', [1, 0, 0, -1]) && !k.cabe('fundacao', [5, 5, 0, -1]) && !k.cabe('fundacao', [0, 0, 0, -1]), 'fundações só lado a lado');
+ok(!k.cabe('telhado', [0, 0, 1, -1]), 'telhado precisa de parede');
+for (const b of B) k.poe(b[3] === 0 && b[1] === 0 ? 'parede_porta' : 'parede', b);
+ok(k.pecas.length === 6 && !k.cabe('parede', [1, 0, 0, 1]), '4 paredes; a borda dividida conta uma vez');
+ok(k.cabe('porta', [0, 0, 0, 0]) && !k.cabe('porta', [0, 1, 0, 0]), 'porta só na parede com vão');
+ok(k.poe('porta', [0, 0, 0, 0]).giro === k.em([0, 0, 0, 0], 'borda').giro, 'a porta acompanha a parede');
+ok(k.em([0, 0, 0, 0], 'borda').giro === 2 && k.em([0, 1, 0, 0], 'borda').giro === 0 && k.em([0, 0, 0, 1], 'borda').giro === 3, 'o lado de fora fica para fora');
+ok(k.poe('telhado', [0, 0, 1, -1]) && k.cabe('telhado', [1, 0, 1, -1]) && !k.cabe('telhado', [2, 0, 1, -1]) && !k.cabe('piso', [0, 0, 1, -1]), 'telhado sobre a parede e um em balanço');
+ok(k.cabe('escada', [2, 0, 0, 1]) && !k.cabe('escada', [1, 0, 0, 1]), 'escada só na beira de fora');
+k.poe('cerca', [2, 0, 0, 1]); ok(!k.cabe('escada', [2, 0, 0, 1]), 'cerca fecha a passagem da escada');
+const n = k.pecas.length, caiu = k.tira(k.em([0, 0, 0, -1], 'chao')).map((p) => p.tipo).sort().join();
+ok(k.pecas.length + caiu.split(',').length + 1 === n && caiu.includes('porta') && k.em([1, 0, 0, 1], 'borda'), 'sem a fundação cai o que ela segurava, e só isso: ' + caiu);
+const t = new Casa(); for (const j of [0, 1]) t.poe('fundacao', [0, j, 0, -1]); for (const v of [[0, 0, 0, 0], [0, 2, 0, 0], [0, 0, 0, 1], [0, 1, 0, 1]]) t.poe('parede', v);
+ok(t.poe('telhado', [0, 0, 1, -1]).giro === 2 && t.poe('telhado', [0, 1, 1, -1]).giro === 0, 'as duas águas sobem para a cumeeira');
+ok(t.poe('empena', [0, 0, 1, 1]).giro === 3 && t.poe('empena', [0, 1, 1, 1]).giro === 1, 'a empena sobe com o telhado');
+const p2 = new Casa(); p2.poe('fundacao', [0, 0, 0, -1]);
+ok(String(p2.procura('parede', 0.2, 1.2, -1.3)) === '0,0,0,0' && String(p2.procura('fundacao', 2.4, 0, 0)) === '1,0,0,-1' && !p2.procura('fundacao', 9, 0, 9), 'a mira acha a vaga certa');
+const s = Casa.volta(JSON.parse(JSON.stringify(t.guarda()))); ok(JSON.stringify(s.guarda()) === JSON.stringify(t.guarda()) && s.em([0, 1, 1, -1], 'telhado'), 'salvar e voltar dá a mesma casa');
+process.exit(ruim ? 1 : 0);

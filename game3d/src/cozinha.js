@@ -18,16 +18,16 @@ export class Cozinha {
   static assa(t) { return t < PONTO ? t / PONTO : t < PASSA ? 1 + (0.25 * (t - PONTO)) / (PASSA - PONTO) : Math.min(2, 1.25 + (t - PASSA) / 12); }
   estado(e) { return e.t < PONTO ? 'cru' : e.t < PASSA ? 'pronto' : 'queimado'; }
 
-  livre(ang) { // ângulo livre mais perto de quem chega; nada se o fogo está cheio
-    if (this.noFogo.length >= VAGAS) return null;
-    const usado = [...this.noFogo, ...(this.panela ? [this.panela] : [])].map((e) => e.ang);
+  livre(ang, F) { // ângulo livre mais perto de quem chega; nada se o fogo está cheio
+    if (this.noFogo.length >= VAGAS) return null; // quatro espetos ao todo: é o que há de malha pronta
+    const usado = [...this.noFogo, ...(this.panela ? [this.panela] : [])].filter((e) => e.F === F).map((e) => e.ang);
     for (const d of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3]) if (usado.every((u) => Math.abs(Math.atan2(Math.sin(u - ang - d), Math.cos(u - ang - d))) > 0.5)) return ang + d;
     return null;
   }
 
   /** Finca o espeto exatamente onde a mão o deixou. */
-  finca(id, ang, malhaDaMao) {
-    const e = { id, ang, t: 0, g: this.reserva[id].pop() };
+  finca(id, ang, F, malhaDaMao) {
+    const e = { id, ang, F, t: 0, g: this.reserva[id].pop() };
     malhaDaMao.updateWorldMatrix(true, false); malhaDaMao.matrixWorld.decompose(e.g.position, e.g.quaternion, e.g.scale);
     e.g.visible = true; e.g.poe(0); this.noFogo.push(e); return e;
   }

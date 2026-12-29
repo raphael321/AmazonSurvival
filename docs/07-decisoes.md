@@ -564,3 +564,19 @@ Raphael, jogando pelo app do Claude: "parece estar em 480p". Era quase isso: o a
 - **A conta agora é em pixels da tela** (`proporcao` em `src/qualidade.js`). A imagem começa na resolução cheia, até 1920 x 1080. Sob carga, sai primeiro o detalhe de longe, depois os reflexos caros, e só então a resolução, nunca abaixo de 1,3 milhão de pixels ou da resolução cheia da janela, a que for menor.
 - **Tecla G**: imagem automática, nítida ou leve. Só a leve borra janela pequena, porque é escolha de quem joga. Fica guardada no navegador.
 - **No canto da tela**: resolução desenhada e nome da placa. No vídeo integrado, um aviso diz como escolher a placa dedicada no Windows, porque o pedido `powerPreference` do WebGL não garante a troca.
+
+### 2026-12-29 · Mochila, fabricação e casa peça por peça
+
+O raphael pediu o jogo mais interativo: construções, inventário e cavernas com minério. Esta parte é a mochila e a construção (as cavernas e a fome são de outras frentes).
+
+- **Itens num lugar só** (`src/itens.js`): 30 casas, pilhas, receitas e custos de obra. Quem dá um item chama `recebe(id, n)`, que devolve o que não coube. Nada se perde: a sobra fica no chão (`coleta.larga`).
+- **Catar do mundo** (`src/coleta.js`, `src/catados.js`): galhos e pedras saem da semente, sempre no mesmo lugar, e voltam em 10 minutos. Planta colhida fica rala até rebrotar, nunca some. Com o facão a colheita dobra.
+- **Árvore derrubada deixa toco e toras**, em vez de a madeira cair direto na barra. O toco fica salvo.
+- **Casa de palafita, em módulos de 3 x 3 m** (`src/casa.js` tem as regras, `src/obras.js` o jogo): assoalho sobre esteios, paxiúba amarrada com corda, telhado de palha. É a arquitetura ribeirinha, sem cópia de um povo específico. Os esteios resolvem terreno torto e beira de rio sem mexer no relevo.
+- **Clique coloca e gasta na hora**; desmontar devolve tudo. O castigo por errar atrapalharia quem está aprendendo a montar.
+- **Peça sem apoio cai** e devolve o material.
+- **Desenho pelo PropPool**, como a mata: um material só (`src/obra-material.js`, sete camadas de textura) e duas versões de cada peça. Nenhum shader ou luz nasce depois da abertura. A luz e a fumaça do fogo são uma só e vão para a fogueira mais perto.
+- **Corpos de colisão são caixas**, não a malha: ninguém engancha em nó de corda.
+- **Progresso salvo no navegador** (`src/salvo.js`), um por semente: mochila, casas, móveis, baús, tocos e o que está largado.
+- **Teclas**: Tab ou I mochila, C fabricar, B construir, X segurado desmonta; R ou roda gira a peça, só no modo de construir.
+- **Peças** são geradas por `tools/construcao/kit.mjs`; texturas, por `tools/construcao/texturas.py`. Testes: `tools/estudio/itens.mjs`, `casa.mjs` (regras) e `construir.mjs` (no jogo, com teclado e mouse).

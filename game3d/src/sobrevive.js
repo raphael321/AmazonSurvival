@@ -35,11 +35,14 @@ export class Sobrevive {
     document.body.append(this.breu);
   }
 
+  get temCuia() { return this.cuia.onde === 'mao' && mochila.conta('cuia') > 0; }
   get ocupado() { return !!(this.ato || this.vai); }
   get sentado() { return this.ato?.nome === 'sentar' && this.player.attack?.t > 1.6 && this.player.attack.t < 90000; }
-  ganha(id, n = 1) { const sobra = recebe(id, n); if (n > sobra) this.avisa(`+${n - sobra} ${ITENS[id].nome.toLowerCase()}`, '#d8c9a0'); if (sobra) this.avisa('A mochila está cheia', '#f29a4b'); return sobra; }
-  tem(id) { return mochila.conta(id) + (id === 'camucamu' ? this.player.fruits : 0); }
-  gasta(id) { if (mochila.tira(id, 1)) return true; if (id === 'camucamu' && this.player.fruits > 0) { this.player.fruits--; return true; } return false; }
+  ganha(id, n = 1) { const sobra = recebe(id, n); if (sobra) { mochila.aoSobrar?.(id, sobra); this.avisa('A mochila está cheia', '#f29a4b'); } return sobra; }
+  tem(id) { return mochila.conta(id); }
+  gasta(id) { return mochila.tira(id, 1); }
+  /** A fogueira mais perto: a do acampamento ou uma que o jogador fez. */
+  get fogo() { const p = this.player; return this.obras?.perto('fogueira', p.x, p.y, p.z || 0, 400) || this.campfire; }
 
   // ---------- gestos ----------
   /** Começa um gesto agora. o: { ponto (jogo), aim, segura, marcos: [[t, f]], nome }. Os tempos contam depois de guardar a arma. */
@@ -100,24 +103,25 @@ export class Sobrevive {
 
   /** A ação da tecla E neste lugar: { texto, faz } ou nada. */
   acao() {
-    const p = this.player, F = this.campfire;
+    const p = this.player, F = this.fogo;
+    if (this.livre && !this.livre()) return null;
     if (p.subsolo || p.swimming || p.salta || p.grounded === false || this.ocupado || p.attack) return null;
     const c = this.carcaca();
     if (c) return { texto: `E — cortar a carne (${c.d.sp.nome})`, faz: () => this.corta(c) };
     if (this.cuia.onde === 'chao' && Math.hypot(this.malhaCuia.position.x - p.x, this.malhaCuia.position.z - p.y) < 62) return { texto: 'E — pegar a cuia de barro', faz: () => this.pegaCuia() };
     const df = Math.hypot(F.x - p.x, F.y - p.y);
     if (df < 125 && Math.abs(F.z - p.z) < 50) {
-      const ang = Math.atan2(p.y - F.y, p.x - F.x), K = this.cozinha, pronto = K.noFogo.filter((e) => K.estado(e) !== 'cru').sort((a, b) => b.t - a.t)[0], P = K.panela;
+      const ang = Math.atan2(p.y - F.y, p.x - F.x), K = this.cozinha, pronto = K.noFogo.filter((e) => e.F === F && K.estado(e) !== 'cru').sort((a, b) => b.t - a.t)[0], P = K.panela?.F === F ? K.panela : null;
       if (pronto) return { texto: K.estado(pronto) === 'pronto' ? `E — tirar ${pronto.id === 'carne' ? 'a carne' : 'o peixe'} do fogo (no ponto)` : 'E — tirar do fogo (queimou)', faz: () => this.tiraDoFogo(pronto) };
       if (P && P.t >= 24) return { texto: P.tipo === 'cha' ? 'E — pegar o chá' : 'E — pegar a água fervida', faz: () => this.tiraPanela() };
-      const livre = K.livre(ang);
-      if (livre !== null && this.cuia.onde === 'mao' && this.cuia.nivel > 0 && /barrenta|clara/.test(this.cuia.tipo)) return { texto: this.tem('casca_ipe') && this.v.febre > 3 ? 'E — ferver o chá de casca de ipê' : 'E — ferver a água da cuia', faz: () => this.poePanela(livre) };
+      const livre = K.livre(ang, F);
+      if (livre !== null && this.temCuia && this.cuia.nivel > 0 && /barrenta|clara/.test(this.cuia.tipo)) return { texto: this.tem('casca_ipe') && this.v.febre > 3 ? 'E — ferver o chá de casca de ipê' : 'E — ferver a água da cuia', faz: () => this.poePanela(livre) };
       const cru = this.tem('carne_crua') ? 'carne' : this.tem('peixe_cru') ? 'peixe' : null;
       if (cru && livre !== null) return { texto: cru === 'carne' ? 'E — assar carne' : 'E — assar peixe', faz: () => this.assa(cru, livre) };
     }
     const a = this.agua();
-    if (a && (this.v.sede < 96 || p.z < 0)) return { texto: `E — beber do rio${this.cuia.onde === 'mao' && this.cuia.nivel < 1 ? ' · R — encher a cuia' : ''}`, faz: () => this.bebe(a) };
-    const o = this.perto((q) => q.kind === 'deco' && q.variant === 1, 60);
+    if (a && (this.v.sede < 92 || p.z < 0)) return { texto: `E — beber do rio${this.temCuia && this.cuia.nivel < 1 ? ' · R — encher a cuia' : ''}`, faz: () => this.bebe(a) };
+    const o = this.perto((q) => q.kind === 'deco' && q.variant === 1 && !q.picked, 60);
     if (o) return { texto: 'E — catar castanhas', faz: () => this.cata(o) };
     const ipe = this.perto((q) => q.kind === 'tree' && q.sp === 'ipe', 46);
     if (ipe) return { texto: 'E — tirar casca do ipê (chá para a febre)', faz: () => this.descasca(ipe) };
@@ -148,36 +152,35 @@ export class Sobrevive {
   }
 
   assa(id, ang) {
-    const F = this.campfire, s = this.lugar(F.x, F.y, ang, 61), m = this.lugar(F.x, F.y, ang, 30), ponto = { ...m, z: this.world.groundZ(m.x, m.y) + 16 };
+    const F = this.fogo, s = this.lugar(F.x, F.y, ang, 61), m = this.lugar(F.x, F.y, ang, 30), ponto = { ...m, z: this.world.groundZ(m.x, m.y) + 16 };
     this.chega(s.x, s.y, F, (aim) => this.faz('fincar', { aim, ponto, segura: [{ o: id, de: 0.1, ate: 1.2, em: [0, 0.2, 0], assado: 0 }], marcos: [[1.18, () => {
       if (!this.gasta(id === 'carne' ? 'carne_crua' : 'peixe_cru')) return;
-      this.cozinha.finca(id, ang, this.playerMesh.maos.coisas[id]); this.som.toca('madeira', 0.18, 1.8);
+      this.cozinha.finca(id, ang, F, this.playerMesh.maos.coisas[id]); this.som.toca('madeira', 0.18, 1.8);
     }]] }));
   }
 
   tiraDoFogo(e) {
-    const F = this.campfire, s = this.lugar(F.x, F.y, e.ang, 61), g = e.g, base = new V(0, -0.2, 0).applyMatrix4(g.matrixWorld), ponto = { x: base.x, y: base.z, z: base.y };
+    const F = e.F, s = this.lugar(F.x, F.y, e.ang, 61), g = e.g, base = new V(0, -0.2, 0).applyMatrix4(g.matrixWorld), ponto = { x: base.x, y: base.z, z: base.y };
     this.chega(s.x, s.y, F, (aim) => this.faz('fincar', { aim, ponto, segura: [{ o: e.id, de: 1.15, ate: 2.1, em: [0, 0.2, 0], assado: Cozinha.assa(e.t) }], marcos: [[1.15, () => {
-      const passou = this.cozinha.estado(e) === 'queimado'; this.cozinha.tira(e);
-      this.ganha(passou ? 'carvao' : e.id === 'carne' ? 'carne_assada' : 'peixe_assado');
+      this.cozinha.tira(e); this.ganha(this.vira(e));
     }]] }));
   }
 
   poePanela(ang) {
-    const F = this.campfire, s = this.lugar(F.x, F.y, ang, 55), m = this.lugar(F.x, F.y, ang, 28), ponto = { ...m, z: this.world.groundZ(m.x, m.y) + 5 };
+    const F = this.fogo, s = this.lugar(F.x, F.y, ang, 55), m = this.lugar(F.x, F.y, ang, 28), ponto = { ...m, z: this.world.groundZ(m.x, m.y) + 5 };
     this.chega(s.x, s.y, F, (aim) => this.faz('cuiaBaixa', { aim, ponto, segura: [{ o: 'cuia', de: 0.05, ate: 1.2, em: [0.07, 0, 0], reta: true, cheia: this.cuia.nivel, tipo: this.cuia.tipo }], marcos: [[1.18, () => {
       const casca = this.v.febre > 3 && this.gasta('casca_ipe'), o = this.playerMesh.maos.coisas.cuia;
-      this.cozinha.poePanela({ ang, nivel: this.cuia.nivel, tipo: this.cuia.tipo, casca }, o.getWorldPosition(new V())); this.cuia.onde = 'fogo';
+      this.cozinha.poePanela({ ang, F, nivel: this.cuia.nivel, tipo: this.cuia.tipo, casca }, o.getWorldPosition(new V())); this.cuia.onde = 'fogo';
     }]] }));
   }
   tiraPanela() {
-    const K = this.cozinha, F = this.campfire, P = K.panela, s = this.lugar(F.x, F.y, P.ang, 55), c = K.cuia.position, ponto = { x: c.x, y: c.z, z: c.y };
+    const K = this.cozinha, P = K.panela, F = P.F, s = this.lugar(F.x, F.y, P.ang, 55), c = K.cuia.position, ponto = { x: c.x, y: c.z, z: c.y };
     this.chega(s.x, s.y, F, (aim) => this.faz('cuiaBaixa', { aim, ponto, segura: [{ o: 'cuia', de: 1.12, ate: 2.25, em: [0.07, 0, 0], reta: true, cheia: P.nivel, tipo: P.tipo }], marcos: [[1.12, () => {
       K.tiraPanela(); this.cuia = { onde: 'mao', nivel: P.nivel, tipo: P.tipo }; this.avisa(P.tipo === 'cha' ? 'Chá pronto: Q para beber' : 'Água limpa: Q para beber', '#d8c9a0', 2.4);
     }]] }));
   }
 
-  facao() { const i = this.inv.slots.indexOf('facao'); if (i >= 0) this.inv.sel = i; this.player.weapon = 'facao'; return i >= 0; }
+  facao() { if (!mochila.conta('facao')) return false; this.inv.sel = this.player.weapon = 'facao'; return true; }
 
   corta(c) {
     const { d } = c;
@@ -200,13 +203,13 @@ export class Sobrevive {
 
   cata(q) {
     const p = this.player, d = Math.hypot(p.x - q.x, p.y - q.y) || 1, x = q.x + ((p.x - q.x) / d) * 8, y = q.y + ((p.y - q.y) / d) * 8, ponto = { x, y, z: this.world.groundZ(x, y) + 4 };
-    this.chega(x + ((p.x - q.x) / d) * 29, y + ((p.y - q.y) / d) * 29, ponto, (aim) => this.faz('apanhar', { aim, ponto, segura: [{ o: 'castanha', de: 0.95, ate: 1.75, em: [0, 0, 0.02] }], marcos: [[0.95, () => { this.feito.set(q.id, this.t + 1200); this.ganha('castanha', 3); }]] }));
+    this.chega(x + ((p.x - q.x) / d) * 29, y + ((p.y - q.y) / d) * 29, ponto, (aim) => this.faz('apanhar', { aim, ponto, segura: [{ o: 'castanha', de: 0.95, ate: 1.75, em: [0, 0, 0.02] }], marcos: [[0.95, () => { this.world.picked.set(q.id, this.world.time + 500); q.picked = true; this.world.pool.velho = true; this.ganha('castanha', 5); }]] }));
   }
 
   // ---------- comer e beber do que se carrega ----------
   /** O que Q faria agora: id de comida, 'cuia' ou nada. */
   melhor() {
-    const v = this.v, boa = this.cuia.onde === 'mao' && this.cuia.nivel > 0 && /fervida|cha/.test(this.cuia.tipo);
+    const v = this.v, boa = this.temCuia && this.cuia.nivel > 0 && /fervida|cha/.test(this.cuia.tipo);
     if (boa && this.cuia.tipo === 'cha' && v.febre > 5) return 'cuia';
     if (boa && v.sede < 75 && v.sede <= v.fome + 10) return 'cuia';
     if (v.fome < 88 || this.player.hp < this.player.maxHp - 8) for (const id of v.fome > 70 ? ['camucamu', 'castanha', 'peixe_assado', 'carne_assada'] : ['carne_assada', 'peixe_assado', 'castanha', 'camucamu']) if (this.tem(id)) return id;
@@ -214,7 +217,7 @@ export class Sobrevive {
     if (boa && v.sede < 92) return 'cuia';
     return null;
   }
-  podeUsar() { const p = this.player; return !this.ocupado && !p.attack && !p.swimming && !p.salta && p.grounded !== false; }
+  podeUsar() { const p = this.player; return p.hp > 0 && !this.ocupado && !p.attack && !p.swimming && !p.salta && p.grounded !== false; }
 
   consome() {
     if (!this.podeUsar()) return;
@@ -228,24 +231,26 @@ export class Sobrevive {
 
   come(id) {
     const C = COMIDAS[id]; if (!C) return false;
+    this.fecha?.(); // a tela sai da frente para se ver a pessoa comer
     const espeto = C.assado !== undefined, ts = [1.0, 2.2, 3.4];
     this.faz(espeto ? 'comer' : 'petiscar', { segura: [{ o: C.o, de: 0.12, ate: espeto ? 4.2 : 2.2, em: espeto ? [0, 0.2, 0] : [0, 0, 0.03], assado: C.assado, mordidas: espeto ? ts : [0.85, 1.75] }],
       marcos: (espeto ? ts : [0.85, 1.75]).map((t, _, L) => [t, () => { this.toma(id, 1 / L.length); this.som.toca('carne', 0.1, 2.2); }]) });
     return true;
   }
   bebeCuia() {
+    this.fecha?.();
     const { tipo } = this.cuia, ef = { fervida: 'agua_fervida', cha: 'cha' }[tipo] || 'agua_' + tipo;
     this.faz('tomar', { segura: [{ o: 'cuia', de: 0.05, ate: 3.35, em: [0.07, 0, 0], bebe: [1.2, 2.6], tipo }], marcos: [[2.4, () => { this.toma(ef); this.cuia.nivel = 0; }]] });
   }
 
   // ---------- descanso ----------
-  pertoDoFogo() { const p = this.player, F = this.campfire; return Math.hypot(F.x - p.x, F.y - p.y) < 190 && Math.abs(F.z - p.z) < 60 && !p.subsolo; }
+  pertoDoFogo() { const p = this.player, F = this.fogo; return Math.hypot(F.x - p.x, F.y - p.y) < 190 && Math.abs(F.z - p.z) < 60 && !p.subsolo; }
   descansa() {
     const p = this.player, a = this.agua();
-    if (a && this.cuia.onde === 'mao' && this.cuia.nivel < 1 && this.podeUsar()) return this.enche(a);
+    if (a && this.temCuia && this.cuia.nivel < 1 && this.podeUsar()) return this.enche(a);
     if (this.sentado) { if (this.podeDormir()) this.dorme(); return; }
     if (!this.podeUsar() || p.z < -3) return;
-    const F = this.campfire;
+    const F = this.fogo;
     this.faz('sentar', { aim: this.pertoDoFogo() ? Math.atan2(F.y - p.y, F.x - p.x) : p.angle });
   }
   podeDormir() { return this.sentado && this.pertoDoFogo() && (CLIMA.hora >= 18.5 || CLIMA.hora < 5); }
@@ -263,7 +268,7 @@ export class Sobrevive {
       if (A.nome !== 'sentar') { p.attack = null; this.ato = null; } else if (A.at.t < 1.7) { p.attack = null; this.ato = null; } else if (A.at.t < 90000) A.at.t = A.at.golpe.solto - 1.45; // levanta com calma
     }
     if (this.vai) this.vai.t += dt;
-    if (!p.salta) { if (controles.aperta('consome')) this.consome(); if (controles.aperta('descansa')) this.descansa(); }
+    if (!p.salta && (!this.livre || this.livre())) { if (controles.aperta('consome')) this.consome(); if (controles.aperta('descansa')) this.descansa(); }
     p.abatido = this.v.abatido;
     return this.ordem(quer);
   }
@@ -271,9 +276,9 @@ export class Sobrevive {
 
   /** Depois do jogador e dos bichos. */
   update(dt, tempo) {
-    const p = this.player, A = this.ato, v = Math.hypot(p.vx, p.vy); this.t += dt;
+    const p = this.player, A = this.ato, v = Math.hypot(p.vx, p.vy); this.t += dt; if ((this.tGuarda = (this.tGuarda || 0) + dt) > 20) { this.tGuarda = 0; this.mudou = true; }
     if (A && p.attack === A.at) for (const m of A.marcos) if (!m.foi && A.at.t >= m[0]) { m.foi = true; m[1](); }
-    this.cozinha.update(dt, tempo); this.pesca.update(dt);
+    this.apagados(); this.cozinha.update(dt, tempo); this.pesca.update(dt);
     const rio = this.playerMesh.rio, noite = CLIMA.hora >= 18.5 || CLIMA.hora < 5.5 ? 1 : 0;
     const vida = this.v.passa(dt, { corre: p.running && v > 130, nada: p.swimming, parado: v < 10, senta: this.sentado, fogo: this.pertoDoFogo(), molhado: Math.max(rio?.y || 0, p.subsolo ? 0 : CLIMA.chuva), chuva: p.subsolo ? 0 : CLIMA.chuva, noite });
     p.hp = U.clamp(p.hp + vida, 0, p.maxHp);
@@ -309,6 +314,13 @@ export class Sobrevive {
     }
     return m;
   }
+  /** Desmontaram a fogueira: o que estava nela volta para a mochila. */
+  apagados() {
+    const L = this.obras?.fogos, K = this.cozinha; if (!L) return;
+    for (const e of [...K.noFogo]) if (!L.includes(e.F)) { K.tira(e); this.ganha(this.vira(e)); }
+    if (K.panela && !L.includes(K.panela.F)) { const P = K.tiraPanela(); this.cuia = { onde: 'mao', nivel: P.nivel, tipo: P.tipo }; }
+  }
+  vira(e) { const s = this.cozinha.estado(e); return s === 'queimado' ? 'carvao' : `${e.id === 'carne' ? 'carne' : 'peixe'}_${s === 'cru' ? (e.id === 'carne' ? 'crua' : 'cru') : e.id === 'carne' ? 'assada' : 'assado'}`; }
   /** Balanço da câmera com febre, em radianos [giro, altura]. */
   tontura() { const k = U.smoothstep(this.v.febre, 35, 85) * 0.022; return [Math.sin(this.t * 0.83) * k, Math.sin(this.t * 0.61 + 1) * k * 0.6]; }
 
@@ -340,8 +352,15 @@ export class Sobrevive {
 
   escurece() { const b = this.sono ||= document.body.appendChild(faixa()); b.animate([{ opacity: 0 }, { opacity: 1, offset: 0.22 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: 3200 }); }
   aoDesmaiar() { this.v.desmaia(); this.ato = this.vai = null; }
-  guarda() { return { vitais: this.v.guarda(), cuia: { ...this.cuia, onde: this.cuia.onde === 'fogo' ? 'mao' : this.cuia.onde } }; }
-  volta(o) { this.v.volta(o?.vitais); if (o?.cuia) { this.cuia = { ...o.cuia }; this.malhaCuia.visible = this.cuia.onde === 'chao'; } }
+  guarda() { return { vitais: this.v.guarda(), cuia: { ...this.cuia, onde: this.cuia.onde === 'fogo' ? 'mao' : this.cuia.onde }, assando: this.cozinha.noFogo.map((e) => this.vira(e)) }; }
+  /** O que estava no fogo quando a página fechou volta para a mochila. */
+  volta(o) {
+    if (!o) return;
+    this.v.volta(o.vitais); if (o.cuia) this.cuia = { ...o.cuia };
+    if (mochila.conta('cuia') && this.cuia.onde === 'chao') this.cuia.onde = 'mao';
+    this.malhaCuia.visible = this.cuia.onde === 'chao';
+    for (const id of o.assando || []) this.ganha(id);
+  }
 }
 
 const faixa = () => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:4;background:#000;opacity:0;pointer-events:none'; return d; };
