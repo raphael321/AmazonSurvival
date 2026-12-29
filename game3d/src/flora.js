@@ -6,6 +6,7 @@ import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { VISTA, CURVA_GLSL } from './vista.js';
 import { rastroUniforms, RASTRO_GLSL, prende, centra } from './rastro.js';
+import { regiaUniforms, REGIA_GLSL } from './regia.js';
 import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { CHAO_NR, CAMADAS } from './texturas.js';
 import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO, sombraFurada } from './materia.js';
@@ -331,12 +332,12 @@ void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
   c.a *= 1.0 - furo * perto;
   gPassa = 1.7 * (1.0 - 0.45 * veia) * (1.0 - 0.6 * gSeca);
 }\n`;
-function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false, mole = 1 } = {}) {
+function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false, regia = false, mole = 1 } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, rastroUniforms, uniformesReflexo, { uMole: { value: mole }, uVista: VISTA.uVista }, { tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, windUniforms, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, { uMole: { value: mole }, uVista: VISTA.uVista }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio, aRumo;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + (regia ? REGIA_GLSL : '') + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio, aRumo;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -346,6 +347,7 @@ vec4 wpos = vec4(transformed, 1.0);
   vec4 worg = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
 #endif
 wpos = modelMatrix * wpos;
+${regia ? 'boia(wpos.xyz, worg.xz);' : ''}
 vPW = wpos.xyz; vNW = inverseTransformDirection(transformedNormal, viewMatrix); vPe = wpos.y - worg.y;
 ${rigido ? '' : /* glsl */ `float swH = max(0.0, wpos.y - worg.y);
 vec2 swW = windAt(worg.xz);
@@ -446,7 +448,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.40) * vec3(0.84, 1.0, 0.76); // na mata a folha reflete outras folhas e um pouco do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora21', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora21', folha, cor3, fade, rigido, solta, musgo, larga, regia].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -589,7 +591,7 @@ export function registra(pool, partes) {
     pool.define('f:' + nome, { geo: geometry, mat: material(matName, arv ? 0 : /^(cipo|cortina|raiz|debruca|barranco)/.test(sp) ? 2 : 1), sombra: arv && !sp.startsWith('arvoreta') && (matName === 'folhagem' || matName.endsWith('_S')) ? (copaFurada[matName] ||= sombraFurada()) : null, cast: arv || rig || sp === 'mamorana' || sp.startsWith('muda') || sp.startsWith('sororoca') || /^(cipo|debruca|cortina)/.test(sp), far: ateOnde(sp) });
     if (rig) pool.flora[sp] = { geometry, size: bb.getSize(new THREE.Vector3()) };
   }
-  pool.define('f:vitoria', { geo: vitoria(), mat: vento(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rigido: true }), cast: false, far: 3600 });
+  pool.define('f:vitoria', { geo: vitoria(), mat: vento(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rigido: true, regia: true }), cast: false, far: 3600 });
   esp.vitoria = { pecas: ['f:vitoria'], h: 0.1, r: 1 };
   pool.especies = esp;
 }
