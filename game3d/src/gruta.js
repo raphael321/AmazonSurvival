@@ -125,9 +125,10 @@ export class Gruta {
     }
     // piso: areia e lama com ondas baixas, subindo de leve junto da parede
     const chao = piso + solta * (13 * (ruido(x / 150, y / 150, S + 5) - 0.5) + 3.5 * (ruido(x / 34, y / 34, S + 8) - 0.5) + 20 * sm(-62, 4, forma)), poca = piso - 2.6 * solta;
+    this.chaoEm = Math.max(chao, solta > 0.99 ? poca : -1e9);
     this.agua = solta > 0.99 ? poca - chao : -9;
     let d = corta(forma, Math.max(chao, solta > 0.99 ? poca : -1e9) - z, 12);
-    for (const b of this.blocos) {
+    for (const b of this.perto || this.blocos) {
       const X = x - b.x, Y = y - b.y, Z = z - b.z; if (Math.abs(X) > b.t || Math.abs(Y) > b.t || Math.abs(Z) > b.t) continue;
       const u = X * b.c + Y * b.s, v = Y * b.c - X * b.s, uu = u * b.cb + Z * b.sb, w = Z * b.cb - u * b.sb, [A, B, C] = b.m, qx = Math.abs(uu) - A * 0.86, qy = Math.abs(v) - B * 0.86, qz = Math.abs(w) - C * 0.86;
       const q = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(0, Math.max(qx, qy, qz)) - 0.14 * C + 4 * (ruido(x / 17, y / 17, z / 17) - 0.5);
@@ -170,9 +171,12 @@ export class Gruta {
       longe[k] = d < 0 ? -TETO : TETO;
       if (Math.abs(d) < L * h * 0.87 + 45) ativo.push([bx, by, bz, k]);
     }
-    for (const [bx, by, bz] of ativo) for (let c = 0; c <= L; c++) for (let b = 0; b <= L; b++) for (let a = 0; a <= L; a++) {
+    for (const [bx, by, bz] of ativo) { const c0 = [bx, by, bz].map((v, i) => m[i] + (v + 0.5) * L * h); this.perto = this.blocos.filter((b) => Math.max(Math.abs(b.x - c0[0]), Math.abs(b.y - c0[1]), Math.abs(b.z - c0[2])) < b.t + L * h * 0.5 + 1);
+    for (let c = 0; c <= L; c++) for (let b = 0; b <= L; b++) for (let a = 0; a <= L; a++) {
       const i = bx * L + a, j = by * L + b, k = bz * L + c, q = i + nx * j + xy * k;
       if (F[q] !== F[q]) F[q] = this.d(m[0] + i * h, m[1] + j * h, m[2] + k * h);
+    }
+    this.perto = null;
     }
     // a frente do túnel fica aberta: antes do primeiro ponto do caminho não há parede
     const p0 = this.caminho[0], cx = Math.cos(p0.dir), cy = Math.sin(p0.dir), pos = [], idx = [], V = new Int32Array(nx * ny * nz).fill(-1), O = [0, 1, nx, nx + 1, xy, xy + 1, xy + nx, xy + nx + 1];

@@ -9,7 +9,7 @@ const wf = new M.Waterfall(cena, W), wl = wf.find(0, 0); wf.build(wl); W.clearZo
 for (let k = 0; k <= 6; k++) W.clearZones.push({ x: sp[0] + (wf.top[0] - sp[0]) * (k / 6), y: sp[1] + (wf.top[1] - sp[1]) * (k / 6), r: 170, corredor: true });
 const C = new M.Cave(cena, W), t0 = performance.now(); C.build(C.find(...sp), null);
 const G = C.gruta, faz = performance.now() - t0; let ruim = 0; const falha = (t) => { ruim++; console.log('FALHA', t); };
-console.log('montou em', Math.round(faz), 'ms; faces', C.corpo.index.count / 3, '; galerias', G.galerias.length, '; blocos', G.blocos.length, '; volume', G.volume?.lados.join('x') ?? C.volume.lados.join('x'));
+console.log('montou em', Math.round(faz), 'ms; faces', C.corpo.index.count / 3, '; galerias', G.galerias.length, '; blocos', G.blocos.length, '; volume', C.volume.volume.lados.join('x'));
 console.log('boca', Math.round(C.mouth.x), Math.round(C.mouth.y), 'salão', Math.round(C.hall.x), Math.round(C.hall.y), 'piso', Math.round(C.hall.floor));
 
 // teto sempre debaixo da terra, menos no começo do túnel
