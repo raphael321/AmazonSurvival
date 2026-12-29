@@ -93,10 +93,11 @@ export class World3D {
       const step = Math.hypot(x - px, y - py);
       // nadando dá para escalar a margem para sair do rio
       const limit = e.swimming ? 2.5 : this.params.maxSlope;
-      if (surf(x, y) - hHere <= limit * step + 0.5) return true;
-      // barranco baixo (até a cintura): sobe escalando
       if (step < 0.01) return true;
-      const ux = (x - px) / step, uy = (y - py) / step;
+      // medida ao menos 2 à frente: com quadros curtos o passo é tão pequeno que a folga deixava subir ladeira mais íngreme a 144 Hz que a 60
+      const ux = (x - px) / step, uy = (y - py) / step, L = Math.max(step, 2);
+      if (surf(px + ux * L, py + uy * L) - hHere <= limit * L + 0.5) return true;
+      // barranco baixo (até a cintura): sobe escalando
       return surf(px + ux * 45, py + uy * 45) - hHere <= 48 && surf(px + ux * 22, py + uy * 22) - hHere <= 44;
     };
     const ok = climbOk;

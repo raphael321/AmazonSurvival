@@ -516,3 +516,19 @@ Medido na RTX 4050 (`docs/medida-f2d84fc.md`): f2d84fc ficou nos mesmos 82 FPS; 
 - **Paredão do acampamento**: menos plantas nas faces mais íngremes, um pouco maiores.
 - **Shader da caverna, causa provada**: as peças opacas dividem um só material de sombra, e o three só confere a versão dele quando a peça anterior era instanciada e esta não é (ou o contrário). Dependendo da ordem de desenho, a versão das pedras sem foto não nascia na abertura e nascia ao entrar na caverna. O ensaio da abertura agora desenha cada tipo logo depois de um do tipo oposto. Forçando todas as combinações depois da abertura, antes nascia 1 shader (108 para 109), agora nenhum.
 - **Onça na pedra da cachoeira (PR 21)**, conferida junto com as mudanças acima, na nuvem: 8 sorteadas em volta da queda, nenhuma na pedra em 20 s; 5 postas lá dentro saíram em 1,2 a 3,7 s. O bote segue igual: parado, acerta 96%; saindo no aviso, 4%. São 109 shaders do começo ao fim, inclusive na caverna.
+
+### 2026-12-29 · Movimento igual em qualquer tela
+
+O raphael pediu três coisas: velocidade igual a 60 e 144 Hz com o tempo do quadro limitado a 0,05 s, diagonal sem ganho, e teclas separadas do cálculo com o jogador preso aos limites. O tempo limitado e a diagonal já existiam. Medido antes e depois com `tools/estudio/ritmo.mjs`, de 20 a 240 quadros por segundo:
+
+| | Antes | Agora |
+|---|---|---|
+| Correr 2 s | de 448,7 a 444,1 unidades | 443,6 em todas |
+| Altura do pulo | de 34,5 a 42,5 | 40,6 a 40,8 |
+| Avanço do golpe | de 35,6 a 41,3 | 40,2 em todas |
+| Ladeiras em que 60 e 144 Hz chegam a lugares diferentes | 4 de 60 | 0 de 60 |
+
+- **Conta exata em vez de velocidade x tempo**: arranque, avanço do golpe e queda usam a integral da curva. A ladeira é medida pelo menos 2 unidades à frente, porque com quadros curtos a folga deixava subir encosta mais íngreme.
+- **`src/controles.js`** é o único arquivo que conhece teclas e botões (tabela `LIGACOES`). **`src/andar.js`** tem as contas (tempo do quadro, direção, limite do mapa). O `Player` recebe só a ordem: direção, corre, pula.
+- **Controle de videogame** (mapeamento padrão): direcional esquerdo anda, com meia velocidade a meio curso; apertar o direcional corre; direito gira a câmera; A pula, X interage, Y fabrica, gatilhos golpeiam e arremessam, LB e RB trocam de item, botão de menu esquerdo abre o mapa. Testado só com um controle simulado.
+- **Limite do mapa**: 1 km de lado, com o acampamento perto do meio (`LIMITE` em `andar.js`). O mundo era infinito. Quem encosta para de ir para fora, continua andando ao longo dele e vê um aviso; o mapa escurece do lado de fora. O tamanho é escolha nossa.

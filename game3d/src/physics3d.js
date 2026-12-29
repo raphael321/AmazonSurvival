@@ -17,6 +17,8 @@ const FRESTA = 8; // meia largura do vão entre tábuas da ponte que o pé cobre
 export const DEEP = -6; // malha abaixo disso está dentro d'água: não serve de piso para quem chega nadando
 const DA_PE = 54; // com menos água que isto (1,12 m, no peito) a pessoa anda no fundo; cada bicho tem a sua medida em e.daPe
 const GRAVITY = 1500;
+const PULO = 350; // sobe 0,85 m
+const cai = (e, dt) => { e.z += (e.vz - (GRAVITY * dt) / 2) * dt; e.vz -= GRAVITY * dt; }; // conta exata da queda: a altura do pulo não depende da taxa de quadros
 
 const bvhCache = new Map();
 function bvhFor(model) {
@@ -189,8 +191,7 @@ export class Physics {
       // quem vem de cima (barranco, ponte, pulo) cai até entrar na água; só então ela segura o corpo
       if (!e.swimming && e.z > boia + 8) {
         e.wantJump = false;
-        e.vz -= GRAVITY * dt;
-        e.z += e.vz * dt;
+        cai(e, dt);
         e.grounded = false;
         return e.z;
       }
@@ -210,7 +211,7 @@ export class Physics {
     const cv = this.world.cave, fundo = (cv && cv.ready ? Math.min(-100, cv.hall.floor) : -100) - 250;
     if (e.z < fundo) { e.z = Math.max(0, this.world.field.H(e.x, e.y)); e.vz = 0; e.grounded = true; return e.z; }
     const g = this.groundAt(e.x, e.y, e.z);
-    if (e.wantJump && e.grounded) e.vz = 360;
+    if (e.wantJump && e.grounded) e.vz = PULO;
     e.wantJump = false;
     // descendo encosta andando: acompanha o chão (sem "pulinhos"); queda maior vira queda de verdade
     if (e.vz <= 0 && e.grounded && e.z > g && e.z - g < STEP * 1.2) {
@@ -218,8 +219,7 @@ export class Physics {
       return e.z;
     }
     if (e.vz > 0 || e.z > g + 2) {
-      e.vz -= GRAVITY * dt;
-      e.z += e.vz * dt;
+      cai(e, dt);
       if (e.z <= g) { e.z = g; e.vz = 0; e.grounded = true; } else e.grounded = false;
     } else {
       e.z += (g - e.z) * (1 - Math.exp(-dt * 22)); // degrau: sobe suave, sem teleporte

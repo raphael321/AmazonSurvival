@@ -2,6 +2,8 @@
 // mata fechada, pontes marcadas e o jogador. A imagem do relevo é refeita só quando o
 // jogador anda (amostragem do campo de altura), e as pontes são buscadas aos poucos.
 
+import { LIMITE } from './andar.js';
+
 const MINI = { samples: 96, step: 64, px: 176 }; // 96 amostras × 64 u ≈ 6 km de lado
 const BIG = { samples: 220, step: 160, px: 560 }; // ≈ 35 km de lado
 
@@ -44,7 +46,6 @@ export class GameMap {
     this.layers = { mini: null, big: null };
     this.obras = {}; // imagem do relevo sendo refeita
     this.timer = 0;
-    addEventListener('keydown', (e) => { if (e.code === 'KeyM') this.toggle(); });
   }
 
   makeCanvas(cfg) {
@@ -127,6 +128,12 @@ export class GameMap {
       g.strokeStyle = '#c9893b';
       g.lineWidth = w;
       g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke();
+    }
+    // limite do mapa: de fora para dentro, escuro e com um risco
+    const [lx, ly] = toMap(-LIMITE, -LIMITE), ll = LIMITE * 2 * sc;
+    if (lx > 0 || ly > 0 || lx + ll < S || ly + ll < S) {
+      g.fillStyle = 'rgba(20,18,12,.6)'; g.beginPath(); g.rect(0, 0, S, S); g.rect(lx, ly, ll, ll); g.fill('evenodd');
+      g.strokeStyle = '#d9c08a'; g.lineWidth = Math.max(2, S / 220); g.strokeRect(lx, ly, ll, ll);
     }
     // jogador: seta na direção em que olha
     const ang = Math.atan2(Math.sin(player.angle), Math.cos(player.angle));

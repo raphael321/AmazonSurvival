@@ -30,8 +30,11 @@ export class Inventory {
   get id() {
     return this.slots[this.sel];
   }
-  update(input) {
-    for (let i = 0; i < this.slots.length; i++) if (input.hit('Digit' + (i + 1), 'Numpad' + (i + 1))) this.sel = i;
+  update(controles) {
+    const n = this.slots.length;
+    for (let i = 0; i < n; i++) if (controles.aperta('item' + (i + 1))) this.sel = i;
+    if (controles.aperta('itemDepois')) this.sel = (this.sel + 1) % n;
+    if (controles.aperta('itemAntes')) this.sel = (this.sel + n - 1) % n;
   }
 
   // barra de itens embaixo, recursos ao lado, mira no centro com o arco

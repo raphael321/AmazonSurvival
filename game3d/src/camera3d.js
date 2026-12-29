@@ -46,6 +46,13 @@ export class GameCamera {
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  // giro pedido por fora (direcional do controle), em radianos
+  gira(dx, dy) {
+    if (this.mode !== 'terceira' || (!dx && !dy)) return;
+    this.yaw += dx; this.idle = 0;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + dy, -0.35, 1.25);
+  }
+
   // pancada: empurrão curto que volta sozinho
   tranco(forca) { this.vy -= 46 * forca; this.sacode = Math.min(1, (this.sacode || 0) + forca); }
 

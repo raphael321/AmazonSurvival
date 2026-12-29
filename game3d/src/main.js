@@ -6,6 +6,8 @@ import { avanca, tenta } from './transpor.js';
 import { encosta } from './rastro.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
+import { Controles } from './controles.js';
+import { dentroDoMapa, paraOMundo, tempoDoQuadro } from './andar.js';
 import { Player } from '../../game/src/entities/player.js';
 import { Capybara } from '../../game/src/entities/capybara.js';
 import { drawHud } from '../../game/src/systems/hud.js';
@@ -103,6 +105,7 @@ const pos = new Pos(renderer, sun);
 const params = loadParams();
 const world = new World3D(scene, params);
 const input = new Input(renderer.domElement);
+const controles = new Controles(input, { mouse2: () => gameCam.locked }); // o botão direito só arremessa com o mouse preso; solto, ele gira a câmera
 // cachoeira perto do começo: o jogador nasce de frente para ela
 const waterfall = new Waterfall(scene, world);
 const wfSite = waterfall.find(0, 0);
@@ -391,23 +394,14 @@ function apoiaMao(dt) {
 
 let hint = '', fps = 60, fpsAcc = 0, fpsN = 0, last = performance.now(), last0 = 0, reported = false;
 
-// a entrada é relativa à tela: com a câmera em 45° vale a mesma conversão do isométrico
-const wrapInput = {
-  get mouse() { return input.mouse; },
+// O que o jogador pediu neste quadro. As teclas ficam em controles.js e as contas em andar.js; o Player só recebe a ordem.
+let quer = [0, 0];
+const ordens = {
   // o clique só vira golpe com arma de mão; com o arco ele atira (veja update)
-  get clicked() { return input.clicked && inv.atual.melee && !player.semArma && !player.swimming && !player.salta; },
-  down: (...c) => input.down(...c),
-  hit: (...c) => input.hit(...c),
-  // WASD relativo à câmera: W anda para onde a câmera olha. O Player converte "direção de tela"
-  // pela projeção isométrica; aqui entregamos a direção já invertida dessa conversão.
-  axis: () => {
-    const [ax, ay] = input.axis();
-    if (!ax && !ay) return [0, 0];
-    const { fwd, right } = gameCam.basis();
-    const wx = fwd[0] * -ay + right[0] * ax, wy = fwd[1] * -ay + right[1] * ax;
-    return [(wx - wy) * 0.7071, (wx + wy) * 0.41];
-  },
+  get clicked() { return controles.aperta('golpe') && inv.atual.melee && !player.semArma && !player.swimming && !player.salta; },
+  ordem: () => ({ dir: quer, corre: controles.segura('corre'), pula: controles.aperta('pula') }),
 };
+let avisoLimite = 0;
 
 // Tronco grosso ou penhasco entre a câmera e o personagem: a câmera chega mais perto. Nada some.
 function troncoNaFrente(alvo, dir, d) {
@@ -425,27 +419,31 @@ function troncoNaFrente(alvo, dir, d) {
 }
 
 function update(dt) {
+  controles.le();
+  gameCam.gira(controles.olha[0] * Math.abs(controles.olha[0]) * 3.2 * dt, controles.olha[1] * Math.abs(controles.olha[1]) * 2 * dt);
+  quer = paraOMundo(controles.eixo(), gameCam.basis());
+  if (controles.aperta('mapa')) gameMap.toggle();
   player.noclip = view.fly;
   // na água o passo pesa: teto de velocidade pela profundidade (medido em piscina: com água no peito, metade do passo em terra)
-  const agua = view.fly || (player.z || 0) > 0 ? 0 : -player.z, solta = input.down('ShiftLeft', 'ShiftRight') && !player.attack ? 230 : 115;
+  const agua = view.fly || (player.z || 0) > 0 ? 0 : -player.z, solta = controles.segura('corre') && !player.attack ? 230 : 115;
   const teto = player.swimming ? (solta > 200 ? 77 : 46) : agua > 4 ? THREE.MathUtils.lerp(230, solta > 200 ? 52 : 36, THREE.MathUtils.smoothstep(agua, 4, 50)) : 1e9;
   player.speedMul = view.fly ? 4 : Math.min(1, teto / solta);
   world.update(dt, player.x, player.y);
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
   // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
-  if (!player.salta && !view.fly) {
-    const [ax, ay] = input.axis(), { fwd, right } = gameCam.basis();
-    tenta(world, player, dt, [fwd[0] * -ay + right[0] * ax, fwd[1] * -ay + right[1] * ax], input.hit('Space'));
-  }
+  if (!player.salta && !view.fly) tenta(world, player, dt, quer, controles.aperta('pula'));
   if (player.salta) {
     player.time += dt; if (player.running) player.lastRun = player.time;
     const fez = avanca(player, dt);
     if (fez === 'mao') { som.toca('baque', 0.3, 1.5); gameCam.tranco(0.12); }
     if (fez === 'pousa') { som.toca('baque', 0.42, 1.05); gameCam.tranco(0.3); }
-  } else player.update(dt, wrapInput, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
+  } else player.update(dt, ordens, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
   capy.update(dt, world, player);
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);
+  // por último, depois de tudo que move o jogador (passo, salto, empurrão de bicho)
+  avisoLimite = dentroDoMapa(player) ? 2 : Math.max(0, avisoLimite - dt);
+  if (avisoLimite === 2 && player.salta) player.salta = null;
   for (const d of dinos.list) { // rosnado de quem se encolhe para o bote: o aviso que dá tempo de sair do caminho
     if (d.state === 'arma' && !d.sp.cave && !d.rosnou) som.toca('rosnado', 0.42 * Math.max(0, 1 - Math.max(0, Math.hypot(d.x - player.x, d.y - player.y) - 100) / 700), 0.95 + Math.random() * 0.12); // abaixo do trovão, e mais fraco de longe
     d.rosnou = d.state === 'arma';
@@ -472,21 +470,21 @@ function update(dt) {
   }
   // vida volta devagar
   player.hp = Math.min(player.maxHp, player.hp + dt * 1.5);
-  if (input.hit('KeyE')) interact();
+  if (controles.aperta('interage')) interact();
   // itens: 1–4 trocam; com o arco, o clique atira; C faz 5 flechas com 1 madeira
-  inv.update(input);
+  inv.update(controles);
   player.weapon = inv.id;
-  if (input.clicked && !inv.atual.melee && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
+  if (controles.aperta('golpe') && !inv.atual.melee && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
   // lança: botão direito (com o mouse preso) ou F arremessa; quem fica sem ela faz outra com madeira ou vai buscar
   player.semArma = inv.id === 'lanca' && inv.lancas <= 0 && !(player.attack && player.attack.golpe === ARREMESSO && !player.attack.hit);
-  if (inv.id === 'lanca' && inv.lancas > 0 && !player.attack && !player.swimming && (input.hit('KeyF') || (input.clicked2 && gameCam.locked))) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
+  if (inv.id === 'lanca' && inv.lancas > 0 && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
   const at = player.attack;
   if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
-  if (input.hit('KeyC') && inv.id === 'lanca') {
+  if (controles.aperta('fabrica') && inv.id === 'lanca') {
     const s = toScreen(player.x, player.y, player.z + 100);
     if (inv.madeira > 0) { inv.madeira--; inv.lancas++; popups.add(s[0], s[1], '+1 lança', { color: '#d8c9a0' }); }
     else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
-  } else if (input.hit('KeyC')) {
+  } else if (controles.aperta('fabrica')) {
     const s = toScreen(player.x, player.y, player.z + 100);
     if (inv.madeira > 0) { inv.madeira--; inv.flechas += 5; popups.add(s[0], s[1], '+5 flechas', { color: '#d8c9a0' }); }
     else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
@@ -506,6 +504,8 @@ function update(dt) {
     const d = dinos.nearest(player.x, player.y, 700, player.z);
     if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
   }
+
+  if (avisoLimite > 0) hint = 'Fim do mapa: daqui para a frente a mata não tem passagem';
 
   // câmera 3/4 a 45° (sudeste olhando para noroeste), segue suave
   gameCam.corpo(dt, { fase: (playerMesh.fase || 0) + 0.15, veloc: player.swimming ? 0 : Math.hypot(player.vx || 0, player.vy || 0), vz: player.vz || 0, chao: player.grounded !== false });
@@ -608,7 +608,7 @@ function frame(now) {
   if (!sw || !sh) { last = now; return; }
   try {
     // o relógio do requestAnimationFrame pode começar antes do performance.now(): nunca negativo
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    const dt = tempoDoQuadro(now - last);
     fpsAcc += now - last;
     fpsN++;
     last = now;
