@@ -604,3 +604,14 @@ O teste de salvar mostrou a onça mordendo quem estava dentro de casa. Bicho nã
 - Chão com construção em cima conta como paredão: nenhum bicho entra, salta por cima ou nasce ali (`barrado` em `src/dinos.js`).
 - A mordida precisa de caminho livre até o corpo (`Obras.parede`) e de altura parecida: em cima de casa ou pedra a mais de 2 m a boca não chega. No assoalho sem parede, na beira, ainda morde.
 - Prova: `tools/estudio/casa-onca.mjs`, 0 mordidas dentro da casa e 13 do lado de fora, encostado na parede. `bote.mjs` continua com 100% de acerto em quem está parado.
+
+### 2026-12-29 · Avisos de ação no lugar de cada coisa
+
+Raphael: colher deveria aparecer no local da planta ou da árvore, em vez da caixa grande embaixo.
+
+- **`src/avisos.js` é o jeito único**: `avisos.poe('E — colher ubim', { x, y, z })` a cada quadro, com o lugar no mundo. Tecla pequena e texto, sem caixa. Sem lugar, o recado vai para o pé da tela. O que se move leva `anda: true`.
+- **Quem oferece uma ação devolve `{ texto, onde, faz }`** (`obras.usa`, `coleta.usa`). Dois avisos podem aparecer juntos, cada um no seu lugar.
+- **O aviso não cobre o personagem**: escorrega para o lado dele. Fora da vista, encosta na borda.
+- **Bicho perigoso continua no pé da tela**: o aviso em cima dele entregaria onde está escondido.
+- **Machado na mão**: "Clique — cortar" aparece no tronco ao alcance.
+- **Prova sem placa**: `tools/estudio/avisos.mjs`.
