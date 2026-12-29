@@ -239,7 +239,7 @@ export class RigBody {
     } else if (this.legs.length) this.passo(d, k, moving, run, dt);
     // serpente: onda lateral que corre da cabeça para a cauda; avança com a distância percorrida
     if (this.spine) {
-      this.crawl += (d.speed / d.scale) * dt * 0.035 + dt * 0.4;
+      this.crawl += (d.speed / d.scale) * dt * 0.035 + (d.dead ? 0 : dt * 0.4);
       const amp = (0.1 + 0.22 * moving) * 0.5; // a sucuri tem muitos ossos e já nasce curvada: dobra pouco em cada um
       this.spine.forEach((b, i) => this.rot(b, 'upAxis', Math.sin(this.crawl * 2.2 - i * 0.75) * amp + this.turn * 0.25));
     }
@@ -247,8 +247,9 @@ export class RigBody {
     const turn = this.prevA === null ? 0 : angDiff(this.prevA, d.a) / Math.max(dt, 1e-3);
     this.prevA = d.a;
     this.turn += (clamp(-turn * 0.4, -0.5, 0.5) - this.turn) * (1 - Math.exp(-dt * 5));
+    if (!d.dead) this.abana = (this.abana ?? d.t * 1.4) + dt * (1.4 + run * 3); // somada aos poucos: mudar de passo não faz a cauda dar um salto
     if (!this.spine) this.tail.forEach((b, i) => {
-      const w = Math.sin(d.t * (1.4 + run * 3) - i * 0.9) * (0.1 + 0.06 * i);
+      const w = Math.sin((this.abana || 0) - i * 0.9) * (0.1 + 0.06 * i);
       this.rot(b, 'upAxis', w + this.turn * (0.4 + i * 0.3));
       this.rot(b, 'sideAxis', -d.rest * 0.15);
     });

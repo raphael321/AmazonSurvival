@@ -70,6 +70,7 @@ export class Dino {
     this.scale = 0.9 + Math.random() * 0.2;
     this.hp = this.sp.hp || 150;
     this.dead = false;
+    this.guarda = 40; // segundos que o corpo abatido fica no chão antes de sumir; quem ainda tira carne dele pode aumentar
   }
 
   // ---------- comportamento ----------
@@ -329,9 +330,8 @@ export class Dino {
   }
 
   update(dt, world, player) {
-    this.t += dt;
+    if (this.dead) this.deadT += dt; else this.t += dt; // morto, o relógio do corpo para: cabeça, cauda e respiração saem dele
     this.escala = Math.max(0, (this.escala || 0) - dt);
-    if (this.dead) this.deadT += dt;
     this.think(dt, world, player);
     if (this.jz > 0 || this.vz > 0) {
       this.vz = (this.vz || 0) - 1500 * dt;
@@ -492,8 +492,8 @@ export class Dinos {
     if (!this.enabled) return;
     // longe demais: some; população repõe longe da vista
     this.todos = this.todos.filter((d) => {
-      // longe demais some; abatido fica 40 s no chão
-      const keep = Math.hypot(d.x - player.x, d.y - player.y) < 6000 && !(d.dead && d.deadT > 40);
+      // longe demais some; abatido fica d.guarda segundos no chão
+      const keep = Math.hypot(d.x - player.x, d.y - player.y) < 6000 && !(d.dead && d.deadT > d.guarda);
       if (!keep && d.body) d.body.dispose();
       return keep;
     });
