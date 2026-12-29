@@ -574,11 +574,11 @@ function update(dt) {
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = dinos.nearest(player.x, player.y, 700, player.z);
-    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca: ouve quem corre de longe, chegue devagar.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
+    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca: ouve longe quem corre: chegue andando.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
   }
 
   // bicho por perto manda; sem ele, o que dá para pegar
-  if (!uso && (!hint || !dinos.nearest(player.x, player.y, 420, player.z)) && dCapy >= 85 && (uso = coleta.usa(player, gameCam.yaw)) && !world.nearestFruitBush(player.x, player.y, 80)) hint = beira && !player.salta ? `Espaço — subir · ${uso.texto}` : uso.texto;
+  if (!uso && (!hint || !dinos.nearest(player.x, player.y, 420, player.z, false)) && dCapy >= 85 && (uso = coleta.usa(player, gameCam.yaw)) && !world.nearestFruitBush(player.x, player.y, 80)) hint = beira && !player.salta ? `Espaço — subir · ${uso.texto}` : uso.texto;
   if (obras.modo || bolsa.aberta) hint = '';
   if (avisoLimite > 0) hint = 'Fim do mapa: daqui para a frente a mata não tem passagem';
 

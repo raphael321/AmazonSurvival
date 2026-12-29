@@ -43,7 +43,7 @@ export const SPECIES = {
   // cutia: caça pequena, de dia, no chão da mata. Não enfrenta ninguém: para, escuta e dispara em zigue-zague. ~55 cm
   cutia: {
     nome: 'Cutia', marcha: 'cutia', biped: false, rig: 'cutia', presa: true, aggressive: false, habitat: 'mata', length: 27, walk: 27, run: 330, turn: 8, hp: 10, carne: 2,
-    bodyW: 4, bodyH: 9, galopa: true, onda: 9, vista: 2600, deita: 0.46, pasta: 1.2, senta: { gira: 0.62, avanca: 0.185, desce: -0.034, abaixa: 0.13 }, tomba: -0.42, cai: [-0.3, 0.3], reflexo: 0.3, maos: [0.205, -0.085, 0.017],
+    bodyW: 4, bodyH: 9, galopa: true, onda: 9, vista: 1900, deita: 0.46, pasta: 1.2, senta: { gira: 0.62, avanca: 0.185, desce: -0.034, abaixa: 0.13 }, tomba: -0.42, cai: [-0.42, 0.3], reflexo: 0.3, maos: [0.205, -0.085, 0.017],
     pelo: { compr: 0.85, fio: 0.1, cai: 1.5, gris: 0.75, camadas: 0.8, alcance: 0.5 }, pele: { tam: 0.7, forca: 0.15, rugas: 0.15 },
   },
 };
@@ -76,6 +76,7 @@ export class Dino {
     this.scale = 0.9 + Math.random() * 0.2;
     this.hp = this.sp.hp || 150;
     this.dead = false;
+    this.zig = 0; this.lance = 1; this.desvio = 0; // fuga em zigue-zague: a caça pode ser assustada antes de fugir pela primeira vez
     this.guarda = 40; // segundos que o corpo abatido fica no chão antes de sumir; quem ainda tira carne dele pode aumentar
   }
 
@@ -85,7 +86,7 @@ export class Dino {
     if (this.sp.cave) return !!world.cave && world.cave.walkable(x, y);
     const f = world.field, h = f.H(x, y);
     // água rasa (margem, igarapé) dá para atravessar; só a funda é do Oxalaia
-    if (h < -30 && !this.sp.swim) return false;
+    if (h < (this.sp.presa ? -6 : -30) && !this.sp.swim) return false; // a caça pequena não corre por cima do rio
     if (world.naRocha && world.naRocha(x, y)) return false; // paredão da cachoeira
     if (h > 0 && f.slope(x, y) > (this.escala > 0 ? 3 : 1.5)) return false;
     return true;
@@ -265,6 +266,19 @@ export class Dino {
         const p = this.deQuem || player, longe = Math.atan2(this.y - p.y, this.x - p.x);
         this.zig -= dt;
         if (this.zig <= 0) { this.zig = 0.45 + Math.random() * 0.5; this.lance *= -1; this.desvio = this.lance * (0.35 + Math.random() * 0.5); }
+        // encurralada no barranco ou na beira da água: escolhe a saída mais longe de quem persegue, e sem saída sobe o barranco
+        this.preso = this.speed < 60 ? (this.preso || 0) + dt : 0;
+        if (this.preso > 0.45) {
+          this.preso = 0; this.lado = -(this.lado || 1); this.desvio = 0; this.zig = 1.4;
+          let melhor = null, nota = -1.2;
+          for (let k = 0; k < 16; k++) {
+            const a = longe + (k * Math.PI) / 8, n = Math.cos(a - longe) + Math.random() * 0.5;
+            if (n > nota && [3, 9, 25, 60, 110, 170].every((m) => this.okGround(world, this.x + Math.cos(a) * m, this.y + Math.sin(a) * m))) { nota = n; melhor = a; }
+          }
+          if (melhor === null || (this.presoEm && Math.hypot(this.x - this.presoEm[0], this.y - this.presoEm[1]) < 40)) this.escala = 3;
+          this.presoEm = [this.x, this.y];
+          this.rumo = melhor ?? longe; this.timer = Math.max(this.timer, 1.4);
+        }
         this.steer(dt, (this.rumo ?? longe) + this.desvio, sp.run, world);
         if (this.timer <= 0) { this.rumo = null; if (Math.hypot(p.x - this.x, p.y - this.y) > 800) { this.home = [this.x, this.y]; this.empe = true; this.setState('vigia', 3 + Math.random() * 3); } else this.timer = 0.8; }
         break;
@@ -565,7 +579,7 @@ export class Dinos {
     for (const k of GUARDADOS) want[k] = 0;
     for (const d of this.list) want[d.kind]--;
     for (const kind of Object.keys(want)) if (want[kind] > 0 && Math.random() < dt * 0.3) {
-      const s = this.spotFor(kind, player.x, player.y, ...(kind === 'cutia' ? [1300, 2800] : [2600, 4200])); // a pequena some no mato bem antes
+      const s = this.spotFor(kind, player.x, player.y, ...(kind === 'cutia' ? [1950, 3100] : [2600, 4200])); // a pequena some no mato bem antes
       if (s) this.spawn(kind, s[0], s[1]);
     }
     const naCaverna = !!this.world.cave && this.world.cave.inside(player.x, player.y, player.z);
@@ -636,12 +650,14 @@ export class Dinos {
     for (const d of L) if (d.antes && w.naRocha(d.x, d.y)) [d.x, d.y] = d.antes; // um empurrão não põe ninguém dentro do paredão
   }
 
-  nearest(x, y, r, z = null) {
+  // quem importa para o jogador: abatido não conta, e a caça pequena só aparece se não houver bicho perigoso no raio
+  nearest(x, y, r, z = null, caca = true) {
     let best = null, bd = r;
     for (const d of this.list) {
+      if (d.dead || (d.sp.presa && (!caca || (best && !best.sp.presa)))) continue;
       if (z !== null && Math.abs((d.z || 0) - z) > 300) continue; // outro andar (caverna)
       const dd = Math.hypot(d.x - x, d.y - y);
-      if (dd < bd) { bd = dd; best = d; }
+      if (dd < bd || (dd < r && best?.sp.presa && !d.sp.presa)) { bd = dd; best = d; }
     }
     return best;
   }
