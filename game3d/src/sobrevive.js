@@ -106,7 +106,7 @@ export class Sobrevive {
     return m;
   }
 
-  /** A ação da tecla E neste lugar: { texto, faz } ou nada. */
+  /** A ação da tecla E neste lugar: { texto, onde, faz } ou nada. onde: lugar do aviso na tela. */
   acao() {
     const p = this.player;
     if (this.livre && !this.livre()) return null;
@@ -116,24 +116,25 @@ export class Sobrevive {
   }
   procura() {
     const p = this.player, F = this.fogo, c = this.carcaca();
-    if (c) return { texto: `E — cortar a carne (${c.d.sp.nome})`, faz: () => this.corta(c) };
-    if (this.cuia.onde === 'chao' && Math.hypot(this.malhaCuia.position.x - p.x, this.malhaCuia.position.z - p.y) < 62) return { texto: 'E — pegar a cuia de barro', faz: () => this.pegaCuia() };
+    if (c) return { texto: 'E — cortar a carne', onde: { x: c.x, y: c.y, z: c.d.z + 40 }, faz: () => this.corta(c) };
+    if (this.cuia.onde === 'chao' && Math.hypot(this.malhaCuia.position.x - p.x, this.malhaCuia.position.z - p.y) < 62) return { texto: 'E — pegar a cuia de barro', onde: noMundo(this.malhaCuia, 18), faz: () => this.pegaCuia() };
     const df = Math.hypot(F.x - p.x, F.y - p.y);
     if (df < 125 && Math.abs(F.z - p.z) < 50) {
       const ang = Math.atan2(p.y - F.y, p.x - F.x), K = this.cozinha, pronto = K.noFogo.filter((e) => e.F === F && K.estado(e) !== 'cru').sort((a, b) => b.t - a.t)[0], P = K.panela?.F === F ? K.panela : null;
-      if (pronto) return { texto: K.estado(pronto) === 'pronto' ? `E — tirar ${pronto.id === 'carne' ? 'a carne' : 'o peixe'} do fogo (no ponto)` : 'E — tirar do fogo (queimou)', faz: () => this.tiraDoFogo(pronto) };
-      if (P && P.t >= 24) return { texto: P.tipo === 'cha' ? 'E — pegar o chá' : 'E — pegar a água fervida', faz: () => this.tiraPanela() };
+      const sobre = { x: F.x, y: F.y, z: F.z + 46 };
+      if (pronto) return { onde: noMundo(pronto.g, 26), texto: K.estado(pronto) === 'pronto' ? `E — tirar ${pronto.id === 'carne' ? 'a carne' : 'o peixe'} do fogo (no ponto)` : 'E — tirar do fogo (queimou)', faz: () => this.tiraDoFogo(pronto) };
+      if (P && P.t >= 24) return { onde: noMundo(K.cuia, 18), texto: P.tipo === 'cha' ? 'E — pegar o chá' : 'E — pegar a água fervida', faz: () => this.tiraPanela() };
       const livre = K.livre(ang, F);
-      if (livre !== null && this.temCuia && this.cuia.nivel > 0 && /barrenta|clara/.test(this.cuia.tipo)) return { texto: this.tem('casca_ipe') && this.v.febre > 3 ? 'E — ferver o chá de casca de ipê' : 'E — ferver a água da cuia', faz: () => this.poePanela(livre) };
+      if (livre !== null && this.temCuia && this.cuia.nivel > 0 && /barrenta|clara/.test(this.cuia.tipo)) return { onde: sobre, texto: this.tem('casca_ipe') && this.v.febre > 3 ? 'E — ferver o chá de casca de ipê' : 'E — ferver a água da cuia', faz: () => this.poePanela(livre) };
       const cru = this.tem('carne_crua') ? 'carne' : this.tem('peixe_cru') ? 'peixe' : null;
-      if (cru && livre !== null) return { texto: cru === 'carne' ? 'E — assar carne' : 'E — assar peixe', faz: () => this.assa(cru, livre) };
+      if (cru && livre !== null) return { onde: sobre, texto: cru === 'carne' ? 'E — assar carne' : 'E — assar peixe', faz: () => this.assa(cru, livre) };
     }
     const a = this.agua();
-    if (a && (this.v.sede < 92 || p.z < 0)) return { fraco: true, texto: `E — beber do rio${this.temCuia && this.cuia.nivel < 1 ? ' · R — encher a cuia' : ''}`, faz: () => this.bebe(a) };
+    if (a && (this.v.sede < 92 || p.z < 0)) return { fraco: true, onde: { x: a.x, y: a.y, z: 10, anda: true }, texto: `E — beber do rio${this.temCuia && this.cuia.nivel < 1 ? ' · R — encher a cuia' : ''}`, faz: () => this.bebe(a) };
     const o = this.perto((q) => q.kind === 'deco' && q.variant === 1 && !q.picked, 60);
-    if (o) return { texto: 'E — catar castanhas', faz: () => this.cata(o) };
+    if (o) return { texto: 'E — catar castanhas', onde: { x: o.x, y: o.y, z: (o.z || 0) + 24 }, faz: () => this.cata(o) };
     const ipe = this.perto((q) => q.kind === 'tree' && q.sp === 'ipe', 46);
-    if (ipe) return { texto: 'E — tirar casca do ipê (chá para a febre)', faz: () => this.descasca(ipe) };
+    if (ipe) { const l = Math.hypot(ipe.x - p.x, ipe.y - p.y) || 1, r = ipe.collider / l; return { texto: 'E — tirar casca do ipê', onde: { x: ipe.x - (ipe.x - p.x) * r, y: ipe.y - (ipe.y - p.y) * r, z: p.z + 58 }, faz: () => this.descasca(ipe) }; }
     return null;
   }
 
@@ -336,16 +337,19 @@ export class Sobrevive {
   /** Balanço da câmera com febre, em radianos [giro, altura]. */
   tontura() { const k = U.smoothstep(this.v.febre, 35, 85) * 0.022; return [Math.sin(this.t * 0.83) * k, Math.sin(this.t * 0.61 + 1) * k * 0.6]; }
 
-  /** Texto de ajuda do lugar, ou nada. */
+  /** O que mais se pode fazer aqui, além do E: { texto, onde?, fisga? } ou nada. */
   dica() {
-    if (this.sentado) return this.podeDormir() ? 'R — dormir até amanhecer · ande para levantar' : this.pertoDoFogo() ? 'Descansando perto do fogo · ande para levantar' : 'Descansando · perto do fogo é melhor';
-    if (this.ocupado) return '';
-    const a = this.acao(); if (a && !a.fraco) return a.texto; // com a lança na mão, o peixe vem antes de beber
-    if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) return (this.pesca.alvo(this.mira()) ? 'Clique — fisgar o peixe' : this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem') + (a ? ' · E — beber' : '');
-    if (a) return a.texto;
-    if (this.pertoDoFogo() && this.v.descanso < 85) return 'R — sentar perto do fogo';
+    if (this.sentado) return { texto: this.podeDormir() ? 'R — dormir até amanhecer · ande para levantar' : this.pertoDoFogo() ? 'Descansando perto do fogo · ande para levantar' : 'Descansando · perto do fogo é melhor' };
+    if (this.ocupado || (this.livre && !this.livre())) return null;
+    const a = this.acao(); if (a && !a.fraco) return null;
+    if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) {
+      const m = this.pesca.alvo(this.mira());
+      return m ? { texto: 'Clique — fisgar o peixe', onde: { x: m.x, y: m.y, z: 14, anda: true }, fisga: true } : { texto: this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem' };
+    }
+    if (a) return null;
+    if (this.pertoDoFogo() && this.v.descanso < 85) return { texto: 'R — sentar perto do fogo' };
     const m = this.podeUsar() && Math.min(this.v.fome, this.v.sede) < 45 && this.melhor();
-    return m ? `Q — ${m === 'cuia' ? 'beber da cuia' : 'comer ' + ITENS[m].nome.toLowerCase()}` : '';
+    return m ? { texto: `Q — ${m === 'cuia' ? 'beber da cuia' : 'comer ' + ITENS[m].nome.toLowerCase()}` } : null;
   }
 
   /** Painel discreto: quatro marcas no canto. Só acende o que está baixo. */
@@ -389,3 +393,5 @@ function marca(c, k, x, y, cor) {
   else if (k === 'descanso') { c.arc(x - 1, y, 7, 0.6, 5.2); c.arc(x + 3, y - 2.5, 6, 4.6, 1.15, true); c.fill(); }
   else { c.lineWidth = 2; c.roundRect(x - 2.5, y - 9, 5, 13, 2.5); c.stroke(); c.beginPath(); c.arc(x, y + 5, 4, 0, 7); c.fill(); }
 }
+/** Lugar (coordenadas do jogo) logo acima de uma malha, para o aviso. */
+const noMundo = (m, sobe) => ({ x: m.position.x, y: m.position.z, z: m.position.y + sobe });
