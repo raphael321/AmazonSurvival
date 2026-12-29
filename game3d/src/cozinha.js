@@ -31,7 +31,7 @@ export class Cozinha {
     malhaDaMao.updateWorldMatrix(true, false); malhaDaMao.matrixWorld.decompose(e.g.position, e.g.quaternion, e.g.scale);
     e.g.visible = true; e.g.poe(0); this.noFogo.push(e); return e;
   }
-  tira(e) { e.g.visible = false; this.reserva[e.id].push(e.g); this.noFogo = this.noFogo.filter((x) => x !== e); }
+  tira(e) { if (!this.noFogo.includes(e)) return; e.g.visible = false; this.reserva[e.id].push(e.g); this.noFogo = this.noFogo.filter((x) => x !== e); }
 
   poePanela(p, ponto) { this.panela = { t: 0, ...p }; this.cuia.position.copy(ponto); this.cuia.quaternion.identity(); this.cuia.visible = true; this.cuia.agua(p.nivel * 0.9, p.tipo); }
   tiraPanela() { const p = this.panela; this.panela = null; this.cuia.visible = false; return p; }

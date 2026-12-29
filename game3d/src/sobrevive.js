@@ -28,7 +28,13 @@ export class Sobrevive {
     this.malhaCuia = fazCuia(); this.malhaCuia.scale.setScalar(48); this.malhaCuia.position.set(x, z + 2.4, y); this.malhaCuia.rotation.set(0.05, 1, -0.04); j.scene.add(this.malhaCuia);
     this.pesca = new Pesca({ ...j, recebe: (id, n) => this.ganha(id, n), age: (g, o) => this.age(g, o) });
     // abateu: a carne sai no corte, não na hora
-    j.combat.aoAbater = (d) => { d.carneResta = d.sp.carne || 4; d.porCorte = Math.max(1, Math.ceil(d.carneResta / 4)); d.guarda = Infinity; };
+    j.combat.aoAbater = (d) => { 
+      const n = d.sp.carne ?? 4; if (!n) return;
+      // na caverna e na água funda não há onde ajoelhar para cortar
+      if (d.sp.cave || this.world.field.H(d.x, d.y) < -40) { this.ganha('carne_crua', n); return this.avisa(`+${n} carne`, '#9fd16b'); }
+      d.carneResta = n; d.porCorte = Math.max(1, Math.ceil(n / 4)); d.guarda = 300;
+    };
+    addEventListener('pagehide', () => { this.mudou = true; }, { capture: true }); // antes de salvo.js gravar
     mochila.aoUsar = (id) => this.usa(id);
     this.breu = document.createElement('div');
     this.breu.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(40,14,6,0) 42%,rgba(38,12,6,.55) 78%,rgba(18,6,4,.92) 100%)';
@@ -103,10 +109,14 @@ export class Sobrevive {
 
   /** A ação da tecla E neste lugar: { texto, faz } ou nada. */
   acao() {
-    const p = this.player, F = this.fogo;
+    const p = this.player;
     if (this.livre && !this.livre()) return null;
     if (p.subsolo || p.swimming || p.salta || p.grounded === false || this.ocupado || p.attack) return null;
-    const c = this.carcaca();
+    if (this.visto !== this.quadro) { this.visto = this.quadro; this.oferta = this.procura(); } // perguntam várias vezes por quadro
+    return this.oferta;
+  }
+  procura() {
+    const p = this.player, F = this.fogo, c = this.carcaca();
     if (c) return { texto: `E — cortar a carne (${c.d.sp.nome})`, faz: () => this.corta(c) };
     if (this.cuia.onde === 'chao' && Math.hypot(this.malhaCuia.position.x - p.x, this.malhaCuia.position.z - p.y) < 62) return { texto: 'E — pegar a cuia de barro', faz: () => this.pegaCuia() };
     const df = Math.hypot(F.x - p.x, F.y - p.y);
@@ -120,7 +130,7 @@ export class Sobrevive {
       if (cru && livre !== null) return { texto: cru === 'carne' ? 'E — assar carne' : 'E — assar peixe', faz: () => this.assa(cru, livre) };
     }
     const a = this.agua();
-    if (a && (this.v.sede < 92 || p.z < 0)) return { texto: `E — beber do rio${this.temCuia && this.cuia.nivel < 1 ? ' · R — encher a cuia' : ''}`, faz: () => this.bebe(a) };
+    if (a && (this.v.sede < 92 || p.z < 0)) return { fraco: true, texto: `E — beber do rio${this.temCuia && this.cuia.nivel < 1 ? ' · R — encher a cuia' : ''}`, faz: () => this.bebe(a) };
     const o = this.perto((q) => q.kind === 'deco' && q.variant === 1 && !q.picked, 60);
     if (o) return { texto: 'E — catar castanhas', faz: () => this.cata(o) };
     const ipe = this.perto((q) => q.kind === 'tree' && q.sp === 'ipe', 46);
@@ -143,7 +153,7 @@ export class Sobrevive {
   enche(a) {
     const tipo = this.tipoDaAgua();
     this.faz('cuiaBaixa', { aim: a.aim, ponto: { ...a, z: 0.5 }, segura: [{ o: 'cuia', de: 0, ate: 2.25, em: [0.07, 0, 0], reta: true, enche: [0.95, 1.25], tipo }],
-      marcos: [[0.95, () => { tocaAgua(a.x, a.y, 10, 0.8); this.som.toca('baque', 0.12, 2.3); }], [1.25, () => { this.cuia.nivel = 1; this.cuia.tipo = tipo; this.avisa('Cuia cheia. Ferva no fogo antes de beber', '#d8c9a0', 2.4); }]] });
+      marcos: [[0.95, () => { tocaAgua(a.x, a.y, 10, 0.8); this.som.toca('baque', 0.12, 2.3); }], [1.25, () => { this.cuia.nivel = 1; this.cuia.tipo = tipo; this.mudou = true; this.avisa('Cuia cheia. Ferva no fogo antes de beber', '#d8c9a0', 2.4); }]] });
   }
 
   pegaCuia() {
@@ -162,6 +172,7 @@ export class Sobrevive {
   tiraDoFogo(e) {
     const F = e.F, s = this.lugar(F.x, F.y, e.ang, 61), g = e.g, base = new V(0, -0.2, 0).applyMatrix4(g.matrixWorld), ponto = { x: base.x, y: base.z, z: base.y };
     this.chega(s.x, s.y, F, (aim) => this.faz('fincar', { aim, ponto, segura: [{ o: e.id, de: 1.15, ate: 2.1, em: [0, 0.2, 0], assado: Cozinha.assa(e.t) }], marcos: [[1.15, () => {
+      if (!this.cozinha.noFogo.includes(e)) return;
       this.cozinha.tira(e); this.ganha(this.vira(e));
     }]] }));
   }
@@ -170,13 +181,14 @@ export class Sobrevive {
     const F = this.fogo, s = this.lugar(F.x, F.y, ang, 55), m = this.lugar(F.x, F.y, ang, 28), ponto = { ...m, z: this.world.groundZ(m.x, m.y) + 5 };
     this.chega(s.x, s.y, F, (aim) => this.faz('cuiaBaixa', { aim, ponto, segura: [{ o: 'cuia', de: 0.05, ate: 1.2, em: [0.07, 0, 0], reta: true, cheia: this.cuia.nivel, tipo: this.cuia.tipo }], marcos: [[1.18, () => {
       const casca = this.v.febre > 3 && this.gasta('casca_ipe'), o = this.playerMesh.maos.coisas.cuia;
-      this.cozinha.poePanela({ ang, F, nivel: this.cuia.nivel, tipo: this.cuia.tipo, casca }, o.getWorldPosition(new V())); this.cuia.onde = 'fogo';
+      this.cozinha.poePanela({ ang, F, nivel: this.cuia.nivel, tipo: this.cuia.tipo, casca }, o.getWorldPosition(new V())); this.cuia.onde = 'fogo'; this.cuia.nivel = 0; this.mudou = true;
     }]] }));
   }
   tiraPanela() {
     const K = this.cozinha, P = K.panela, F = P.F, s = this.lugar(F.x, F.y, P.ang, 55), c = K.cuia.position, ponto = { x: c.x, y: c.z, z: c.y };
     this.chega(s.x, s.y, F, (aim) => this.faz('cuiaBaixa', { aim, ponto, segura: [{ o: 'cuia', de: 1.12, ate: 2.25, em: [0.07, 0, 0], reta: true, cheia: P.nivel, tipo: P.tipo }], marcos: [[1.12, () => {
-      K.tiraPanela(); this.cuia = { onde: 'mao', nivel: P.nivel, tipo: P.tipo }; this.avisa(P.tipo === 'cha' ? 'Chá pronto: Q para beber' : 'Água limpa: Q para beber', '#d8c9a0', 2.4);
+      if (K.panela !== P) return;
+      this.mudou = true; K.tiraPanela(); this.cuia = { onde: 'mao', nivel: P.nivel, tipo: P.tipo }; this.avisa(P.tipo === 'cha' ? 'Chá pronto: Q para beber' : 'Água limpa: Q para beber', '#d8c9a0', 2.4);
     }]] }));
   }
 
@@ -188,7 +200,7 @@ export class Sobrevive {
     const borda = Math.max(c.r * 0.55, c.r - 2), ponto = { x: c.x + c.nx * borda, y: c.y + c.ny * borda, z: d.z + Math.min(18, c.r * 0.5) }, s = { x: ponto.x + c.nx * 30, y: ponto.y + c.ny * 30 };
     this.chega(s.x, s.y, ponto, (aim) => this.age(CORTAR, { aim, ponto, segura: [{ o: 'naco', mao: 'e', de: CORTAR.marcos.tira[0], ate: 3.05, em: [0, 0, 0.04] }], marcos: [
       ...CORTAR.marcos.corta.map((t) => [t, () => { this.som.toca('carne', 0.32, 1.25 + Math.random() * 0.2); this.combat.impactos.solta('carne', new V(ponto.x, ponto.z, ponto.y), new V(c.nx, 0.6, c.ny).normalize(), new V(-c.ny, 0, c.nx), 3, 0.35); }]),
-      [CORTAR.marcos.tira[0], () => { const n = Math.min(d.porCorte, d.carneResta); d.carneResta -= n; this.ganha('carne_crua', n); if (d.carneResta <= 0) d.guarda = (d.deadT || 0) + 90; }],
+      [CORTAR.marcos.tira[0], () => { const n = Math.min(d.porCorte, d.carneResta); d.carneResta -= n; this.ganha('carne_crua', n); d.guarda = (d.deadT || 0) + (d.carneResta > 0 ? 300 : 90); }],
     ] }));
   }
 
@@ -223,24 +235,23 @@ export class Sobrevive {
     if (!this.podeUsar()) return;
     const id = this.melhor();
     if (id === 'cuia') return this.bebeCuia();
-    if (id) { if (this.come(id)) this.gasta(id); return; }
+    if (id) { this.come(id); return; }
     this.avisa(this.v.fome < 60 && (this.tem('carne_crua') || this.tem('peixe_cru')) ? 'Asse a carne antes de comer' : this.v.fome > 85 && this.v.sede > 75 ? 'Sem fome nem sede agora' : 'Nada pronto para comer ou beber', '#f29a4b');
   }
-  /** Clique na mochila. Devolve true se ela deve gastar um item. */
-  usa(id) { if (!this.podeUsar()) return false; if (id === 'cuia') { if (this.cuia.nivel > 0) this.bebeCuia(); else this.avisa('A cuia está vazia', '#f29a4b'); return false; } return this.come(id); }
+  /** Clique na mochila. O item só é gasto na primeira mordida: uma pancada antes dela não estraga a comida. */
+  usa(id) { if (!this.podeUsar()) return false; if (id === 'cuia') { if (!this.temCuia) this.avisa('A cuia está no fogo', '#f29a4b'); else if (this.cuia.nivel > 0) this.bebeCuia(); else this.avisa('A cuia está vazia', '#f29a4b'); return false; } this.come(id); return false; }
 
   come(id) {
-    const C = COMIDAS[id]; if (!C) return false;
+    const C = COMIDAS[id]; if (!C) return; let pago = false;
     this.fecha?.(); // a tela sai da frente para se ver a pessoa comer
     const espeto = C.assado !== undefined, ts = [1.0, 2.2, 3.4];
     this.faz(espeto ? 'comer' : 'petiscar', { segura: [{ o: C.o, de: 0.12, ate: espeto ? 4.2 : 2.2, em: espeto ? [0, 0.2, 0] : [0, 0, 0.03], assado: C.assado, mordidas: espeto ? ts : [0.85, 1.75] }],
-      marcos: (espeto ? ts : [0.85, 1.75]).map((t, _, L) => [t, () => { this.toma(id, 1 / L.length); this.som.toca('carne', 0.1, 2.2); }]) });
-    return true;
+      marcos: (espeto ? ts : [0.85, 1.75]).map((t, i, L) => [t, () => { if (!i) pago = this.gasta(id); if (!pago) return; this.toma(id, 1 / L.length); this.som.toca('carne', 0.1, 2.2); }]) });
   }
   bebeCuia() {
     this.fecha?.();
     const { tipo } = this.cuia, ef = { fervida: 'agua_fervida', cha: 'cha' }[tipo] || 'agua_' + tipo;
-    this.faz('tomar', { segura: [{ o: 'cuia', de: 0.05, ate: 3.35, em: [0.07, 0, 0], bebe: [1.2, 2.6], tipo }], marcos: [[2.4, () => { this.toma(ef); this.cuia.nivel = 0; }]] });
+    this.faz('tomar', { segura: [{ o: 'cuia', de: 0.05, ate: 3.35, em: [0.07, 0, 0], bebe: [1.2, 2.6], tipo }], marcos: [[2.4, () => { this.toma(ef); this.cuia.nivel = 0; this.mudou = true; }]] });
   }
 
   // ---------- descanso ----------
@@ -268,7 +279,8 @@ export class Sobrevive {
       if (A.nome !== 'sentar') { p.attack = null; this.ato = null; } else if (A.at.t < 1.7) { p.attack = null; this.ato = null; } else if (A.at.t < 90000) A.at.t = A.at.golpe.solto - 1.45; // levanta com calma
     }
     if (this.vai) this.vai.t += dt;
-    if (!p.salta && (!this.livre || this.livre())) { if (controles.aperta('consome')) this.consome(); if (controles.aperta('descansa')) this.descansa(); }
+    if (!p.salta && (!this.livre || this.livre())) { if (controles.aperta('consome')) { if (this.sentado) { A.at.t = A.at.golpe.solto - 1.45; this.fila = 3; } else this.consome(); } if (controles.aperta('descansa')) this.descansa(); }
+    if (this.fila > 0 && (this.fila -= dt) > 0 && this.podeUsar()) { this.fila = 0; this.consome(); } // sentado: levanta e então come
     p.abatido = this.v.abatido;
     return this.ordem(quer);
   }
@@ -276,7 +288,7 @@ export class Sobrevive {
 
   /** Depois do jogador e dos bichos. */
   update(dt, tempo) {
-    const p = this.player, A = this.ato, v = Math.hypot(p.vx, p.vy); this.t += dt; if ((this.tGuarda = (this.tGuarda || 0) + dt) > 20) { this.tGuarda = 0; this.mudou = true; }
+    const p = this.player, A = this.ato, v = Math.hypot(p.vx, p.vy); this.t += dt; this.quadro = (this.quadro || 0) + 1; if ((this.tGuarda = (this.tGuarda || 0) + dt) > 20) { this.tGuarda = 0; this.mudou = true; }
     if (A && p.attack === A.at) for (const m of A.marcos) if (!m.foi && A.at.t >= m[0]) { m.foi = true; m[1](); }
     this.apagados(); this.cozinha.update(dt, tempo); this.pesca.update(dt);
     const rio = this.playerMesh.rio, noite = CLIMA.hora >= 18.5 || CLIMA.hora < 5.5 ? 1 : 0;
@@ -284,6 +296,7 @@ export class Sobrevive {
     p.hp = U.clamp(p.hp + vida, 0, p.maxHp);
     if (p.hp <= 0 && vida < 0) this.desmaia(this.v.sede <= 0 ? 'de sede' : this.v.fome <= 0 ? 'de fome' : 'de febre');
     if (this.v.avisos.length) this.avisa(this.v.avisos.shift(), '#f2c14e', 3.2);
+    if (this.dormindo > 0 && !this.sentado) { this.dormindo = 0; this.sono?.getAnimations().forEach((a) => a.cancel()); } // mordida ou levantou antes de pegar no sono
     if (this.dormindo > 0 && (this.dormindo -= dt) <= 0) { this.dormindo = 0; this.v.dorme(); p.hp = p.maxHp; this.tempo.pula(CLIMA.estado === 'tempestade' ? 'chuva' : CLIMA.estado, 6.3); this.avisa('Amanheceu', '#d8c9a0', 2.5); }
     // febre e fraqueza na vista: a borda escurece e pulsa devagar
     const mal = Math.max(U.smoothstep(this.v.febre, 20, 80) * (0.75 + 0.2 * Math.sin(this.t * 2.3)), U.smoothstep(p.maxHp * 0.3 - p.hp, 0, p.maxHp * 0.3) * 0.8);
@@ -329,7 +342,7 @@ export class Sobrevive {
     if (this.sentado) return this.podeDormir() ? 'R — dormir até amanhecer · ande para levantar' : this.pertoDoFogo() ? 'Descansando perto do fogo · ande para levantar' : 'Descansando · perto do fogo é melhor';
     if (this.ocupado) return '';
     const a = this.acao(); if (a) return a.texto;
-    if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) return this.pesca.alvo(this.player.angle) ? 'Clique — fisgar o peixe' : this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem';
+    if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) return this.pesca.alvo(this.mira()) ? 'Clique — fisgar o peixe' : this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem';
     if (this.pertoDoFogo() && this.v.descanso < 85) return 'R — sentar perto do fogo';
     const m = this.podeUsar() && Math.min(this.v.fome, this.v.sede) < 45 && this.melhor();
     return m ? `Q — ${m === 'cuia' ? 'beber da cuia' : 'comer ' + ITENS[m].nome.toLowerCase()}` : '';
@@ -351,8 +364,12 @@ export class Sobrevive {
   }
 
   escurece() { const b = this.sono ||= document.body.appendChild(faixa()); b.animate([{ opacity: 0 }, { opacity: 1, offset: 0.22 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: 3200 }); }
-  aoDesmaiar() { this.v.desmaia(); this.ato = this.vai = null; }
-  guarda() { return { vitais: this.v.guarda(), cuia: { ...this.cuia, onde: this.cuia.onde === 'fogo' ? 'mao' : this.cuia.onde }, assando: this.cozinha.noFogo.map((e) => this.vira(e)) }; }
+  aoDesmaiar() { this.v.desmaia(); this.ato = this.vai = null; this.dormindo = this.fila = 0; }
+  guarda() {
+    const P = this.cozinha.panela, assando = this.cozinha.noFogo.map((e) => this.vira(e));
+    if (P?.casca && P.tipo !== 'cha') assando.push('casca_ipe');
+    return { vitais: this.v.guarda(), cuia: P ? { onde: 'mao', nivel: P.nivel, tipo: P.tipo } : { ...this.cuia }, assando };
+  }
   /** O que estava no fogo quando a página fechou volta para a mochila. */
   volta(o) {
     if (!o) return;

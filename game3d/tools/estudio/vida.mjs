@@ -63,6 +63,27 @@ try {
     await vai(beira.x, beira.y, beira.ax, beira.ay); await tecla('Digit5'); await p.evaluate(() => { __game.gameCam.pitch = 0.5; }); await espera(2500); await foto('vara');
     console.log(await p.evaluate(() => { const g = __game, r = [], P = g.player; g.scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.visible) return; let q = o, v = true, nomes = []; while (q) { v &&= q.visible; nomes.push(q.name || q.type); q = q.parent; } if (!v) return; const m = o.getWorldPosition(g.camera.position.clone()); if (Math.hypot(m.x - P.x, m.z - P.y) < 110) r.push(nomes.slice(0, 4).join('<') + ' ' + [m.x - P.x, m.y, m.z - P.y].map(Math.round)); }); return r.join('\n') + '\nprops ' + g.world.streamer.propsNear(P.x, P.y, 120).map((q) => q.kind + '/' + q.sp + '/' + q.variant).join(' ') + ' lancas ' + g.combat.lancas.length; }));
   });
+  await roda('arco', async () => { // com o arco escolhido os gestos também acontecem
+    await p.evaluate(() => { const g = __game, K = g.vida.cozinha; for (const e of [...K.noFogo]) K.tira(e); g.vida.cuia.nivel = 0; g.item('carne_crua', 1); g.item('camucamu', 3); }); await tecla('Digit4');
+    await vai(F.x + 75, F.y + 30, F.x, F.y); await espera(900); await tecla('KeyE'); await ate(1.0); await foto('arco-finca'); await fim(); await espera(300); await foto('arco-espeto');
+    const d = await p.evaluate(() => { const g = __game, e = g.vida.cozinha.noFogo[0]; return e ? +Math.hypot(e.g.position.x - g.campfire.x, e.g.position.z - g.campfire.y).toFixed(1) : null; }); mede(d !== null && d < 42, `com o arco, espeto a ${d} do meio do fogo`);
+    await p.evaluate(() => { __game.vida.v.fome = 40; }); await vai(F.x + 200, F.y + 60, F.x, F.y); await espera(600); await tecla('KeyQ'); await ate(0.9); await foto('arco-come'); await fim(); await tecla('Digit1');
+  });
+  await roda('revisao', async () => { // o que a revisão achou: nada se duplica nem se perde
+    const r = await p.evaluate(async () => {
+      const g = __game, v = g.vida, P = g.player, B = g.itens.mochila, R = {}, dorme = (ms) => new Promise((ok) => setTimeout(ok, ms)), K = v.cozinha;
+      for (const e of [...K.noFogo]) K.tira(e); if (!B.conta('cuia')) g.item('cuia', 1); v.cuia = { onde: 'mao', nivel: 1, tipo: 'clara' }; v.malhaCuia.visible = false;
+      K.poePanela({ ang: 0, F: g.campfire, nivel: 1, tipo: 'clara', casca: true }, v.malhaCuia.position); v.cuia = { onde: 'fogo', nivel: 0, tipo: 'clara' };
+      v.usa('cuia'); R.cuiaNoFogo = !v.ocupado; const s = v.guarda(); R.salvo = s.cuia.nivel === 1 && s.assando.includes('casca_ipe'); K.tiraPanela(); v.cuia.onde = 'mao';
+      g.item('carne_assada', 1); const n = B.conta('carne_assada'); v.v.fome = 40; v.come('carne_assada'); await dorme(500); P.attack = null; await dorme(150); R.mordida = B.conta('carne_assada') === n;
+      v.come('carne_assada'); await dorme(6500); R.comeu = B.conta('carne_assada') === n - 1 && v.v.fome > 60;
+      const reservas = K.reserva.carne.length; K.tira({ id: 'carne', g: K.reserva.carne[0] }); R.reserva = K.reserva.carne.length === reservas;
+      v.faz('sentar', { aim: 0 }); await dorme(3200); R.sentou = v.sentado; v.dormindo = 0.7; const hora = P.hp = 50; P.attack = null; await dorme(1200); R.naoDormiu = P.hp < 60 && hora === 50;
+      return R;
+    });
+    for (const k in r) mede(r[k], 'revisão: ' + k);
+    await p.evaluate(() => { const v = __game.vida; v.v.fome = 40; __game.item('camucamu', 2); v.faz('sentar', { aim: 0 }); }); await espera(3200); await tecla('KeyQ'); await espera(2600); mede((await estado()).ato === 'petiscar' || (await estado()).fome > 41, 'sentado, Q levanta e come');
+  });
   await roda('rio', async () => {
     await vai(beira.x, beira.y, beira.ax, beira.ay); await espera(1500); const a = await estado(); console.log(a.dica);
     await tecla('KeyE'); await ate(0.3); await foto('rio-1'); await ate(1.0); await foto('rio-2'); const d = await mao(); await ate(1.75); await foto('rio-3'); await ate(2.2); await foto('rio-4'); await fim();

@@ -13,7 +13,9 @@ export class Pesca {
   /** j: { world, player, playerMesh, inv, combat, fish, som, avisa, age, recebe } */
   constructor(j) {
     this.j = j; this.quieto = 0; this.na = null; // peixe na ponta da lança: { grande }
-    this.malha = null;
+    this.longe = null; // peixe preso numa lança arremessada: { grande, lanca }
+    this.malhas = [peixeSolto(), peixeSolto()]; // a da mão e a da lança longe, prontas desde a abertura
+    for (const m of this.malhas) { m.traverse((o) => { o.userData.move = true; }); m.visible = false; j.scene.add(m); }
     j.fish.guia = (f) => this.guia(f);
   }
 
@@ -30,7 +32,7 @@ export class Pesca {
     if (this.susto > 0 && d < 260) return { ang: Math.atan2(dy, dx) + Math.sin(f.seed) * 0.5, pressa: 2.4 };
     if (f.big || d > 520 || this.quieto < 2.5 || f.seed % 3 > 2) return null; // um terço não quer saber
     // roda devagar em volta de um ponto à frente de quem pesca, dentro da água funda
-    const c = Math.cos(p.angle), s = Math.sin(p.angle), H = this.j.world.field.H.bind(this.j.world.field);
+    const olha = this.j.mira(), c = Math.cos(olha), s = Math.sin(olha), H = this.j.world.field.H.bind(this.j.world.field);
     let ax = p.x + c * 66, ay = p.y + s * 66;
     if (H(ax, ay) > -16) { let m = 0; for (let k = 0; k < 12; k++) { const x = p.x + Math.cos(k * 0.524) * 72, y = p.y + Math.sin(k * 0.524) * 72, h = H(x, y); if (h < m) { m = h; ax = x; ay = y; } } }
     const ex = ax - f.x, ey = ay - f.y, e = Math.hypot(ex, ey), volta = e < 60 ? 1.45 * (f.seed % 2 > 1 ? 1 : -1) : 0;
@@ -74,11 +76,9 @@ export class Pesca {
 
   pega(f) {
     this.na = { grande: f.big, tamanho: f.size }; f.alive = false; this.j.som.toca('carne', 0.45, 1.5);
-    this.mostra(this.j.playerMesh.armas.lanca);
+    this.mostra(this.malhas[0], this.na, this.j.playerMesh.armas.lanca);
   }
-  mostra(pai) {
-    if (!this.malha) { this.malha = peixeSolto(); }
-    this.malha.scale.setScalar(this.na.grande ? 2.4 : 1); this.malha.position.set(0, 1.24, 0); this.malha.rotation.set(0, 0.3, 0); pai.add(this.malha); this.malha.visible = true;
+  mostra(m, peixe, pai) { m.scale.setScalar(peixe.grande ? 2.4 : 1); m.position.set(0, 1.24, 0); m.rotation.set(0, 0.3, 0); pai.add(m); m.visible = true;
   }
 
   update(dt) {
@@ -88,17 +88,17 @@ export class Pesca {
     if (v > 70 && p.z < 2) this.susto = 0.6;
     this.quieto = this.beira && v < 22 && !this.susto ? this.quieto + dt : 0;
     // lança arremessada: pega o peixe que estiver no caminho da ponta
-    for (const l of combat.lancas) if (!l.presa && !l.solta && !this.na) {
+    for (const l of combat.lancas) if (!l.presa && !l.solta && !this.longe) {
       const d = l.vel.clone().normalize(), t = l.g.position.clone().addScaledVector(d, PONTA);
       if (t.y > 0 || t.y < -60) continue;
       const f = this.j.fish.fish.find((q) => q.alive && Math.hypot(q.x - t.x, q.y - t.z) < (q.big ? 40 : 20));
-      if (f) { this.na = { grande: f.big, tamanho: f.size, lanca: l }; f.alive = false; this.mostra(l.g); this.j.som.toca('carne', 0.4, 1.5); }
+      if (f) { this.longe = { grande: f.big, tamanho: f.size, lanca: l }; f.alive = false; this.mostra(this.malhas[1], this.longe, l.g); this.j.som.toca('carne', 0.4, 1.5); }
     }
-    if (this.na?.lanca?.fim) { this.na.lanca = null; if (inv.id === 'lanca') this.mostra(this.j.playerMesh.armas.lanca); }
+    if (this.longe?.lanca.fim && !this.na) { this.na = this.longe; this.longe = null; this.malhas[1].visible = false; this.mostra(this.malhas[0], this.na, this.j.playerMesh.armas.lanca); }
     // tira o peixe da ponta assim que a mão estiver livre
-    if (this.na && !this.na.lanca && inv.id === 'lanca' && !p.attack && !p.swimming && v < 40) {
+    if (this.na && inv.id === 'lanca' && !p.attack && !p.swimming && v < 40) {
       const n = this.na.grande ? 6 : 1;
-      this.j.age(SOLTAR, { segura: [{ o: 'peixeSolto', mao: 'e', de: SOLTAR.marcos.tira[0], ate: 2.25 }], marcos: [[SOLTAR.marcos.tira[0], () => { this.malha.visible = false; this.na = null; this.j.recebe('peixe_cru', n); }]] });
+      this.j.age(SOLTAR, { segura: [{ o: 'peixeSolto', mao: 'e', de: SOLTAR.marcos.tira[0], ate: 2.25 }], marcos: [[SOLTAR.marcos.tira[0], () => { this.malhas[0].visible = false; this.na = null; this.j.recebe('peixe_cru', n); }]] });
     }
   }
 }

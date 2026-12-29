@@ -44,7 +44,7 @@ export class Coleta {
     };
     for (const q of this.world.streamer.propsNear(player.x, player.y, 90)) ve(q);
     for (const q of this.world.obras) if (q.item) ve(q);
-    return melhor && { texto: dela.texto, faz: (arma) => this.pega(melhor, dela, player, arma) };
+    return melhor && { solto: melhor.kind === 'catar', texto: dela.texto, faz: (arma) => this.pega(melhor, dela, player, arma) };
   }
 
   pega(q, o, player, arma) {
