@@ -213,6 +213,8 @@ def cutia():
                 a, c = s * (0.20 if n_ == 3 else 0.24), fim * (1 - 0.13 * abs(s) ** 1.5)
                 ini = J[3] + (0.002, s * 0.0062, -0.0035)
                 d = une(d, capsula(P, ini, ini + (c * math.cos(a), c * math.sin(a), -0.0040), 0.0058, 0.0042), 0.0035)
+                ponta = ini + (c * math.cos(a), c * math.sin(a), -0.0030)
+                d = une(d, capsula(P, ponta, ponta + (0.0105, 0.0105 * math.tan(a), -0.0022), 0.0034, 0.0016), 0.0015)  # unha comprida, quase um casco
         d = une(d, orelha(P), 0.005)
         d = une(d, capsula(P, (-0.228, 0, 0.208), (-0.243, 0, 0.197), 0.008, 0.005), 0.009)  # rabo: um toco
         # narina e linha da boca
@@ -246,7 +248,7 @@ def cutia():
     mistura(C, [0.460, 0.130, 0.085], dentro)
     mistura(C, [0.020, 0.010, 0.008], perto(U_NARIZ, 0.0052, 0.0028))
     mistura(C, [0.035, 0.018, 0.014], np.exp(-((z - U_BOCA(x)) / 0.0018) ** 2) * suave(0.262, 0.275, x) * 0.85)
-    mistura(C, [0.095, 0.070, 0.050], suave(0.012, 0.008, z) * np.where(x < 0, suave(-0.099, -0.093, x), suave(0.088, 0.092, x)))
+    mistura(C, [0.150, 0.115, 0.080], suave(0.016, 0.011, z) * np.where(x < 0, suave(-0.088, -0.084, x), suave(0.0935, 0.0965, x)))
     C[:, :3] *= (0.70 + 0.30 * suave(-0.9, 0.2, N[:, 2]))[:, None]
     # pelo: fios longos que caem por cima da garupa, raso na cabeça e nas pernas, pele nua na orelha e nos pés
     C[:, 3] = (0.50 + 0.50 * suave(0.02, -0.14, x)) * (1 - 0.72 * suave(0.150, 0.225, x)) * (1 - 0.88 * perna)
@@ -288,7 +290,7 @@ def cutia():
         e, f = esfera(U_OLHO * [1, s, 1], 0.0078, 18, 12)
         olhos.append(peca(e, f, (0.012, 0.006, 0.004, 0), rigido(len(e), ossos, 'Head_2')))
     glb(f'{TMP}/bicho-cutia.glb', [('cutia', {}, peca(V, F, C, W)), ('olho', {'aspero': 0.06}, junta(olhos))], ossos)
-    fecha('bicho-cutia', 0.14, 0.0012)
+    fecha('bicho-cutia', 0.08, 0.0025)
 
 
 # ---------------------------------------------------------------- aranha-caranguejeira (Avicularia, de pontas rosadas)

@@ -228,7 +228,7 @@ export class RigBody {
       const W = this.meiaLarg * k, lat = clamp(Math.atan2(G(d.x - fy * W, d.y + fx * W) - G(d.x + fy * W, d.y - fx * W), 2 * W), -0.5, 0.5) * 0.45 * (1 - d.swim) * (d.jz > 0 ? 0 : 1);
       this.lateral = this.lateral === undefined ? lat : this.lateral + (lat - this.lateral) * (1 - Math.exp(-dt * 6));
     }
-    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch + senta * (sp.senta?.gira || 0));
+    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch + senta * (sp.senta?.gira || 0) - (sp.senta?.abaixa || 0) * (d.fareja || 0));
     this.group.scale.setScalar(k);
     // ossos: volta para a pose de descanso, depois animação pronta e camada procedural
     for (const b of Object.values(this.bones)) b.quaternion.copy(b.userData.rest);
@@ -238,7 +238,7 @@ export class RigBody {
       Q.solta();
       this.root.position.y = -this.baseY - Q.antes(d, k, dt) * vivo;
       Q.tronco(vivo * (1 - d.rest) * (1 - 0.6 * d.swim) * (1 - senta));
-      if (senta) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', (i ? -1 : 1) * 0.1 * senta)); // lombo arredondado
+      if (senta) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', [0.34, -0.3, -0.3][i] * senta)); // lombo arredondado: a bacia tomba para trás, o peito volta para a frente
       if (d.dead && this.ultima) for (const [b, q] of this.ultima) b.quaternion.slerp(q, 1 - mole * 0.65);
     } else if (this.legs.length) this.passo(d, k, moving, run, dt);
     // serpente: onda lateral que corre da cabeça para a cauda; avança com a distância percorrida
@@ -261,7 +261,7 @@ export class RigBody {
     const roar = d.state === 'roar' && !sp.crouch ? 1 : 0, eat = d.state === 'eat' ? 1 : 0;
     // rodeando: cabeça baixa e fixa no alvo
     const stalkHead = d.state === 'stalk' ? -0.15 : 0;
-    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead - senta * (sp.senta?.gira || 0) * (0.86 + 0.24 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
+    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead - senta * (sp.senta?.gira || 0) * (0.86 + 0.62 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
     this.look += (pitchT - this.look) * (1 - Math.exp(-dt * 5));
     // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta
     const yawT = d.olha != null && !d.dead ? clamp(-d.olha, -1.1, 1.1) * (1 - 0.6 * run) : Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);

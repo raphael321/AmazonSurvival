@@ -31,8 +31,8 @@ export const MARCHAS = {
   // cutia: anda miúdo e baixo, trota pouco e dispara em galope de lebre, com o lombo inteiro. Do dedo ao calcanhar o pé é comprido
   cutia: {
     ficha: [F(0.1, 0.8, 0.72, 0.21, 0.09, 0.03, 0.006), F(0.4, 1.5, 0.62, 0.24, 0.13, 0.05, 0.012), F(0.95, 2.3, 0.46, 0.47, 0.17, 0.06, 0.022), F(1.6, 3.2, 0.36, 0.5, 0.2, 0.07, 0.03)],
-    galope: [F(1.4, 3.4, 0.32, 0, 0.24, 0.08, 0.04), F(4.8, 7.6, 0.17, 0, 0.32, 0.12, 0.09)],
-    tras: { canela: [134, 120, 80, 70], sai: 46, dobra: 66, dentro: 0.85, casa: 0.03 }, frente: { casa: -0.02, canela: [112, 102, 66, 28], sai: 42, dobra: 90, dentro: 0.8 },
+    galope: [F(1.4, 3.4, 0.32, 0, 0.17, 0.06, 0.04), F(4.8, 7.6, 0.18, 0, 0.2, 0.07, 0.08)],
+    tras: { canela: [134, 120, 80, 42], sai: 46, dobra: 66, dentro: 0.85, casa: 0.03 }, frente: { casa: -0.02, canela: [112, 102, 66, 28], sai: 42, dobra: 90, dentro: 0.8 },
     ombro: 0.06, giro: 4, rola: 2, cabeca: 0.9, curva: 4,
   },
   // saurópode: sempre com apoio em diagonal, frente 31 a 44% depois da de trás (pegadas do Cretáceo), pernas de coluna
@@ -178,7 +178,7 @@ export class Quadrupede {
     const vx = this.v > 0.02 * h ? this.vx : 0, vy = this.v > 0.02 * h ? this.vy : 0, tApoio = f.apoio * this.ciclo;
     B.group.updateMatrixWorld(true);
     // ponto do corpo (frente, lado) no mundo daqui a t segundos
-    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 : deita * P.l.alt * 0.16 + senta * P.l3 * 0.8)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
+    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 : deita * P.l.alt * 0.16 + senta * P.l3 * 1.5)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
     for (const P of this.pernas) {
       const at = lerp((P.l.front ? f.par : 0) + (P.l.left ? 0 : 0.5), GALOPE[P.nome], M.galope ? this.galope : 0), ph = mod1(this.fase - at), C = P.C;
       if (!P.pe) {
@@ -285,7 +285,9 @@ export class Quadrupede {
     b.copy(e).sub(a); let D = b.length(); const teto = l1 + l2, fim = teto * (P.felino ? 0.94 : 0.985);
     P.estica = D / teto; if (D > fim) D = fim + (teto * 0.999 - fim) * (1 - Math.exp(-(D - fim) / (teto * 0.999 - fim)));
     D = max(D, abs(l1 - l2) * 1.08 + 0.02 * teto); b.normalize();
-    c.set(f0, 0, f1).multiplyScalar(P.l.front ? -1 : 1); c.addScaledVector(b, -c.dot(b)).normalize(); // para onde o joelho (ou cotovelo) aponta
+    // para onde o joelho (ou cotovelo) aponta: um quarto de volta a partir da perna, no plano do corpo. Projetar a frente do corpo
+    // dava no mesmo com a pata embaixo, mas sumia e saltava de lado com a perna esticada na horizontal (galope)
+    c.crossVectors(lado.set(-f1, 0, f0), b).multiplyScalar(P.l.front ? -1 : 1).normalize();
     const A = acos(cl((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1));
     const jo = P.jo || (P.jo = new THREE.Vector3()), he = P.he || (P.he = new THREE.Vector3());
     jo.copy(a).addScaledVector(b, cos(A) * l1).addScaledVector(c, sin(A) * l1); he.copy(a).addScaledVector(b, D);
