@@ -20,8 +20,8 @@ function ondula(m) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = windUniforms.uTime;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-  { float dorso = smoothstep(-0.1, 0.75, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); float cinza = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
-    diffuseColor.rgb = mix(mix(vec3(cinza), diffuseColor.rgb, 0.45) * 0.62, vec3(0.50, 0.60, 0.30) * cinza * 0.24, dorso); }`);
+  { float dorso = smoothstep(-0.45, 0.6, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); float cinza = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+    diffuseColor.rgb = mix(mix(vec3(cinza), diffuseColor.rgb, 0.45) * 0.42, vec3(0.50, 0.58, 0.32) * cinza * 0.15, dorso); }`);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -109,8 +109,28 @@ export class Fish {
       f.ang += d * Math.min(1, dt * 1.5);
       const sp = f.big ? 45 : 70 + noise.noise(f.seed + 9, t) * 30;
       let nx = f.x + Math.cos(f.ang) * sp * dt, ny = f.y + Math.sin(f.ang) * sp * dt;
-      // margem à frente: vira
-      if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > (f.big ? -36 : -13)) { f.ang += Math.PI * (0.6 + Math.random() * 0.5); nx = f.x; ny = f.y; }
+      // margem à frente: dá a volta nadando, para o lado mais fundo (antes virava de um quadro para o outro)
+      const raso = f.big ? -36 : -13;
+      f.volta = (f.volta || 0) - dt;
+      if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > raso) {
+        if (f.volta <= 0) { // procura em volta por onde a água continua funda
+          let nota = 1e9;
+          for (let k = -6; k < 6; k++) {
+            const a = f.ang + k * 0.524, c = Math.cos(a), n = Math.sin(a), v = [35, 70, 110].reduce((t, r) => t + Math.max(H(f.x + c * r, f.y + n * r), raso - 12), 0) + Math.abs(k) * 1.5;
+            if (v < nota) { nota = v; f.rumo = a; }
+          }
+        }
+        f.volta = 0.35;
+      }
+      if (f.volta > 0) { const g = Math.atan2(Math.sin(f.rumo - f.ang), Math.cos(f.rumo - f.ang)); f.ang += Math.sign(g) * Math.min(Math.abs(g), dt * (f.big ? 2.2 : 5)) - d * Math.min(1, dt * 1.5); nx = f.x + (nx - f.x) * 0.45; ny = f.y + (ny - f.y) * 0.45; }
+      f.ang = Math.atan2(Math.sin(f.ang), Math.cos(f.ang));
+      // um não nada por dentro do outro
+      if (!f.big) for (const o of this.fish) {
+        if (o === f || !o.alive || o.big) continue;
+        const dx = nx - o.x, dy = ny - o.y, l = Math.hypot(dx, dy), r = (f.size + o.size) * 0.75;
+        if (l < r && l > 0.01) { const e = Math.min(40, (r - l) * 2.5) * dt / l; nx += dx * e; ny += dy * e; }
+      }
+      if (H(nx, ny) > raso && H(nx, ny) > H(f.x, f.y)) { nx = f.x; ny = f.y; }
       f.x = nx;
       f.y = ny;
       // salto de vez em quando (só os pequenos): arco acima da água e respingo
