@@ -93,14 +93,15 @@ try {
     const c = await conta('carne_crua'); await p.evaluate(() => { const g = __game; g.combat.aoAbater({ x: g.player.x, y: g.player.y, sp: { cave: true, carne: 5 } }); g.combat.aoAbater({ x: g.player.x, y: g.player.y, sp: { cave: true, carne: 0 } }); }); mede(await conta('carne_crua') === c + 5, 'bicho da caverna dá a carne na hora; morcego não dá');
     const r = await p.evaluate(async () => { // tirado do fogo no meio do gesto: um assado só
       const g = __game, v = g.vida, K = v.cozinha, B = g.itens.mochila, dorme = (ms) => new Promise((ok) => setTimeout(ok, ms)); for (const e of [...K.noFogo]) K.tira(e);
-      const e = K.finca('carne', 0, g.campfire, v.playerMesh.maos.coisas.carne); e.t = 25; const n = B.conta('carne_assada'), reserva = K.reserva.carne.length; Object.assign(g.player, { x: g.campfire.x + 61, y: g.campfire.y, vx: 0, vy: 0, attack: null });
+      Object.assign(g.player, { x: g.campfire.x + 61, y: g.campfire.y, z: g.world.groundZ(g.campfire.x + 61, g.campfire.y), vx: 0, vy: 0, attack: null }); await dorme(300);
+      const e = K.finca('carne', 0, v.fogo, v.playerMesh.maos.coisas.carne); e.t = 25; const n = B.conta('carne_assada'), reserva = K.reserva.carne.length;
       v.tiraDoFogo(e); await dorme(500); const comecou = !!v.ocupado; K.tira(e); v.ganha(v.vira(e)); await dorme(4500); return [comecou, B.conta('carne_assada') - n, K.reserva.carne.length - reserva];
     });
     mede(r[0] && r[1] === 1 && r[2] === 1, 'retirada dupla do fogo não duplica ' + JSON.stringify(r));
     await vai(beira.x, beira.y, beira.ax, beira.ay); await tecla('Digit5'); await espera(600);
     const q = await p.evaluate(async () => { // peixe numa lança longe não impede a pesca, e chega à mochila quando ela volta
       const g = __game, P = g.vida.pesca, dorme = (ms) => new Promise((ok) => setTimeout(ok, ms)), l = { fim: false }; P.longe = { grande: false, lanca: l }; await dorme(300);
-      const f = g.fish.fish.find((q) => q.alive && !q.big), a = P.j.mira(); Object.assign(f, { x: g.player.x + Math.cos(a) * 60, y: g.player.y + Math.sin(a) * 60, vel: 0 }); const livre = !!P.alvo(a), n = g.itens.mochila.conta('peixe_cru'); l.fim = true; await dorme(4500); return [livre, g.itens.mochila.conta('peixe_cru') - n];
+      const f = g.fish.fish.find((q) => q.alive && !q.big), a = P.j.mira(); Object.assign(f, { x: g.player.x + Math.cos(a) * 60, y: g.player.y + Math.sin(a) * 60, vel: 0 }); const livre = !!P.alvo(a), porque = [P.beira, !!P.na, P.quieto, g.player.z, g.player.swimming, a, g.player.angle, Math.hypot(f.x - g.player.x, f.y - g.player.y)], n = g.itens.mochila.conta('peixe_cru'); l.fim = true; await dorme(4500); return [livre, g.itens.mochila.conta('peixe_cru') - n, porque];
     });
     mede(q[0] && q[1] === 1, 'peixe na lança arremessada ' + JSON.stringify(q)); await tecla('Digit1');
     await vai(F.x + 200, F.y + 200, F.x + 400, F.y + 300); await p.evaluate(() => { const g = __game, P = g.player; P.hp = P.maxHp = 1e4; g.dinos.enabled = true; const m = g.dinos.spawn('onca', P.x + 80, P.y + 40); m.z = g.world.groundZ(m.x, m.y); g.combat.hitAnimal(m, 999, m.x, m.y, m.z + 60); }); await espera(2600);
@@ -143,6 +144,7 @@ try {
     await vai(beira.x, beira.y, beira.ax, beira.ay); await tecla('Digit5'); await p.evaluate(() => { __game.gameCam.pitch = 0.5; });
     let ok = false; const t = Date.now(); while (Date.now() - t < 40000 && !(ok = await p.evaluate(() => { const g = __game; return !!g.vida.pesca.alvo(g.gameCam.yaw); }))) { await p.evaluate(([x, y]) => { const g = __game; g.gameCam.yaw = Math.atan2(y - g.player.y, x - g.player.x); }, [beira.ax, beira.ay]); await espera(250); }
     mede(ok, `peixe ao alcance em ${((Date.now() - t) / 1000).toFixed(0)} s`); await foto('pesca-0');
+    const viu = await p.waitForFunction(() => /fisgar/.test(__game.vida.dica()), null, { timeout: 15000 }).then(() => true, () => false); mede(viu && await p.evaluate(() => __game.fish.fish.every((f) => Number.isFinite(f.x + f.y + f.ang))), 'o aviso de fisgar aparece e nenhum peixe se perde');
     let pegou = false; for (let i = 0; i < 8 && !pegou; i++) { await p.waitForFunction(() => { const g = __game; return !g.player.attack && g.vida.pesca.alvo(g.gameCam.yaw); }, null, { timeout: 25000 }).catch(() => {}); await p.mouse.move(960, 500); await p.mouse.down(); await espera(30); await p.mouse.up(); await espera(170); await foto('pesca-1'); await espera(260); await foto('pesca-2'); pegou = await p.evaluate(() => !!__game.vida.pesca.na); console.log('tentativa', i + 1, pegou); if (!pegou) await fim(); }
     if (pegou) { await p.waitForFunction(() => __game.vida.ato?.nome === 'soltar', null, { timeout: 5000 }); await ate(0.9); await foto('pesca-3'); await ate(1.35); await foto('pesca-4'); await ate(1.8); await foto('pesca-5'); await fim(); }
     mede((await estado()).bolsa.peixe_cru >= 1, 'peixe na mochila'); await tecla('Digit1');

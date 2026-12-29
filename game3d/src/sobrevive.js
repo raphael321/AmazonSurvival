@@ -340,8 +340,9 @@ export class Sobrevive {
   dica() {
     if (this.sentado) return this.podeDormir() ? 'R — dormir até amanhecer · ande para levantar' : this.pertoDoFogo() ? 'Descansando perto do fogo · ande para levantar' : 'Descansando · perto do fogo é melhor';
     if (this.ocupado) return '';
-    const a = this.acao(); if (a) return a.texto;
-    if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) return this.pesca.alvo(this.mira()) ? 'Clique — fisgar o peixe' : this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem';
+    const a = this.acao(); if (a && !a.fraco) return a.texto; // com a lança na mão, o peixe vem antes de beber
+    if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) return (this.pesca.alvo(this.mira()) ? 'Clique — fisgar o peixe' : this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem') + (a ? ' · E — beber' : '');
+    if (a) return a.texto;
     if (this.pertoDoFogo() && this.v.descanso < 85) return 'R — sentar perto do fogo';
     const m = this.podeUsar() && Math.min(this.v.fome, this.v.sede) < 45 && this.melhor();
     return m ? `Q — ${m === 'cuia' ? 'beber da cuia' : 'comer ' + ITENS[m].nome.toLowerCase()}` : '';
