@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ruido, sorte } from './gruta.js';
-import { naGruta } from './rochagruta.js';
+import { peleMinerio } from './rochagruta.js';
 import { recebe } from './itens.js';
 
 // Minério da caverna. Cada veio é uma faixa colorida na própria rocha, com pedaços encaixados num nicho.
@@ -12,11 +12,11 @@ export const guardaMinerio = (id, n) => recebe(id, n);
 
 // veio: cor na rocha (linear); golpes: pancadas até soltar; rende: quantos itens cada pedaço dá
 export const TIPOS = {
-  hematita: { nome: 'hematita', veio: [0.17, 0.045, 0.03], golpes: 3, rende: 2, tam: [9, 13] },
+  hematita: { nome: 'hematita', veio: [0.135, 0.046, 0.032], golpes: 3, rende: 2, tam: [9, 13] },
   cassiterita: { nome: 'cassiterita', veio: [0.075, 0.045, 0.028], golpes: 3, rende: 2, tam: [8, 11] },
-  malaquita: { nome: 'malaquita', veio: [0.03, 0.21, 0.12], golpes: 2, rende: 2, tam: [8, 12] },
-  ouro: { nome: 'ouro', veio: [0.52, 0.47, 0.38], golpes: 3, rende: 1, tam: [7, 10] },
-  ametista: { nome: 'ametista', veio: [0.17, 0.08, 0.28], golpes: 2, rende: 1, tam: [9, 13] },
+  malaquita: { nome: 'malaquita', veio: [0.034, 0.135, 0.085], golpes: 2, rende: 2, tam: [8, 12] },
+  ouro: { nome: 'ouro', veio: [0.34, 0.30, 0.245], golpes: 3, rende: 1, tam: [7, 10] },
+  ametista: { nome: 'ametista', veio: [0.115, 0.072, 0.165], golpes: 2, rende: 1, tam: [9, 13] },
 };
 // onde procurar cada um: túnel, salão ou galeria (número)
 const ONDE = [['hematita', 'tunel'], ['hematita', 'tunel'], ['hematita', 'salao'], ['cassiterita', 'salao'], ['hematita', 'salao'], ['cassiterita', 'salao'], ['malaquita', 0], ['malaquita', 0], ['hematita', 0], ['ouro', 2], ['ouro', 2], ['cassiterita', 2], ['ametista', 1], ['ametista', 1], ['hematita', 1]];
@@ -73,8 +73,10 @@ function pedra(s, det, amassa, facetas) {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(amassa(v.x, v.y, v.z, s)); p.setXYZ(i, v.x, v.y, v.z); }
   if (facetas) g = g.toNonIndexed(); g.computeVertexNormals(); return g.index ? g.toNonIndexed() : g;
 }
-const quebra = (x, y, z, s) => { let k = 1.15; for (let i = 0; i < 11; i++) { const a = 6.28 * sorte(i, s), b = Math.acos(2 * sorte(i, s + 50) - 1), d = Math.sin(b) * Math.cos(a) * x + Math.cos(b) * y + Math.sin(b) * Math.sin(a) * z; if (d > 0.05) k = Math.min(k, (0.68 + 0.26 * sorte(i, s + 90)) / d); } return k + 0.05 * (ruido(x * 5 + s, y * 5, z * 5) - 0.5); }; // cortes planos, como rocha partida
-const cachos = (x, y, z, s) => { let k = 0.62; for (let i = 0; i < 16; i++) { const a = 6.28 * sorte(i, s), b = Math.acos(2 * sorte(i, s + 50) - 1), d = Math.sin(b) * Math.cos(a) * x + Math.cos(b) * y + Math.sin(b) * Math.sin(a) * z, q = 0.86 + 0.09 * sorte(i, s + 70); if (d > q) k = Math.max(k, 0.62 + 0.4 * Math.sqrt((d - q) / (1 - q))); } return k; }; // rim: bolhas encostadas
+const plano = (i, s, x, y, z) => { const a = 6.28 * sorte(i, s), b = Math.acos(2 * sorte(i, s + 50) - 1); return Math.sin(b) * Math.cos(a) * x + Math.cos(b) * y + Math.sin(b) * Math.sin(a) * z; };
+const aspero = (x, y, z, s) => 0.16 * (ruido(x * 2.3 + s, y * 2.3, z * 2.3) - 0.5) + 0.09 * (ruido(x * 5.5, y * 5.5 + s, z * 5.5) - 0.5) + 0.05 * (ruido(x * 11, y * 11, z * 11 + s) - 0.5);
+const quebra = (x, y, z, s) => { let k = 1.12; for (let i = 0; i < 19; i++) { const d = plano(i, s, x, y, z); if (d > 0.05) k = Math.min(k, (0.64 + 0.30 * sorte(i, s + 90)) / d); } return k + aspero(x, y, z, s); }; // cortes planos, como rocha partida
+const cachos = (x, y, z, s) => { let k = 0; for (let i = 0; i < 9; i++) { const d = plano(i, s, x, y, z), q = 0.80 + 0.12 * sorte(i, s + 70); if (d > q) k = Math.max(k, Math.sqrt((d - q) / (1 - q))); } return 0.90 * quebra(x, y, z, s) + 0.13 * k; }; // rocha partida com crosta em gomos
 function cristal(lados, r, h, ponta, topo) {
   const g = new THREE.LatheGeometry([[0, 0], [r * 0.9, 0], [r, h * ponta], [r * topo, h], [0, h]].map(([a, b]) => new THREE.Vector2(a, b)), lados).toNonIndexed(); g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
 }
@@ -89,13 +91,13 @@ function drusa(s, quantos, faz) { // cristais saindo de uma base de rocha
 }
 const ROCHA = [0.30, 0.21, 0.14], tom = (c, k) => c.map((v) => v * k), base = (s) => { const g = pedra(s, 3, quebra, true); g.scale(0.95, 0.5, 0.95); g.translate(0, -0.22, 0); return pinta(g, (x, y, z) => tom(ROCHA, 0.7 + 0.6 * ruido(x * 4, y * 4, z * 4 + s))); };
 const FORMA = {
-  hematita: (s) => pinta(pedra(s, 5, cachos), (x, y, z) => { const k = Math.hypot(x, y, z), v = ruido(x * 5, y * 5, z * 5); return k < 0.7 ? [0.16, 0.035, 0.02] : v > 0.62 ? [0.15, 0.045, 0.03] : [0.075 + 0.03 * v, 0.068, 0.07]; }),
-  malaquita: (s) => pinta(pedra(s, 5, cachos), (x, y, z) => { const k = 0.5 + 0.5 * Math.sin(Math.hypot(x, y, z) * 46 + 3 * ruido(x * 2, y * 2, z * 2)); return [0.012 + 0.05 * k, 0.12 + 0.26 * k, 0.065 + 0.15 * k]; }),
+  hematita: (s) => pinta(pedra(s, 9, quebra), () => [1, 1, 1]), // cor, faixas e fios vêm de peleMinerio
+  malaquita: (s) => pinta(pedra(s + 3, 9, cachos), () => [1, 1, 1]),
   cassiterita: (s) => mergeGeometries([base(s), ...drusa(s, 9, (t) => pinta(cristal(4, 0.27 * t + 0.08, 0.95 * t, 0.5, 0.12), (x, y) => tom([0.10, 0.052, 0.03], 0.35 + 1.1 * y)))]),
   ametista: (s) => mergeGeometries([base(s), ...drusa(s, 17, (t) => pinta(cristal(6, 0.17 * t + 0.05, 1.15 * t, 0.68, 0.05), (x, y) => { const k = Math.min(1, y / 0.9); return [0.10 + 0.20 * k, 0.05 + 0.055 * k, 0.17 + 0.36 * k]; }))]),
-  ouro: (s) => pinta(pedra(s, 5, quebra), (x, y, z) => { const f = Math.abs(ruido(x * 3.1 + s, y * 3.1, z * 3.1) - 0.5), g = f < 0.035 || ruido(x * 9, y * 9 + s, z * 9) > 0.80; return g ? [0.78, 0.43, 0.075] : tom([0.62, 0.57, 0.49], 0.6 + 0.5 * ruido(x * 6, y * 6, z * 6)); }),
+  ouro: (s) => pinta(pedra(s + 6, 9, quebra), () => [1, 1, 1]),
 };
-const PELE = { hematita: { roughness: 0.34, metalness: 0.25 }, malaquita: { roughness: 0.38 }, cassiterita: { roughness: 0.2 }, ametista: { roughness: 0.12 }, ouro: { roughness: 0.33 } };
+const PELE = { hematita: 0, malaquita: 1, ouro: 2, cassiterita: 3, ametista: 3 };
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _g = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
@@ -105,18 +107,18 @@ export class Minerios {
     this.grupo = new THREE.Group(); scene.add(this.grupo);
     for (const tipo of Object.keys(TIPOS)) {
       const L = this.lista.filter((p) => p.tipo === tipo); if (!L.length) continue;
-      const m = (this.malhas[tipo] = new THREE.InstancedMesh(FORMA[tipo](7), naGruta(new THREE.MeshStandardMaterial({ name: 'minerio_' + tipo, vertexColors: true, ...PELE[tipo] }), 'minerio'), L.length));
+      const m = (this.malhas[tipo] = new THREE.InstancedMesh(FORMA[tipo](7), peleMinerio('minerio_' + tipo, PELE[tipo]), L.length));
       L.forEach((p, i) => { p.i = i; p.malha = m; this.assenta(p); this.poe(p); }); this.grupo.add(m);
     }
     // o toco que sobra: rocha partida com resto do minério, escondido atrás do pedaço até ele sair
-    const t = (this.tocos = new THREE.InstancedMesh(base(3), naGruta(new THREE.MeshStandardMaterial({ name: 'minerio_toco', vertexColors: true, roughness: 0.85 }), 'minerio'), this.lista.length)), c = new THREE.Color();
+    const t = (this.tocos = new THREE.InstancedMesh(base(3), peleMinerio('minerio_toco', 3), this.lista.length)), c = new THREE.Color();
     this.lista.forEach((p, i) => { _n.set(p.n[0], p.n[2], p.n[1]); t.setMatrixAt(i, _m.compose(_p.set(p.x, p.z, p.y), _q.setFromUnitVectors(Y, _n), _s.setScalar(p.r * 0.62))); const v = TIPOS[p.tipo].veio; t.setColorAt(i, c.setRGB(...v.map((x) => 0.45 + x * 1.9))); });
     this.grupo.add(t);
     for (const m of [...Object.values(this.malhas), t]) { m.computeBoundingSphere(); m.boundingSphere.radius += 80; m.receiveShadow = true; }
   }
 
-  assenta(p) { // encaixado: um terço para dentro da rocha
-    p.pos = new THREE.Vector3(p.x + p.n[0] * p.r * 0.3, p.z + p.n[2] * p.r * 0.3, p.y + p.n[1] * p.r * 0.3);
+  assenta(p) { // encaixado: metade para dentro da rocha
+    p.pos = new THREE.Vector3(p.x, p.z, p.y);
     p.rot = new THREE.Quaternion().setFromUnitVectors(Y, _n.set(p.n[0], p.n[2], p.n[1])).multiply(_g.setFromAxisAngle(Y, p.giro)); p.tam = p.r;
   }
   poe(p) { p.malha.setMatrixAt(p.i, _m.compose(p.pos, p.rot, _s.setScalar(p.tam))); p.malha.instanceMatrix.needsUpdate = true; }
@@ -139,7 +141,7 @@ export class Minerios {
   bate(p) {
     p.vida--; p.treme = 1; if (!this.vivos.includes(p)) this.vivos.push(p);
     if (p.vida > 0) { p.pos.addScaledVector(_n.set(p.n[0], p.n[2], p.n[1]), 1.1); p.rot.multiply(_g.setFromAxisAngle(_s.set(1, 0, 0), 0.09)); return false; } // já cedeu um pouco
-    this.mudou = true; p.estado = 'cai'; p.vel = new THREE.Vector3(p.n[0], 0, p.n[1]).multiplyScalar(62).setY(46); p.eixo = new THREE.Vector3(-p.n[1], 0, p.n[0]); p.w = 7; p.t = 0;
+    this.mudou = true; p.estado = 'cai'; p.vel = new THREE.Vector3(p.n[0], 0, p.n[1]).multiplyScalar(62).setY(46); p.eixo = new THREE.Vector3(-p.n[1], 0, p.n[0]); p.w = 7; p.t = 0; p.preso = p.r * 2.4;
     return true;
   }
 
@@ -167,7 +169,10 @@ export class Minerios {
   update(dt) {
     for (let k = this.vivos.length - 1; k >= 0; k--) {
       const p = this.vivos[k]; let fica = true;
-      if (p.estado === 'cai') {
+      if (p.estado === 'cai' && p.preso > 0) { // sai do nicho antes de cair
+        const k = Math.min(p.preso, 170 * dt); p.preso -= k; p.pos.addScaledVector(_n.set(p.n[0], p.n[2], p.n[1]), k); p.rot.premultiply(_g.setFromAxisAngle(p.eixo, 2.5 * dt)); this.poe(p);
+        if (this.cave.gruta.d(p.pos.x, p.pos.z, p.pos.y) < -p.r * 0.75) p.preso = 0;
+      } else if (p.estado === 'cai') {
         p.t += dt; p.vel.y -= 620 * dt; const x = p.pos.x, y = p.pos.z; p.pos.addScaledVector(p.vel, dt);
         if (this.cave.gruta.d(p.pos.x, p.pos.z, p.pos.y) > -p.r * 0.45 && p.vel.y > -40) { p.pos.x = x; p.pos.z = y; p.vel.x *= -0.2; p.vel.z *= -0.2; }
         p.rot.premultiply(_g.setFromAxisAngle(p.eixo, p.w * dt));

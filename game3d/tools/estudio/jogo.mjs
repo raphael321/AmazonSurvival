@@ -83,7 +83,7 @@ try {
       for (const [n, [a, b]] of Object.entries(L)) { await vai(...a, b[0], b[1]); await p.waitForTimeout(1300); await foto('gruta-' + n); if (['tunel', 'entrada', 'salao', 'camara1'].includes(n)) console.log(n, JSON.stringify(await mede(3))); }
       const V = await p.evaluate(() => __game.combat ? __game.cave.minerios.veios.map((v) => ({ tipo: v.tipo, x: v.x, y: v.y, z: v.chao, n: v.n })) : null), vistos = new Set();
       await p.evaluate(() => { const g = __game; if (g.mochila) { g.mochila.poe('picareta', 1); g.inv.sel = 'picareta'; } });
-      for (const v of V || []) { if (vistos.has(v.tipo)) continue; vistos.add(v.tipo); const t = Math.atan2(v.n[1], v.n[0]) + 0.35; await vai(v.x + Math.cos(t) * 84, v.y + Math.sin(t) * 84, v.z, v.x, v.y, 95); await p.waitForTimeout(1200); await foto('minerio-' + v.tipo); }
+      for (const v of V || []) { if (vistos.has(v.tipo)) continue; vistos.add(v.tipo); const t = Math.atan2(v.n[1], v.n[0]) + 0.35; await vai(v.x + Math.cos(t) * 84, v.y + Math.sin(t) * 84, v.z, v.x, v.y, 95); await p.evaluate(() => { __game.gameCam.yaw += 0.45; }); await p.waitForTimeout(1200); await foto('minerio-' + v.tipo); }
       const v = V && V.find((q) => q.tipo === 'malaquita');
       if (v) { // bate até soltar um pedaço, fotografa a pancada e recolhe com E
         await vai(v.x + v.n[0] * 66, v.y + v.n[1] * 66, v.z, v.x, v.y, 120); await p.waitForTimeout(700);

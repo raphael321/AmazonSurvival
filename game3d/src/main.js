@@ -393,7 +393,7 @@ function inCaveHint() {
 /** Pedaço de minério solto ao alcance da mão. */
 const minerioPerto = () => (player.subsolo && cave.ready ? cave.minerios.solto(player.x, player.y, player.z) : null);
 // há bicho ou fruta ao alcance do E? Eles vêm antes de subir
-const temComQuem = () => !!minerioPerto() || Math.hypot(capy.x - player.x, capy.y - player.y) < 85 || !!world.nearestFruitBush(player.x, player.y, 80) || !!obras.usa(player, gameCam.yaw, abreMovel) || !!coleta.usa(player, gameCam.yaw);
+const temComQuem = () => !!minerioPerto() || Math.hypot(capy.x - player.x, capy.y - player.y) < 85 || (!player.subsolo && !!world.nearestFruitBush(player.x, player.y, 80)) || !!obras.usa(player, gameCam.yaw, abreMovel) || !!coleta.usa(player, gameCam.yaw);
 // aviso de que dá para subir: olha à frente do corpo quatro vezes por segundo
 let beira = null, _beiraT = 0;
 function procuraBeira(dt) {
@@ -585,7 +585,7 @@ function update(dt) {
   else if (minerioPerto()) hint = `E — recolher ${ITENS[minerioPerto().tipo].nome.toLowerCase()}`;
   else if (player.subsolo && cave.ready && cave.minerios.naFrente(player.x, player.y, player.z, player.angle, 104)) hint = inv.id === 'picareta' ? 'Clique — quebrar o minério' : 'Minério na rocha: precisa de uma picareta';
   else if ((uso = obras.usa(player, gameCam.yaw, abreMovel))) hint = uso.texto;
-  else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
+  else if (!player.subsolo && world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
   else if (beira && !player.salta) hint = beira;
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {

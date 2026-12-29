@@ -63,8 +63,9 @@ export function rochaGruta() {
   float veio = texture2D(tRocha, vec2((vPG.x + vPG.z) / 150.0, vPG.y / 1500.0)).g, umido = clamp(smoothstep(0.34, 0.66, gG * 0.8 + veio * 0.6 - 0.15 * abs(gN.y)) * 0.8 + vG3.y, 0.0, 1.0);
   diffuseColor.rgb *= gC * (0.75 + 1.5 * gG) * mix(vec3(1.0), vec3(0.52, 0.52, 0.50), umido);
   float poca = smoothstep(0.35, 0.75, vG3.z); diffuseColor.rgb *= 1.0 - 0.55 * poca;
-  float gM = texture2D(tRocha, vec2(vPG.x + vPG.z, vPG.y * 1.9) / 61.0).g, minerio = smoothstep(0.40, 0.54, vV.a + (gM - 0.40) * 0.9) * smoothstep(0.02, 0.12, vV.a);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vV.rgb * (0.45 + 1.5 * gM), minerio);`)
+  float gM = texture2D(tRocha, vec2(vPG.x + vPG.z, vPG.y * 1.9) / 88.0).g, gF = texture2D(tRocha, vec2((vPG.x + vPG.z) / 120.0, vPG.y / 26.0)).g; // fios deitados na camada, não uma mancha
+  float minerio = smoothstep(0.34, 0.86, vV.a * 0.85 + (gM - 0.40) * 0.55 + (gF - 0.40) * 0.95) * smoothstep(0.03, 0.30, vV.a) * 0.85;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vV.rgb * (0.35 + 1.0 * gM + 0.9 * dot(gC, vec3(0.3333))), minerio);`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `vec3 nX = texture(tNR, vec3(gP.zy, ${c})).xyz, nY = texture(tNR, vec3(gP.xz, ${c})).xyz, nZ = texture(tNR, vec3(gP.xy, ${c})).xyz;
   float roughnessFactor = clamp(mix(dot(vec3(nX.z, nY.z, nZ.z), gW), 0.3, umido * 0.7), 0.1, 1.0);
   roughnessFactor = mix(mix(roughnessFactor, 0.36, minerio), 0.05, poca);`)
@@ -74,9 +75,54 @@ export function rochaGruta() {
       .replace('#include <aomap_fragment>', /* glsl */ `{ // de fora, a luz do dia morre logo depois da boca; quem está dentro enxerga pela tocha
     float fora = smoothstep(150.0, 330.0, dot(cameraPosition.xz - uBoca.xy, uBoca.zw)), fundo = 230.0 - dot(vPG.xz - uBoca.xy, uBoca.zw);
     float breu = mix(1.0, 0.05, fora * smoothstep(0.0, 210.0, fundo));
-    reflectedLight.indirectDiffuse *= breu * vG3.x; reflectedLight.directDiffuse *= breu * mix(0.6, 1.0, vG3.x); reflectedLight.indirectSpecular *= breu * vG3.x; reflectedLight.directSpecular *= breu * vG3.x;
+    reflectedLight.indirectDiffuse *= breu * vG3.x; reflectedLight.directDiffuse *= breu * mix(0.6, 1.0, vG3.x); reflectedLight.indirectSpecular *= breu * vG3.x * mix(1.0, 0.06, poca); reflectedLight.directSpecular *= breu * vG3.x * (1.0 - 3.4 * poca * (1.0 - poca)); // sem fio aceso na beira da água
+    if (poca > 0.01) { // a poça espelha a caverna: escura, com a claridade da chaminé quando o reflexo passa por ela
+      vec3 olho = normalize(vPG - cameraPosition), rf = vec3(olho.x, -olho.y, olho.z); vec2 pc = uCham.xz - vPG.xz; float tr = max(0.0, dot(pc, rf.xz) / max(1e-4, dot(rf.xz, rf.xz)));
+      float hr = vPG.y + rf.y * tr, perto = smoothstep(95.0, 20.0, length(pc - rf.xz * tr)) * smoothstep(uCham.y - 260.0, uCham.w, hr), fr = 0.02 + 0.98 * pow(1.0 - abs(olho.y), 5.0);
+      reflectedLight.indirectSpecular += (uDia * 0.10 * perto + vec3(0.030, 0.021, 0.013)) * fr * poca; }
     // o alto da chaminé está claro: a saída fica depois da curva
     float alto = smoothstep(uCham.y, uCham.w, vPG.y) * smoothstep(210.0, 120.0, distance(vPG.xz, uCham.xz)); reflectedLight.indirectDiffuse += diffuseColor.rgb * uDia * alto * alto; }`);
+  });
+}
+
+/** Pedaço de minério. A cor nasce no próprio pedaço (não escorrega quando ele cai) e a base é a rocha da parede.
+ *  tipo: 0 hematita, 1 malaquita, 2 ouro, 3 cristal (cor por vértice) */
+export function peleMinerio(nome, tipo) {
+  const c = CAMADAS.indexOf('chao_rocha') + '.0';
+  return naGruta(new THREE.MeshStandardMaterial({ name: nome, vertexColors: true, roughness: 0.6 }), 'minerio', (sh) => {
+    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tNR: { value: CHAO_NR }, uTipo: { value: tipo } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL, vNL; varying float vS; varying mat3 vM;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  vL = position; vNL = normal; mat4 mI = modelViewMatrix;
+  #ifdef USE_INSTANCING
+    mI = modelViewMatrix * instanceMatrix; vS = fract(float(gl_InstanceID) * 0.618) * 7.0;
+  #endif
+  vM = mat3(normalize(mI[0].xyz), normalize(mI[1].xyz), normalize(mI[2].xyz));`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform sampler2D tRocha; uniform highp sampler2DArray tNR; uniform float uTipo; varying vec3 vL, vNL; varying float vS; varying mat3 vM;
+vec3 mW; float triG(vec3 p) { return texture2D(tRocha, p.zy).g * mW.x + texture2D(tRocha, p.xz).g * mW.y + texture2D(tRocha, p.xy).g * mW.z; }`)
+      .replace('#include <color_fragment>', /* glsl */ `
+  mW = pow(abs(normalize(vNL)), vec3(3.0)); mW /= mW.x + mW.y + mW.z;
+  vec3 mP = vL * 0.19 + vS; float g1 = triG(mP), g2 = triG(mP * 3.1 + 0.37), g3 = triG(mP * 0.45 + 0.71), mR = 0.8, mM = 0.0;
+  vec3 mC, arenito = vec3(0.30, 0.20, 0.13) * (0.25 + 1.9 * g1) * (0.6 + 0.9 * g2);
+  if (uTipo < 0.5) { // hematita: aço escuro com grão que brilha e ferrugem nas falhas
+    float f = smoothstep(0.30, 0.52, g3 * 0.6 + g1 * 0.5);
+    mC = mix(vec3(0.115, 0.030, 0.016) * (0.5 + 1.6 * g2), vec3(0.085, 0.080, 0.084) * (0.35 + 1.9 * g2), f); mM = 0.55 * f; mR = mix(0.9, 0.30 + 0.5 * (1.0 - g2), f);
+  } else if (uTipo < 1.5) { // malaquita: faixas em volta de centros
+    vec3 q = vL - vec3(0.45, 0.5, -0.3); float b = 0.5 + 0.5 * sin((min(length(q), length(vL + vec3(0.5, -0.35, -0.35)) + 0.13) + (g3 - 0.4) * 0.35) * 58.0);
+    mC = mix(vec3(0.010, 0.062, 0.036), vec3(0.060, 0.235, 0.135), b * b * 0.8 + 0.2 * g2) * (0.45 + 1.4 * g1); mR = 0.38 + 0.45 * g2;
+  } else if (uTipo < 2.5) { // quartzo leitoso, manchas de ferro e fios de ouro
+    float fio = 1.0 - smoothstep(0.0, 0.022, abs(g3 - 0.42 + (g2 - 0.4) * 0.07)), ferro = smoothstep(0.40, 0.62, g3 * 0.5 + g1 * 0.6);
+    fio *= smoothstep(0.28, 0.40, g1); mC = mix(vec3(0.40, 0.355, 0.30), vec3(0.24, 0.105, 0.035), ferro * 0.75) * (0.4 + 1.3 * g2);
+    mC = mix(mC, vec3(0.80, 0.47, 0.11), fio); mM = fio; mR = mix(0.32 + 0.5 * g1, 0.28, fio);
+  } else { mC = vColor.rgb * (0.45 + 1.25 * g2); mR = 0.13 + 0.45 * g1; }
+  float solta = uTipo > 2.5 ? 1.0 : smoothstep(0.02, 0.42, vL.y + (g1 - 0.4) * 1.3 + (g2 - 0.4) * 0.5); // perto da parede ainda é arenito
+  diffuseColor.rgb = mix(arenito, mC, solta) * mix(0.45, 1.0, smoothstep(-0.25, 0.5, vL.y));`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.9, mR, solta);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mM * solta;')
+      .replace('#include <normal_fragment_maps>', /* glsl */ `vec3 aX = texture(tNR, vec3(mP.zy, ${c})).xyz * 2.0 - 1.0, aY = texture(tNR, vec3(mP.xz, ${c})).xyz * 2.0 - 1.0, aZ = texture(tNR, vec3(mP.xy, ${c})).xyz * 2.0 - 1.0;
+  normal = normalize(normal + vM * (vec3(0.0, -aX.y, aX.x) * mW.x + vec3(aY.x, 0.0, -aY.y) * mW.y + vec3(aZ.x, -aZ.y, 0.0) * mW.z) * (uTipo > 2.5 ? 0.45 : 1.5));`)
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= 0.3; reflectedLight.indirectDiffuse *= mix(0.4, 1.0, smoothstep(-0.2, 0.6, vL.y));'); // o reflexo ambiente é o do céu, que não chega aqui
   });
 }
 
