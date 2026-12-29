@@ -598,6 +598,21 @@ Ao juntar com a versão do navegador (mesmo dia):
 - **Subir e construir**: dá para subir no assoalho de até 2,35 m pela beira, mas não através de parede. `beiraDeSubir` passou a cruzar as malhas com duas linhas na altura do corpo (`Physics.barra`). Com a casa sem paredes, 33 de 44 pontos em volta deixam subir; com paredes, 2, os do vão da porta.
 - **Malha esticada numa foto da frente**: apareceu só com os bichos apagados à força pelo teste. Repetido o mesmo corte aqui, não voltou, e nenhuma pele nem peça repetida estava esticada. Foi fechada uma sobra encontrada na procura: a cópia de um bicho já retirado continuava no cálculo do borrão de movimento por até 40 quadros (`src/movimento.js`). Não está provado que era a causa.
 
+### 2026-12-29 · Fome, sede, cansaço e febre, com caça, pesca e fogueira
+
+Mesmo pedido do raphael (jogo mais interativo). Referência: Green Hell. Regra que guiou tudo: comer, beber, pescar e cozinhar são gestos que se veem no personagem, com a mão chegando na coisa.
+
+- **Contas** (`src/vitais.js`, só números, provadas por `tools/estudio/vitais.mjs`): fome acaba em 25 minutos, sede em 15, descanso em 31. São um primeiro chute para ajustar jogando. A vida só volta com o corpo alimentado. Fraqueza aparece na postura e no passo antes de virar perda de vida.
+- **Febre** vem de água barrenta e carne crua, com sorte no meio. Cura com descanso, água fervida e chá de casca de ipê.
+- **Gestos** (`src/gestos-vida.js`): a arma vai para a cintura ou as costas, o gesto acontece e a arma volta (`src/maos.js`). A pessoa anda sozinha até o lugar certo antes de começar; mexer cancela.
+- **Câmera**: num gesto parado ela desliza para um lado sem tronco na frente e depois volta. Quem mexe no mouse manda.
+- **Caça**: a carne sai em quatro cortes de facão, não na hora do abate. O corpo fica até o fim do corte.
+- **Pesca com lança**: parado na beira, os peixes chegam; andando na água, fogem. O golpe mira onde o peixe vai estar. Lança arremessada também pega.
+- **Fogueira**: espeto fincado onde a mão o deixou; 22 segundos no ponto, 48 começa a queimar. A cuia ferve a água em 24. Vale em qualquer fogueira.
+- **Teclas**: E faz o que o lugar oferece, Q come ou bebe o que mais falta, R senta, enche a cuia no rio e, à noite ao pé do fogo, dorme até amanhecer.
+- **Ouriços de castanha refeitos por código**: o modelo antigo era laranja e tinha meio metro.
+- **Ver sem abrir o jogo**: `tools/estudio/gestos.mjs` desenha um gesto quadro a quadro. No jogo, `tools/estudio/vida.mjs` joga cada parte com o teclado e fotografa.
+
 ### 2026-12-29 · O jogo continua de onde parou
 
 O raphael aprovou o item "salvar o jogo: base e mochila continuam lá quando você volta". O PR 24 já guardava mochila, construções e o que está no chão, no navegador.

@@ -8,6 +8,7 @@ import { CAMPOS, GUARDAS } from './golpes.js';
 const { Vector3: V, Quaternion: Q, MathUtils: U } = THREE;
 const N = Object.values(CAMPOS).reduce((a, b) => a + b, 0), ONDE = {};
 { let i = 0; for (const [k, n] of Object.entries(CAMPOS)) { ONDE[k] = i; i += n; } }
+const BOCA = [-0.01, 0.03, 0.13]; // da junta da cabeça, no espaço dela (m)
 const lista = (q, base) => { const v = base ? base.slice() : new Array(N).fill(0); for (const k in CAMPOS) if (q[k]) q[k].forEach((x, i) => (v[ONDE[k] + i] = x)); return v; };
 
 /** Curva por todas as poses, sem quina e sem passar do ponto. quadros: [[t, números]] */
@@ -72,7 +73,7 @@ export class Gesto {
   v3(k) { return new V(this.pega(k), this.pega(k, 1), this.pega(k, 2)); }
 
   /** Põe a pose no esqueleto, depois da marcha e antes das pernas. w: peso; anda: quanto a marcha manda na bacia. */
-  aplica(w, anda) {
+  aplica(w, anda, alvo = null, mira = null) {
     const e = this.e, g = this.pega.bind(this), parado = w * (1 - anda), resp = Math.sin(this.t * 2.2) * 0.006;
     for (const n of OSSOS) this.antes[n].copy(e.local[n]);
     // bacia: parada, é toda do golpe; em marcha fica com as pernas
@@ -82,22 +83,43 @@ export class Gesto {
     const peito = gira(g('p'), g('p', 1) * (1 - 0.25 * anda), g('p', 2)), h = e.D.Hips.clone();
     const D2 = e.D.Spine2.clone().slerp(peito, w);
     for (const [n, k] of [['Spine', 0.34], ['Spine1', 0.67], ['Spine2', 1]]) { e.poe(n, h.clone().slerp(D2, k)); e.limita(n); }
+    // barranco alto, água embaixo: o corpo se dobra o que falta ao braço
+    const quanto = this.atual?.golpe.alcanca && alvo ? U.clamp(Math.max(g('a', 1), g('a', 3)), 0, 1) * parado : 0;
+    const braco = e.desvio.RightForeArm.length() + e.desvio.RightHand.length(), sobra = alvo ? U.lerp(0.2, 0.07, U.smoothstep(e.P.RightArm.y - alvo.y, braco * 1.36, braco * 1.36 + 0.16)) : 0; // perto, o punho precisa de folga; longe, o braço estica
+    for (let i = 0, soma = 0; i < 5 && quanto > 0; i++) {
+      const falta = Math.min(alvo.distanceTo(e.P.RightArm) - (braco + sobra), 0.5 - soma) * quanto; if (falta < 0.004) break;
+      soma += falta; e.poe('Hips', gira(falta * 45, 0, 0).multiply(e.D.Hips));
+      for (const n of ['Spine', 'Spine1', 'Spine2']) { e.poe(n, gira(falta * 75, 0, 0).multiply(e.D[n])); e.limita(n); }
+      e.anda();
+    }
     const olha = gira(g('c'), g('c', 1), 0);
     e.poe('Neck', e.D.Spine2.clone().slerp(olha, 0.5)); e.limita('Neck');
     e.poe('Head', olha); e.limita('Head');
     const d = this.v3('d'), dir = this.v3('l').normalize(), meio = () => e.P.LeftArm.clone().add(e.P.RightArm).multiplyScalar(0.5);
     d.y += resp;
+    if (mira && g('a', 1) > 0.001) dir.lerp(mira, U.clamp(g('a', 1), 0, 1)).normalize();
     // clavícula: acompanha a mão que vai longe ou alto
     const c0 = meio(), el = c0.clone().add(d);
     for (const [L, p] of [['Right', el], ['Left', g('k') > 0.5 ? el.clone().addScaledVector(dir, g('k', 1)) : c0.clone().add(this.v3('e'))]]) {
       const l = ladoDoOsso(L), r = p.clone().sub(e.P[L + 'Arm']).applyQuaternion(e.D.Spine2.clone().invert());
       e.poe(L + 'Shoulder', e.D.Spine2.clone().multiply(gira(0, -l * U.clamp(r.z * 34 - 8, -14, 16), l * U.clamp((r.y + 0.15) * 34, 0, 18)))); e.limita(L + 'Shoulder');
     }
-    const ponto = c0.add(d);
+    const ponto = c0.clone().add(d);
+    // boca e alvo do mundo: a mão chega lá de verdade, seja qual for a altura do chão ou da água
+    const G = this.atual?.golpe, boca = () => e.P.Head.clone().add(new V(...(G?.boca || BOCA)).applyQuaternion(e.D.Head));
+    if (g('a') > 0.001) ponto.lerp(boca(), U.clamp(g('a'), 0, 1));
+    if (alvo && g('a', 1) > 0.001) ponto.lerp(alvo, U.clamp(g('a', 1), 0, 1));
     e.agarra('Right', ponto, dir, this.v3('q').normalize(), this.v3('g'));
     this.mira.copy(dir);
     const s = U.smoothstep(g('k'), 0, 1); // mão no cabo: quem leva é passo.seguraCabo(), depois que a arma assenta
-    if (s < 0.999) { e.braco('Left', c0.clone().sub(d).add(this.v3('e')), null, 35); e.poe('LeftHand', e.D.LeftForeArm.clone().multiply(gira(-8))); e.limita('LeftHand'); }
+    const pol = this.v3('m');
+    if (pol.lengthSq() > 0.2) { // mão esquerda com gesto próprio
+      const p = c0.clone().add(this.v3('e')), sep = new V(...(G?.separa || [0.09, 0, 0]));
+      if (g('a', 2) > 0.001) p.lerp(boca().add(sep), U.clamp(g('a', 2), 0, 1));
+      if (alvo && g('a', 3) > 0.001) p.lerp(alvo.clone().add(sep), U.clamp(g('a', 3), 0, 1));
+      const q = this.v3('q'); q.x *= -1;
+      e.agarra('Left', p, pol.normalize(), q.normalize(), this.v3('n'));
+    } else if (s < 0.999) { e.braco('Left', c0.clone().add(this.v3('e')), null, 35); e.poe('LeftHand', e.D.LeftForeArm.clone().multiply(gira(-8))); e.limita('LeftHand'); }
     this.cabo = s * w; // a mão esquerda fecha no cabo
     for (const n of OSSOS) if (!/Leg|Foot|Toe|Hips/.test(n)) e.local[n].copy(this.antes[n].slerp(e.local[n], /Arm|Hand|Shoulder|Neck|Head/.test(n) ? w : 1));
     e.anda();

@@ -10,6 +10,8 @@ export const LIGACOES = {
   corre: { teclas: ['ShiftLeft', 'ShiftRight'], botoes: [10] }, // apertar o direcional esquerdo
   pula: { teclas: ['Space'], botoes: [0] }, // A
   interage: { teclas: ['KeyE'], botoes: [2] }, // X
+  consome: { teclas: ['KeyQ'], botoes: [14] }, // direcional digital para a esquerda
+  descansa: { teclas: ['KeyR'], botoes: [11] }, // apertar o direcional direito
   fabrica: { teclas: ['KeyC'], botoes: [3] }, // Y
   golpe: { teclas: ['Mouse0'], botoes: [7] }, // gatilho direito
   arremessa: { teclas: ['KeyF', 'Mouse2'], botoes: [6] }, // gatilho esquerdo
