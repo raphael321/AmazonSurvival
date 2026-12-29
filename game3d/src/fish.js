@@ -114,11 +114,12 @@ export class Fish {
       const raso = f.big ? -36 : -13;
       f.volta = (f.volta || 0) - dt;
       if (G) f.volta = 0; // quem pesca manda: o peixe vem até a beira
-      else if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > raso) {
-        if (f.volta <= 0) { // procura em volta por onde a água continua funda
-          let nota = 1e9;
+      else if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > raso || H(nx, ny) > raso) {
+        if (f.volta <= 0 || f.preso > 0.3) { // procura em volta por onde a água continua funda
+          let nota = 1e9; f.preso = 0;
           for (let k = -6; k < 6; k++) {
-            const a = f.ang + k * 0.524, c = Math.cos(a), n = Math.sin(a), v = [35, 70, 110].reduce((t, r) => t + Math.max(H(f.x + c * r, f.y + n * r), raso - 12), 0) + Math.abs(k) * 1.5;
+            const a = f.ang + k * 0.524, c = Math.cos(a), n = Math.sin(a); let v = Math.abs(k) * 1.5, seco = false;
+            for (const r of [12, 35, 70, 110]) { const h = H(f.x + c * r, f.y + n * r); seco ||= h > raso; v += seco ? Math.max(h, raso + 6) : Math.max(h, raso - 12); } // água funda atrás de um raso não vale
             if (v < nota) { nota = v; f.rumo = a; }
           }
         }
@@ -132,7 +133,7 @@ export class Fish {
         const dx = nx - o.x, dy = ny - o.y, l = Math.hypot(dx, dy), r = (f.size + o.size) * 0.75;
         if (l < r && l > 0.01) { const e = Math.min(40, (r - l) * 2.5) * dt / l; nx += dx * e; ny += dy * e; }
       }
-      if (H(nx, ny) > raso && H(nx, ny) > H(f.x, f.y)) { nx = f.x; ny = f.y; }
+      if (H(nx, ny) > raso + (f.volta > 0 ? 3 : 0) && H(nx, ny) > H(f.x, f.y)) { nx = f.x; ny = f.y; f.preso = (f.preso || 0) + dt; } else f.preso = 0;
       f.x = nx;
       f.y = ny;
       // salto de vez em quando (só os pequenos): arco acima da água e respingo
