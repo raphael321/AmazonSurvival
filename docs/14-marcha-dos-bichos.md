@@ -46,7 +46,10 @@ Isso vale para os quatro bichos: na prova, os trancos dos outros ficaram na mesm
 A revisão independente achou e foram corrigidos: um trovão antes da primeira fuga estragava a posição e fazia os bichos sumirem;
 perseguida na beira do rio, ela travava no barranco (42 de 120 casos, agora nenhum); corria por cima da água; o aviso dela escondia o de um bicho perigoso.
 
-Ainda abaixo do ideal: ao parar de repente depois do galope a perna de trás dá um tranco maior que o da onça e o da capivara;
+O tranco da perna de trás era na arrancada, não na parada: o calcanhar passava rente ao quadril e a coxa virava de uma vez. Com `folga` ele passa
+por baixo, e com `troca` o galope entra mais cedo (`arrancada.mjs`: mediana de cerca de 450° para 325°; a onça fica perto de 110°). Só a cutia usa os dois.
+
+Ainda abaixo do ideal: em algumas arrancadas o punho da frente dá um tranco de um ou dois quadros na passagem do trote ao galope;
 deitada em ladeira, a barriga entra até 5 cm no chão; o tranco da corrida cresce com a velocidade (314° na régua da prova, a 6,9 m/s).
 
 ## Rodada da revisão independente (28/12)
