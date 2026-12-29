@@ -32,7 +32,7 @@ export const MARCHAS = {
   cutia: {
     ficha: [F(0.1, 0.8, 0.72, 0.21, 0.09, 0.03, 0.006), F(0.4, 1.5, 0.62, 0.24, 0.13, 0.05, 0.012), F(0.95, 2.3, 0.46, 0.47, 0.17, 0.06, 0.022), F(1.6, 3.2, 0.36, 0.5, 0.2, 0.07, 0.03)],
     galope: [F(1.4, 3.4, 0.32, 0, 0.17, 0.06, 0.04), F(4.8, 7.6, 0.18, 0, 0.2, 0.07, 0.08)],
-    tras: { canela: [134, 120, 80, 42], sai: 46, dobra: 66, dentro: 0.85, casa: 0.03 }, frente: { casa: -0.02, canela: [112, 102, 66, 28], sai: 42, dobra: 90, dentro: 0.8 },
+    tras: { canela: [134, 120, 80, 42], sai: 46, dobra: 66, dentro: 0.85, casa: 0.03 }, frente: { casa: 0.025, canela: [112, 102, 66, 28], sai: 42, dobra: 90, dentro: 0.8 },
     ombro: 0.06, giro: 4, rola: 2, cabeca: 0.9, curva: 4,
   },
   // saurópode: sempre com apoio em diagonal, frente 31 a 44% depois da de trás (pegadas do Cretáceo), pernas de coluna
@@ -178,7 +178,7 @@ export class Quadrupede {
     const vx = this.v > 0.02 * h ? this.vx : 0, vy = this.v > 0.02 * h ? this.vy : 0, tApoio = f.apoio * this.ciclo;
     B.group.updateMatrixWorld(true);
     // ponto do corpo (frente, lado) no mundo daqui a t segundos
-    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 : deita * P.l.alt * 0.16 + senta * P.l3 * 1.5)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
+    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 : deita * P.l.alt * 0.16 + senta * P.l3 * 2.1)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
     for (const P of this.pernas) {
       const at = lerp((P.l.front ? f.par : 0) + (P.l.left ? 0 : 0.5), GALOPE[P.nome], M.galope ? this.galope : 0), ph = mod1(this.fase - at), C = P.C;
       if (!P.pe) {
@@ -222,7 +222,7 @@ export class Quadrupede {
       }
       if (maos > 0.001 && P.l.front && boca) { // segurando a comida: as duas mãos juntas na altura da boca
         const s = suave(maos), l = boca.lado * P.lado, a1 = (maos * (1 - maos)) * 0.5 * h;
-        px = lerp(px, boca.x - sx * l + cx * a1, s); py = lerp(py, boca.y + cx * l + sx * a1, s); pz = lerp(pz, boca.z, s); pg = d.a; incl = lerp(incl, -12, s); if (K) canela = lerp(canela, 205, s);
+        px = lerp(px, boca.x - sx * l + cx * a1, s); py = lerp(py, boca.y + cx * l + sx * a1, s); pz = lerp(pz, boca.z, s); pg = d.a; incl = lerp(incl, 20, s); if (K) canela = lerp(canela, 250, s);
       }
       if (solto > 0.001) {
         // no ar: estica na subida, junta as patas à frente para receber na descida. Na água: rema

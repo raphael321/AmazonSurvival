@@ -43,7 +43,7 @@ export const SPECIES = {
   // cutia: caça pequena, de dia, no chão da mata. Não enfrenta ninguém: para, escuta e dispara em zigue-zague. ~55 cm
   cutia: {
     nome: 'Cutia', marcha: 'cutia', biped: false, rig: 'cutia', presa: true, aggressive: false, habitat: 'mata', length: 27, walk: 27, run: 330, turn: 8, hp: 10, carne: 2,
-    bodyW: 4, bodyH: 9, galopa: true, onda: 9, vista: 1900, deita: 0.46, pasta: 1.2, senta: { gira: 0.62, avanca: 0.185, desce: -0.034, abaixa: 0.13 }, tomba: -0.42, cai: [-0.42, 0.3], reflexo: 0.3, maos: [0.205, -0.085, 0.017],
+    bodyW: 4, bodyH: 9, galopa: true, onda: 9, vista: 1900, deita: 0.46, pasta: 1.2, senta: { gira: 0.7, avanca: 0.185, desce: -0.07, abaixa: 0.13 }, tomba: -0.42, cai: [-0.42, 0.3], reflexo: 0.3, maos: [0.205, -0.085, 0.017],
     pelo: { compr: 0.85, fio: 0.1, cai: 1.5, gris: 0.75, camadas: 0.8, alcance: 0.5 }, pele: { tam: 0.7, forca: 0.15, rugas: 0.15 },
   },
 };

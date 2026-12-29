@@ -236,7 +236,7 @@ def cutia():
     dentro = eh_orelha * suave(0.1, 0.5, Nq @ n)
     # oliva mosqueado na frente, laranja vivo na garupa, nuca preta, pernas quase pretas, barriga amarelada
     C = np.tile([0.066, 0.043, 0.017, 1.0], (len(V), 1))
-    mistura(C, [0.200, 0.060, 0.0095], suave(0.015, -0.135, x + 0.35 * (0.25 - z)) * suave(0.115, 0.165, z))
+    mistura(C, [0.175, 0.058, 0.0115], suave(0.045, -0.165, x + 0.35 * (0.25 - z)) * suave(0.115, 0.165, z))
     mistura(C, [0.075, 0.034, 0.014], suave(0.285, 0.330, z) * suave(0.10, 0.02, x) * suave(-0.215, -0.120, x) * 0.75)
     mistura(C, [0.030, 0.021, 0.015], suave(0.030, 0.095, x) * suave(0.222, 0.196, x) * suave(0.026, 0.004, q[:, 1] - 0.25 * (z - 0.30)) * suave(0.262, 0.300, z) * 0.9)
     mistura(C, [0.230, 0.132, 0.052], suave(-0.55, -0.92, N[:, 2]) * suave(0.125, 0.140, z) * suave(0.23, 0.10, x) * 0.7)
@@ -246,7 +246,7 @@ def cutia():
     mistura(C, [0.150, 0.080, 0.057], suave(0.280, 0.300, x) * 0.7)
     mistura(C, [0.070, 0.042, 0.024], perto(U_OLHO, 0.0125, 0.0080) * 0.8)
     mistura(C, [0.080, 0.042, 0.030], eh_orelha)
-    mistura(C, [0.235, 0.082, 0.056], dentro)
+    mistura(C, [0.175, 0.075, 0.053], dentro)
     mistura(C, [0.020, 0.010, 0.008], perto(U_NARIZ, 0.0042, 0.0022))
     mistura(C, [0.035, 0.018, 0.014], np.exp(-((z - U_BOCA(x)) / 0.0018) ** 2) * suave(0.262, 0.275, x) * 0.85)
     mistura(C, [0.070, 0.050, 0.034], suave(0.016, 0.011, z) * np.where(x < 0, suave(-0.088, -0.084, x), suave(0.0935, 0.0965, x)))

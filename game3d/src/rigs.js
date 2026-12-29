@@ -36,6 +36,8 @@ const _inv = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
+let COMIDA = null; // forma e material da semente, iguais para todas
+
 export class RigBody {
   constructor(scene, gltf, sp) {
     this.scene = scene;
@@ -286,7 +288,15 @@ export class RigBody {
         const [f, c, l] = sp.maos, roi = Math.sin(d.t * 17) * 0.004 * this.len; this.root.updateMatrixWorld(true);
         const H = this.bones.Head_2, p = _v.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, f * this.len).addScaledVector(H.userData.upAxis, c * this.len + roi).applyMatrix4(H.matrixWorld);
         boca = { x: p.x, y: p.z, z: p.y, lado: l * L };
+        // o que ela rói: uma semente entre as mãos, presa à cabeça porque é a cabeça que as mãos seguem
+        if (!this.comida) {
+          COMIDA ||= [new THREE.SphereGeometry(1, 12, 9), new THREE.MeshStandardMaterial({ color: '#4a2a12', roughness: 0.7 })];
+          this.comida = new THREE.Mesh(...COMIDA); H.add(this.comida);
+          this.comida.position.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, (f + 0.012) * this.len).addScaledVector(H.userData.upAxis, (c + 0.02) * this.len);
+        }
+        this.comida.scale.set(1, 0.85, 1.15).multiplyScalar(0.021 * this.len);
       }
+      if (this.comida) this.comida.visible = d.maos > 0.5;
       this.quatro.pes(d, (x, y) => (d.proprioZ && d.swim > 0.5 ? d.z : G(x, y)) - 0.3, { solto: this.solto, nado: d.swim, deita: d.rest, vz: d.vz || 0, senta, maos: d.maos || 0, boca });
       this.ultima ||= this.legs.flatMap((l) => l.chain.map((b) => [b, b.quaternion.clone()]));
       for (const u of this.ultima) u[1].copy(u[0].quaternion);

@@ -1,7 +1,7 @@
 // Prova do comportamento da cutia, sem navegador: node tools/estudio/cutia.mjs
 // De que distância ela foge de quem vem parado, andando e correndo, se foge também da onça, e se o jogador a alcança.
 import { abre } from './cru.mjs';
-const { Dinos } = await abre("export { Dinos } from './dinos.js';"), HZ = 60;
+const { THREE, World3D, Dinos } = await abre("export { World3D } from './world3d.js'; export { Dinos } from './dinos.js';"), HZ = 60;
 const mundo = { groundZ: () => 40, floorAt: () => 40, naRocha: () => false, streamer: { propsNear: () => [] }, field: { H: () => 40, slope: () => 0, forest: () => true } };
 const media = (a) => a.reduce((s, x) => s + x, 0) / a.length, f0 = (x) => Math.round(x);
 let falhou = 0; const confere = (nome, ok, txt) => { if (!ok) falhou++; console.log(`${ok ? 'ok ' : 'NÃO'} ${nome}: ${txt}`); };
@@ -29,4 +29,16 @@ confere('devagarinho', devagar.n === N && devagar.d < 220, txt(devagar)); confer
   for (let i = 0; i < 600 * HZ; i++) { D.update(1 / HZ, P, []); t[c.state] = (t[c.state] || 0) + 1; if (![c.x, c.y, c.a, c.speed, c.senta, c.maos].every(Number.isFinite)) ruim++; }
   confere('dia dela', !ruim && ['come', 'fareja', 'walk', 'idle'].every((s) => t[s] > 0), Object.entries(t).map(([k, v]) => `${k} ${f0(v / 6 / HZ)}%`).join(', ')); }
 { const D = new Dinos(null, mundo), P = { x: 300, y: 0, z: 40 }, c = D.spawn('cutia', 0, 0); D.spotFor = () => null; const m = c.damage(12); confere('morre com um golpe', m && c.dead, `vida ${c.sp.hp}, carne ${c.sp.carne}`); }
+// trovão antes da primeira fuga: ninguém pode virar NaN e sumir
+{ const D = new Dinos(null, mundo), P = { x: 900, y: 0, z: 40 }, c = D.spawn('cutia', 0, 0), o = D.spawn('onca', 300, 0); D.spotFor = () => null; c.assusta(1, 3); for (let i = 0; i < 6 * HZ; i++) D.update(1 / HZ, P, []);
+  confere('trovão', D.todos.length === 2 && [c.x, c.y, o.x, o.y].every(Number.isFinite), `${D.todos.length} de 2 bichos em cena, ela correu ${f0(Math.hypot(c.x, c.y))}`); }
+// terreno de verdade, na beira do rio, com alguém atrás por 30 s: não pode ficar presa no barranco nem correr pelo rio
+{ const W = new World3D(new THREE.Scene(), {}), f = W.field, beira = []; let presas = 0, pior = 0, agua = 0, t = 0, casos = 60;
+  for (let y = -2600; y <= 3000; y += 60) for (let x = -2600; x <= 3000; x += 60) { const h = f.H(x, y); if (h < 6 || h > 60) continue; for (let k = 0; k < 8; k++) if (f.H(x + Math.cos(k * 0.785) * 90, y + Math.sin(k * 0.785) * 90) < -10) { beira.push([x, y, k * 0.785]); break; } }
+  for (let n = 0; n < casos; n++) {
+    const [x, y, a] = beira[Math.floor((n + 0.5) * beira.length / casos)], D = new Dinos(null, W), c = D.spawn('cutia', x, y), P = { x: x - Math.cos(a) * 500, y: y - Math.sin(a) * 500, z: 40 }; D.spotFor = () => null; let ant = [x, y], s = 0, m = 0;
+    for (let i = 0; i < 30 * HZ; i++) { const dx = c.x - P.x, dy = c.y - P.y, d = Math.hypot(dx, dy); if (d > 30) { P.x += dx / d * 100 / HZ; P.y += dy / d * 100 / HZ; } D.update(1 / HZ, P, []); t++; if (f.H(c.x, c.y) < -2) agua++;
+      if (i % HZ === HZ - 1) { s = c.state === 'flee' && Math.hypot(c.x - ant[0], c.y - ant[1]) < 6 ? s + 1 : 0; m = Math.max(m, s); ant = [c.x, c.y]; } }
+    pior = Math.max(pior, m); if (m >= 4) presas++; }
+  confere('barranco', !presas && agua / t < 0.05, `${presas} de ${casos} presas por 4 s ou mais (pior ${pior} s), ${(100 * agua / t).toFixed(1)}% do tempo na água rasa`); }
 process.exit(falhou ? 1 : 0);
