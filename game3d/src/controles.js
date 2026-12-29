@@ -13,6 +13,10 @@ export const LIGACOES = {
   fabrica: { teclas: ['KeyC'], botoes: [3] }, // Y
   golpe: { teclas: ['Mouse0'], botoes: [7] }, // gatilho direito
   arremessa: { teclas: ['KeyF', 'Mouse2'], botoes: [6] }, // gatilho esquerdo
+  mochila: { teclas: ['Tab', 'KeyI'], botoes: [9] }, // start
+  construir: { teclas: ['KeyB'], botoes: [12] },
+  gira: { teclas: ['KeyR'], botoes: [15] },
+  desmonta: { teclas: ['KeyX'], botoes: [13] },
   mapa: { teclas: ['KeyM'], botoes: [8] },
   itemAntes: { teclas: [], botoes: [4] },
   itemDepois: { teclas: [], botoes: [5] },
@@ -37,6 +41,7 @@ export class Controles {
   constructor(entrada, { mouse2 = () => true, ligacoes = LIGACOES } = {}) {
     this.e = entrada; this.mouse2 = mouse2; this.lig = ligacoes;
     this.botoes = new Set(); this.novos = new Set(); this.anda = [0, 0]; this.olha = [0, 0]; this.corrida = false;
+    this.calado = null; // conjunto das únicas ações que valem agora (tela aberta); null = todas
   }
 
   /** Uma vez por quadro, antes de tudo: lê o controle, se houver. */
@@ -54,11 +59,13 @@ export class Controles {
   }
 
   segura(acao) {
+    if (this.calado && !this.calado.has(acao)) return false;
     const l = this.lig[acao];
     return this.e.down(...l.teclas) || (acao === 'corre' ? this.corrida : l.botoes.some((b) => this.botoes.has(b)));
   }
 
   aperta(acao) {
+    if (this.calado && !this.calado.has(acao)) return false;
     const l = this.lig[acao];
     return this.e.hit(...l.teclas) || (l.teclas.includes('Mouse0') && this.e.clicked) || (l.teclas.includes('Mouse2') && this.e.clicked2 && this.mouse2()) || l.botoes.some((b) => this.novos.has(b));
   }
@@ -66,6 +73,7 @@ export class Controles {
   /** [direita, trás], de comprimento até 1 */
   eixo() {
     const s = (a) => (this.segura(a) ? 1 : 0);
+    if (this.calado) return [0, 0];
     return ateUm(s('direita') - s('esquerda') + this.anda[0], s('tras') - s('frente') + this.anda[1]);
   }
 }

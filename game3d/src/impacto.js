@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Tudo em duas malhas instanciadas, com tamanho fixo: nada nasce durante o jogo.
 
 const N = 160, TALHOS = 40, G = 620;
-const COR = { madeira: ['#b88f5a', '#a47a48', '#5a4632'], casca: ['#4a3a2a', '#5e4b36'], carne: ['#4d0d0a', '#5f120d'], terra: ['#4b3826', '#5d4630'], pedra: ['#8d877a', '#6f6a60'] };
+const COR = { madeira: ['#b88f5a', '#a47a48', '#5a4632'], casca: ['#4a3a2a', '#5e4b36'], carne: ['#4d0d0a', '#5f120d'], terra: ['#4b3826', '#5d4630'], pedra: ['#8d877a', '#6f6a60'], folha: ['#3c5522', '#566f2c', '#6d7a34'] };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color(), _v = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 
 function talho() { // corte em cunha: lenho claro no fundo, casca levantada nas bordas

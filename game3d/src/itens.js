@@ -22,11 +22,11 @@ item('material', 100, [
 ]);
 // da caverna: quem extrai é minerio.js
 item('material', 100, [
-  ['hematita', 'Hematita', 'Minério de ferro, cinza-avermelhado e pesado. Funde com carvão.', { icone: 'minerio', minerio: true }],
-  ['cassiterita', 'Cassiterita', 'Minério de estanho, marrom e brilhante.', { minerio: true, tom: '#6a4a32' }],
-  ['malaquita', 'Malaquita', 'Minério de cobre, verde em faixas.', { minerio: true, tom: '#3f8a6b' }],
-  ['ouro', 'Ouro', 'Pepitas presas na rocha.', { minerio: true, tom: '#d9a83a' }],
-  ['ametista', 'Ametista', 'Quartzo roxo, de geodos.', { minerio: true, tom: '#7d5aa6' }],
+  ['hematita', 'Hematita', 'Minério de ferro, cinza-avermelhado e pesado. Funde com carvão.', { icone: 'minerio', minerio: true, tom: '#7c4a44' }],
+  ['cassiterita', 'Cassiterita', 'Minério de estanho, marrom e brilhante.', { icone: 'minerio', minerio: true, tom: '#6a4a32' }],
+  ['malaquita', 'Malaquita', 'Minério de cobre, verde em faixas.', { icone: 'minerio', minerio: true, tom: '#3f8a6b' }],
+  ['ouro', 'Ouro', 'Pepitas presas na rocha.', { icone: 'minerio', minerio: true, tom: '#d9a83a' }],
+  ['ametista', 'Ametista', 'Quartzo roxo, de geodos.', { icone: 'minerio', minerio: true, tom: '#7d5aa6' }],
 ]);
 item('comida', 30, [
   ['camucamu', 'Camu-camu', 'Fruta azeda da beira do rio. A capivara adora.', { vida: 6 }],
@@ -36,8 +36,8 @@ item('comida', 30, [
   ['peixe_cru', 'Peixe cru', 'Fisgado no rio. Melhor assar.'],
   ['peixe_assado', 'Peixe assado', 'Assado na brasa, no espeto.'],
 ]);
-item('remedio', 30, [['casca_ipe', 'Casca de ipê-roxo', 'Fervida na cuia, vira um chá amargo contra a febre.']]);
-item('utensilio', 1, [['cuia', 'Cuia', 'Metade de um fruto de cuieira. Pega água e vai ao fogo para ferver.']]);
+item('remedio', 30, [['casca_ipe', 'Casca de ipê-roxo', 'Fervida na cuia, vira um chá amargo contra a febre.', { icone: 'madeira', tom: '#8a4a3c' }]]);
+item('utensilio', 1, [['cuia', 'Cuia', 'Metade de um fruto de cuieira. Pega água e vai ao fogo para ferver.', { icone: 'cantil' }]]);
 item('ferramenta', 1, [
   ['facao', 'Facão', 'Abre caminho na mata e colhe fibra em dobro.'],
   ['machado', 'Machado', 'Derruba árvores depressa.'],
@@ -47,6 +47,24 @@ item('ferramenta', 1, [
 ]);
 ITENS.lanca = { id: 'lanca', nome: 'Lança', sobre: 'Longo alcance, e dá para arremessar.', tipo: 'ferramenta', pilha: 5, icone: 'lanca' };
 item('municao', 60, [['flecha', 'Flecha', 'Para o arco.']]);
+
+/** O que se constrói: gasta o material direto, na hora de colocar. movel = fica solto no chão ou no assoalho. */
+export const OBRAS = {};
+const obra = (id, nome, sobre, pede, mais) => { OBRAS[id] = { id, nome, sobre, pede, icone: id, ...mais }; };
+obra('fundacao', 'Fundação', 'Assoalho sobre esteios. A casa começa por ela; as outras encostam nela.', { madeira: 10, corda: 2 });
+obra('parede', 'Parede', 'Ripas de paxiúba amarradas em duas travessas.', { madeira: 5, corda: 1 });
+obra('parede_porta', 'Parede com vão', 'Recebe uma porta.', { madeira: 4, corda: 1 });
+obra('parede_janela', 'Parede com janela', 'Janela com aba de palha.', { madeira: 4, palha: 3, corda: 1 });
+obra('porta', 'Porta', 'Encaixa na parede com vão.', { madeira: 3, corda: 1 });
+obra('telhado', 'Telhado de palha', 'Precisa de uma parede embaixo. Duas águas se encontram na cumeeira.', { madeira: 4, palha: 10, corda: 1 });
+obra('empena', 'Empena', 'Fecha o triângulo entre a parede e o telhado.', { madeira: 3, corda: 1 });
+obra('escada', 'Escada', 'Desce da beira da fundação até o chão.', { madeira: 4, corda: 1 });
+obra('cerca', 'Guarda-corpo', 'Para a varanda.', { madeira: 2, corda: 1 });
+obra('piso', 'Piso de cima', 'O segundo andar, apoiado nas paredes.', { madeira: 7, corda: 1 });
+obra('fogueira', 'Fogueira', 'Para cozinhar, fazer carvão e fundir minério.', { madeira: 4, pedra: 8 }, { movel: true });
+obra('bancada', 'Bancada', 'Para fazer ferramentas de ferro.', { madeira: 8, pedra: 4, corda: 2 }, { movel: true });
+obra('bau', 'Baú', 'Guarda o que não cabe na mochila.', { madeira: 6, corda: 1 }, { movel: true });
+obra('rede', 'Rede', 'Você acorda aqui se desmaiar.', { madeira: 4, fibra: 12, corda: 2 }, { movel: true });
 
 /** Receitas da mochila. onde: maos, bancada ou fogueira (tem de haver uma por perto). */
 export const RECEITAS = [];
@@ -139,6 +157,7 @@ export class Mochila {
 }
 
 /** A mochila do jogador: uma só no jogo inteiro.
+ *  mochila.aoSobrar(id, n): recebe o que não coube em quem não sabe devolver (coleta.js larga no chão).
  *  mochila.aoUsar = (id) => true: chamada ao clicar em "Comer" ou "Usar" na tela. Devolver true gasta um item. */
 export const mochila = new Mochila();
 /** Dá um item ao jogador. Devolve quantos não couberam: quem chamou deixa esse resto no mundo. */
