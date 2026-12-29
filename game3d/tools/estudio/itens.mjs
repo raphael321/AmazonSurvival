@@ -1,0 +1,24 @@
+// Prova do catálogo e da mochila, sem navegador: node tools/estudio/itens.mjs
+import { existsSync } from 'node:fs';
+import { ITENS, OBRAS, RECEITAS, Mochila } from '../../src/itens.js';
+let ruim = 0;
+const ok = (v, t) => { if (!v) ruim++; console.log(v ? 'ok  ' : 'ERRO', t); };
+const fora = RECEITAS.flatMap((r) => [r.faz, ...Object.keys(r.pede)]).filter((id) => !ITENS[id]);
+ok(!fora.length, `${Object.keys(ITENS).length} itens, ${RECEITAS.length} receitas, sem ingrediente inexistente ${fora}`);
+const semIcone = [...Object.values(ITENS), ...Object.values(OBRAS)].filter((i) => i.id !== 'espada' && !existsSync(new URL(`../../www/assets/icones/${i.icone}.png`, import.meta.url))).map((i) => i.id);
+ok(!semIcone.length && Object.values(OBRAS).every((o) => Object.keys(o.pede).every((id) => ITENS[id])), `${Object.keys(OBRAS).length} obras; todo item tem ícone ${semIcone}`);
+const m = new Mochila(4);
+ok(m.poe('madeira', 250) === 0 && m.conta('madeira') === 250 && m.casas.filter(Boolean).length === 3, 'pilhas de 100');
+ok(m.poe('pedra', 130) === 30 && m.conta('pedra') === 100, 'o que não cabe volta para quem deu');
+ok(!m.tira('madeira', 251) && m.conta('madeira') === 250, 'tirar mais do que há não tira nada');
+const c = new Mochila(1); c.poe('madeira', 100);
+ok(c.fabrica({ faz: 'carvao', qtd: 2, pede: { madeira: 2 } }) === 'cheia' && c.conta('madeira') === 100, 'mochila cheia: não perde material');
+const f = new Mochila(5); f.poe('fibra', 7); let avisos = []; f.ouve((id, n) => avisos.push(id + n));
+ok(f.fabrica(RECEITAS[0]) === 'fez' && f.conta('corda') === 1 && f.conta('fibra') === 2 && avisos.join() === 'fibra-5,corda1', 'fabrica corda, gasta fibra e avisa');
+ok(f.fabrica(RECEITAS[0]) === 'falta' && f.conta('fibra') === 2, 'sem fibra não faz');
+const a = new Mochila(3), b = new Mochila(3); a.poe('pedra', 60); b.poe('pedra', 70); a.move(0, 0, b);
+ok(b.casas[0].n === 100 && a.casas[0].n === 30, 'junta pilhas entre mochila e baú');
+a.move(0, 0); ok(a.conta('pedra') === 30, 'soltar no mesmo lugar não duplica nem some');
+const g = new Mochila(3); g.volta([['pedra', 5], ['coisa_velha', 2], null]); ok(g.conta('pedra') === 5 && !g.casas[1], 'jogo salvo: item desconhecido é ignorado');
+let deu = false; try { g.poe('nao_existe'); } catch { deu = true; } ok(deu, 'item sem cadastro acusa o erro na hora');
+process.exit(ruim ? 1 : 0);

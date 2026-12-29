@@ -219,7 +219,7 @@ export class PersonMesh {
     // arma na mão (guardada ao nadar e ao colher)
     const arma = nada > 0.5 || (this.gesto && this.gesto.nome === 'coletar') || p.semArma ? null : p.weapon || 'facao';
     for (const [n, o] of Object.entries(this.armas)) o.visible = n === arma;
-    if (arma) this.empunha.atualiza(arma, this.armas[arma], (1 - fc) * (1 - nada) * (1 - this.passo.gesto.peso), this.passo.corre * this.passo.anda, dt, this.passo.gesto);
+    if (arma) this.empunha.atualiza(arma, this.armas[arma], (1 - fc) * (1 - nada) * (1 - this.passo.gesto.peso) * (p.salta && p.salta.modo === 'sobe' ? 1 - this.passo.salto.solta : 1), this.passo.corre * this.passo.anda, dt, this.passo.gesto);
     const cabo = arma ? this.passo.gesto.cabo : 0;
     if (cabo > 0.01) this.passo.seguraCabo(...this.empunha.cabo(this.armas[arma]));
     this.passo.amacia(dt, arma);

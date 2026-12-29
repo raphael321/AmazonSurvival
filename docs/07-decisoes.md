@@ -559,3 +559,36 @@ Raphael pediu "cavernas bem modeladas com minérios". O túnel era um tubo e o s
 - **Picareta** (`src/picareta.js`): pedra lascada, cabo e fibra, como a receita. O golpe é a mistura de uma pose alta e uma baixa conforme a altura do minério.
 - **Testes sem navegador**: `gruta.mjs` (anda da boca ao fundo de cada galeria e volta), `picareta.mjs` (altura do bico) e `minerio.mjs` (extrai os 15 veios com corpo e física: 90% das pancadas com o bico a até 1,3 cm do minério no corpo masculino e 5,1 cm no feminino).
 - **Lascas dentro da caverna** caíam na altura do morro lá em cima; agora usam o piso da caverna.
+### 2026-12-29 · Subir em tronco, pedra e barranco
+
+Raphael: "n tem interação para subir/escalar coisas" (parado diante de um tronco alto). Só havia passar por cima, até 1,42 m.
+
+- **O que dá para subir**: de 0,7 a 2,35 m, com lugar plano em cima e altura livre para ficar em pé (`beiraDeSubir` em `src/transpor.js`). Vale tronco caído, pedra e barranco. Acima disso, não.
+- **Teclas**: Espaço passa por cima do que é baixo e sobe no que é alto; E sobe também no que é baixo. O aviso aparece ao encostar. Bicho e fruta ao alcance vêm antes no E.
+- **Movimento** (`'sobe'` em `src/salto.js`): mãos na beirada, um pé e depois o outro na parede, joelhos abertos, cotovelos viram para cima, corpo passa por cima dos braços, um pé pisa em cima e o outro chega por último. De 1,35 a 2 segundos, conforme a altura. O corpo vai até a mão quando o braço não alcança, porque o peso está nela.
+- **Prova**: `node tools/estudio/subida.mjs` (nove formas, dois corpos, cinco armas): mão a no máximo 13 cm da beirada, junta sem tranco acima de 40 graus por quadro, joelho a no máximo 9 cm para dentro da quina, contados com 5 cm de grossura, e pés embaixo do corpo no começo.
+- **Câmera**: quando um morro fica entre ela e o personagem, ela sobe por cima do morro em vez de só se aproximar.
+
+### 2026-12-29 · Imagem nítida dentro do aplicativo
+
+Raphael, jogando pelo app do Claude: "parece estar em 480p". Era quase isso: o ajuste automático contava em pontos da janela, sem a escala do Windows (125% no PC dele), e podia cair a 60% em cada lado. Numa janela de 900 x 600 pontos isso dá 540 x 360 pixels. No PC dele, a placa dedicada estava com 0% de uso, então o app pode estar rodando no vídeo integrado (não confirmado).
+
+- **A conta agora é em pixels da tela** (`proporcao` em `src/qualidade.js`). A imagem começa na resolução cheia, até 1920 x 1080. Sob carga, sai primeiro o detalhe de longe, depois os reflexos caros, e só então a resolução, nunca abaixo de 1,3 milhão de pixels ou da resolução cheia da janela, a que for menor.
+- **Tecla G**: imagem automática, nítida ou leve. Só a leve borra janela pequena, porque é escolha de quem joga. Fica guardada no navegador.
+- **No canto da tela**: resolução desenhada e nome da placa. No vídeo integrado, um aviso diz como escolher a placa dedicada no Windows, porque o pedido `powerPreference` do WebGL não garante a troca.
+
+### 2026-12-29 · Mochila, fabricação e casa peça por peça
+
+O raphael pediu o jogo mais interativo: construções, inventário e cavernas com minério. Esta parte é a mochila e a construção (as cavernas e a fome são de outras frentes).
+
+- **Itens num lugar só** (`src/itens.js`): 30 casas, pilhas, receitas e custos de obra. Quem dá um item chama `recebe(id, n)`, que devolve o que não coube. Nada se perde: a sobra fica no chão (`coleta.larga`).
+- **Catar do mundo** (`src/coleta.js`, `src/catados.js`): galhos e pedras saem da semente, sempre no mesmo lugar, e voltam em 10 minutos. Planta colhida fica rala até rebrotar, nunca some. Com o facão a colheita dobra.
+- **Árvore derrubada deixa toco e toras**, em vez de a madeira cair direto na barra. O toco fica salvo.
+- **Casa de palafita, em módulos de 3 x 3 m** (`src/casa.js` tem as regras, `src/obras.js` o jogo): assoalho sobre esteios, paxiúba amarrada com corda, telhado de palha. É a arquitetura ribeirinha, sem cópia de um povo específico. Os esteios resolvem terreno torto e beira de rio sem mexer no relevo.
+- **Clique coloca e gasta na hora**; desmontar devolve tudo. O castigo por errar atrapalharia quem está aprendendo a montar.
+- **Peça sem apoio cai** e devolve o material.
+- **Desenho pelo PropPool**, como a mata: um material só (`src/obra-material.js`, sete camadas de textura) e duas versões de cada peça. Nenhum shader ou luz nasce depois da abertura. A luz e a fumaça do fogo são uma só e vão para a fogueira mais perto.
+- **Corpos de colisão são caixas**, não a malha: ninguém engancha em nó de corda.
+- **Progresso salvo no navegador** (`src/salvo.js`), um por semente: mochila, casas, móveis, baús, tocos e o que está largado.
+- **Teclas**: Tab ou I mochila, C fabricar, B construir, X segurado desmonta; R ou roda gira a peça, só no modo de construir.
+- **Peças** são geradas por `tools/construcao/kit.mjs`; texturas, por `tools/construcao/texturas.py`. Testes: `tools/estudio/itens.mjs`, `casa.mjs` (regras) e `construir.mjs` (no jogo, com teclado e mouse).

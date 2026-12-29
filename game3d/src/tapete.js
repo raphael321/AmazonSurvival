@@ -45,6 +45,17 @@ export class Tapete {
     return { mesh: m, n: 0, feitas: new Set(), y0: 1e9, y1: -1e9, x: (bi + 0.5) * this.lado * this.cel, z: (bj + 0.5) * this.lado * this.cel };
   }
 
+  /** Encolhe a zero o que está onde fora(x, z) diz, sem refazer o bloco: nada pisca. */
+  apaga(x, z, r, fora) {
+    const meia = this.lado * this.cel / 2 + r;
+    for (const b of this.blocos.values()) {
+      if (Math.abs(b.x - x) > meia || Math.abs(b.z - z) > meia) continue;
+      const { aA, aB } = b.mesh.geometry.attributes; let mudou = false;
+      for (let o = 0; o < b.n * 4; o += 4) if (aB.array[o] && fora(aA.array[o], aA.array[o + 2])) { aB.array[o] = 0; mudou = true; }
+      if (mudou) { aB.addUpdateRange(0, b.n * 4); aB.needsUpdate = true; }
+    }
+  }
+
   // preenche(ci, cj, põe) chama põe(x, y, z, giro, tamanho, p, q, r) para cada peça
   update(px, py, raio, budgetMs, preenche) {
     const C = this.cel, L = this.lado, R = raio + C, lim = Math.ceil(R / C), c0 = Math.floor(px / C), c1 = Math.floor(py / C);

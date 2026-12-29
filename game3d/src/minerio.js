@@ -139,7 +139,7 @@ export class Minerios {
   bate(p) {
     p.vida--; p.treme = 1; if (!this.vivos.includes(p)) this.vivos.push(p);
     if (p.vida > 0) { p.pos.addScaledVector(_n.set(p.n[0], p.n[2], p.n[1]), 1.1); p.rot.multiply(_g.setFromAxisAngle(_s.set(1, 0, 0), 0.09)); return false; } // já cedeu um pouco
-    p.estado = 'cai'; p.vel = new THREE.Vector3(p.n[0], 0, p.n[1]).multiplyScalar(62).setY(46); p.eixo = new THREE.Vector3(-p.n[1], 0, p.n[0]); p.w = 7; p.t = 0;
+    this.mudou = true; p.estado = 'cai'; p.vel = new THREE.Vector3(p.n[0], 0, p.n[1]).multiplyScalar(62).setY(46); p.eixo = new THREE.Vector3(-p.n[1], 0, p.n[0]); p.w = 7; p.t = 0;
     return true;
   }
 
@@ -149,8 +149,19 @@ export class Minerios {
   /** Recolhe; o que não couber continua no chão. Devolve quantos entraram. */
   recolhe(p) {
     const antes = p.n_; p.n_ = guardaMinerio(p.tipo, p.n_);
+    if (p.n_ < antes) this.mudou = true;
     if (p.n_ === 0) { p.estado = 'pego'; if (!this.vivos.includes(p)) this.vivos.push(p); p.some = 0.42; } // some quando a mão chega nele
     return antes - p.n_;
+  }
+
+  /** Para o jogo salvo: só o que já saiu da rocha, [número, quantos sobraram, x, altura, y]. */
+  guarda() { return this.lista.flatMap((p, k) => (p.estado === 'rocha' ? [] : [p.n_ > 0 ? [k, p.n_, ...p.pos.toArray().map(Math.round)] : [k, 0]])); }
+  volta(L = []) {
+    for (const [k, n, x, h, y] of L) {
+      const p = this.lista[k]; if (!p) continue;
+      p.n_ = n; if (n > 0) { p.estado = 'cai'; p.pos.set(x, h + 2, y); p.vel = new THREE.Vector3(); p.eixo = new THREE.Vector3(1, 0, 0); p.w = 0; p.t = 0; this.vivos.push(p); } else { p.estado = 'guardado'; p.tam = 0; }
+      this.poe(p);
+    }
   }
 
   update(dt) {

@@ -82,7 +82,7 @@ try {
         return { tunel: [q(c.path[14]), q(c.path[20])], entrada: [em(e, 390), em(e + 3.1, 200)], salao: [em(e + 1.7, 270), em(e + 4.6, 250)], pilar: [em(e + 3.6, 300), em(e + 0.6, 200)], ...Object.fromEntries(G.galerias.flatMap((g, i) => [['galeria' + i, [q(g.pts[6]), q(g.pts[10])]], ['camara' + i, [q(g.pts[g.pts.length - 2]), q(g.cam)]]])) }; });
       for (const [n, [a, b]] of Object.entries(L)) { await vai(...a, b[0], b[1]); await p.waitForTimeout(1300); await foto('gruta-' + n); if (['tunel', 'entrada', 'salao', 'camara1'].includes(n)) console.log(n, JSON.stringify(await mede(3))); }
       const V = await p.evaluate(() => __game.combat ? __game.cave.minerios.veios.map((v) => ({ tipo: v.tipo, x: v.x, y: v.y, z: v.chao, n: v.n })) : null), vistos = new Set();
-      await p.keyboard.press('Digit6');
+      await p.evaluate(() => { const g = __game; if (g.mochila) { g.mochila.poe('picareta', 1); g.inv.sel = 'picareta'; } });
       for (const v of V || []) { if (vistos.has(v.tipo)) continue; vistos.add(v.tipo); const t = Math.atan2(v.n[1], v.n[0]) + 0.35; await vai(v.x + Math.cos(t) * 84, v.y + Math.sin(t) * 84, v.z, v.x, v.y, 95); await p.waitForTimeout(1200); await foto('minerio-' + v.tipo); }
       const v = V && V.find((q) => q.tipo === 'malaquita');
       if (v) { // bate até soltar um pedaço, fotografa a pancada e recolhe com E
@@ -646,6 +646,28 @@ try {
       S.sort((a, b) => b[3].dist - a[3].dist); console.log('corrida, rumos', S.map((s) => `${Math.round(s[0])},${Math.round(s[1])},${s[2].toFixed(1)}: ${s[3].dist.toFixed(0)} lado ${s[3].lado.toFixed(0)}`).join(' | '));
       for (const [x, y, yaw] of S.slice(0, 3)) { await corre(60, x, y, yaw, 1); await corre(60, x, y, yaw, 1); /* a câmera acaba de virar */ const R = {}; for (let v = 0; v < 4; v++) for (const hz of (process.env.RITMOS || '60 144').split(' ').map(Number)) (R[hz] ||= []).push(await corre(hz, x, y, yaw, 4));
         for (const [hz, l] of Object.entries(R)) console.log('corrida', Math.round(x), Math.round(y), yaw.toFixed(2), 'pedido', hz, '| fps', l.map((r) => r.fps.toFixed(1)).join(' '), '| p99', l.map((r) => r.p99.toFixed(1)).join(' '), 'maior', l.map((r) => r.maior.toFixed(0)).join(' '), '| distância', l.map((r) => r.dist.toFixed(1)).join(' '), '| de lado', l.map((r) => r.lado.toFixed(1)).join(' '), '| depois de soltar', l.map((r) => r.solta.toFixed(1)).join(' ')); }
+    }
+    if (c === 'morte') {
+      // cada bicho é abatido parado e em movimento: depois de cair, alguma parte do corpo ainda se mexe? Filma a onça
+      await p.evaluate(() => { const g = __game; g.ponto('campo'); g.ponto(); g.tempo.pula('sol', 14); }); await p.waitForTimeout(4000); await limpa();
+      const tipos = await p.evaluate(() => Object.keys(__game.dinos.spawn('onca', 0, 0).constructor === Object ? {} : __game.dinos.rigs)); await limpa();
+      const casos = (process.env.BICHOS || 'onca aranha cobra morcego').split(' '); console.log('moldes', tipos.join(' '));
+      for (const tipo of casos) for (const modo of ['parado', 'andando']) {
+        await limpa();
+        const r = await p.evaluate(async ([tipo, modo]) => { const g = __game, P = g.player, D = g.dinos, quadro = () => new Promise(requestAnimationFrame);
+          let d; try { d = D.spawn(tipo, 0, 0); } catch (e) { return 'não existe: ' + e.message; } if (!d?.sp || !D.rigs[d.sp.rig]) return 'sem molde';
+          if (d.sp.cave) { const h = g.cave.hall; Object.assign(P, { x: h.x - h.r * 0.4, y: h.y, z: h.floor + 5, vx: 0, vy: 0 }); d.x = h.x; d.y = h.y; d.z = h.floor + 2; } else { g.ponto('campo'); g.ponto(); const [x, y] = [P.x + 190, P.y]; d.x = x; d.y = y; d.z = Math.max(0, g.world.groundZ(x, y)); } d.home = [d.x, d.y];
+          const t0 = performance.now(); while (performance.now() - t0 < 2500) { P.hp = 100; if (modo === 'andando') { d.want = d.sp.run; } else { d.speed = 0; d.want = 0; } await quadro(); } if (modo === 'andando') d.speed = d.sp.run * 0.7;
+          d.damage(1e6); const B = []; d.body.group.traverse((o) => B.push(o)); const n = d.body.group.position.constructor, q = d.body.group.quaternion.constructor, v = new n(), L = B.map(() => ({ a: null, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9], fim: 0 })), T = performance.now(); let calmo = 0;
+          while (performance.now() - T < 9000) { P.hp = 100; await quadro(); const t = (performance.now() - T) / 1000; B.forEach((o, i) => { o.getWorldPosition(v); const l = L[i], c = [v.x, v.y, v.z]; if (l.a && Math.hypot(c[0] - l.a[0], c[1] - l.a[1], c[2] - l.a[2]) > 0.02) l.fim = t; l.a = c; if (t > 3) c.forEach((w, k) => { l.min[k] = Math.min(l.min[k], w); l.max[k] = Math.max(l.max[k], w); }); }); }
+          const S = B.map((o, i) => [o.name || o.type, Math.hypot(...[0, 1, 2].map((k) => L[i].max[k] - L[i].min[k])), L[i].fim]).sort((a, b) => b[1] - a[1]);
+          return `visível ${d.body.group.visible}, ${B.length} partes | maior movimento de 3 s em diante: ${S.slice(0, 4).map((s) => s[0] + ' ' + s[1].toFixed(2)).join(', ')} u | última vez que algo se mexeu ${Math.max(...S.map((s) => s[2])).toFixed(1)} s`; }, [tipo, modo]);
+        console.log('morte', tipo, modo, r);
+      }
+      // a onça morre no meio da corrida, de lado para a câmera
+      await limpa(); const F = await p.evaluate(async () => { const g = __game, P = g.player, D = g.dinos, quadro = () => new Promise(requestAnimationFrame); g.ponto('campo'); g.ponto(); g.gameCam.yaw = 0; g.gameCam.pitch = 0.35; g.gameCam.idle = 0; const d = D.spawn('onca', P.x + 110, P.y - 30); d.z = g.world.groundZ(d.x, d.y); d.a = Math.PI / 2; for (let t = performance.now(); performance.now() - t < 1500;) { P.hp = 100; d.speed = 0; d.a = Math.PI / 2; await quadro(); } d.speed = 120; { const M = g.playerMesh.group || g.playerMesh; M.traverse((o) => o.layers?.disable(0)); } /* o jogador tapava a cabeça */ d.damage(1e6); const T = performance.now(), R = [];
+        for (const s of [0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1, 1.5, 2, 3, 4, 5, 6, 7, 8]) { while ((performance.now() - T) / 1000 < s) await quadro(); await quadro(); const b = await createImageBitmap(g.renderer.domElement), o = document.createElement('canvas'); o.width = 960; o.height = 540; o.getContext('2d').drawImage(b, 480, 270, 960, 540, 0, 0, 960, 540); R.push(o.toDataURL('image/jpeg', 0.9)); } return R; });
+      const { writeFile } = await import('node:fs/promises'); for (const [i, u] of F.entries()) await writeFile(`${saida}/morte-${String(i).padStart(2, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64'));
     }
     if (c === 'cerco') {
       // onças livres, nascidas onde o jogo as poria, caçando quem está em volta da cachoeira: entram na rocha? ficam presas?

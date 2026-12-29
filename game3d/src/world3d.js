@@ -16,6 +16,8 @@ export class World3D {
     this.picked = new Map();
     this.extras = []; // objetos fora do gerador (ex.: vitrine perto do início)
     this.cut = new Set(); // árvores derrubadas (ids)
+    this.obras = []; // construções, toras e tocos (obras.js, coleta.js)
+    this.ocupado = null; // (x, y, folga) → há construção em cima deste chão?
     this.fixed = []; // objetos fixos de lugares especiais (pedras da cachoeira)
     this.clearZones = []; // áreas sem árvores/objetos do gerador (ex.: água da cachoeira)
     this.pool = new PropPool(scene);
@@ -147,6 +149,7 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
       if (z.rasteira) { if (!(o && o.kind === 'tree') && Math.hypot(x - z.x, y - z.y) < z.r) return true; continue; } // tira só o mato baixo
       if (Math.hypot(x - z.x, y - z.y) < z.r + k) return true;
     }
+    if (this.ocupado !== null && !(o && o.kind === 'tree') && this.ocupado(x, y, 46)) return true;
     return this.field.trilha !== null && this.field.trilha.ocupa(x, y, o);
   }
 
@@ -169,7 +172,7 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
     if (this.pool.dirty || !c0 || (this.pool.velho && !this.pool.obra)) {
       const all = [];
       for (const c of this.streamer.chunks.values()) for (const p of c.props.list) if (!this.cut.has(p.id) && !(p.arv && this.cut.has(p.arv))) all.push(p); // o cipó cai com a árvore
-      all.push(...this.extras);
+      all.push(...this.extras, ...this.obras);
       // pontes dos chunks carregados
       for (const c of this.streamer.chunks.values()) {
         if (c.lod >= 2) continue; // chunks distantes: só relevo

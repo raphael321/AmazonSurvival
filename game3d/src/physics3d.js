@@ -21,7 +21,7 @@ const PULO = 350; // sobe 0,85 m
 const cai = (e, dt) => { e.z += (e.vz - (GRAVITY * dt) / 2) * dt; e.vz -= GRAVITY * dt; }; // conta exata da queda: a altura do pulo não depende da taxa de quadros
 
 const bvhCache = new Map();
-function bvhFor(model) {
+export function bvhFor(model) {
   let b = bvhCache.get(model);
   if (!b) {
     b = new MeshBVH(model.geometry);
@@ -78,6 +78,7 @@ export class Physics {
     };
     for (const p of this.solidos(x, y, r + 400)) take(p);
     for (const p of w.extras) take(p);
+    for (const p of w.obras) take(p); // o que o jogador construiu (obras.js)
     for (const b of w.bridges.near(x, y)) if (b.prop) take(b.prop);
     return out;
   }
