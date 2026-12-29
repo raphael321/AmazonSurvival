@@ -73,6 +73,7 @@ export class Obras {
     for (const n of Object.keys(CORPOS)) this.corpos[n] = corpo(n);
     this.corpos.fogueira = FOGO; FOGO.geometry.computeBoundingBox();
     world.ocupado = (x, y, folga) => this.ocupa(x, y, folga);
+    world.parede = (p, d) => this.parede(p, d);
     world.coberto = (x, y, z) => this.coberto(x, y, z); world.teto = (x, y) => this.teto(x, y);
   }
 
@@ -165,6 +166,12 @@ export class Obras {
     }
     if (melhor && melhor.n.dot(dir) > 0) melhor.n.negate();
     return melhor;
+  }
+  /** Há parede, porta fechada ou assoalho entre o peito de quem joga e o corpo do bicho? */
+  parede(p, d) {
+    if (!this.casas.length) return false;
+    const o = new THREE.Vector3(p.x, (p.z || 0) + 55, p.y), v = new THREE.Vector3(d.x, (d.z || 0) + (d.jz || 0) + 30, d.y).sub(o), l = v.length();
+    return l > 1 && !!this.raio(o, v.divideScalar(l), l, (q) => !!q.casa);
   }
   raioChao(o, dir, max) {
     const H = (t) => o.y + dir.y * t - Math.max(0, this.world.field.H(o.x + dir.x * t, o.z + dir.z * t));
