@@ -5,7 +5,7 @@ import { LUZ, LUZ_GLSL } from './luz.js';
 import { LONGE } from './flora-meta.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { VISTA, CURVA_GLSL } from './vista.js';
-import { rastroUniforms, RASTRO_GLSL, prende } from './rastro.js';
+import { rastroUniforms, RASTRO_GLSL, prende, centra } from './rastro.js';
 import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { CHAO_NR, CAMADAS } from './texturas.js';
 import { NR_LE, NR_USA, NORMAL_MACIA, CEU_REFLETIDO, sombraFurada } from './materia.js';
@@ -336,7 +336,7 @@ function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, m
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, windUniforms, rastroUniforms, uniformesReflexo, { uMole: { value: mole }, uVista: VISTA.uVista }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
+      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio, aRumo;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -353,19 +353,31 @@ float swF = sin(uTime * 1.7 + worg.x * 0.02 + wpos.y * 0.013) * 0.5 + sin(uTime 
 float swK = min(swH, 420.0);
 wpos.xz += swW * (9.0 * swK * swK / 90000.0 + 0.012 * min(swH, 900.0)) * (1.0 + 0.35 * swF);
 ${folha ? 'wpos.y += (sin(uTime * 2.3 + wpos.x * 0.045 + wpos.z * 0.05) * uWindStr + uChuva * 0.8 * sin(uTime * 13.0 + wpos.x * 0.21 + worg.z) * sin(uTime * 3.1 + worg.x + wpos.z * 0.09)) * min(2.2, swH * 0.012);' : ''}
-if (uMole > 0.5 && distance(worg.xz, uRastroC) < 700.0) {
+if (distance(worg.xz, uRastroC) < 900.0) {
   mat4 mP = modelMatrix;
   #ifdef USE_INSTANCING
     mP = modelMatrix * instanceMatrix;
   #endif
-  vec3 fM = (mP * vec4(aMeio, 1.0)).xyz;
-  if (uMole < 1.5) { vec3 fH = (mP * vec4(aHaste, 1.0)).xyz; wpos.xyz += cedePlanta(fH, max(0.0, aPega.y * length(mP[1].xyz)), fM, aPega.x); }
-  else { vec2 f = cede(${folha ? 'fM' : 'wpos.xyz'}); wpos.xz += f; }
+  vec3 fM = (mP * vec4(aMeio, 1.0)).xyz; // centro da folha
+  if (uMole > 0.5 && uMole < 1.5) { vec3 fH = (mP * vec4(aHaste, 1.0)).xyz; wpos.xyz += cedePlanta(fH, max(0.0, aPega.y * length(mP[1].xyz)), fM, aPega.x); }
+  else if (uMole > 1.5) { vec2 f = cede(${folha ? 'fM' : 'wpos.xyz'}); wpos.xz += f; }
+  // o que está no caminho da vista dá passagem (vista.js), sem mudar de forma
+  if (uMole < 0.5) {
+    vec3 c = ${folha ? 'fM' : 'wpos.xyz'};
+    float cv = ergueVista(c) * smoothstep(30.0, 120.0, c.y - worg.y) * smoothstep(3.0, 45.0, distance(c.xz, worg.xz)); // tronco e raiz ficam no lugar
+    wpos.y += cv; fM.y += cv;
+  } else if (uMole < 1.5) {
+    vec3 pe = (mP * vec4(aHaste, 1.0)).xyz; vec4 g = deitaVista(pe, (mP * vec4(aRumo, 0.0)).xyz);
+    if (g.w > 0.001) {
+      wpos.xyz = pe + giraVista(wpos.xyz - pe, g); fM = pe + giraVista(fM - pe, g);
+      vNW = giraVista(vNW, g); vNormal = normalize((viewMatrix * vec4(vNW, 0.0)).xyz);
+    }
+  }${folha && fade ? `
+  { // folha que ainda ficou rente à lente se afasta inteira para fora da tela
+    vec3 dc = fM - cameraPosition, olha = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]), fora = dc - olha * dot(dc, olha);
+    wpos.xyz += fora / (length(fora) + 12.0) * 75.0 * (1.0 - smoothstep(55.0, 150.0, length(dc)));
+  }` : ''}
 }`}
-${fade ? `{ // planta rente à câmera se abaixa e abre caminho, em vez de tapar a tela ou virar pontilhado
-  vec3 dc = wpos.xyz - cameraPosition; float longe = length(dc), aperta = 1.0 - smoothstep(48.0, 135.0, longe);
-  wpos.y -= aperta * min(max(0.0, wpos.y - worg.y) * 0.8, 70.0); }` : ''}
-${rigido ? '' : `if (uMole < 1.5) { float cv = curvaVista(wpos.xyz, uMole > 0.5 ? 0.0 : 1.0); ${folha ? '' : 'if (uMole < 0.5) cv *= smoothstep(110.0, 240.0, wpos.y - worg.y) * smoothstep(8.0, 120.0, distance(wpos.xz, worg.xz)); /* só o galho, longe do tronco: raiz-escora e tronco ficam no lugar */ '}wpos.y += max(cv, -0.9 * max(0.0, wpos.y - worg.y)); }`}
 vec4 mvPosition = viewMatrix * wpos;
 gl_Position = projectionMatrix * mvPosition;
 vCamD = -mvPosition.z;
@@ -434,7 +446,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.40) * vec3(0.84, 1.0, 0.76); // na mata a folha reflete outras folhas e um pouco do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora20', folha, cor3, fade, rigido, solta, musgo, larga].join();
+  m.customProgramCacheKey = () => ['flora21', folha, cor3, fade, rigido, solta, musgo, larga].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -564,6 +576,7 @@ export function registra(pool, partes) {
   const moles = {};
   for (const [nome, { geometry, matName }] of Object.entries(partes)) { const [sp] = nome.split('__'); if (!ARVORES[sp] && !RIGIDOS.has(sp)) ((moles[sp] ||= [[], []])[matName.startsWith('casca') ? 0 : 1]).push(geometry); }
   for (const [t, f] of Object.values(moles)) prende(t, f);
+  for (const [nome, { geometry, matName }] of Object.entries(partes)) if (ARVORES[nome.split('__')[0]] && !matName.startsWith('casca')) centra(geometry);
   for (const [nome, { geometry, matName }] of Object.entries(partes)) {
     const [sp, tag] = nome.split('__'), arv = !!ARVORES[sp];
     geometry.computeBoundingBox();

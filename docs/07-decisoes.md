@@ -538,3 +538,11 @@ O raphael pediu três coisas: velocidade igual a 60 e 144 Hz com o tempo do quad
 `docs/medida-5018ac9.md`: 83,5 FPS andando (ddbac03: 89,4). O barranco leve não aumentou a média; o que pesa em (420, 860) não foi achado. A meta é 60, então paramos aqui com o desempenho.
 
 - **Degrau que surgia rente à água** ao chegar a 7 m da parede, de dentro do rio: a versão rala pulava as camadas de baixo. Como as faces quase não pesam na placa, o detalhe inteiro agora vai até 13 m e a versão do meio (até 23 m) tem todas as camadas, com metade dos passos ao longo da margem. As distâncias da seção "Barranco leve" valiam até aqui. Conferido na nuvem, a 6 e a 13 m, com os dois detalhes no mesmo lugar.
+
+### 2026-12-29 · Plantas que dão passagem à vista sem deformar
+
+Raphael mostrou em vídeo: as folhas entre a câmera e o personagem viravam tiras verticais. A causa era nossa (`curvaVista`, de 2026-12-28): cada vértice subia ou descia conforme a posição dele, então a folha esticava.
+
+- **Regra nova: nenhuma folha muda de forma para abrir a vista.** Todo ponto de um talo e das folhas presas a ele recebe o mesmo giro em volta do pé (`deitaVista` em `src/vista.js`; pé e rumo do talo gravados em `aHaste` e `aRumo` por `src/rastro.js`). As normais giram junto.
+- **Árvores**: tronco e raiz ficam no lugar; cada folha sobe inteira, movida pelo centro (`aMeio`). Folha rente à lente se afasta inteira para fora da tela. Nada some.
+- **Lado da inclinação**: para fora da vista; no meio, para o lado da câmera. Com a passagem de um lado ao outro em 100 unidades, a ponta da planta anda por quadro 7,5% da altura (percentil 90, câmera girando 90 graus por segundo); com 30 unidades eram 43% e a planta chicoteava.
