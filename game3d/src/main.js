@@ -614,7 +614,7 @@ function drawOverlay() {
   popups.draw(hctx);
   drawHud(hctx, sw, sh, { player, capy, hint, fps, showFps: true });
   // o que a placa está desenhando de verdade: serve para saber por que a imagem borrou
-  const b = renderer.domElement, linha = (t, y, cor) => { hctx.font = '12px system-ui, sans-serif'; hctx.textAlign = 'right'; hctx.lineWidth = 3; hctx.strokeStyle = 'rgba(12,10,6,0.75)'; hctx.strokeText(t, sw - 14, y); hctx.fillStyle = cor; hctx.fillText(t, sw - 14, y); };
+  const b = renderer.domElement, linha = (t, y, cor) => { hctx.font = '12px system-ui, sans-serif'; hctx.textAlign = 'right'; hctx.lineWidth = 3; hctx.lineJoin = 'round'; hctx.strokeStyle = 'rgba(12,10,6,0.75)'; hctx.strokeText(t, sw - 14, y); hctx.fillStyle = cor; hctx.fillText(t, sw - 14, y); };
   let y = sw < 760 ? 128 : 42; // janela estreita: embaixo do quadro de vida
   const avisos = qualidade.integrada ? ['Vídeo integrado, não a placa dedicada.', 'No Windows: Configurações, Sistema, Tela,', 'Elementos gráficos, este aplicativo,', 'Alto desempenho. Depois abra de novo.'] : [];
   linha(`${b.width} × ${b.height} · imagem ${MODOS[qualidade.modo]} (G muda)`, y, 'rgba(244,234,210,0.85)');
