@@ -2,8 +2,9 @@
 // A pose fica em salto.js. Aqui tudo é do jogo (1 m = 48 unidades); o que vai para a pose sai em metros.
 import { JEITOS } from './salto.js';
 import { STEP } from './physics3d.js';
+import { curva } from './gesto.js';
 
-const M = 48, ALTO = 1.42 * M, GROSSO = 1.9 * M, PASSO = 4;
+const M = 48, SOBE = [0.7 * M, 2.35 * M], ALTO = 1.42 * M, GROSSO = 1.9 * M, PASSO = 4;
 
 /** Corte do caminho à frente: beira de cá, beira de lá, altura da casca e chão do outro lado. null se não dá para passar. */
 export function sonda(world, p, dx, dy, alcance, lado = 0) {
@@ -52,6 +53,64 @@ export function tenta(world, p, dt, quer, pediu) {
   return true;
 }
 
+/** Onde dá para subir à frente: beira, lugar das mãos e lugar de ficar em pé. null se não dá. Vale tronco, pedra e barranco. */
+export function beiraDeSubir(world, p, dx, dy, alcance) {
+  if (p.subsolo) return null;
+  const F = world.physics, corpos = F.bodiesNear(p.x + dx * 60, p.y + dy * 60, 200).filter((b) => !b.ponte), teto = p.z + SOBE[1] + 1.9 * M;
+  // de cima para baixo: galho ou pedra sobre a beirada conta como altura, então só passa quem cabe em pé
+  const alt = (s, l = 0) => { const x = p.x + dx * s - dy * l, y = p.y + dy * s + dx * l; let h = world.field.H(x, y); for (const b of corpos) h = Math.max(h, F.alturaEm(b, x, y, teto)); return h - p.z; };
+  let perto = null, sobe = null;
+  if (alt(-22) > STEP + 1) return null; // embaixo de tronco alto: precisa sair para a frente dele primeiro
+  for (let s = -19; s < alcance + 30; s += 3) {
+    const h = alt(s);
+    if (perto === null) { if (s > alcance) return null; if (h > STEP + 1) { perto = s; while (s - perto < 3 && alt(perto - 0.5) > STEP + 1) perto -= 0.5; } }
+    if (perto !== null && h >= SOBE[0]) { sobe = s; break; }
+    if (perto !== null && s - perto > 26) return null; // ladeira: isso se sobe andando
+  }
+  if (sobe === null) return null;
+  // lugar de ficar em pé: o mais plano logo depois da beira
+  let fim = null, melhor = 13;
+  for (let s = sobe + 8; s <= sobe + 64; s += 4) {
+    const h = alt(s);
+    if (h < SOBE[0] || h > SOBE[1]) { if (h > SOBE[1]) break; continue; }
+    const torto = Math.max(Math.abs(alt(s - 8) - h), Math.abs(alt(s + 8) - h), Math.abs(alt(s, 9) - h), Math.abs(alt(s, -9) - h)) + (s - sobe) * 0.08;
+    if (torto < melhor) { melhor = torto; fim = s; }
+    if (fim !== null && s - fim > 20) break;
+  }
+  if (fim === null) return null;
+  const topo = alt(fim); let mao = null;
+  for (let s = perto; s <= fim; s += 2) if (alt(s) > topo - 0.2 * M) { mao = s; break; }
+  if (mao === null || mao > perto + 34) return null;
+  const X = p.x + dx * fim, Y = p.y + dy * fim;
+  for (const t of world.colliders(X, Y)) if (Math.hypot(t.x - X, t.y - Y) < t.collider + 10) return null; // árvore no lugar
+  return { perto, mao: Math.min(mao + 5, fim), fim, topo, alt };
+}
+
+/** Sobe no que está à frente, se der. Vira até 40 graus para ficar de frente para a beira. */
+export function escala(world, p, quer) {
+  if (p.salta || p.swimming || p.grounded === false || p.attack) return false;
+  const q = Math.hypot(quer[0], quer[1]);
+  let dx = q > 0.1 ? quer[0] / q : Math.cos(p.angle), dy = q > 0.1 ? quer[1] / q : Math.sin(p.angle);
+  let c = beiraDeSubir(world, p, dx, dy, 52);
+  if (!c) return false;
+  const acha = (l) => { for (let s = -20; s < 90; s += 2) if (c.alt(s, l) >= SOBE[0]) return s; return null; }, e = acha(10), d = acha(-10);
+  if (e !== null && d !== null) {
+    const g = Math.max(-0.7, Math.min(0.7, -Math.atan2(e - d, 20))), cx = Math.cos(g), sx = Math.sin(g), nx = dx * cx - dy * sx, ny = dx * sx + dy * cx, c2 = beiraDeSubir(world, p, nx, ny, 60);
+    if (c2) { dx = nx; dy = ny; c = c2; }
+  }
+  const lado = 0.21 * M, perfil = []; for (let s = -30; s <= c.fim + 40; s += 3) perfil.push([s / M, (c.alt(s) + p.z) / M]);
+  const T = c.topo / M, dura = 1.35 + Math.max(0, T - 0.9) * 0.42;
+  const S = (p.salta = { id: {}, modo: 'sobe', t: 0, dura, livre: p.weapon === 'arco' ? 1 : -1, x0: p.x, y0: p.y, z0: p.z, z1: p.z + c.topo, dx, dy, D: c.fim, v0: 0, v1: 0, s: 0,
+    perto: c.perto / M, longe: c.fim / M + 1, topo: (p.z + c.topo) / M, chao0: p.z / M, chao1: (p.z + c.topo) / M, fim: c.fim / M, perfil,
+    maos: { Left: { x: lado / M, y: (p.z + c.alt(c.mao, -lado)) / M, s: c.mao / M }, Right: { x: -lado / M, y: (p.z + c.alt(c.mao, lado)) / M, s: c.mao / M } } });
+  // encosta, sobe rente à beira e só depois avança
+  const rente = c.perto - (0.34 - 0.06 * Math.max(0, Math.min(1, (1.6 - T) / 0.7))) * M;
+  S.anda = curva([[0, [0]], [0.2, [rente]], [0.5, [rente + 0.04 * M]], [0.61, [rente + 0.12 * M]], [0.73, [c.perto + (c.fim - c.perto) * 0.4]], [0.88, [c.fim - 1]], [1, [c.fim]]]);
+  S.corpoEm = (t) => caminho(S, t) / M;
+  p.empurra = 0;
+  return true;
+}
+
 export function comeca(p, c) {
   const livre = p.weapon === 'arco' ? 1 : -1, lado = -livre * 0.23 * M; // a mão da arma fica livre; a outra apoia
   const sMao = c.perto + Math.min(0.36 * M, (c.longe - c.perto) * 0.42);
@@ -69,7 +128,7 @@ export function comeca(p, c) {
 }
 
 // andando, o corpo espera o pé subir antes de ir
-const caminho = ({ D, dura, v0, v1, modo }, u) => { const k = modo === 'anda' ? 0.13 : 0, T = dura * (1 - k), t = Math.max(0, (u - k) / (1 - k)); const t2 = t * t, t3 = t2 * t; return D * (3 * t2 - 2 * t3) + v0 * T * (t3 - 2 * t2 + t) + v1 * T * (t3 - t2); };
+const caminho = ({ D, dura, v0, v1, modo, anda }, u) => { if (anda) return anda(u)[0]; const k = modo === 'anda' ? 0.13 : 0, T = dura * (1 - k), t = Math.max(0, (u - k) / (1 - k)); const t2 = t * t, t3 = t2 * t; return D * (3 * t2 - 2 * t3) + v0 * T * (t3 - 2 * t2 + t) + v1 * T * (t3 - t2); };
 
 /** Um quadro da travessia. Devolve o que aconteceu: 'mao', 'pousa', 'fim' ou nada. */
 export function avanca(p, dt) {
@@ -79,10 +138,10 @@ export function avanca(p, dt) {
   const t = S.t, s = caminho(S, t), v = (s - S.s * M) / Math.max(dt, 1e-4);
   S.s = s / M;
   p.x = S.x0 + S.dx * s; p.y = S.y0 + S.dy * s;
-  const k = Math.max(0, Math.min(1, (t - 0.3) / 0.5)); p.z = S.z0 + (S.z1 - S.z0) * k * k * (3 - 2 * k);
+  const k = Math.max(0, Math.min(1, S.modo === 'sobe' ? (t - 0.2) / 0.62 : (t - 0.3) / 0.5)); p.z = S.z0 + (S.z1 - S.z0) * k * k * (3 - 2 * k);
   p.vx = S.dx * v; p.vy = S.dy * v; p.vz = 0; p.grounded = true;
   p.angle = Math.atan2(S.dy, S.dx);
-  p.running = S.modo !== 'anda';
+  p.running = S.modo !== 'anda' && S.modo !== 'sobe';
   if (t >= 1) { p.salta = null; p.vx = S.dx * S.v1; p.vy = S.dy * S.v1; return 'fim'; }
   return J.mao && antes < J.mao && t >= J.mao ? 'mao' : antes < J.pousa && t >= J.pousa ? 'pousa' : null;
 }
