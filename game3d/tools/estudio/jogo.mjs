@@ -610,6 +610,25 @@ try {
         }
       }
     }
+    if (c === 'corrida') {
+      // a mesma corrida, com as teclas, em ritmos de quadros diferentes: a distância em 4 s tem de ser igual. RITMOS="60 144". Imagem pequena e simples, para a placa alcançar o ritmo
+      await p.setViewportSize({ width: 960, height: 540 });
+      await p.evaluate(() => { const g = __game, q = g.qualidade; q.auto = false; q.n = 0; q.aplica(); g.ponto('campo'); g.ponto(); g.tempo.pula('sol', 14);
+        const raf = window.requestAnimationFrame.bind(window), X = (window.__X = { hz: 0, fila: [], prox: 0, depois: null }), ch = new MessageChannel(); let gira = false;
+        const roda = () => { const t = performance.now(); if (t < X.prox) return ch.port2.postMessage(0); X.prox = Math.max(X.prox + 1000 / X.hz, t); const l = X.fila; X.fila = []; for (const f of l) f(t); X.depois?.(t); if (X.fila.length) ch.port2.postMessage(0); else gira = false; };
+        ch.port1.onmessage = roda; window.requestAnimationFrame = (f) => { if (!X.hz) return raf(f); X.fila.push(f); if (!gira) { gira = true; X.prox = Math.max(X.prox, performance.now()); ch.port2.postMessage(0); } return 0; }; });
+      await limpa(); await p.waitForTimeout(6000); if (process.env.SEMIMAGEM) await p.evaluate(() => { __game.pos.render = () => {}; }); // só a conta do jogo, para alcançar ritmos altos
+      const corre = (hz, x, y, yaw, seg) => p.evaluate(async ([hz, x, y, yaw, seg]) => { const g = __game, P = g.player, X = __X, tecla = (k, c, d) => window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { key: k, code: c, bubbles: true }));
+        X.hz = hz; g.dinos.todos = g.dinos.todos.filter((d) => (d.body?.dispose(), false)); Object.assign(P, { x, y, z: g.world.groundZ(x, y), vx: 0, vy: 0, hp: 100 }); g.gameCam.yaw = yaw; g.gameCam.pitch = 0.25; g.gameCam.idle = 0;
+        const L = []; let ini = 0, fim = 0, xf = 0, yf = 0; await new Promise((ok) => { let n = 0; X.depois = (t) => { n++; if (n < hz) { P.x = x; P.y = y; P.vx = P.vy = 0; g.gameCam.yaw = yaw; return; } if (!ini) { ini = t; L.push([t, P.x, P.y]); tecla('Shift', 'ShiftLeft', true); tecla('w', 'KeyW', true); return; } if (!fim) { L.push([t, P.x, P.y]); if (t - ini >= seg * 1000) { fim = t; xf = P.x; yf = P.y; tecla('w', 'KeyW', false); tecla('Shift', 'ShiftLeft', false); } } else if (t - fim > 800) { X.depois = null; ok(); } }; });
+        const [a, b] = L.slice(-2), k = (ini + seg * 1000 - a[0]) / (b[0] - a[0]), ex = a[1] + (b[1] - a[1]) * k - x, ey = a[2] + (b[2] - a[2]) * k - y, q = L.slice(1).map((l, i) => l[0] - L[i][0]).sort((a, b) => a - b);
+        return { dist: Math.hypot(ex, ey), lado: ex * -Math.sin(yaw) + ey * Math.cos(yaw), solta: Math.hypot(P.x - xf, P.y - yf), fps: 1000 * q.length / q.reduce((a, b) => a + b, 0), p99: q[Math.floor(q.length * 0.99)], maior: q[q.length - 1] }; }, [hz, x, y, yaw, seg]);
+      const [X0, Y0] = await p.evaluate(() => [__game.player.x, __game.player.y]), S = [];
+      for (const [x, y] of [[X0, Y0], [470, 262], [-60, 120]]) for (let k = 0; k < 8; k++) S.push([x, y, k * Math.PI / 4, await corre(60, x, y, k * Math.PI / 4, 4)]);
+      S.sort((a, b) => b[3].dist - a[3].dist); console.log('corrida, rumos', S.map((s) => `${Math.round(s[0])},${Math.round(s[1])},${s[2].toFixed(1)}: ${s[3].dist.toFixed(0)} lado ${s[3].lado.toFixed(0)}`).join(' | '));
+      for (const [x, y, yaw] of S.slice(0, 3)) { await corre(60, x, y, yaw, 1); await corre(60, x, y, yaw, 1); /* a câmera acaba de virar */ const R = {}; for (let v = 0; v < 4; v++) for (const hz of (process.env.RITMOS || '60 144').split(' ').map(Number)) (R[hz] ||= []).push(await corre(hz, x, y, yaw, 4));
+        for (const [hz, l] of Object.entries(R)) console.log('corrida', Math.round(x), Math.round(y), yaw.toFixed(2), 'pedido', hz, '| fps', l.map((r) => r.fps.toFixed(1)).join(' '), '| p99', l.map((r) => r.p99.toFixed(1)).join(' '), 'maior', l.map((r) => r.maior.toFixed(0)).join(' '), '| distância', l.map((r) => r.dist.toFixed(1)).join(' '), '| de lado', l.map((r) => r.lado.toFixed(1)).join(' '), '| depois de soltar', l.map((r) => r.solta.toFixed(1)).join(' ')); }
+    }
     if (c === 'cerco') {
       // onças livres, nascidas onde o jogo as poria, caçando quem está em volta da cachoeira: entram na rocha? ficam presas?
       await p.evaluate(() => { const g = __game; g.ponto('cachoeira'); g.ponto(); g.tempo.pula('sol', 14); });
