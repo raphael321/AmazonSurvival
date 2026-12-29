@@ -68,7 +68,7 @@ export function rochaGruta() {
   diffuseColor.rgb = mix(diffuseColor.rgb, vV.rgb * (0.35 + 1.0 * gM + 0.9 * dot(gC, vec3(0.3333))), minerio);`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `vec3 nX = texture(tNR, vec3(gP.zy, ${c})).xyz, nY = texture(tNR, vec3(gP.xz, ${c})).xyz, nZ = texture(tNR, vec3(gP.xy, ${c})).xyz;
   float roughnessFactor = clamp(mix(dot(vec3(nX.z, nY.z, nZ.z), gW), 0.3, umido * 0.7), 0.1, 1.0);
-  roughnessFactor = mix(mix(roughnessFactor, 0.36, minerio), 0.05, poca);`)
+  roughnessFactor = mix(mix(roughnessFactor, 0.36, minerio), 0.28, poca);`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `nX = nX * 2.0 - 1.0; nY = nY * 2.0 - 1.0; nZ = nZ * 2.0 - 1.0;
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -nX.y, nX.x) * gW.x + vec3(nY.x, 0.0, -nY.y) * gW.y + vec3(nZ.x, -nZ.y, 0.0) * gW.z, 0.0)).xyz * 1.5 * (1.0 - poca));
   normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, poca));`)
@@ -76,6 +76,7 @@ export function rochaGruta() {
     float fora = smoothstep(150.0, 330.0, dot(cameraPosition.xz - uBoca.xy, uBoca.zw)), fundo = 230.0 - dot(vPG.xz - uBoca.xy, uBoca.zw);
     float breu = mix(1.0, 0.05, fora * smoothstep(0.0, 210.0, fundo));
     reflectedLight.indirectDiffuse *= breu * vG3.x; reflectedLight.directDiffuse *= breu * mix(0.6, 1.0, vG3.x); reflectedLight.indirectSpecular *= breu * vG3.x * mix(1.0, 0.06, poca); reflectedLight.directSpecular *= breu * vG3.x * (1.0 - 3.4 * poca * (1.0 - poca)) * mix(1.0, 0.12, poca); // sem fio aceso na beira da água
+    { vec3 dE = reflectedLight.directSpecular; reflectedLight.directSpecular = dE / (1.0 + 14.0 * smoothstep(0.0, 0.12, poca) * max(dE.r, max(dE.g, dE.b))); } // a luz na água é um brilho manso: lisa demais, virava uma lâmpada no chão
     if (poca > 0.01) { // a poça espelha a caverna: escura, com a claridade da chaminé quando o reflexo passa por ela
       vec3 olho = normalize(vPG - cameraPosition), rf = vec3(olho.x, -olho.y, olho.z); vec2 pc = uCham.xz - vPG.xz; float tr = max(0.0, dot(pc, rf.xz) / max(1e-4, dot(rf.xz, rf.xz)));
       float hr = vPG.y + rf.y * tr, perto = smoothstep(95.0, 20.0, length(pc - rf.xz * tr)) * smoothstep(uCham.y - 260.0, uCham.w, hr), fr = 0.02 + 0.70 * pow(1.0 - abs(olho.y), 5.0);
