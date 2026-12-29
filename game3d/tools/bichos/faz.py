@@ -163,7 +163,7 @@ def capivara():
 # curto, focinho rombudo. Pé de trás com 3 dedos, mão com 4 que tocam o chão. Ver docs/14-marcha-dos-bichos.md.
 U_TRAS = [V3(-0.150, 0.038, 0.222), V3(-0.090, 0.046, 0.162), V3(-0.158, 0.043, 0.086), V3(-0.130, 0.043, 0.013)]
 U_FRENTE = [V3(0.088, 0.034, 0.194), V3(0.046, 0.040, 0.132), V3(0.060, 0.034, 0.047), V3(0.071, 0.034, 0.012)]
-U_NARIZ = V3(0.3105, 0.0062, 0.3000)
+U_NARIZ = V3(0.3085, 0.0078, 0.2995)
 U_OLHO = V3(0.2455, 0.0248, 0.3250)
 
 U_BOCA = lambda x: 0.2790 + 0.10 * (0.300 - x)
@@ -194,8 +194,8 @@ def cutia():
         d = une(d, elipse(P, (0.206, 0, 0.311), (0.052, 0.0295, 0.0385), -0.10), 0.020)
         d = une(d, elipse(P, (0.243, 0, 0.304), (0.048, 0.0230, 0.0335), -0.22), 0.016)
         d = une(d, elipse(P, (0.224, 0.012, 0.293), (0.038, 0.0175, 0.0265), -0.15), 0.014)
-        d = une(d, caixa(P, (0.271, 0, 0.299), (0.037, 0.0172, 0.0220), 0.0155, -0.20), 0.018)
-        d = une(d, elipse(P, (0.2985, 0.0035, 0.2955), (0.0130, 0.0122, 0.0175), -0.15), 0.010)
+        d = une(d, caixa(P, (0.268, 0, 0.299), (0.034, 0.0150, 0.0210), 0.0140, -0.20), 0.018)
+        d = une(d, elipse(P, (0.2985, 0, 0.2950), (0.0140, 0.0118, 0.0170), -0.15), 0.010)
         d = une(d, elipse(P, (0.264, 0, 0.277), (0.030, 0.0120, 0.0095), -0.12), 0.010)
         d = une(d, elipse(P, (U_OLHO[0] - 0.001, 0.0220, U_OLHO[2] + 0.001), (0.0125, 0.0068, 0.0095), -0.1), 0.007)
         # coxa e braço cheios, por fora do tronco
@@ -218,7 +218,8 @@ def cutia():
         d = une(d, orelha(P), 0.005)
         d = une(d, capsula(P, (-0.228, 0, 0.208), (-0.243, 0, 0.197), 0.008, 0.005), 0.009)  # rabo: um toco
         # narina e linha da boca
-        d = np.maximum(d, -elipse(P, U_NARIZ, (0.0050, 0.0021, 0.0032)))
+        d = np.maximum(d, -elipse(P, U_NARIZ, (0.0048, 0.0024, 0.0017), 0.5))
+        d = d + 0.0016 * np.exp(-(P[..., 1] / 0.0013) ** 2) * suave(0.300, 0.306, P[..., 0]) * suave(0.299, 0.294, P[..., 2])  # lábio partido
         d = d + 0.0022 * np.exp(-((P[..., 2] - U_BOCA(P[..., 0])) / 0.0020) ** 2) * suave(0.262, 0.275, P[..., 0])
         return d
 
@@ -243,10 +244,10 @@ def cutia():
     mistura(C, [0.034, 0.021, 0.014], perna)
     mistura(C, [0.165, 0.092, 0.050], suave(0.232, 0.275, x) * 0.75)
     mistura(C, [0.230, 0.125, 0.090], suave(0.280, 0.300, x) * 0.7)
-    mistura(C, [0.060, 0.036, 0.024], perto(U_OLHO, 0.0145, 0.0085))
+    mistura(C, [0.070, 0.042, 0.024], perto(U_OLHO, 0.0125, 0.0080) * 0.8)
     mistura(C, [0.110, 0.055, 0.040], eh_orelha)
     mistura(C, [0.460, 0.130, 0.085], dentro)
-    mistura(C, [0.020, 0.010, 0.008], perto(U_NARIZ, 0.0052, 0.0028))
+    mistura(C, [0.020, 0.010, 0.008], perto(U_NARIZ, 0.0042, 0.0022))
     mistura(C, [0.035, 0.018, 0.014], np.exp(-((z - U_BOCA(x)) / 0.0018) ** 2) * suave(0.262, 0.275, x) * 0.85)
     mistura(C, [0.150, 0.115, 0.080], suave(0.016, 0.011, z) * np.where(x < 0, suave(-0.088, -0.084, x), suave(0.0935, 0.0965, x)))
     C[:, :3] *= (0.70 + 0.30 * suave(-0.9, 0.2, N[:, 2]))[:, None]
@@ -290,7 +291,7 @@ def cutia():
         e, f = esfera(U_OLHO * [1, s, 1], 0.0078, 18, 12)
         olhos.append(peca(e, f, (0.012, 0.006, 0.004, 0), rigido(len(e), ossos, 'Head_2')))
     glb(f'{TMP}/bicho-cutia.glb', [('cutia', {}, peca(V, F, C, W)), ('olho', {'aspero': 0.06}, junta(olhos))], ossos)
-    fecha('bicho-cutia', 0.08, 0.0025)
+    fecha('bicho-cutia', 0.055, 0.003)
 
 
 # ---------------------------------------------------------------- aranha-caranguejeira (Avicularia, de pontas rosadas)

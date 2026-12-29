@@ -238,8 +238,10 @@ export class RigBody {
       Q.solta();
       this.root.position.y = -this.baseY - Q.antes(d, k, dt) * vivo;
       Q.tronco(vivo * (1 - d.rest) * (1 - 0.6 * d.swim) * (1 - senta));
-      if (senta) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', [0.34, -0.3, -0.3][i] * senta)); // lombo arredondado: a bacia tomba para trás, o peito volta para a frente
+      if (senta) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', [0.34, -0.3, -0.3][i] * senta - [0, 0.13, 0.13][i] * (d.fareja || 0))); // lombo arredondado: a bacia tomba para trás, o peito volta para a frente
       if (d.dead && this.ultima) for (const [b, q] of this.ultima) b.quaternion.slerp(q, 1 - mole * 0.65);
+      // tombado: as pernas de cima caem para o chão, as de baixo sobem até ele
+      if (d.dead && sp.tomba) for (const l of this.legs) this.rot(l.chain[0], 'frenteAxis', (/Left/.test(l.chain[0].name) ? sp.cai[0] : sp.cai[1]) * (roll / 1.4));
     } else if (this.legs.length) this.passo(d, k, moving, run, dt);
     // serpente: onda lateral que corre da cabeça para a cauda; avança com a distância percorrida
     if (this.spine) {
@@ -270,6 +272,7 @@ export class RigBody {
     this.neck.forEach((b) => {
       this.rot(b, 'sideAxis', this.look / this.neck.length);
       this.rot(b, 'upAxis', (this.vira + shake) / this.neck.length);
+      if (roll && sp.tomba) this.rot(b, 'upAxis', (sp.tomba * roll) / 1.4 / this.neck.length); // abatido: o pescoço cede e a cabeça encosta no chão
     });
     if (this.quatro && !d.dead) {
       const ar = Math.max(d.jz > 0 ? 1 : 0, d.swim);
