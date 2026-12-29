@@ -130,6 +130,29 @@ try {
       await p.evaluate(() => { window.__poe = {}; window.__cam = [60, 34]; Object.assign(__c, { x: 505, y: 236, a: 2.2, speed: 0 }); __c.damage(50); }); await p.waitForTimeout(2500); await foto('cutia-abatida');
       console.log('cutia', JSON.stringify(await mede()));
     }
+    if (c === 'cutia-foge') {
+      // a cutia disparando, de lado e de perto, num corredor livre de plantas: quadros seguidos da arrancada e do galope
+      await p.evaluate(() => __game.ponto('onca')); await p.waitForTimeout(1500);
+      const F = await p.evaluate(async () => {
+        const g = __game, W = g.world, P = g.player; for (const d of g.dinos.list) if (!d.sp.cave) d.x = 1e5; g.capy.x += 1e4;
+        let melhor = null; // o corredor mais vazio e plano perto do ponto, com a câmera do lado direito dele
+        for (let r = 100; r < 1500; r += 60) for (let a = 0; a < 6.28; a += 0.5) for (let h = 0; h < 6.28; h += 0.4) {
+          const x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r; let nota = 0, z0 = W.groundZ(x, y);
+          for (let t = 0; t <= 640 && nota > -3; t += 40) for (const l of [0, 40, 80]) { const X = x + Math.cos(h) * t - Math.sin(h) * l, Y = y + Math.sin(h) * t + Math.cos(h) * l, z = W.groundZ(X, Y); if (z < 6 || !W.isFree(X, Y, 26)) nota--; nota -= Math.abs(z - z0) / 200; if (!l) z0 = z; }
+          if (!melhor || nota > melhor.nota) melhor = { nota, x, y, h };
+        }
+        const m = melhor; P.x = m.x - Math.cos(m.h) * 300; P.y = m.y - Math.sin(m.h) * 300; P.z = W.groundZ(P.x, P.y);
+        const d = g.dinos.spawn('cutia', m.x, m.y); d.scale = 1; d.a = m.h; let foge = false; d.think = () => { d.a = m.h; d.state = foge ? 'flee' : 'idle'; d.want = foge ? 330 : 0; d.timer = 9; };
+        g.gameCam.corpo = () => {}; const b = m.h + Math.PI / 2;
+        g.gameCam.update = () => { g.camera.position.set(d.x + Math.cos(b) * 62, d.z + 16, d.y + Math.sin(b) * 62); g.camera.lookAt(d.x, d.z + 8, d.y); g.gameCam.target.set(P.x, P.z + 72, P.y); };
+        await new Promise((ok) => setTimeout(ok, 5000));
+        const B = [], cv = g.renderer.domElement; foge = true; const t0 = performance.now();
+        while (performance.now() - t0 < 1500) { await new Promise(requestAnimationFrame); const t = performance.now() - t0; if (B.length < 90) B.push([Math.round(t), Math.round(d.speed), await createImageBitmap(cv, { resizeWidth: 960, resizeHeight: 540, resizeQuality: 'high' })]); }
+        const o = document.createElement('canvas'); o.width = 960; o.height = 540; const x = o.getContext('2d'); return { nota: m.nota, F: B.map(([t, v, i]) => { x.drawImage(i, 0, 0); return [t, v, o.toDataURL('image/jpeg', 0.9)]; }) };
+      });
+      const { writeFile } = await import('node:fs/promises'); for (const [i, [, , u]] of F.F.entries()) await writeFile(`${saida}/foge-${String(i).padStart(2, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64'));
+      console.log('cutia-foge corredor', F.nota.toFixed(1), F.F.map(([t, v]) => t + 'ms:' + v).join(' '));
+    }
     if (c === 'trovao') {
       await limpa(); await perto(200);
       await poe('amazon', 500, 0, {}); await poe('onca', 350, 250, {});
