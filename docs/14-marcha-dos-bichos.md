@@ -1,7 +1,7 @@
 # 14. Marcha dos bichos de quatro patas
 
-Vale para onça, capivara e Amazonssauro. Código: `game3d/src/marcha4.js`. Prova sem navegador:
-`node tools/estudio/marcha-bicho.mjs [onca|capivara|amazon]`, dentro de `game3d`.
+Vale para onça, capivara, cutia e Amazonssauro. Código: `game3d/src/marcha4.js`. Prova sem navegador:
+`node tools/estudio/marcha-bicho.mjs [onca|capivara|amazon|cutia]`, dentro de `game3d`.
 
 ## O que saiu das pesquisas
 
@@ -9,6 +9,8 @@ Vale para onça, capivara e Amazonssauro. Código: `game3d/src/marcha4.js`. Prov
 |---|---|---|
 | Felinos | Passo lateral de 0,21 a 0,72 m/s; a pata da frente pisa de 17 a 25% do ciclo depois da de trás do mesmo lado; as duas de trás se alternam em 51%; ciclos por segundo = 1,898 · v^0,628; tempo de apoio = 0,347 · v^-0,72 s | Gálvez-López e outros, 2011 |
 | Grandes saurópodes | Frente de 31, 35 e 44% depois da de trás (três trilhas de pegadas): apoio em diagonal, nunca o passo de elefante; passadas de 2,3 a 3,4 m | Lallensack e Falkingham, 2022 |
+| Cutia (corpo) | Fêmur mais curto que a tíbia e pé de trás comprido, corpo de corredora e saltadora; 3 a 6 kg, 48 a 64 cm; garupa mais alta que a frente | Esqueleto e exemplar com régua do Museu de Anatomia Veterinária da USP (Wikimedia Commons, CC BY-SA 4.0, só como referência); DOI 10.9734/ARRB/2017/30949; Wikipedia, Red-rumped agouti |
+| Cutia (hábito) | Para com a cabeça erguida quando escuta algo, foge em zigue-zague para a mata, come sentada segurando a comida | Etograma de D. prymnolopha (ResearchGate 335182162); Wikipédia, D. azarae |
 | Pele de titanossauro | Escamas que não se sobrepõem; rosetas com um tubérculo grande cercado de pequenos | Coria e Chiappe, 2007 |
 | Pele de Diplodocus | Escamas retangulares, ovais, poligonais e redondas, até cerca de 10 mm | PeerJ 11202 |
 
@@ -16,6 +18,8 @@ Vale para onça, capivara e Amazonssauro. Código: `game3d/src/marcha4.js`. Prov
 
 - Ângulos da canela, do punho e dos dedos. O estudo que mede as juntas dos felinos (Day e Jayne) não abriu.
 - Toda a ficha da capivara: não achamos medida publicada, partimos do felino e encurtamos o passo.
+- Toda a marcha da cutia, inclusive a corrida de 6,9 m/s: não achamos medida publicada. As passadas saíram da semelhança dinâmica com bichos de outro tamanho.
+- As distâncias em que a cutia percebe e foge (3,7 m devagar, 5,4 m andando, 8,8 m correndo) são escolha de jogo.
 - Balanço do tronco, giro do quadril contra o ombro e atraso da cauda.
 - Velocidades de troca para trote e galope.
 - No jogo as escamas são maiores que as dos fósseis, para aparecerem a poucos metros.
@@ -32,6 +36,12 @@ Vale para onça, capivara e Amazonssauro. Código: `game3d/src/marcha4.js`. Prov
 
 Escorregão da pata no apoio, pata que não alcança o ponto, ordem das pisadas, tempo no chão e tranco das juntas.
 Além do passo reto: arrancar e parar, curva andando e correndo, virar parado, subir, descer, chão ondulado e atravessado.
+
+## Cutia (29/12)
+
+Comportamento em `pensaPresa` (`src/dinos.js`), prova em `node tools/estudio/cutia.mjs`. Fotos no jogo: cena `cutia` de `tools/estudio/jogo.mjs`.
+O joelho agora aponta um quarto de volta a partir da perna; antes a direção sumia com a perna esticada na horizontal, e o galope dava trancos.
+Isso vale para os quatro bichos: na prova, os trancos dos outros ficaram na mesma faixa.
 
 ## Rodada da revisão independente (28/12)
 

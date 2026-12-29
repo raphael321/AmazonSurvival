@@ -1,6 +1,6 @@
-"""Modela os bichos feitos por código: capivara, aranha-caranguejeira, morcego e pirarucu.
+"""Modela os bichos feitos por código: capivara, cutia, aranha-caranguejeira, morcego e pirarucu.
 
-Uso: python tools/bichos/faz.py www/assets [capivara aranha morcego pirarucu]
+Uso: python tools/bichos/faz.py www/assets [capivara cutia aranha morcego pirarucu]
 Precisa de numpy, scipy, scikit-image e Pillow, e do gltf-transform (no PATH ou em GLTF_TRANSFORM).
 """
 import math
