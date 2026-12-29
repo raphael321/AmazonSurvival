@@ -28,7 +28,7 @@ try {
     const t = Date.now();
     await p.goto(`http://127.0.0.1:${srv.address().port}/`, { timeout: 90000 });
     await p.waitForFunction(() => window.__game?.dinos.rigs && __game.salvo.pronto && !document.body.innerText.includes('Preparando a mata'), null, { timeout: 60000 });
-    await p.evaluate(() => { const g = __game, q = g.qualidade; q.auto = false; q.n = 4; q.aplica(); const D = g.dinos; D.spawn = () => ({}); for (const d of D.todos) d.body?.dispose(); D.todos = []; g.capy.x += 6000; g.capy.think = () => {}; }); await p.mouse.move(960, 540);
+    await p.evaluate(() => { const g = __game, q = g.qualidade; q.auto = false; q.n = 4; q.aplica(); g.dinos.enabled = false; g.capy.x += 6000; g.capy.think = () => {}; }); await p.mouse.move(960, 540);
     console.log('abriu em', ((Date.now() - t) / 1000).toFixed(1), 's'); await p.waitForTimeout(1500);
   };
   await entra();
