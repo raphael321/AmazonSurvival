@@ -42,7 +42,7 @@ try {
     for (const [sp, x, y] of achou) {
       if (x === undefined) { ok(false, 'nada de ' + sp + ' a 37 m'); continue; }
       await p.evaluate(([x, y]) => { const g = __game, P = g.player, a = g.gameCam.yaw; P.x = x - Math.cos(a) * 45; P.y = y - Math.sin(a) * 45; P.z = g.world.groundZ(P.x, P.y); }, [x, y]);
-      await p.waitForTimeout(900); await foto('coleta_' + sp);
+      await p.waitForTimeout(900); await foto('coleta_' + sp); console.log('avisos:', await p.evaluate(() => __game.avisos.textos.join(' | ')));
       const soma = () => p.evaluate(() => __game.mochila.casas.reduce((s, c) => s + (c ? c.n : 0), 0)), n = await soma();
       await tecla('KeyE'); await p.waitForTimeout(500); ok((await soma()) > n, `E perto de ${sp}: ${n} → ${await soma()} itens`);
       await foto('coleta_' + sp + '_depois');

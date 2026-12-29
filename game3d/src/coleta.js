@@ -39,12 +39,13 @@ export class Coleta {
       if (d > (q.item === 'madeira' ? 82 : 72) || Math.abs((q.z || 0) - player.z) > 70) return;
       const o = this.oferta(q); if (!o) return;
       const f = (dx * fx + dy * fy) / (d || 1); if (f < 0 && d > 30) return;
-      const v = d - 34 * f + (o.planta ? 48 : 0); // o que está solto vem antes da planta
+      const v = d - 34 * f + (o.planta ? 48 : 0) - (q === this.ultimo ? 12 : 0); // o que está solto vem antes da planta
       if (v < nota) { nota = v; melhor = q; dela = o; }
     };
     for (const q of this.world.streamer.propsNear(player.x, player.y, 90)) ve(q);
     for (const q of this.world.obras) if (q.item) ve(q);
-    return melhor && { texto: dela.texto, faz: (arma) => this.pega(melhor, dela, player, arma) };
+    this.ultimo = melhor;
+    return melhor && { texto: dela.texto, onde: { x: melhor.x, y: melhor.y, z: (melhor.z || 0) + (dela.planta ? 38 : melhor.sp === 'tora' ? 28 : 16) }, faz: (arma) => this.pega(melhor, dela, player, arma) };
   }
 
   pega(q, o, player, arma) {
