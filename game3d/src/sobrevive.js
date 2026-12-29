@@ -276,7 +276,7 @@ export class Sobrevive {
     const F = this.fogo;
     this.faz('sentar', { aim: this.pertoDoFogo() ? Math.atan2(F.y - p.y, F.x - p.x) : p.angle });
   }
-  podeDormir() { return this.sentado && this.pertoDoFogo() && (CLIMA.hora >= 18.5 || CLIMA.hora < 5); }
+  podeDormir() { return this.sentado && (this.pertoDoFogo() || !!this.noite?.abrigo?.firme) && (CLIMA.hora >= 18.5 || CLIMA.hora < 5); }
   dorme() {
     const N = this.noite, s = N ? N.sono() : { ate: 6.3, inteira: true };
     if (s.nao) return this.avisa(s.nao, '#f29a4b', 3);

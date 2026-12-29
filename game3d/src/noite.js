@@ -201,7 +201,9 @@ export class Noite {
     const A = this.abrigo, nome = dist < 330 ? d.sp.nome : 'Alguma coisa';
     if (A?.tipo === 'fogo') return `${nome} ronda no escuro. O fogo a segura${A.f.lenha < 0.35 ? ', mas está acabando' : ''}`;
     if (A) return `${nome} ronda lá fora. ${A.tipo === 'casa' ? 'A casa está fechada' : 'A cerca está fechada'}`;
-    return `${nome} ronda no escuro. Vá para perto do fogo`;
+    const p = this.player; if (this.obras.fogos.some((f) => Math.hypot(f.x - p.x, f.y - p.y) < 220)) return `${nome} ronda no escuro. Ponha lenha no fogo`;
+    const fogo = this.obras.fogos.some((f) => this.raioDo(f) && Math.hypot(f.x - p.x, f.y - p.y) < 2400);
+    return `${nome} ronda no escuro. ${fogo ? 'Volte para o fogo' : 'Acenda um fogo ou feche uma cerca'}`;
   }
 
   guarda() { return { noites: this.noites, lenha: this.obras.fogos.map((f) => [Math.round(f.x), Math.round(f.y), Math.round((f.lenha ?? 1) * 100) / 100]) }; }
