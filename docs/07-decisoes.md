@@ -581,6 +581,11 @@ O raphael pediu o jogo mais interativo: construções, inventário e cavernas co
 - **Teclas**: Tab ou I mochila, C fabricar, B construir, X segurado desmonta; R ou roda gira a peça, só no modo de construir.
 - **Peças** são geradas por `tools/construcao/kit.mjs`; texturas, por `tools/construcao/texturas.py`. Testes: `tools/estudio/itens.mjs`, `casa.mjs` (regras) e `construir.mjs` (no jogo, com teclado e mouse).
 
+Ao juntar com a versão do navegador (mesmo dia):
+
+- **Subir e construir**: dá para subir no assoalho de até 2,35 m pela beira, mas não através de parede. `beiraDeSubir` passou a cruzar as malhas com duas linhas na altura do corpo (`Physics.barra`). Com a casa sem paredes, 33 de 44 pontos em volta deixam subir; com paredes, 2, os do vão da porta.
+- **Malha esticada numa foto da frente**: apareceu só com os bichos apagados à força pelo teste. Repetido o mesmo corte aqui, não voltou, e nenhuma pele nem peça repetida estava esticada. Foi fechada uma sobra encontrada na procura: a cópia de um bicho já retirado continuava no cálculo do borrão de movimento por até 40 quadros (`src/movimento.js`). Não está provado que era a causa.
+
 ### 2026-12-29 · Fome, sede, cansaço e febre, com caça, pesca e fogueira
 
 Mesmo pedido do raphael (jogo mais interativo). Referência: Green Hell. Regra que guiou tudo: comer, beber, pescar e cozinhar são gestos que se veem no personagem, com a mão chegando na coisa.
@@ -596,7 +601,13 @@ Mesmo pedido do raphael (jogo mais interativo). Referência: Green Hell. Regra q
 - **Ouriços de castanha refeitos por código**: o modelo antigo era laranja e tinha meio metro.
 - **Ver sem abrir o jogo**: `tools/estudio/gestos.mjs` desenha um gesto quadro a quadro. No jogo, `tools/estudio/vida.mjs` joga cada parte com o teclado e fotografa.
 
-Ao juntar com a versão do navegador (mesmo dia):
+### 2026-12-29 · O jogo continua de onde parou
 
-- **Subir e construir**: dá para subir no assoalho de até 2,35 m pela beira, mas não através de parede. `beiraDeSubir` passou a cruzar as malhas com duas linhas na altura do corpo (`Physics.barra`). Com a casa sem paredes, 33 de 44 pontos em volta deixam subir; com paredes, 2, os do vão da porta.
-- **Malha esticada numa foto da frente**: apareceu só com os bichos apagados à força pelo teste. Repetido o mesmo corte aqui, não voltou, e nenhuma pele nem peça repetida estava esticada. Foi fechada uma sobra encontrada na procura: a cópia de um bicho já retirado continuava no cálculo do borrão de movimento por até 40 quadros (`src/movimento.js`). Não está provado que era a causa.
+O raphael aprovou o item "salvar o jogo: base e mochila continuam lá quando você volta". O PR 24 já guardava mochila, construções e o que está no chão, no navegador.
+
+- **Entram também** lugar, direção do olhar, vida, arma na mão, corpo escolhido, capivara (confiança e domada), hora e tempo. Lança arremessada e não recolhida volta para a mão. Bichos selvagens não são salvos.
+- **Dois lugares**: o navegador (a cada 3 segundos, se algo mudou, e ao sair) e o banco da própria página na conta do Claude (a cada 20 segundos e ao sair), na área privada de cada jogador. A documentação da página diz que o navegador guarda dados entre versões, mas que eles podem faltar e não servem para o que precisa durar. Vale o mais recente.
+- **Nunca apagar um jogo sem perguntar**: a conta só é escrita depois de lida. Se ela responder tarde, ou outra janela tiver gravado depois, nada é gravado até o jogador escolher.
+- **Cada parte cuida do seu estado**: `salvo.parte(nome, { guarda, volta })`, uma linha (explicado em `src/salvo.js`). Save antigo sem a parte vale como jogo novo só nela; parte desconhecida é mantida.
+- **Lugar salvo**: o jogador fica seguro ali até tudo carregar, porque antes o chão, a casa e a caverna ainda não existem. Se o mundo mudou e a gruta não está mais ali, acorda no acampamento. No painel há "Voltar ao acampamento".
+- **Provas**: `tools/estudio/salvo.mjs` (regras, sem navegador) e `salvo-jogo.mjs` (fecha o navegador, troca a versão, apaga o navegador). A conta, nas duas, é de mentira: a de verdade só existe na página publicada.
