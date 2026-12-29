@@ -18,14 +18,14 @@ float nc(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 /** Material com a cor pintada no shader, no espaço do objeto (metros). cor: GLSL que escreve em c (cor) e r (aspereza) a partir de p. */
 function pinta(nome, cor, op = {}) {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, ...op });
-  m.userData.assa = { value: 0 };
+  m.userData.assa = { value: 0 }; m.userData.cor = { value: new THREE.Color('#ffffff') }; // cor própria: real.js regrava m.color a cada quadro
   afinaMaterial(m);
   const antes = m.onBeforeCompile, chave = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     antes?.call(m, s, r);
-    s.uniforms.uAssa = m.userData.assa;
+    s.uniforms.uAssa = m.userData.assa; s.uniforms.uCor = m.userData.cor;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj; uniform float uAssa; float asp;${RUIDO}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj; uniform float uAssa; uniform vec3 uCor; float asp;${RUIDO}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 p = vObj, c = vec3(0.5); float r = 0.7; ${cor}\n diffuseColor.rgb *= c; asp = r; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(asp, 0.12, 1.0);');
   };
@@ -144,10 +144,10 @@ export function casca() {
 /** Cuia de barro. agua(nivel 0 a 1, tipo): 'barrenta', 'clara', 'fervida' ou 'cha'; ferve: 0 a 1 mexe a superfície. */
 export function cuia() {
   const g = new THREE.Group(), corpo = malha(gomo(), materiais().cuia);
-  const mat = pinta('caldo', 'float f = nc(vec3(p.xz * 60.0, uAssa * 3.0)); c = vec3(1.0) * (0.85 + 0.3 * f); r = 0.22;', { envMapIntensity: 0.3 }), sup = malha(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), mat);
+  const mat = pinta('caldo', 'float f = nc(vec3(p.xz * 60.0, uAssa * 3.0)); c = uCor * (0.85 + 0.3 * f); r = 0.22;', { envMapIntensity: 0.3 }), sup = malha(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), mat);
   sup.castShadow = false; g.add(corpo, sup);
-  const COR = { barrenta: '#5a4326', clara: '#26352c', fervida: '#33443c', cha: '#4a1d0b' };
-  g.agua = (nivel, tipo = 'clara') => { sup.visible = nivel > 0.02; const y = U.lerp(-0.04, 0.018, nivel); sup.position.y = y; const r = U.lerp(0.04, 0.0765, Math.sqrt(U.clamp(nivel, 0, 1))); sup.scale.set(r, 1, r); mat.color.set(COR[tipo] || COR.clara); };
+  const COR = { barrenta: '#5a4326', clara: '#3b2d20', fervida: '#46362a', cha: '#4a1d0b' };
+  g.agua = (nivel, tipo = 'clara') => { sup.visible = nivel > 0.02; const y = U.lerp(-0.04, 0.018, nivel); sup.position.y = y; const r = U.lerp(0.04, 0.0765, Math.sqrt(U.clamp(nivel, 0, 1))); sup.scale.set(r, 1, r); mat.userData.cor.value.set(COR[tipo] || COR.clara); };
   g.ferve = (t) => { mat.userData.assa.value = t; };
   g.poe = () => {}; g.agua(0);
   return g;

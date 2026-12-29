@@ -108,6 +108,11 @@ try {
     await p.evaluate(() => { const g = __game, P = g.player; const o = g.dinos.spawn('onca', P.x - 380, P.y); o.z = g.world.groundZ(o.x, o.y); o.angry = 20; }); let viu = ''; for (let i = 0; i < 20 && !/Onça-pintada (vai|vem|está)/.test(viu); i++) { await espera(150); viu = await dica(); } await foto('aviso-predador');
     mede(/Onça-pintada (vai|vem|está)/.test(viu), 'corpo no chão não esconde o aviso do predador: ' + viu); await p.evaluate(() => { const g = __game; g.dinos.enabled = false; g.player.maxHp = 100; g.player.hp = 100; for (const d of g.dinos.todos) d.body?.dispose(); g.dinos.todos = []; });
   });
+  await roda('agua', async () => { // cor da água da cuia ao pé do fogo
+    await vai(F.x + 120, F.y - 60, F.x, F.y, 0.5, 120, 0.7);
+    for (const tipo of ['clara', 'cha']) { await p.evaluate((tipo) => { const g = __game, K = g.vida.cozinha, c = g.campfire, V = g.camera.position.clone(); K.tiraPanela(); K.poePanela({ ang: 0, F: g.vida.fogo, nivel: 1, tipo }, V.set(c.x + 28, g.world.groundZ(c.x + 28, c.y) + 5, c.y)); }, tipo); await espera(600); await foto('agua-' + tipo); }
+    const q = await p.evaluate(() => { const g = __game, v = g.vida.cozinha.cuia.position.clone().project(g.camera); return [(v.x + 1) * 960, (1 - v.y) * 540].map(Math.round); }); console.log('cuia na tela', q.join(',')); await p.evaluate(() => __game.vida.cozinha.tiraPanela());
+  });
   await roda('rio', async () => {
     await vai(beira.x, beira.y, beira.ax, beira.ay); await espera(1500); const a = await estado(); console.log(a.dica);
     await tecla('KeyE'); await ate(0.3); await foto('rio-1'); await ate(1.0); await foto('rio-2'); const d = await mao(); await ate(1.75); await foto('rio-3'); await ate(2.2); await foto('rio-4'); await fim();
