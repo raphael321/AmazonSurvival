@@ -580,3 +580,18 @@ O raphael pediu o jogo mais interativo: construções, inventário e cavernas co
 - **Progresso salvo no navegador** (`src/salvo.js`), um por semente: mochila, casas, móveis, baús, tocos e o que está largado.
 - **Teclas**: Tab ou I mochila, C fabricar, B construir, X segurado desmonta; R ou roda gira a peça, só no modo de construir.
 - **Peças** são geradas por `tools/construcao/kit.mjs`; texturas, por `tools/construcao/texturas.py`. Testes: `tools/estudio/itens.mjs`, `casa.mjs` (regras) e `construir.mjs` (no jogo, com teclado e mouse).
+
+### 2026-12-29 · Fome, sede, cansaço e febre, com caça, pesca e fogueira
+
+Mesmo pedido do raphael (jogo mais interativo). Referência: Green Hell. Regra que guiou tudo: comer, beber, pescar e cozinhar são gestos que se veem no personagem, com a mão chegando na coisa.
+
+- **Contas** (`src/vitais.js`, só números, provadas por `tools/estudio/vitais.mjs`): fome acaba em 25 minutos, sede em 15, descanso em 31. São um primeiro chute para ajustar jogando. A vida só volta com o corpo alimentado. Fraqueza aparece na postura e no passo antes de virar perda de vida.
+- **Febre** vem de água barrenta e carne crua, com sorte no meio. Cura com descanso, água fervida e chá de casca de ipê.
+- **Gestos** (`src/gestos-vida.js`): a arma vai para a cintura ou as costas, o gesto acontece e a arma volta (`src/maos.js`). A pessoa anda sozinha até o lugar certo antes de começar; mexer cancela.
+- **Câmera**: num gesto parado ela desliza para um lado sem tronco na frente e depois volta. Quem mexe no mouse manda.
+- **Caça**: a carne sai em quatro cortes de facão, não na hora do abate. O corpo fica até o fim do corte.
+- **Pesca com lança**: parado na beira, os peixes chegam; andando na água, fogem. O golpe mira onde o peixe vai estar. Lança arremessada também pega.
+- **Fogueira**: espeto fincado onde a mão o deixou; 22 segundos no ponto, 48 começa a queimar. A cuia ferve a água em 24. Vale em qualquer fogueira.
+- **Teclas**: E faz o que o lugar oferece, Q come ou bebe o que mais falta, R senta, enche a cuia no rio e, à noite ao pé do fogo, dorme até amanhecer.
+- **Ouriços de castanha refeitos por código**: o modelo antigo era laranja e tinha meio metro.
+- **Ver sem abrir o jogo**: `tools/estudio/gestos.mjs` desenha um gesto quadro a quadro. No jogo, `tools/estudio/vida.mjs` joga cada parte com o teclado e fotografa.
