@@ -9,7 +9,7 @@ import { ITENS, OBRAS, Mochila, mochila } from './itens.js';
 // Construções: a peça fantasma que encaixa, colocar, desmontar, abrir porta, baú, rede e fogueira.
 // As regras de encaixe ficam em casa.js. O desenho é do PropPool, como a mata: cada peça é um objeto de world.obras
 // com matriz e corpo de colisão. Só o que se mexe (porta, peça caindo ou assentando) tem malha própria.
-const M = 48, ESTEIO = 3.3 * M, DOBRADICA = -0.51, ABERTA = -1.75, LONGE = 5200, PERTO = 900, ALCANCE = 6.5 * M;
+const M = 48, ESTEIO = 3.3 * M, DOBRADICA = -0.51, ABERTA = -1.75, LONGE = 5200, PERTO = 900, ALCANCE = 6.5 * M, MEIA = 1.5 * M, VAO = 0.5 * M; // meia peça de paliçada e meio vão do portão
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _raio = new THREE.Ray(), Y = new THREE.Vector3(0, 1, 0);
 
 // ---------- corpos de colisão, em metros: caixas, não a malha (ninguém engancha em nó de corda) ----------
@@ -32,6 +32,11 @@ const CORPOS = {
   rede: [caixa(-1.48, -1.32, 0, 1.7, -0.08, 0.08), caixa(1.32, 1.48, 0, 1.7, -0.08, 0.08), caixa(-0.9, 0.9, 0.55, 0.75, -0.3, 0.3)],
   toco: [new THREE.CylinderGeometry(0.5, 0.56, 1.3, 12).translate(0, -0.03, 0)],
 };
+Object.assign(CORPOS, {
+  palicada: [caixa(-F, F, -0.8, 2.5, -0.09, 0.09)],
+  portao: [caixa(-F, -0.52, -0.8, 2.5, -0.09, 0.09), caixa(0.52, F, -0.8, 2.5, -0.09, 0.09)],
+  portao_folha: [caixa(0.02, 1.03, 0.1, 2.4, -0.07, 0.06)],
+});
 const FOGO = { geometry: new THREE.CylinderGeometry(21, 24, 16, 10).translate(0, 6, 0) }; // a fogueira já vem em unidades do jogo
 const corpo = (n) => { const g = mergeGeometries(CORPOS[n].map((c) => { const x = c.index ? c.toNonIndexed() : c; for (const k of Object.keys(x.attributes)) if (k !== 'position') x.deleteAttribute(k); return x; })); g.setIndex([...Array(g.attributes.position.count).keys()]); g.computeBoundingBox(); return { geometry: g }; };
 const giroY = (a) => _q.setFromAxisAngle(Y, a);
@@ -56,7 +61,7 @@ export class Obras {
   /** aviso(texto, ruim), som(nome, vol, tom), relva: Grass, impactos: Impactos, fogo: Campfire */
   constructor(scene, world, { aviso, som, relva, impactos, fogo }) {
     Object.assign(this, { scene, world, aviso, som, relva, impactos, fogo });
-    this.casas = []; this.moveis = []; this.geo = {}; this.corpos = {}; this.anim = []; this.n = 0;
+    this.casas = []; this.moveis = []; this.linhas = []; this.geo = {}; this.corpos = {}; this.anim = []; this.n = 0;
     this.modo = null; this.giro = 0; this.giroLivre = 0; this.mudou = false; this.lar = null; this.tDesmonta = 0;
     this.alvo = { pode: false, motivo: null, m: new THREE.Matrix4() };
     this.mat = materialDeObra(); this.matSolto = materialDeObra();
@@ -95,6 +100,7 @@ export class Obras {
       this.world.pool.define('o:' + n + '@lod', { geo: this.geo[n + '@lod'], mat: this.mat, cast: !m, near: corta, far });
     }
     this.geo.fogueira = this.fogo.base.geometry;
+    { const f = this.geo.portao_folha.clone().translate(DOBRADICA, 0, 0), g = mergeGeometries([this.geo.portao, f]); g.computeBoundingSphere(); this.geoFantasma = { portao: g }; }
     this.world.pool.dirty = true;
   }
 
@@ -107,12 +113,27 @@ export class Obras {
 
   /** Há assoalho ou móvel em cima deste ponto do chão? */
   ocupa(x, y, folga = 0) {
+    if (this.sobCasa(x, y, folga)) return true;
+    if (this.naLinha(x, y, folga)) return true;
+    for (const q of this.moveis) if (q.noChao && !q.linha && Math.hypot(x - q.x, y - q.y) < (q.tipo === 'fogueira' ? 40 : 34) + folga) return true;
+    return false;
+  }
+
+  sobCasa(x, y, folga = 0) {
     for (const c of this.casas) {
       if (Math.abs(x - c.x) > c.r + folga || Math.abs(y - c.y) > c.r + folga) continue;
       const [lx, , lz] = this.local(c, x, y), l = 1.5 + folga / M;
       for (const p of c.casa.pecas) if (p.tipo === 'fundacao' && Math.abs(lx - p.vaga[0] * 3) < l && Math.abs(lz - p.vaga[1] * 3) < l) return true;
     }
-    for (const q of this.moveis) if (q.noChao && Math.hypot(x - q.x, y - q.y) < (q.tipo === 'fogueira' ? 40 : 34) + folga) return true;
+    return false;
+  }
+  /** Há paliçada neste ponto do chão? O portão aberto deixa o vão livre. */
+  naLinha(x, y, folga = 0) {
+    for (const q of this.linhas) {
+      const dx = x - q.x, dy = y - q.y, r = 10 + folga; if (Math.abs(dx) > MEIA + r || Math.abs(dy) > MEIA + r) continue;
+      const s = dx * q.ux + dy * q.uy; if (q.folha && q.folha.peca.aberta && Math.abs(s) < VAO) continue;
+      const k = Math.max(-MEIA, Math.min(MEIA, s)); if (Math.hypot(dx - k * q.ux, dy - k * q.uy) < r) return true;
+    }
     return false;
   }
 
@@ -169,9 +190,9 @@ export class Obras {
   }
   /** Há parede, porta fechada ou assoalho entre o peito de quem joga e o corpo do bicho? */
   parede(p, d) {
-    if (!this.casas.length) return false;
+    if (!this.casas.length && !this.linhas.length) return false;
     const o = new THREE.Vector3(p.x, (p.z || 0) + 55, p.y), v = new THREE.Vector3(d.x, (d.z || 0) + (d.jz || 0) + 30, d.y).sub(o), l = v.length();
-    return l > 1 && !!this.raio(o, v.divideScalar(l), l, (q) => !!q.casa);
+    return l > 1 && !!this.raio(o, v.divideScalar(l), l, (q) => !!q.casa || !!q.linha || !!q.dono);
   }
   raioChao(o, dir, max) {
     const H = (t) => o.y + dir.y * t - Math.max(0, this.world.field.H(o.x + dir.x * t, o.z + dir.z * t));
@@ -188,7 +209,7 @@ export class Obras {
     return p;
   }
   mostra(p) {
-    if (p.tipo === 'porta' || p.tipo === 'fogueira') return;
+    if (p.fechada || p.tipo === 'fogueira') return;
     p.parts = [['o:' + p.tipo, p.m], ['o:' + p.tipo + '@lod', p.m]]; this.world.pool.velho = true;
   }
   esconde(p) { const L = this.world.obras, i = L.indexOf(p); if (i >= 0) L.splice(i, 1); this.world.pool.velho = true; }
@@ -213,6 +234,11 @@ export class Obras {
     if (tipo === 'fogueira') {
       p.grupo = this.fogo.copia(p.x, p.y, p.z); p.cinza = p.grupo.userData.cinza; this.scene.add(p.grupo); this.fogos.push(p);
       // as cinzas e as pedras da fogueira do jogo não têm giro nem escala: o corpo acompanha
+    }
+    if (OBRAS[tipo].linha) { p.linha = true; p.ux = m.elements[0] / M; p.uy = m.elements[2] / M; this.linhas.push(p); }
+    if (tipo === 'portao') {
+      const f = p.folha = this.prop('portao_folha', m.clone().multiply(_m.makeTranslation(DOBRADICA, 0, 0)), { dono: p, peca: { aberta: !!dados.aberta } });
+      f.fechada = f.m.clone(); f.malha = this.malha('portao_folha', f.m); f.ang = f.peca.aberta ? ABERTA : 0; this.giraPorta(f);
     }
     this.moveis.push(p);
     if (ja) this.mostra(p); else this.assenta(p);
@@ -253,7 +279,7 @@ export class Obras {
   // ---------- modo de construir ----------
   escolhe(tipo) {
     this.modo = tipo; this.giro = 0; this.giroLivre = 0; this.alvo.motivo = null;
-    this.fantasma.geometry = tipo ? this.geo[tipo] : this.fantasma.geometry;
+    this.fantasma.geometry = tipo ? this.geoFantasma?.[tipo] || this.geo[tipo] : this.fantasma.geometry;
     this.vulto.geometry = this.fantasma.geometry; this.fantasma.visible = false;
   }
   gira(n) { this.giro = (this.giro + (n < 0 ? 3 : 1)) % 4; this.giroLivre += (Math.sign(n) * Math.PI) / 12; this.som('madeira', 0.12, 1.8); }
@@ -268,6 +294,7 @@ export class Obras {
   encaixa(camera, player, yaw) {
     const t = this.modo, A = this.alvo, r = this.mira(camera, player, yaw), ang = -Math.round(yaw / (Math.PI / 12)) * (Math.PI / 12) - Math.PI / 2 + this.giroLivre;
     Object.assign(A, { pode: false, motivo: null, casa: null, vaga: null });
+    if (OBRAS[t].linha) return this.cerca(t, r, ang);
     if (OBRAS[t].movel) return this.solto(t, r, ang);
     // procura encaixe ao longo do olhar, do ponto batido para trás
     const passo = 0.45 * M;
@@ -335,8 +362,52 @@ export class Obras {
     const raio = t === 'rede' ? 74 : t === 'bancada' ? 48 : 34;
     if (r.prop && !r.prop.peca) return nega('Tem algo no caminho');
     for (const q of this.world.streamer.propsNear(p.x, p.z, 200)) if (!r.prop && !this.world.cut.has(q.id) && (q.kind === 'tree' ? q.collider : q.phys ? q.phys.reach * 0.5 : -1e3) + raio * 0.8 > Math.hypot(q.x - p.x, q.y - p.z)) return nega('Tem algo no caminho');
-    for (const q of [...this.moveis, ...this.fogos]) if (Math.hypot(q.x - p.x, q.y - p.z) < raio + 34 && Math.abs(q.z - p.y) < 90) return nega('Tem algo no caminho');
+    if (this.naLinha(p.x, p.z, raio * 0.6)) return nega('Tem algo no caminho');
+    for (const q of [...this.moveis, ...this.fogos]) if (!q.linha && Math.hypot(q.x - p.x, q.y - p.z) < raio + 34 && Math.abs(q.z - p.y) < 90) return nega('Tem algo no caminho');
     A.pode = true;
+  }
+
+  pontas(q) { return [-1, 1].map((l) => ({ q, x: q.x + l * MEIA * q.ux, y: q.y + l * MEIA * q.uy, dx: l * q.ux, dy: l * q.uy })); }
+  /** Paliçada e portão: seguem a ponta livre mais perto, para onde se olha; chegando perto de outra ponta, fecham a volta. */
+  cerca(t, r, ang) {
+    const A = this.alvo, p = r.ponto, F = this.world.field, W = this.world, nega = (m) => { A.pode = false; A.motivo = m; }, vira = this.giro % 2 ? Math.PI : 0;
+    let x = p.x, y = p.z, a = ang;
+    const todas = this.linhas.flatMap((q) => this.pontas(q)), livres = todas.filter((e) => !todas.some((o) => o.q !== e.q && Math.hypot(o.x - e.x, o.y - e.y) < 0.4 * M));
+    let E = null, d = 2.4 * MEIA; for (const e of livres) { const l = Math.hypot(e.x - x, e.y - y); if (l < d) { d = l; E = e; } }
+    if (E) {
+      let dx = x - E.x, dy = y - E.y, l = Math.hypot(dx, dy); if (l < 0.4 * M) { dx = E.dx; dy = E.dy; l = 1; } dx /= l; dy /= l;
+      let meio = MEIA;
+      for (const f of livres) { // fecha com a outra ponta: a sobra se divide entre as duas junções
+        const u = f.x - E.x, v = f.y - E.y, e = Math.hypot(u, v);
+        if (f.q === E.q || e < 0.9 * MEIA || e > 2 * MEIA + 0.4 * M || (u * dx + v * dy) / e < 0.8) continue;
+        dx = u / e; dy = v / e; meio = e / 2; break;
+      }
+      if (dx * E.dx + dy * E.dy < -0.64) { A.m.copy(matriz(x, y, p.y, ang)); return nega('Dobra demais: aponte mais para a frente'); }
+      x = E.x + dx * meio; y = E.y + dy * meio; a = Math.atan2(-dy, dx);
+      const giro = Math.atan2(-E.q.uy, E.q.ux); if (Math.cos(a - giro) < 0) a += Math.PI; // as travessas continuam do mesmo lado
+    }
+    a += vira;
+    const z = F.H(x, y), ux = Math.cos(a), uy = -Math.sin(a), em = (s) => [x + ux * s * MEIA, y + uy * s * MEIA], h = [-1, 0, 1].map((s) => F.H(...em(s)));
+    A.m.copy(matriz(x, y, z, a)); A.pode = true;
+    if (!r.bateu) return nega('Aponte para o chão');
+    if (Math.min(...h) < -14) return nega('Aqui é água');
+    if (Math.max(...h) - z > 0.8 * M || z - Math.min(...h) > 0.75 * M) return nega('Inclinado demais');
+    const longe = (q) => { const u = q.x - x, v = q.y - y, k = Math.max(-MEIA, Math.min(MEIA, u * ux + v * uy)); return Math.hypot(u - k * ux, v - k * uy); };
+    for (const q of W.streamer.propsNear(x, y, 420).concat(W.extras)) {
+      if (W.cut.has(q.id)) continue;
+      if (q.kind === 'tree' && q.collider > 8 && longe(q) < q.collider * 0.8 + 4) return nega('Derrube a árvore antes');
+      if ((q.kind === 'cliff' && longe(q) < q.foot * 0.8) || (q.kind !== 'tree' && q.kind !== 'cliff' && q.phys && q.kind !== 'catar' && longe(q) < (q.phys.reach || 20) * 0.45)) return nega('Tem pedra ou tronco no caminho');
+    }
+    for (const q of W.obras) if (q.tipo === 'toco' && longe(q) < 20) return nega('Tem um toco no caminho');
+    for (const f of this.fogos) if (longe(f) < 52) return nega('Perto demais do fogo');
+    for (const q of this.moveis) if (!q.linha && longe(q) < 40) return nega('Tem algo no caminho');
+    for (const s of [-0.85, -0.5, 0, 0.5, 0.85]) {
+      const [u, v] = em(s);
+      if (this.sobCasa(u, v, 4)) return nega('A casa está no caminho');
+      if (Math.abs(s) < 0.8 && this.naLinha(u, v, -6)) return nega('Já tem cerca aqui');
+    }
+    if (W.cave && W.cave.ready && Math.hypot(x - W.cave.mouth.x, y - W.cave.mouth.y) < W.cave.size * 0.9) return nega('Na boca da caverna não dá');
+    if (W.bridges.distToDeck(x, y) < 2 * M) return nega('Perto demais da ponte');
   }
 
   /** Clique no modo de construir. */
@@ -363,7 +434,7 @@ export class Obras {
   desmonta(dt, camera, player, derrama) {
     let r = this.mira(camera, player, 0);
     for (const k of [0.05, -0.05, 0.11, -0.11]) if (!r.prop) r = this.mira(camera, player, 0, k); // a mira passou raspando
-    const p = r.prop;
+    const p = r.prop?.dono || r.prop; // a folha do portão desmonta o portão
     if (!p || !p.phys || p.tipo === 'toco' || r.ponto.distanceTo(_v.set(player.x, player.z + 50, player.y)) > 4.5 * M) { this.tDesmonta = 0; return null; }
     if (this.mirado !== p) { this.mirado = p; this.tDesmonta = 0; }
     if (this.tDesmonta < 0) return 0; // espera soltar a tecla
@@ -379,6 +450,8 @@ export class Obras {
       if (!p.casa.casa.pecas.length) this.casas.splice(this.casas.indexOf(p.casa), 1);
     } else this.moveis.splice(this.moveis.indexOf(p), 1);
     if (this.lar === p) this.lar = null;
+    if (p.linha) this.linhas.splice(this.linhas.indexOf(p), 1);
+    if (p.folha) this.derruba(p.folha, 0.06);
     this.derruba(p); this.som('madeira', 0.7, 0.7);
     for (const [id, n] of Object.entries(volta)) derrama(id, n);
     this.mudou = true;
@@ -390,15 +463,15 @@ export class Obras {
   usa(player, yaw, abre) {
     const fx = Math.cos(yaw), fy = Math.sin(yaw); let melhor = null, nota = 1e9, onde = null;
     for (const p of [this.fogos[0], ...this.world.obras]) {
-      if (!['porta', 'bancada', 'bau', 'rede', 'fogueira'].includes(p.tipo)) continue;
+      if (!['porta', 'portao_folha', 'bancada', 'bau', 'rede', 'fogueira'].includes(p.tipo)) continue;
       const k = p.fechada ? p.fechada.elements : null, x = k ? p.x + (k[0] / M) * 24 : p.x, y = k ? p.y + (k[2] / M) * 24 : p.y, dx = x - player.x, dy = y - player.y, d = Math.hypot(dx, dy);
       if (d > (p.tipo === 'rede' ? 110 : 92) || Math.abs(p.z - player.z) > 60) continue;
       const f = (dx * fx + dy * fy) / (d || 1); if (f < 0.1 && d > 40) continue;
-      const q = d - 50 * f; if (q < nota) { nota = q; melhor = p; onde = { x, y, z: p.z + ({ porta: 56, bancada: 58, bau: 40, rede: 48, fogueira: 46 })[p.tipo] }; }
+      const q = d - 50 * f; if (q < nota) { nota = q; melhor = p; onde = { x, y, z: p.z + ({ porta: 56, portao_folha: 56, bancada: 58, bau: 40, rede: 48, fogueira: 46 })[p.tipo] }; }
     }
     if (!melhor) return null;
     const p = melhor;
-    if (p.tipo === 'porta') return { texto: p.peca.aberta ? 'E — fechar' : 'E — abrir', onde, faz: () => { p.peca.aberta = !p.peca.aberta; this.mudou = true; this.som('madeira', 0.3, p.peca.aberta ? 0.55 : 0.7); } };
+    if (p.fechada) return { texto: p.peca.aberta ? 'E — fechar' : 'E — abrir', onde, faz: () => { p.peca.aberta = !p.peca.aberta; this.mudou = true; this.som('madeira', 0.3, p.peca.aberta ? 0.55 : 0.7); } };
     if (p.tipo === 'rede') return this.lar === p ? null : { texto: 'E — dormir aqui', onde, faz: () => { this.lar = p; this.mudou = true; this.aviso('Esta rede agora é o seu lar: se desmaiar, você acorda aqui'); } };
     return { texto: { bancada: 'E — usar a bancada', bau: 'E — abrir o baú', fogueira: 'E — usar a fogueira' }[p.tipo], onde, faz: () => abre(p.tipo, p) };
   }
@@ -418,7 +491,7 @@ export class Obras {
       for (const f of this.fogos) if (d(f) < d(m) - 60) m = f;
       if (m !== this.aceso) this.acende(m);
     }
-    for (const p of this.world.obras) if (p.tipo === 'porta') {
+    for (const p of this.world.obras) if (p.fechada) {
       const quer = p.peca.aberta ? ABERTA : 0;
       if (p.ang !== quer) { p.ang += Math.max(-3.6 * dt, Math.min(3.6 * dt, quer - p.ang)); this.giraPorta(p); }
     }
@@ -460,11 +533,11 @@ export class Obras {
   // ---------- salvar ----------
   guarda() {
     const r = (x) => Math.round(x * 1000) / 1000;
-    return { casas: this.casas.map((c) => [r(c.x), r(c.y), r(c.z), r(c.ang), c.casa.guarda()]), moveis: this.moveis.map((p) => [p.tipo, p.m.elements.map(r), p.mochila ? p.mochila.guarda() : null, this.lar === p ? 1 : 0]) };
+    return { casas: this.casas.map((c) => [r(c.x), r(c.y), r(c.z), r(c.ang), c.casa.guarda()]), moveis: this.moveis.map((p) => [p.tipo, p.m.elements.map(r), p.mochila ? p.mochila.guarda() : null, this.lar === p ? 1 : 0, ...(p.folha ? [p.folha.peca.aberta ? 1 : 0] : [])]) };
   }
   volta({ casas = [], moveis = [] }) {
     for (const [x, y, z, ang, pecas] of casas) { const c = { x, y, z, ang, r: 4 * M, casa: Casa.volta(pecas.filter((p) => CORPOS[p[0]])) }; this.casas.push(c); for (const p of c.casa.pecas) this.ergue(c, p, true); }
-    for (const [tipo, m, itens, lar] of moveis) if (this.corpos[tipo]) { const p = this.poeMovel(tipo, new THREE.Matrix4().fromArray(m), { itens }, true); if (lar) this.lar = p; }
+    for (const [tipo, m, itens, lar, aberta] of moveis) if (this.corpos[tipo] && OBRAS[tipo]) { const p = this.poeMovel(tipo, new THREE.Matrix4().fromArray(m), { itens, aberta }, true); if (lar) this.lar = p; }
     for (const p of this.world.obras) if (p.tipo === 'fundacao' || p.noChao) this.limpa(p.x, p.y, 130); // a mata pode ter nascido antes
   }
 }
