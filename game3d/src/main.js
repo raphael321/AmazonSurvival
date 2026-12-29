@@ -32,6 +32,8 @@ import { Water } from './water.js';
 import { WindTrails, Campfire } from './fx3d.js';
 import { GameCamera } from './camera3d.js';
 import { Fish } from './fish.js';
+import { Harpia } from './harpia.js';
+import { galhosSecos } from './galho-seco.js';
 import { Sky, SKY, SUN_DIR } from './sky.js';
 import { abertura } from './abertura.js';
 import { carregaTexturas } from './texturas.js';
@@ -168,7 +170,7 @@ capy.height = 52;
 capy.daPe = 24; capy.swimDepth = -22; // capivara nada com o lombo de fora
 // flora e texturas fotográficas
 const cargas = []; // a tela de abertura espera por elas
-cargas.push(loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e)));
+cargas.push(loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); galhosSecos(world.pool); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e)));
 cargas.push(carregaTexturas(window.__ASSET_BASE || '').catch((e) => console.error('texturas não carregaram', e)));
 cargas.push(loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(m); cave.setModels(m); }).catch((e) => console.warn('modelos não carregaram', e)));
 const gameMap = new GameMap(world);
@@ -178,6 +180,8 @@ const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
 const fish = new Fish(scene, world, window.__ASSET_BASE || '');
 world.clearZones.push({ x: fireSpot[0], y: fireSpot[1], r: 100, rasteira: true }); // acampamento limpo em volta do fogo
+const harpia = new Harpia(scene, world, window.__ASSET_BASE || ''); // pousa nas árvores e voa em volta do jogador
+cargas.push(harpia.carga.catch((e) => console.error('harpia não carregou', e)));
 const campfire = new Campfire(scene, world, fireSpot[0], fireSpot[1]);
 campfire.chama.scale.setScalar(0.62);
 const playerMesh = new PersonMesh(scene, window.__ASSET_BASE || '');
@@ -565,6 +569,8 @@ function update(dt) {
   grass.update(player.x, player.y, player.z, player.swimming || player.subsolo ? null : playerMesh.passo);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
+  if (!dinos.segura) harpia.update(dt, player, caveLight < 0.5, gameCam.yaw);
+  for (const ev of harpia.eventos) if (ev.som && som.ac) som.toca(ev.som, 0.6 * Math.max(0, 1 - harpia.P.distanceTo(camera.position) / 4300), 0.96 + Math.random() * 0.08);
   campfire.update(dt, world.time, camera, sh);
   playerMesh.update(player, dt);
   capyMesh.update(capy, world, dt);
@@ -636,5 +642,5 @@ abertura({
   ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
 }).then(() => { aberto = pinta = true; dinos.segura = false; });
 
-window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { harpia, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)

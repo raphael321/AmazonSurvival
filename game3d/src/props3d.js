@@ -143,6 +143,7 @@ export class PropPool {
       if (!e) { p.falta = true; p.parts = out; return; }
       const m = compose(p.x, p.z, p.y, p.rot, M * p.s, M * (p.alto || p.s), p.inc);
       for (const n of e.pecas) out.push([n, m]);
+      this.enfeita?.(p, m, out); // galho seco (galho-seco.js)
       const f = foto(p.sp);
       if (f) {
         const [w, h, t, n] = f, k = new THREE.Matrix4();

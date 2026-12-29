@@ -554,3 +554,13 @@ O raphael pediu três coisas: velocidade igual a 60 e 144 Hz com o tempo do quad
 `docs/medida-5018ac9.md`: 83,5 FPS andando (ddbac03: 89,4). O barranco leve não aumentou a média; o que pesa em (420, 860) não foi achado. A meta é 60, então paramos aqui com o desempenho.
 
 - **Degrau que surgia rente à água** ao chegar a 7 m da parede, de dentro do rio: a versão rala pulava as camadas de baixo. Como as faces quase não pesam na placa, o detalhe inteiro agora vai até 13 m e a versão do meio (até 23 m) tem todas as camadas, com metade dos passos ao longo da margem. As distâncias da seção "Barranco leve" valiam até aqui. Conferido na nuvem, a 6 e a 13 m, com os dois detalhes no mesmo lugar.
+
+### 2026-12-29 · Harpia voando no jogo
+
+- **Asas aprovadas pelo Raphael** (2026-12-29). A harpia passa a viver no jogo: pousa, observa, decola, circula acima da mata, plana e pousa em outra árvore (`src/harpia.js`).
+- **Duas malhas, uma escultura:** pousada (`bicho-harpia-pousada.glb`, asas fechadas) e de voo (`bicho-harpia-voo.glb`). A de voo faz a pose da pousada e recolhe as asas, e a troca acontece com as duas na mesma posição. As duas usam o mesmo material do corpo.
+- **Galho seco** (`src/galho-seco.js`): parte das árvores grandes ganha um galho quebrado abaixo da copa. No meio das folhas ela ficava escondida. É uma peça da árvore com a casca do tronco; `pool.enfeita` (`props3d.js`) a acrescenta.
+- **Quando decola:** gente a menos de 8 m, gente correndo a menos de 14 m, trovão forte, árvore cortada ou depois de 25 a 75 s. Na chuva fica mais tempo no galho. Não ataca e não pode ser caçada.
+- **Sons:** as duas gravações já usadas no Unity (`harpia_1`, `harpia_2`).
+- **Provas:** `node tools/estudio/harpia-voo.mjs` (sem navegador: pousos, saltos de posição, troncos), `harpia.mjs` (folha de poses) e as cenas `harpia` e `harpia-filme` do `jogo.mjs`.
+- Atravessa folhas ao entrar e sair da copa; tronco ela desvia. É uma harpia só.

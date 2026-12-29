@@ -38,4 +38,4 @@ Lista completa, com item, arquivo e licença de cada gravação, em `unity/tools
 - Capivara, aranha, morcego, pirarucu (`game3d/tools/bichos/`), espada, facão, machado, lança, lascas de golpe e sons de lança, madeira e baque: feitos por script neste projeto.
 - Relevo e aspereza do terreno e da mata (`www/assets/tex/*_nr.webp`): **Poly Haven**, CC0, mapas de normal e de aspereza de leaves_forest_ground, forest_leaves_03, brown_mud, aerial_beach_01, mossy_rock, grass_ground, palm_tree_bark, tree_bark_03, jolcham_oak_bark_01, palm_bark, anthurium_botany_01, calathea_orbifolia_01, fern_02, potted_plant_02, pachira_aquatica_01, rock_moss_set_02, dead_tree_trunk, dead_tree_trunk_02 e boulder_01, compactados por `game3d/tools/blender/texturas_nr.py`. O de `folhagem` é calculado da nossa própria montagem de folhas.
 
-- **Sons do jogo no navegador** (`game3d/www/assets/som/`): recortes das mesmas gravações listadas em `unity/tools/sons/fontes.json` (ver "Sons" acima).
+- **Sons do jogo no navegador** (`game3d/www/assets/som/`, com a harpia): recortes das mesmas gravações listadas em `unity/tools/sons/fontes.json` (ver "Sons" acima).
