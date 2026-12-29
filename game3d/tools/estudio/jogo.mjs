@@ -132,6 +132,24 @@ try {
         await p.waitForTimeout(1800); await foto('bicho-' + k);
       }
     }
+    if (c === 'cutia') {
+      // a cutia na mata, de perto: farejando, comendo sentada, vigiando, correndo em série e abatida
+      await p.evaluate(() => __game.ponto('onca')); await p.waitForTimeout(1500);
+      await p.evaluate(() => {
+        const g = __game; for (const d of g.dinos.list) if (!d.sp.cave) d.x = 1e5; g.capy.x += 1e4;
+        const d = window.__c = g.dinos.spawn('cutia', 505, 236); d.a = 2.2; d.think = (dt) => { const e = window.__poe || {}, vai = (k, a) => { d[k] = (d[k] || 0) + (a - (d[k] || 0)) * Math.min(1, dt * 6); }; Object.assign(d, e); vai('fareja', e.state === 'fareja' ? 1 : 0); vai('senta', e.state === 'come' || e.state === 'vigia' ? 1 : 0); vai('maos', e.state === 'come' ? 1 : 0); }; d.scale = 1;
+        g.gameCam.corpo = () => {};
+        g.gameCam.update = () => { const [r, h] = window.__cam || [48, 14], b = 0.75; g.camera.position.set(d.x + Math.cos(b) * r, d.z + h, d.y + Math.sin(b) * r); g.camera.lookAt(d.x, d.z + 8, d.y); g.gameCam.target.set(g.player.x, g.player.z + 72, g.player.y); };
+      });
+      for (const [nome, est] of [['parada', { state: 'idle', want: 0 }], ['fareja', { state: 'fareja', want: 0 }], ['come', { state: 'come', want: 0 }], ['vigia', { state: 'vigia', want: 0 }]]) {
+        await p.evaluate((e) => { window.__poe = { ...e, timer: 9 }; }, est); await p.waitForTimeout(2200); await foto('cutia-' + nome);
+      }
+      await p.evaluate(() => { window.__cam = [260, 60]; }); await p.waitForTimeout(700); await foto('cutia-longe');
+      await p.evaluate(() => { window.__cam = [110, 34]; window.__poe = { state: 'walk', want: 27 }; }); await p.waitForTimeout(1200); for (let i = 0; i < 3; i++) await foto('cutia-anda' + i);
+      await p.evaluate(() => { window.__poe = { state: 'flee', want: 330 }; }); await p.waitForTimeout(350); for (let i = 0; i < 3; i++) await foto('cutia-corre' + i);
+      await p.evaluate(() => { window.__poe = {}; window.__cam = [60, 34]; Object.assign(__c, { x: 505, y: 236, a: 2.2, speed: 0 }); __c.damage(50); }); await p.waitForTimeout(2500); await foto('cutia-abatida');
+      console.log('cutia', JSON.stringify(await mede()));
+    }
     if (c === 'trovao') {
       await limpa(); await perto(200);
       await poe('amazon', 500, 0, {}); await poe('onca', 350, 250, {});

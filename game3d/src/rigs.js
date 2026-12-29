@@ -17,7 +17,7 @@ import { Quadrupede, MARCHAS } from './marcha4.js';
 export const RIG_FILES = {
   amazon: 'assets/bicho-amazonssauro.glb', onca: 'assets/bicho-onca.glb', cobra: 'assets/bicho-sucuri.glb',
   oxalaia: 'assets/bicho-oxalaia.glb', pycno: 'assets/bicho-pycnonemosaurus.glb',
-  aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
+  cutia: 'assets/bicho-cutia.glb', aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
 };
 
 export async function loadRigs(base = '', guardados = new Set()) {
@@ -35,6 +35,8 @@ const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const _inv = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+
+let COMIDA = null; // forma e material da semente, iguais para todas
 
 export class RigBody {
   constructor(scene, gltf, sp) {
@@ -84,7 +86,11 @@ export class RigBody {
     // pele: pelo em camadas ou escamas, conforme a espécie
     for (const o of peles) {
       envolve(o);
-      if (o.material.name === 'olho') continue;
+      if (o.material.name === 'olho') {
+        // olho pequeno e preto: com o reflexo cheio do céu ele vira uma bolinha de metal
+        if (sp.reflexo) { const m = o.material; o.material = new THREE.MeshPhysicalMaterial({ name: 'olho', color: m.color, map: m.map, vertexColors: m.vertexColors, roughness: 0.16, specularIntensity: sp.reflexo }); }
+        continue;
+      }
       if (sp.pelo) pelagem(o, this.scale, this.fwd, { len: this.len, ...sp.pelo });
       if (sp.escamas) escamas(o, this.scale, this.fwd, { ...sp.escamas, cabeca: sp.escamas.cabeca && head ? [head, ...sp.escamas.cabeca] : null });
       if (sp.pele) pele(o, { ...preparo(o, this.scale, this.fwd), len: this.len }, sp.pele);
@@ -217,6 +223,9 @@ export class RigBody {
     this.group.position.set(d.x, chao - restDrop - crouchDrop - d.swim * this.height * k * 0.6 + (d.jz || 0), d.y);
     // no pulo o corpo sobe de nariz e desce de nariz
     const leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
+    // sentada nas ancas (cutia): o tronco gira para trás e vai para a frente, de modo que a bacia desce no lugar
+    const senta = sp.senta ? (d.senta || 0) * (d.dead ? Math.exp(-d.deadT * 6) : 1) : 0;
+    if (senta) { this.group.position.x += fx * sp.senta.avanca * L * senta; this.group.position.z += fy * sp.senta.avanca * L * senta; this.group.position.y += (G(d.x + fx * sp.senta.avanca * L * senta, d.y + fy * sp.senta.avanca * L * senta) - G(d.x, d.y)) - sp.senta.desce * L * senta; }
     // abatido: tomba de lado
     const roll = d.dead ? Math.min(1, d.deadT * 1.6) ** 2 * (this.spine ? 2.6 : 1.4) : 0;
     if (roll) this.group.position.y += Math.sin(Math.min(roll, 1.4)) * this.meiaLarg * k * (this.spine ? 0.5 : 0.8);
@@ -225,7 +234,7 @@ export class RigBody {
       const W = this.meiaLarg * k, lat = clamp(Math.atan2(G(d.x - fy * W, d.y + fx * W) - G(d.x + fy * W, d.y - fx * W), 2 * W), -0.5, 0.5) * 0.45 * (1 - d.swim) * (d.jz > 0 ? 0 : 1);
       this.lateral = this.lateral === undefined ? lat : this.lateral + (lat - this.lateral) * (1 - Math.exp(-dt * 6));
     }
-    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch);
+    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch + senta * (sp.senta?.gira || 0) * (1 - 0.2 * (1 - (d.maos || 0))) - (sp.senta?.abaixa || 0) * (d.fareja || 0));
     this.group.scale.setScalar(k);
     // ossos: volta para a pose de descanso, depois animação pronta e camada procedural
     for (const b of Object.values(this.bones)) b.quaternion.copy(b.userData.rest);
@@ -234,8 +243,11 @@ export class RigBody {
       const Q = this.quatro, mole = d.dead ? 1 - Math.exp(-(d.deadT || 0) * 5) : 0, vivo = 1 - mole;
       Q.solta();
       this.root.position.y = -this.baseY - Q.antes(d, k, dt) * vivo;
-      Q.tronco(vivo * (1 - d.rest) * (1 - 0.6 * d.swim));
+      Q.tronco(vivo * (1 - d.rest) * (1 - 0.6 * d.swim) * (1 - senta));
+      if (senta) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', [0.34, -0.3, -0.3][i] * senta - [0, 0.13, 0.13][i] * (d.fareja || 0))); // lombo arredondado: a bacia tomba para trás, o peito volta para a frente
       if (d.dead && this.ultima) for (const [b, q] of this.ultima) b.quaternion.slerp(q, 1 - mole * 0.65);
+      // tombado: as pernas de cima caem para o chão, as de baixo sobem até ele
+      if (d.dead && sp.tomba) for (const l of this.legs) this.rot(l.chain[0], 'frenteAxis', (/Left/.test(l.chain[0].name) ? sp.cai[0] : sp.cai[1]) * (roll / 1.4));
     } else if (this.legs.length) this.passo(d, k, moving, run, dt);
     // serpente: onda lateral que corre da cabeça para a cauda; avança com a distância percorrida
     if (this.spine) {
@@ -257,7 +269,7 @@ export class RigBody {
     const roar = d.state === 'roar' && !sp.crouch ? 1 : 0, eat = d.state === 'eat' ? 1 : 0;
     // rodeando: cabeça baixa e fixa no alvo
     const stalkHead = d.state === 'stalk' ? -0.15 : 0;
-    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead + Math.sin(d.t * 0.7) * 0.03;
+    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead - senta * (sp.senta?.gira || 0) * (1 - 0.2 * (1 - (d.maos || 0))) * (0.86 + 0.62 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
     this.look += (pitchT - this.look) * (1 - Math.exp(-dt * 5));
     // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta
     const yawT = d.olha != null && !d.dead ? clamp(-d.olha, -1.1, 1.1) * (1 - 0.6 * run) : Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);
@@ -266,11 +278,26 @@ export class RigBody {
     this.neck.forEach((b) => {
       this.rot(b, 'sideAxis', this.look / this.neck.length);
       this.rot(b, 'upAxis', (this.vira + shake) / this.neck.length);
+      if (roll && sp.tomba) this.rot(b, 'upAxis', (sp.tomba * roll) / 1.4 / this.neck.length); // abatido: o pescoço cede e a cabeça encosta no chão
     });
     if (this.quatro && !d.dead) {
       const ar = Math.max(d.jz > 0 ? 1 : 0, d.swim);
       this.solto = (this.solto || 0) + (ar - (this.solto || 0)) * (1 - Math.exp(-dt * 14));
-      this.quatro.pes(d, (x, y) => (d.proprioZ && d.swim > 0.5 ? d.z : G(x, y)) - 0.3, { solto: this.solto, nado: d.swim, deita: d.rest, vz: d.vz || 0 });
+      let boca = null; // onde as mãos seguram a comida, medido da cabeça já posada
+      if (sp.maos && d.maos > 0.001) {
+        const [f, c, l] = sp.maos, roi = Math.sin(d.t * 17) * 0.004 * this.len; this.root.updateMatrixWorld(true);
+        const H = this.bones.Head_2, p = _v.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, f * this.len).addScaledVector(H.userData.upAxis, c * this.len + roi).applyMatrix4(H.matrixWorld);
+        boca = { x: p.x, y: p.z, z: p.y, lado: l * L };
+        // o que ela rói: uma semente entre as mãos, presa à cabeça porque é a cabeça que as mãos seguem
+        if (!this.comida) {
+          COMIDA ||= [new THREE.SphereGeometry(1, 12, 9), new THREE.MeshStandardMaterial({ color: '#4a2a12', roughness: 0.7 })];
+          this.comida = new THREE.Mesh(...COMIDA); H.add(this.comida);
+          this.comida.position.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, (f + 0.012) * this.len).addScaledVector(H.userData.upAxis, (c + 0.02) * this.len);
+        }
+        this.comida.scale.set(1, 0.85, 1.15).multiplyScalar(0.021 * this.len);
+      }
+      if (this.comida) this.comida.visible = d.maos > 0.5;
+      this.quatro.pes(d, (x, y) => (d.proprioZ && d.swim > 0.5 ? d.z : G(x, y)) - 0.3, { solto: this.solto, nado: d.swim, deita: d.rest, vz: d.vz || 0, senta, maos: d.maos || 0, boca });
       this.ultima ||= this.legs.flatMap((l) => l.chain.map((b) => [b, b.quaternion.clone()]));
       for (const u of this.ultima) u[1].copy(u[0].quaternion);
     }
@@ -282,7 +309,7 @@ export class RigBody {
     if (head) d.mouth = toGame(w(head));
     d.pelvis = toGame(w(this.bones.Spine_0 || this.bones.Root));
     d.chest = toGame(w(this.neck[0] || this.bones.Spine_1 || this.bones.Root));
-    d.bodyR = this.height * k * 0.3;
+    d.bodyR = Math.max(this.height * k * 0.3, sp.corpo || 0); // bicho baixo e comprido: sem o mínimo, o focinho entrava na parede
     // dentro d'água o corpo empurra ondas (quem desenha é a frente de águas)
     if (!sp.cave && d.speed > 6 && gC < 1.5 && d.z < 14 && !(d.jz > 6)) tocaAgua(d.x, d.y, sp.onda || 25, clamp(v / sp.run + 0.15, 0, 1));
   }

@@ -9,7 +9,7 @@ Tiers: **T1** início · **T2** meio · **T3** megafauna · **T4** ecos do Cret�
 | Criatura | Esq. | Tier | Papel | Como domar (ideia) |
 |---|---|---|---|---|
 | Capivara | Q | T1 | Companheira, carrega pouco, acalma outros bichos | Oferecer capim/frutas devagar, sem correr |
-| Cutia | Q | T1 | Encontra sementes/castanhas | Deixar castanhas e esperar |
+| Cutia | Q | T1 | Caça pequena (2 carnes): ouve quem corre, foge em zigue-zague. Depois: encontra sementes/castanhas | Deixar castanhas e esperar |
 | Anta | Q | T1 | Carga, abre trilhas na mata | Frutos de palmeira em sequência |
 | Queixada | Q | T1 | Anda em bando; perigosa em grupo | Domar o líder do bando |
 | Arara | A | T1 | Batedora: revela mapa ao redor | Frutos + não assustar |

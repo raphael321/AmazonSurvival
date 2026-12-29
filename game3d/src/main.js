@@ -54,6 +54,7 @@ import { Obras } from './obras.js';
 import { Coleta } from './coleta.js';
 import { Bolsa } from './bolsa.js';
 import { Avisos } from './avisos.js';
+import { Regias } from './regia.js';
 import { Salvo, perguntaNaTela } from './salvo.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
@@ -229,6 +230,7 @@ combat.aoBater = (tipo, longe) => {
 baseDosIcones(window.__ASSET_BASE || '');
 const toca = (n, v, t) => som.toca(n, v, t), aviso = (t, ruim) => bolsa.diz(t, ruim);
 const obras = new Obras(scene, world, { aviso, som: toca, relva: grass, impactos: combat.impactos, fogo: campfire });
+const regias = new Regias(world);
 const coleta = new Coleta(world, { aviso, som: toca, impactos: combat.impactos, gesto: () => playerMesh.faz('coletar') });
 coleta.quem = player; coleta.corpoDoToco = obras.corpos.toco;
 combat.aoTombar = (q, rumo) => coleta.tombou(q, rumo, ARVORES[q.sp].madeira);
@@ -647,7 +649,7 @@ function update(dt) {
   if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = dinos.nearest(player.x, player.y, 700, player.z);
-    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
+    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca, ouve longe quem corre. Chegue andando.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
   }
 
   avisos.poe(hint);
@@ -710,6 +712,14 @@ function update(dt) {
   // bichos também abrem a mata por onde passam
   if (Math.hypot(capy.x - player.x, capy.y - player.y) < 300) encosta(capy, capy.x, capy.y, capy.z, 16);
   for (const d of dinos.list) if (d.pelvis && Math.hypot(d.x - player.x, d.y - player.y) < 340) encosta(d, d.pelvis[0], d.pelvis[1], d.z, Math.min(44, (d.bodyR || 40) * 0.7));
+  // na água, o corpo abre caminho entre as vitórias-régias
+  if (!player.subsolo && !view.fly && player.z < 8) {
+    const c = Math.cos(player.angle) * 30, n = Math.sin(player.angle) * 30, [vx, vy] = [player.vx || 0, player.vy || 0], nada = player.swimming && Math.hypot(vx, vy) > 25;
+    for (const k of nada ? [-1, 0, 1] : [0]) regias.corpo(player.x + c * k, player.y + n * k, nada ? 22 : player.swimming ? 30 : 20, vx, vy);
+  }
+  if (capy.z < 8 && Math.hypot(capy.x - player.x, capy.y - player.y) < 400) regias.corpo(capy.x, capy.y, 18);
+  for (const d of dinos.list) if (d.z < 8 && Math.hypot(d.x - player.x, d.y - player.y) < 400) regias.corpo(d.x, d.y, Math.min(50, d.bodyR || 25));
+  regias.update(dt, player.x, player.y);
   grass.update(player.x, player.y, player.z, player.swimming || player.subsolo ? null : playerMesh.passo);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
@@ -801,5 +811,5 @@ abertura({
   Promise.race([Promise.allSettled(cargas), new Promise((r) => setTimeout(r, 90000))]).then(() => { chega(); if (salvo.achou) aviso('Seu jogo continua de onde parou'); });
 });
 
-window.__game = { avisos, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { avisos, regias, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
