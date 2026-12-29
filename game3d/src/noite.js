@@ -122,6 +122,7 @@ export class Noite {
 
   /** Estado 'ronda' do bicho (dinos.js chama): dá a volta em quem está protegido, para, encara; desprotegido, espreita e ataca. */
   ronda(d, dt, world, player) {
+    if (!d.ronda && this.rondas.length >= NOITE.juntas(this.noites)) return this.vaiEmbora(d); // uma de cada vez nas primeiras noites
     const R = d.ronda ||= this.nova(40), A = this.abrigo, dp = Math.hypot(player.x - d.x, player.y - d.y), sp = d.sp;
     const cx = A ? A.x : player.x, cy = A ? A.y : player.y, raio = A ? A.r + 120 : 470, dc = Math.hypot(d.x - cx, d.y - cy);
     R.livre = A || dp > 1100 ? 0 : R.livre + dt; R.junto = dc < raio + 260;
@@ -156,6 +157,7 @@ export class Noite {
     const p = this.player, n = eNoite(CLIMA.hora);
     if (this.era === null) { this.era = n; this.falta = entre(NOITE.primeira); } else if (n !== this.era) { this.era = n; if (n) this.escurece(); else this.clareia(); }
     this.queima(dt); this.procuraAbrigo(dt);
+    const F = this.abrigo?.f; if (n && F) { if (F.lenha < 0.3 && !F.avisou) { F.avisou = true; this.avisa('O fogo está baixando: ponha lenha', '#f29a4b', 4); } else if (F.lenha > 0.5) F.avisou = false; }
     const L = this.rondas; let perto = 0;
     for (const d of L) {
       const R = d.ronda; R.t += dt; const dp = Math.hypot(d.x - p.x, d.y - p.y);
@@ -217,7 +219,7 @@ class Olhos {
     this.malha = new THREE.Mesh(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       // nunca menor que um pixel e pouco: longe, o brilho cai em vez de o ponto sumir
-      vertexShader: 'attribute vec4 aO; varying vec2 vQ; varying float vF; void main() { vQ = position.xy; vec4 mv = viewMatrix * vec4(aO.xyz, 1.0); float d = -mv.z, r = max(1.5, d * 0.0021); vF = aO.w * min(1.0, 2.6 / (r * r) + 0.35); mv.xyz *= 1.0 - min(0.5, 3.0 / max(d, 6.0)); mv.xy += position.xy * r * step(0.001, aO.w); gl_Position = projectionMatrix * mv; }',
+      vertexShader: 'attribute vec4 aO; varying vec2 vQ; varying float vF; void main() { vQ = position.xy; vec4 mv = viewMatrix * vec4(aO.xyz, 1.0); float d = -mv.z, r = max(1.9, d * 0.0026); vF = aO.w * min(1.0, 2.6 / (r * r) + 0.35); mv.xyz *= 1.0 - min(0.5, 3.0 / max(d, 6.0)); mv.xy += position.xy * r * step(0.001, aO.w); gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying vec2 vQ; varying float vF; void main() { float r2 = dot(vQ, vQ), n = exp(-r2 * 9.0) + 0.22 * exp(-r2 * 2.6) * (1.0 - r2); if (r2 > 1.0) discard; gl_FragColor = vec4(mix(vec3(0.62, 0.78, 0.22), vec3(0.95, 0.98, 0.62), exp(-r2 * 14.0)) * n * vF, 0.0); }',
     }));
     this.malha.frustumCulled = false; this.malha.renderOrder = 4; this.malha.layers.set(2); scene.add(this.malha); this.pisca = new WeakMap();
@@ -235,7 +237,7 @@ class Olhos {
         // o olho fica meio de lado na cabeça: soma-se a direção em que ela olha
         const frente = _c.dot(_b) * 0.45 + (Math.cos(d.a) * _b.x + Math.sin(d.a) * _b.z) * 0.35 + 0.2;
         const f = smoothstep(frente, 0.28, 0.72) * CLIMA.noite * luz * p.abre * (1 - 0.7 * smoothstep(longe, 900, 2200)) * smoothstep(longe, 60, 190);
-        D.set([_a.x, _a.y, _a.z, f * 2.2], n++ * 4);
+        if (f > 0.01) D.set([_a.x, _a.y, _a.z, f * 1.5], n++ * 4);
       }
     }
     this.dado.needsUpdate = true; this.malha.geometry.instanceCount = MAX;
