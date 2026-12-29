@@ -28,6 +28,13 @@ export const MARCHAS = {
     tras: { canela: [128, 112, 80, 70], sai: 42, dobra: 60, dentro: 0.85, casa: 0.02 }, frente: { casa: -0.02, canela: [108, 98, 66, 30], sai: 40, dobra: 85, dentro: 0.85 },
     ombro: 0.06, giro: 4, rola: 2, cabeca: 0.8, curva: 3,
   },
+  // cutia: anda miúdo e baixo, trota pouco e dispara em galope de lebre, com o lombo inteiro. Do dedo ao calcanhar o pé é comprido
+  cutia: {
+    ficha: [F(0.1, 0.8, 0.72, 0.21, 0.09, 0.03, 0.006), F(0.4, 1.5, 0.62, 0.24, 0.13, 0.05, 0.012), F(0.95, 2.3, 0.46, 0.47, 0.17, 0.06, 0.022), F(1.6, 3.2, 0.36, 0.5, 0.2, 0.07, 0.03)],
+    galope: [F(1.4, 3.4, 0.32, 0, 0.24, 0.08, 0.04), F(4.8, 7.6, 0.17, 0, 0.32, 0.12, 0.09)],
+    tras: { canela: [134, 120, 80, 70], sai: 46, dobra: 66, dentro: 0.85, casa: 0.03 }, frente: { casa: -0.02, canela: [112, 102, 66, 28], sai: 42, dobra: 90, dentro: 0.8 },
+    ombro: 0.06, giro: 4, rola: 2, cabeca: 0.9, curva: 4,
+  },
   // saurópode: sempre com apoio em diagonal, frente 31 a 44% depois da de trás (pegadas do Cretáceo), pernas de coluna
   amazon: {
     ficha: [F(0.08, 0.55, 0.8, 0.32, 0.075, 0.032, 0.004), F(0.21, 0.8, 0.75, 0.36, 0.085, 0.044, 0.006), F(0.35, 0.98, 0.7, 0.4, 0.092, 0.056, 0.008), F(0.51, 1.18, 0.65, 0.43, 0.1, 0.07, 0.01)],
@@ -166,12 +173,12 @@ export class Quadrupede {
   }
 
   /** Depois do tronco posado: cada pata no seu lugar do mundo e a perna atrás dela. solto = 0 no chão, 1 no ar (pulo) ou nadando. */
-  pes(d, chao, { solto = 0, nado = 0, deita = 0, vz = 0 }) {
+  pes(d, chao, { solto = 0, nado = 0, deita = 0, vz = 0, senta = 0, maos = 0, boca = null }) {
     const { B, M, k, f, dt } = this, h = this.h * k, tau = 2 * PI, cx = cos(d.a), sx = sin(d.a);
     const vx = this.v > 0.02 * h ? this.vx : 0, vy = this.v > 0.02 * h ? this.vy : 0, tApoio = f.apoio * this.ciclo;
     B.group.updateMatrixWorld(true);
     // ponto do corpo (frente, lado) no mundo daqui a t segundos
-    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 : deita * P.l.alt * 0.16)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
+    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 : deita * P.l.alt * 0.16 + senta * P.l3 * 0.8)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
     for (const P of this.pernas) {
       const at = lerp((P.l.front ? f.par : 0) + (P.l.left ? 0 : 0.5), GALOPE[P.nome], M.galope ? this.galope : 0), ph = mod1(this.fase - at), C = P.C;
       if (!P.pe) {
@@ -211,6 +218,11 @@ export class Quadrupede {
         if (K) { const sai = this.canela(K, pe.u0); canela = t < 0.4 ? lerp(sai, K[3], suave(t / 0.4)) : lerp(K[3], K[0], suave((t - 0.4) / 0.6)); }
       } else {
         px = pe.x; py = pe.y; pz = pe.z; pg = pe.g; incl = suave((pe.u - 0.62) / 0.38) * C.sai; if (K) canela = this.canela(K, pe.u);
+        if (K && senta > 0.001 && !P.l.front) { canela = lerp(canela, 168, senta); incl *= 1 - senta; } // sentada: o pé inteiro no chão, do dedo ao calcanhar
+      }
+      if (maos > 0.001 && P.l.front && boca) { // segurando a comida: as duas mãos juntas na altura da boca
+        const s = suave(maos), l = boca.lado * P.lado, a1 = (maos * (1 - maos)) * 0.5 * h;
+        px = lerp(px, boca.x - sx * l + cx * a1, s); py = lerp(py, boca.y + cx * l + sx * a1, s); pz = lerp(pz, boca.z, s); pg = d.a; incl = lerp(incl, -12, s); if (K) canela = lerp(canela, 205, s);
       }
       if (solto > 0.001) {
         // no ar: estica na subida, junta as patas à frente para receber na descida. Na água: rema
@@ -262,7 +274,7 @@ export class Quadrupede {
     const l1 = P.l1 * k, l2 = P.l2 * k, l3 = P.l3 * k, alc = (l1 + l2) * 0.992;
     e.set(tx, ty, tz);
     if (P.felino) {
-      const c0 = canela * G, alvo = atan2(a.y - ty, (a.x - tx) * f0 + (a.z - tz) * f1);
+      const c0 = canela * G, alvo0 = atan2(a.y - ty, (a.x - tx) * f0 + (a.z - tz) * f1), alvo = alvo0 + 2 * PI * Math.round((c0 - alvo0) / (2 * PI));
       const por = (g) => e.set(tx + f0 * cos(g) * l3, ty + sin(g) * l3, tz + f1 * cos(g) * l3).distanceTo(a);
       // macio: começa a ceder antes do limite, para o joelho não estalar
       const L = alc * 0.97, x = por(c0) / L, quer = L * (0.86 + 0.14 * (1 - Math.exp(-(x - 0.86) / 0.14)));

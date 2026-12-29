@@ -17,7 +17,7 @@ import { Quadrupede, MARCHAS } from './marcha4.js';
 export const RIG_FILES = {
   amazon: 'assets/bicho-amazonssauro.glb', onca: 'assets/bicho-onca.glb', cobra: 'assets/bicho-sucuri.glb',
   oxalaia: 'assets/bicho-oxalaia.glb', pycno: 'assets/bicho-pycnonemosaurus.glb',
-  aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
+  cutia: 'assets/bicho-cutia.glb', aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
 };
 
 export async function loadRigs(base = '', guardados = new Set()) {
@@ -217,6 +217,9 @@ export class RigBody {
     this.group.position.set(d.x, chao - restDrop - crouchDrop - d.swim * this.height * k * 0.6 + (d.jz || 0), d.y);
     // no pulo o corpo sobe de nariz e desce de nariz
     const leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
+    // sentada nas ancas (cutia): o tronco gira para trás e vai para a frente, de modo que a bacia desce no lugar
+    const senta = sp.senta ? (d.senta || 0) * (d.dead ? Math.exp(-d.deadT * 6) : 1) : 0;
+    if (senta) { this.group.position.x += fx * sp.senta.avanca * L * senta; this.group.position.z += fy * sp.senta.avanca * L * senta; this.group.position.y -= sp.senta.desce * L * senta; }
     // abatido: tomba de lado
     const roll = d.dead ? Math.min(1, d.deadT * 1.6) ** 2 * (this.spine ? 2.6 : 1.4) : 0;
     if (roll) this.group.position.y += Math.sin(Math.min(roll, 1.4)) * this.meiaLarg * k * (this.spine ? 0.5 : 0.8);
@@ -225,7 +228,7 @@ export class RigBody {
       const W = this.meiaLarg * k, lat = clamp(Math.atan2(G(d.x - fy * W, d.y + fx * W) - G(d.x + fy * W, d.y - fx * W), 2 * W), -0.5, 0.5) * 0.45 * (1 - d.swim) * (d.jz > 0 ? 0 : 1);
       this.lateral = this.lateral === undefined ? lat : this.lateral + (lat - this.lateral) * (1 - Math.exp(-dt * 6));
     }
-    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch);
+    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch + senta * (sp.senta?.gira || 0));
     this.group.scale.setScalar(k);
     // ossos: volta para a pose de descanso, depois animação pronta e camada procedural
     for (const b of Object.values(this.bones)) b.quaternion.copy(b.userData.rest);
@@ -234,7 +237,8 @@ export class RigBody {
       const Q = this.quatro, mole = d.dead ? 1 - Math.exp(-(d.deadT || 0) * 5) : 0, vivo = 1 - mole;
       Q.solta();
       this.root.position.y = -this.baseY - Q.antes(d, k, dt) * vivo;
-      Q.tronco(vivo * (1 - d.rest) * (1 - 0.6 * d.swim));
+      Q.tronco(vivo * (1 - d.rest) * (1 - 0.6 * d.swim) * (1 - senta));
+      if (senta) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', (i ? -1 : 1) * 0.1 * senta)); // lombo arredondado
       if (d.dead && this.ultima) for (const [b, q] of this.ultima) b.quaternion.slerp(q, 1 - mole * 0.65);
     } else if (this.legs.length) this.passo(d, k, moving, run, dt);
     // serpente: onda lateral que corre da cabeça para a cauda; avança com a distância percorrida
@@ -257,7 +261,7 @@ export class RigBody {
     const roar = d.state === 'roar' && !sp.crouch ? 1 : 0, eat = d.state === 'eat' ? 1 : 0;
     // rodeando: cabeça baixa e fixa no alvo
     const stalkHead = d.state === 'stalk' ? -0.15 : 0;
-    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead + Math.sin(d.t * 0.7) * 0.03;
+    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead - senta * (sp.senta?.gira || 0) * (0.86 + 0.24 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
     this.look += (pitchT - this.look) * (1 - Math.exp(-dt * 5));
     // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta
     const yawT = d.olha != null && !d.dead ? clamp(-d.olha, -1.1, 1.1) * (1 - 0.6 * run) : Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);
@@ -270,7 +274,13 @@ export class RigBody {
     if (this.quatro && !d.dead) {
       const ar = Math.max(d.jz > 0 ? 1 : 0, d.swim);
       this.solto = (this.solto || 0) + (ar - (this.solto || 0)) * (1 - Math.exp(-dt * 14));
-      this.quatro.pes(d, (x, y) => (d.proprioZ && d.swim > 0.5 ? d.z : G(x, y)) - 0.3, { solto: this.solto, nado: d.swim, deita: d.rest, vz: d.vz || 0 });
+      let boca = null; // onde as mãos seguram a comida, medido da cabeça já posada
+      if (sp.maos && d.maos > 0.001) {
+        const [f, c, l] = sp.maos, roi = Math.sin(d.t * 17) * 0.004 * this.len; this.root.updateMatrixWorld(true);
+        const H = this.bones.Head_2, p = _v.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, f * this.len).addScaledVector(H.userData.upAxis, c * this.len + roi).applyMatrix4(H.matrixWorld);
+        boca = { x: p.x, y: p.z, z: p.y, lado: l * L };
+      }
+      this.quatro.pes(d, (x, y) => (d.proprioZ && d.swim > 0.5 ? d.z : G(x, y)) - 0.3, { solto: this.solto, nado: d.swim, deita: d.rest, vz: d.vz || 0, senta, maos: d.maos || 0, boca });
       this.ultima ||= this.legs.flatMap((l) => l.chain.map((b) => [b, b.quaternion.clone()]));
       for (const u of this.ultima) u[1].copy(u[0].quaternion);
     }
