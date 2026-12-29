@@ -292,7 +292,7 @@ export class RigBody {
         if (!this.comida) {
           COMIDA ||= [new THREE.SphereGeometry(1, 12, 9), new THREE.MeshStandardMaterial({ color: '#4a2a12', roughness: 0.7 })];
           this.comida = new THREE.Mesh(...COMIDA); H.add(this.comida);
-          this.comida.position.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, (f + 0.012) * this.len).addScaledVector(H.userData.upAxis, (c + 0.02) * this.len);
+          this.comida.position.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, (f - 0.017) * this.len).addScaledVector(H.userData.upAxis, (c + 0.024) * this.len);
         }
         this.comida.scale.set(1, 0.85, 1.15).multiplyScalar(0.021 * this.len);
       }
