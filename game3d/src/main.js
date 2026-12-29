@@ -680,7 +680,7 @@ function drawOverlay() {
     if (ok) for (let i = 0; i < 3; i++) drawHeart(hctx, x - 16 + i * 16, y, 0.75, i < capy.trust);
   }
   popups.draw(hctx);
-  drawHud(hctx, sw, sh, { player, capy, hint, fps, showFps: true });
+  drawHud(hctx, sw, sh, { player, capy, hint, fps, showFps: true, teclas: 'E pegar e usar · Tab mochila · C fabricar · B construir' });
   // o que a placa está desenhando de verdade: serve para saber por que a imagem borrou
   const b = renderer.domElement, linha = (t, y, cor) => { hctx.font = '12px system-ui, sans-serif'; hctx.textAlign = 'right'; hctx.lineWidth = 3; hctx.lineJoin = 'round'; hctx.strokeStyle = 'rgba(12,10,6,0.75)'; hctx.strokeText(t, sw - 14, y); hctx.fillStyle = cor; hctx.fillText(t, sw - 14, y); };
   let y = sw < 760 ? 128 : 42; // janela estreita: embaixo do quadro de vida
