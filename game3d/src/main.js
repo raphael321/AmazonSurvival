@@ -724,9 +724,9 @@ function drawOverlay() {
   // o que a placa está desenhando de verdade: serve para saber por que a imagem borrou
   const b = renderer.domElement, linha = (t, y, cor) => { hctx.font = '12px system-ui, sans-serif'; hctx.textAlign = 'right'; hctx.lineWidth = 3; hctx.lineJoin = 'round'; hctx.strokeStyle = 'rgba(12,10,6,0.75)'; hctx.strokeText(t, sw - 14, y); hctx.fillStyle = cor; hctx.fillText(t, sw - 14, y); };
   let y = sw < 760 ? 128 : 42; // janela estreita: embaixo do quadro de vida
-  const avisos = qualidade.integrada ? ['Vídeo integrado, não a placa dedicada.', 'No Windows: Configurações, Sistema, Tela,', 'Elementos gráficos, este aplicativo,', 'Alto desempenho. Depois abra de novo.'] : [];
+  const semPlaca = qualidade.integrada ? ['Vídeo integrado, não a placa dedicada.', 'No Windows: Configurações, Sistema, Tela,', 'Elementos gráficos, este aplicativo,', 'Alto desempenho. Depois abra de novo.'] : [];
   linha(`${b.width} × ${b.height} · imagem ${MODOS[qualidade.modo]} (G muda)`, y, 'rgba(244,234,210,0.85)');
-  for (const t of [qualidade.nome, salvo.onde && `progresso salvo ${salvo.onde}`, ...avisos]) if (t) linha(t, (y += 16), qualidade.integrada ? '#f29a4b' : 'rgba(244,234,210,0.6)');
+  for (const t of [qualidade.nome, salvo.onde && `progresso salvo ${salvo.onde}`, ...semPlaca]) if (t) linha(t, (y += 16), qualidade.integrada ? '#f29a4b' : 'rgba(244,234,210,0.6)');
   hctx.textAlign = 'left';
   const pe = toScreen(player.x, player.y, player.z || 0), cabeca = toScreen(player.x, player.y, (player.z || 0) + 92), l = (pe[1] - cabeca[1]) * 0.24;
   avisos.desenha(hctx, sw, sh, dtAviso, dpr, toScreen, pe[2] ? [pe[0] - l, pe[0] + l, cabeca[1], pe[1]] : null);
