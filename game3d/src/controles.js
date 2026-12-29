@@ -18,6 +18,7 @@ export const LIGACOES = {
   gira: { teclas: ['KeyR'], botoes: [15] },
   desmonta: { teclas: ['KeyX'], botoes: [13] },
   mapa: { teclas: ['KeyM'], botoes: [8] },
+  imagem: { teclas: ['KeyG'], botoes: [] },
   itemAntes: { teclas: [], botoes: [4] },
   itemDepois: { teclas: [], botoes: [5] },
   ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => ['item' + n, { teclas: ['Digit' + n, 'Numpad' + n], botoes: [] }])),

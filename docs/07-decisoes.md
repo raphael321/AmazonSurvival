@@ -547,6 +547,24 @@ Raphael mostrou em vídeo: as folhas entre a câmera e o personagem viravam tira
 - **Árvores**: tronco e raiz ficam no lugar; cada folha sobe inteira, movida pelo centro (`aMeio`). Folha rente à lente se afasta inteira para fora da tela. Nada some.
 - **Lado da inclinação**: para fora da vista; no meio, para o lado da câmera. Com a passagem de um lado ao outro em 100 unidades, a ponta da planta anda por quadro 7,5% da altura (percentil 90, câmera girando 90 graus por segundo); com 30 unidades eram 43% e a planta chicoteava.
 
+### 2026-12-29 · Subir em tronco, pedra e barranco
+
+Raphael: "n tem interação para subir/escalar coisas" (parado diante de um tronco alto). Só havia passar por cima, até 1,42 m.
+
+- **O que dá para subir**: de 0,7 a 2,35 m, com lugar plano em cima e altura livre para ficar em pé (`beiraDeSubir` em `src/transpor.js`). Vale tronco caído, pedra e barranco. Acima disso, não.
+- **Teclas**: Espaço passa por cima do que é baixo e sobe no que é alto; E sobe também no que é baixo. O aviso aparece ao encostar. Bicho e fruta ao alcance vêm antes no E.
+- **Movimento** (`'sobe'` em `src/salto.js`): mãos na beirada, um pé e depois o outro na parede, joelhos abertos, cotovelos viram para cima, corpo passa por cima dos braços, um pé pisa em cima e o outro chega por último. De 1,35 a 2 segundos, conforme a altura. O corpo vai até a mão quando o braço não alcança, porque o peso está nela.
+- **Prova**: `node tools/estudio/subida.mjs` (nove formas, dois corpos, cinco armas): mão a no máximo 13 cm da beirada, junta sem tranco acima de 40 graus por quadro, joelho a no máximo 9 cm para dentro da quina, contados com 5 cm de grossura, e pés embaixo do corpo no começo.
+- **Câmera**: quando um morro fica entre ela e o personagem, ela sobe por cima do morro em vez de só se aproximar.
+
+### 2026-12-29 · Imagem nítida dentro do aplicativo
+
+Raphael, jogando pelo app do Claude: "parece estar em 480p". Era quase isso: o ajuste automático contava em pontos da janela, sem a escala do Windows (125% no PC dele), e podia cair a 60% em cada lado. Numa janela de 900 x 600 pontos isso dá 540 x 360 pixels. No PC dele, a placa dedicada estava com 0% de uso, então o app pode estar rodando no vídeo integrado (não confirmado).
+
+- **A conta agora é em pixels da tela** (`proporcao` em `src/qualidade.js`). A imagem começa na resolução cheia, até 1920 x 1080. Sob carga, sai primeiro o detalhe de longe, depois os reflexos caros, e só então a resolução, nunca abaixo de 1,3 milhão de pixels ou da resolução cheia da janela, a que for menor.
+- **Tecla G**: imagem automática, nítida ou leve. Só a leve borra janela pequena, porque é escolha de quem joga. Fica guardada no navegador.
+- **No canto da tela**: resolução desenhada e nome da placa. No vídeo integrado, um aviso diz como escolher a placa dedicada no Windows, porque o pedido `powerPreference` do WebGL não garante a troca.
+
 ### 2026-12-29 · Mochila, fabricação e casa peça por peça
 
 O raphael pediu o jogo mais interativo: construções, inventário e cavernas com minério. Esta parte é a mochila e a construção (as cavernas e a fome são de outras frentes).

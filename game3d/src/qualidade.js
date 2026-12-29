@@ -4,24 +4,45 @@
 // Só baixa a resolução quando é a placa que segura o quadro. Medido: com o código em 13 ms e a placa em 9, baixar
 // até 921 x 518 borrava tudo e não rendia nada. O tempo da placa vem da consulta do WebGL (inicio/fim em volta
 // do desenho); onde ela não existe, a descida que não rende é desfeita.
+// A conta é em pixels da tela, não em fração da janela: k é a parte da resolução cheia. Até 1920 x 1080 a imagem começa
+// cheia; antes de borrar, sai o detalhe de longe e depois os reflexos caros. Janela pequena nunca borra: ali baixar a
+// resolução quase não alivia a placa e era o que fazia o jogo parecer 480p dentro do aplicativo.
 const NIVEIS = [
-  { res: 0.6, detalhe: 0.65 }, { res: 0.7, detalhe: 0.75 }, { res: 0.8, detalhe: 0.85 }, { res: 0.9, detalhe: 1 },
-  { res: 1, detalhe: 1 }, { res: 1.25, detalhe: 1 }, { res: 1.5, detalhe: 1 },
+  { k: 0.72, detalhe: 0.65 }, { k: 0.85, detalhe: 0.65 }, { k: 1, detalhe: 0.65 }, { k: 1, detalhe: 0.8 },
+  { k: 1, detalhe: 1 }, { k: 1.2, detalhe: 1 }, { k: 1.4, detalhe: 1 },
 ];
+const CHEIA = 2.08e6, TETO = 3.7e6, PISO = 1.3e6; // pixels: 1920 x 1080, o máximo que se desenha, e abaixo de quanto não se baixa
+/** Pixels desenhados por ponto da janela (largura x altura em pontos, escala da tela) em cada nível. */
+export function proporcao(n, larg, alt, escala, piso = PISO) {
+  const area = Math.max(1, larg * alt), r = (px) => Math.sqrt(px / area), cheia = Math.min(escala, r(CHEIA)), { k } = NIVEIS[n];
+  if (k >= 1) return Math.min(cheia * k, Math.max(cheia, r(TETO)));
+  return Math.max(cheia * k, Math.min(cheia, r(piso)));
+}
+export const MODOS = ['automática', 'nítida', 'leve'];
+
 export class Qualidade {
   constructor(renderer, alvo = 60) {
     this.renderer = renderer;
     this.alvo = alvo;
     this.auto = true;
     this.max = NIVEIS.length - 1;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    while (this.max > 4 && NIVEIS[this.max].res > dpr + 0.01) this.max--;
-    this.n = Math.min(4, this.max);
+    this.n = 4; this.modo = 0;
     this.t = 0; this.q = 0; this.bom = 0; this.espera = 5; this.subiu = 0;
     this.gl = renderer.getContext();
     this.rel = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.fila = []; this.placa = []; this.aoMedir = null;
+    const d = this.gl.getExtension('WEBGL_debug_renderer_info');
+    // "ANGLE (NVIDIA, NVIDIA GeForce RTX 4050 Laptop GPU (0x...) Direct3D11 ...)" -> só o nome da placa
+    this.nome = String(d ? this.gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : '').replace(/^ANGLE \([^,]*, */, '').replace(/ *(\(0x|Direct3D|OpenGL|Vulkan|vs_).*$/, '').trim();
+    this.integrada = /Intel(?!.*Arc.*[AB]\d{3})|Radeon(?!.*\bRX\b)(?!.*\bPro\b).*(Graphics|\b\d{3}M\b)/i.test(this.nome);
     this.aplica();
+  }
+
+  /** Automática segura 60 FPS; nítida fica na resolução cheia custe o que custar; leve troca nitidez por folga. */
+  escolhe(modo) {
+    this.modo = modo; this.auto = modo === 0;
+    this.n = modo === 1 ? 5 : modo === 2 ? 0 : 4;
+    this.prova = null; this.bom = 0; this.aplica();
   }
 
   inicio() {
@@ -41,7 +62,9 @@ export class Qualidade {
 
   get detalhe() { return NIVEIS[this.n].detalhe; }
 
-  aplica() { this.renderer.setPixelRatio(NIVEIS[this.n].res); }
+  aplica() { this.razao = this.razaoDe(this.n); this.renderer.setPixelRatio(this.razao); }
+
+  razaoDe(n) { const c = this.renderer.domElement.parentElement; return proporcao(n, c?.clientWidth || innerWidth, c?.clientHeight || innerHeight, Math.min(window.devicePixelRatio || 1, 2), this.modo === 2 ? 5.5e5 : PISO); }
 
   mede(ms) {
     if (!this.auto || ms <= 0 || ms > 250 || document.hidden) return; // aba parada ou engasgo isolado
@@ -58,7 +81,7 @@ export class Qualidade {
     }
     this.travada = Math.max(0, (this.travada || 0) - 1);
     const daPlaca = placa ? placa > quadro * 0.8 : !this.travada;
-    const cabe = placa && this.n < this.max && placa * (NIVEIS[this.n + 1].res / NIVEIS[this.n].res) ** 2 < quadro * 0.75;
+    const cabe = placa && this.n < this.max && placa * (this.razaoDe(this.n + 1) / this.razao) ** 2 < quadro * 0.75;
     if (fps < this.alvo * 0.93 && daPlaca) {
       this.bom = 0;
       if (this.n > 0) {

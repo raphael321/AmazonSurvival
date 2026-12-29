@@ -2,7 +2,7 @@ import { filtroDaSombra, MAPA, LARGURA } from './sombra.js';
 import * as THREE from 'three';
 import { moldeDeRaiz } from './raizes.js';
 import { ARREMESSO } from './golpes.js';
-import { avanca, tenta } from './transpor.js';
+import { avanca, tenta, escala, beiraDeSubir, sonda } from './transpor.js';
 import { encosta } from './rastro.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
@@ -39,7 +39,7 @@ import { loadFlora } from './assets.js';
 import { registra } from './flora.js';
 import { VISTA } from './vista.js';
 import { LUZ, atualizaLuz } from './luz.js';
-import { Qualidade } from './qualidade.js';
+import { MODOS, Qualidade } from './qualidade.js';
 import { Chuva } from './chuva.js';
 import { Pos, imagem } from './pos.js';
 import { Som } from './som.js';
@@ -106,6 +106,7 @@ const gameCam = new GameCamera(camera, renderer.domElement);
 const sky = new Sky(scene);
 const tempo = new Tempo(scene, renderer, sky, lightRefs, camera); // hora do dia, nuvens, chuva, vento e raios
 const qualidade = new Qualidade(renderer);
+try { const m = +localStorage.getItem(STORE + '-imagem'); if (m === 1 || m === 2) qualidade.escolhe(m); } catch { /* sem armazenamento */ }
 const pos = new Pos(renderer, sun);
 
 // ---------- mundo e entidades ----------
@@ -339,8 +340,9 @@ function resize() {
   sw = host.clientWidth || innerWidth;
   sh = host.clientHeight || innerHeight;
   if (!sw || !sh) return;
+  qualidade.aplica(); // a resolução depende do tamanho da janela
   renderer.setSize(sw, sh, false);
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
   hud.width = Math.round(sw * dpr);
   hud.height = Math.round(sh * dpr);
   camera.aspect = sw / sh;
@@ -381,6 +383,18 @@ function onStrike(p) {
 
 function inCaveHint() {
   return cave.inside(player.x, player.y, player.z);
+}
+
+// há bicho ou fruta ao alcance do E? Eles vêm antes de subir
+const temComQuem = () => Math.hypot(capy.x - player.x, capy.y - player.y) < 85 || !!world.nearestFruitBush(player.x, player.y, 80) || !!obras.usa(player, gameCam.yaw, abreMovel) || !!coleta.usa(player, gameCam.yaw);
+// aviso de que dá para subir: olha à frente do corpo quatro vezes por segundo
+let beira = null, _beiraT = 0;
+function procuraBeira(dt) {
+  if ((_beiraT -= dt) > 0) return;
+  _beiraT = 0.25;
+  const c = Math.cos(player.angle), s = Math.sin(player.angle), livre = !player.salta && !player.swimming && player.grounded !== false && !player.attack && !view.fly;
+  const b = livre && beiraDeSubir(world, player, c, s, 48), t = b && sonda(world, player, c, s, 48);
+  beira = b ? (t ? 'Espaço — passar por cima · E — subir' : 'Espaço ou E — subir') : null;
 }
 
 function interact() {
@@ -465,6 +479,11 @@ function update(dt) {
   gameCam.gira(controles.olha[0] * Math.abs(controles.olha[0]) * 3.2 * dt, controles.olha[1] * Math.abs(controles.olha[1]) * 2 * dt);
   quer = paraOMundo(controles.eixo(), gameCam.basis());
   if (controles.aperta('mapa')) gameMap.toggle();
+  if (controles.aperta('imagem')) {
+    qualidade.escolhe((qualidade.modo + 1) % 3);
+    try { localStorage.setItem(STORE + '-imagem', qualidade.modo); } catch { /* sem armazenamento */ }
+    popups.add(sw / 2, sh * 0.3, `Imagem ${MODOS[qualidade.modo]}`, { color: '#d8e4e6', life: 2 });
+  }
   if (controles.aperta('mochila')) bolsa.abre('mochila');
   if (controles.aperta('fabrica')) bolsa.abre('fabrica');
   if (controles.aperta('construir')) bolsa.abre('constroi');
@@ -476,7 +495,11 @@ function update(dt) {
   world.update(dt, player.x, player.y);
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
   // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
-  if (!player.salta && !view.fly) tenta(world, player, dt, quer, controles.aperta('pula'));
+  const pediuPulo = controles.aperta('pula');
+  if (!player.salta && !view.fly) tenta(world, player, dt, quer, pediuPulo);
+  // alto ou largo demais para passar por cima: agarra a beirada e sobe (E sobe também no que é baixo)
+  if (!player.salta && !view.fly && (pediuPulo || (controles.aperta('interage') && !temComQuem()))) escala(world, player, quer);
+  procuraBeira(dt);
   if (player.salta) {
     player.time += dt; if (player.running) player.lastRun = player.time;
     const fez = avanca(player, dt);
@@ -546,6 +569,7 @@ function update(dt) {
   if (dCapy < 85 && capy.state !== 'flee') hint = capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)';
   else if ((uso = obras.usa(player, gameCam.yaw, abreMovel))) hint = uso.texto;
   else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
+  else if (beira && !player.salta) hint = beira;
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = dinos.nearest(player.x, player.y, 700, player.z);
@@ -553,7 +577,7 @@ function update(dt) {
   }
 
   // bicho por perto manda; sem ele, o que dá para pegar
-  if (!uso && (!hint || !dinos.nearest(player.x, player.y, 420, player.z)) && dCapy >= 85 && (uso = coleta.usa(player, gameCam.yaw)) && !world.nearestFruitBush(player.x, player.y, 80)) hint = uso.texto;
+  if (!uso && (!hint || !dinos.nearest(player.x, player.y, 420, player.z)) && dCapy >= 85 && (uso = coleta.usa(player, gameCam.yaw)) && !world.nearestFruitBush(player.x, player.y, 80)) hint = beira && !player.salta ? `Espaço — subir · ${uso.texto}` : uso.texto;
   if (obras.modo || bolsa.aberta) hint = '';
   if (avisoLimite > 0) hint = 'Fim do mapa: daqui para a frente a mata não tem passagem';
 
@@ -640,6 +664,13 @@ function drawOverlay() {
   }
   popups.draw(hctx);
   drawHud(hctx, sw, sh, { player, capy, hint, fps, showFps: true });
+  // o que a placa está desenhando de verdade: serve para saber por que a imagem borrou
+  const b = renderer.domElement, linha = (t, y, cor) => { hctx.font = '12px system-ui, sans-serif'; hctx.textAlign = 'right'; hctx.lineWidth = 3; hctx.strokeStyle = 'rgba(12,10,6,0.75)'; hctx.strokeText(t, sw - 14, y); hctx.fillStyle = cor; hctx.fillText(t, sw - 14, y); };
+  let y = sw < 760 ? 128 : 42; // janela estreita: embaixo do quadro de vida
+  const avisos = qualidade.integrada ? ['Vídeo integrado, não a placa dedicada.', 'No Windows: Configurações, Sistema, Tela,', 'Elementos gráficos, este aplicativo,', 'Alto desempenho. Depois abra de novo.'] : [];
+  linha(`${b.width} × ${b.height} · imagem ${MODOS[qualidade.modo]} (G muda)`, y, 'rgba(244,234,210,0.85)');
+  for (const t of [qualidade.nome, ...avisos]) if (t) linha(t, (y += 16), qualidade.integrada ? '#f29a4b' : 'rgba(244,234,210,0.6)');
+  hctx.textAlign = 'left';
   inv.draw(hctx, sw, sh);
 }
 
@@ -669,7 +700,7 @@ function frame(now) {
     update(dt);
     if (!pinta) { scene.updateMatrixWorld(); input.endFrame(); return; }
     qualidade.inicio();
-    pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
+    pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n - 1 }); // os reflexos caros saem antes de a imagem borrar
     qualidade.fim();
     drawOverlay();
     input.endFrame();
@@ -687,5 +718,6 @@ abertura({
   ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
 }).then(() => { aberto = pinta = true; dinos.segura = false; });
 
+window.__game = { escala, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game = { mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)
