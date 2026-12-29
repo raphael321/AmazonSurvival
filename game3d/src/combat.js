@@ -239,9 +239,10 @@ export class Combat {
     const wasCalm = !d.sp.aggressive && !(d.angry > 0);
     const morreu = d.damage(dano);
     if (morreu) {
+      // quem cuida da caça liga aoAbater e entrega a carne no corte; sem ninguém ligado, ela vem direto
       const carne = d.sp.carne || 4;
-      this.inv.carne += carne;
-      this.say(`${d.sp.nome} abatido! +${carne} carne`, x, y, z, '#9fd16b');
+      if (this.aoAbater) this.aoAbater(d); else this.inv.carne += carne;
+      this.say(`${d.sp.nome} abatido!${this.aoAbater ? '' : ` +${carne} carne`}`, x, y, z, '#9fd16b');
     } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : `-${dano}`, x, y, z, '#e2553d');
   }
 
