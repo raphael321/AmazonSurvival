@@ -93,6 +93,7 @@ diffuseColor.rgb = verde * (0.10 + 0.92 * smoothstep(0.0, 0.95, vCap.x)) * mix(1
     for (let k = 0; k < n; k++) {
       const x = (ci + r()) * CELL, y = (cj + r()) * CELL, tom = r(), viço = r(), sorte = r(), sem = r() * 1e9;
       const h = f.H(x, y);
+      if (this.world.ocupado !== null && this.world.ocupado(x, y, 12)) continue;
       if (h < 5 || h > rockH) continue; // nada de capim na água, na lama da margem nem na rocha
       // trilha e poças: barro limpo no meio, capim ralo na borda
       if (f.trilha !== null) { const b = f.trilha.peso(x, y); if (b > 0.02 && (b > 0.55 || b * 1.6 + 0.25 > sorte)) continue; }

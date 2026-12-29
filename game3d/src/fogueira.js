@@ -368,6 +368,23 @@ void main() {
     for (let i = 0; i < 100; i++) this.fumo(0.1, i * 0.1); // já começa com a coluna formada
   }
 
+  /** Outra fogueira acesa, sem luz própria: pedras, cinza e chama. Usa os mesmos shaders. */
+  copia(x, y, z) {
+    const g = new THREE.Group(), base = new THREE.Mesh(this.base.geometry, this.base.material), cinza = new THREE.Mesh(chao((dx, dz) => this.world.groundZ(x + dx, y + dz) - z), this.cinza.material), chama = new THREE.Mesh(this.chama.geometry, this.chama.material);
+    base.castShadow = base.receiveShadow = cinza.receiveShadow = true; cinza.renderOrder = -1;
+    chama.position.copy(this.chama.position); chama.scale.copy(this.chama.scale); chama.renderOrder = 3; chama.layers.set(CAMADA);
+    chama.onBeforeRender = (_, __, cam) => { this.fogo.uMV.value.copy(chama.modelViewMatrix); this.fogo.uPJ.value.copy(cam.projectionMatrix); chama.material.uniformsNeedUpdate = true; };
+    g.add(base, cinza, chama); g.position.set(x, z, y); g.userData.cinza = cinza.geometry;
+    return g;
+  }
+
+  /** A luz, a fumaça e as fagulhas são uma só no jogo: vão para a fogueira mais perto de quem joga. */
+  muda(x, y, z, cinza) {
+    this.x = x; this.y = y; this.z = z; this.group.position.set(x, z, y);
+    if (cinza) this.cinza.geometry = cinza;
+    this.puffs.length = 0; for (let i = 0; i < 100; i++) this.fumo(0.1, i * 0.1);
+  }
+
   /** Desenha a sombra do fogo junto com a do sol, só com a lenha, as pedras e os corpos passados aqui. */
   ligaSombra(renderer, corpos) {
     const mapa = renderer.shadowMap, todas = mapa.render.bind(mapa), so = this.light.shadow;
