@@ -194,3 +194,363 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - Para refazer: `harpia_voo.py` com o terceiro argumento (`.blend`), depois `game3d/tools/harpia/malha.py`, `mapas.py` e `exporta.py`.
 - As penas saíam do `harpia_voo.py` com a face virada para dentro: o forro claro aparecia por cima e o lado de cima da asa não recebia sol. O `exporta.py` vira as faces e desenha só a frente de cada uma. O `harpia_voo.fbx` do Unity continua como estava.
 - Pendente: medir no jogo, com a luz e o FPS de verdade.
+
+## 2026-12-26 — Primeira abertura no Unity (6000.3.31f1, no PC)
+
+- Abriu **sem erro de compilação** e o "Montar jogo" terminou **sem avisos**. Os `.meta` entraram num commit só deles.
+- **Editor controlado por script, sem MCP:** `Scripts/Editor/Controle.cs` só acorda com o argumento `-controle <porta>` e atende `unity/tools/controle.js` (Play, clique, tecla, foto, FPS, sons). É o mesmo jeito do outro jogo do Raphael e dispensa instalar uv e pacote extra. Antes do Play ele guarda o jogo salvo e o devolve no fim.
+- **Roupa borrada e transparente, corrigida:** a cor da peça ia num `MaterialPropertyBlock`, e com ele o HDRP errava o vetor de movimento da malha com ossos; o borrão de movimento arrastava a roupa. Agora cada cor é uma cópia do material (`Personagem.cs`). Não usar `MaterialPropertyBlock` em malha com ossos.
+- **Linha dura no menu, corrigida:** o escuro virou um degradê desenhado em código, porque o USS não tem degradê.
+- `controle.js` ganhou `liga` e `desliga` de um recurso do HDRP por vez, para medir o peso de cada um.
+- **Primeiro FPS** (no editor, RTX 4050 de notebook, com outros programas abertos): 34 a 37 em 1080p e 24 em 1440p. Meta: 60.
+- Menu, criação de personagem, caminhada e sons (mata, rio, vento, aves, passos) funcionam em Play.
+
+## 2026-12-27 — O jogo volta para o navegador (Three.js)
+
+- **Decisão do Raphael:** voltar para o navegador com Three.js e modelos da Tripo ou do Blender. Substitui a de 2026-12-25 pelo Unity. `game3d/` é de novo o jogo principal; `unity/` para e fica guardado, com os PRs 1 e 2 abertos.
+- **Pessoas:** saíram as peças de cilindro e bola. O personagem é a malha MakeHuman já corrigida no PR 2, com ossos, roupa e nove gestos. Pernas e tronco tocam clipes separados, para golpear andando. Homem ou mulher se escolhe no painel (tecla `). Um só traje por corpo, para o arquivo ficar em 2 MB.
+- **Animais:** onça, sucuri, Amazonssauro, Oxalaia, Pycnonemosaurus e tucunaré usam os modelos do projeto Unity, com relevo e aspereza. A caverna passou a usar a sucuri de verdade. Saiu o desenho por código dos dinossauros.
+- **Capivara:** não havia modelo; foi modelada por script (`tools/blender/capivara.py`).
+- **Passada:** o erro de `rigs.js` (joelho para o lado errado, pé no ar no apoio) foi corrigido com a mesma conta do Unity. Medido no jogo: escorregão do pé de apoio 0% no Amazonssauro e até 4% no Oxalaia correndo.
+- **Oxalaia e Pycnonemosaurus:** só a cor mudou (tons de terra no lugar do preto e branco). A troca dos modelos segue em aberto com o Raphael.
+- **Pirarucu:** ainda é o corpo do tucunaré alongado e escurecido; falta modelo próprio. Aranha e morcego seguem feitos por código.
+- **FPS:** não medido em placa de vídeo.
+
+## 2026-12-27 — Céu, clima e luz de ambiente no navegador
+
+- **Uma fonte só para o tempo:** `clima.js` (`CLIMA`, `climaUniforms`, `ouveClima`). Só `tempo3d.js` escreve; terreno, água, animais e som leem. Estados: sol, nublado, chuva, tempestade, abrindo. Nada muda de um quadro para o outro.
+- **Céu calculado, sem foto:** atmosfera e nuvens com volume numa textura panorâmica, um pedaço de 48 por quadro. A foto do Poly Haven saiu do `game3d/`.
+- **Luz de ambiente por imagem** (`ambiente.js`): o mapa HDR sai desse céu, com a mata em volta e o chão embaixo, e é refeito a cada céu novo. Onde a luz difusa vem do mapa, a da `HemisphereLight` é descontada; shader que troca `lights_fragment_maps` pelo seu (a mata) continua com a `HemisphereLight`. O mapa é acertado para ter a mesma força e quase a mesma cor dela, em `uAcerto`. Não somar luz fixa.
+- **Névoa de distância e altura** (`nevoa.js`): trocada nos trechos `fog_*` do three, vale para todo material com névoa. Os valores são objetos partilhados: mudar os campos, nunca o objeto.
+- **Vento somado no tempo** (`uWindDesl`, `uWindDeslF`): direção × tempo dava um salto a cada rajada.
+- **Chuva, folhas soltas, chama e fumaça na camada 2:** ficam fora dos espelhos da água e do antisserrilhado temporal.
+- **Trovão e raio por código**, sem gravação; o som chega depois do clarão conforme a distância.
+- **Medido** (RTX 4050 de notebook, 1080p, tempestade, com outras frentes usando a placa): pedaço do céu 0,19 ms, luz de ambiente 0,13 ms uma vez a cada 48 quadros; domo, chuva e névoa abaixo da variação da medida. Cena 3,1 ms antes e depois.
+
+## 2026-12-27 — Terreno e mata refeitos (frente do terreno)
+
+- **Chão:** encostas usam a foto projetada de lado (duas projeções misturadas), sem esticar; terra com relevo, torrões e manchas secas e úmidas. Microrrelevo e sulcos só acima da altura 8: a margem da água não muda.
+- **Serrapilheira** (`serrapilheira.js`): folhas secas, gravetos e brotos em 3D em volta do personagem. O capim (`grass.js`) virou touceiras que recebem sombra. Os dois usam `tapete.js`, que preenche por células.
+- **Plantas por código** (`mudas.js`): quatro árvores jovens, duas mudas, camu-camu e capim alto no lugar das copas em bola. `forma` troca a malha sem mudar a espécie (`sp`), porque as regras de outros arquivos olham `sp`.
+- **Recorte da câmera:** a planta colada no personagem também some na frente dele.
+- **Molhado:** a folha reflete o céu com a normal da própria face; na encosta o brilho é menor, senão parece plástico.
+- **Crítica de arte independente** (antes da junção com a chuva): de 4,5 para 6,5. Os defeitos apontados foram corrigidos; a nota não foi refeita.
+- **Tempo por quadro** (RTX 4050, 1080p, ponto inicial, chuva, com outros programas usando a placa): base 5,5 ms, com esta frente 8,2 ms (mediana). O alvo de 60 FPS é 16,7 ms. As medições variaram muito entre rodadas (até 17 ms na mata).
+- **Testado no jogo:** andar, colher camu-camu e cortar três árvores jovens. Não testado: caverna e pontes.
+
+## 2026-12-27 — Mata em material físico (frente do terreno)
+
+- **Material:** chão, plantas, cascas, pedras, troncos, capim e folhas caídas em `MeshStandardMaterial`, com relevo e aspereza no mapa `nome_nr.webp` (`materia.js`). O brilho somado à mão (`brilho.js`) saiu. As seis camadas do chão usam uma pilha de texturas só (`CHAO_NR`), para não estourar o limite de 16 texturas por shader.
+- **Luz do céu:** a difusa vem só da HemisphereLight, igual à dos cartões de longe; o mapa de ambiente entra só como reflexo, reduzido debaixo da copa.
+- **Sol salpicado:** a sombra da copa tem furos escolhidos pelo ponto do chão onde o raio cai, então a mancha não anda com a câmera nem com o sol. Ajuste em `FUROS` (`materia.js`). Medido no mapa de sombra, no ponto "campo", num quadrado de 20 m: 10,6% do chão com sol antes, 36,4% com `FUROS` 0,5. O pedido é de 15 a 25%; passou para 0,6, ainda sem medir.
+- **Mata em camadas:** sororoca, helicônia, filodendro, cipós e raízes feitos por código (`mudas.js`). Raízes e cipós não nascem na trilha.
+- **Desempenho:** capim e folhas caídas em blocos recortados pela câmera (`tapete.js`); planta fora da vista entra só no mapa de sombra (`props3d.js`). Quadro inteiro a 1080p na RTX 4050, mediana e p95: trilha 8,4 e 10,4 ms; rio 6,8 e 8,8; campo 7,0 e 9,8. Triângulos: 1,54, 0,93 e 1,00 milhão; a trilha ainda passa do limite de 1,3.
+- **Comparação cega em 390 px** (crítico sem saber qual era a nova): diferença óbvia nos quatro pontos; a nova ganhou em trilha, campo e retrato e perdeu no rio.
+- **2ª comparação cega** (antes de os últimos ajustes entrarem): diferença óbvia e versão nova preferida nos quatro pontos. Notas da nova de 5 a 6,5; ainda longe de Green Hell.
+- **3ª comparação cega:** nova preferida nos quatro pontos, com notas de 5 a 7 contra 3 a 4,5 da antiga. As folhas caídas mudaram de tom e tamanho depois dela.
+- **Rodada 3:** na chuva, folha e casca ganham uma película que reflete só o céu aberto. Desenhar manchas ou escorridos por cima virou estampa (zebra no tronco, pele de sapo na folha); quem quebra o brilho é a normal. A folha seca encharcada fica quase plana, porque curva e lisa parecia seixo. Nos cartões de longe, cada árvore tem o seu verde e a sua altura, com tufos em andares.
+- **Última medida** (1080p, quadro inteiro, qualidade fixada no nível 4, sozinho na fila; mediana e p95; milhões de triângulos): trilha 7,9 e 12,4 ms (1,24); rio 7,1 e 10,5 (1,12); campo 8,9 e 11,9 (1,07); retrato 8,3 e 12,1 (1,19); cachoeira 8,9 e 13,3 (1,12). Limite de triângulos: 1,3.
+- **Brilho da folha:** o reflexo direto não passa de 0,8 da luz difusa que a folha recebe. Sem isso o luar rasante deixava a borda branca.
+- **Capim e folhas caídas:** bloco afastado usa a peça com menos triângulos (`niveis` em `tapete.js`), e o tapete fica fora do espelho d'água (`semReflexo`).
+- **Margem:** `vaoDoRio` (`flora.js`) tira planta alta a 1,5 m de água funda, menos em moitas espaçadas; vale também para as plantas da trilha.
+- **Falta:** folha grande sem espessura, folhas caídas ainda parecidas entre si, pedra da margem com aresta dura, galhos claros e nus nas árvores do fundo.
+
+## 2026-12-27 — Águas no navegador (rios e cachoeira)
+
+- **Referência:** Green Hell, só para comparar. O azul de piscina saiu; rio claro é verde turvo e rio barrento é marrom-oliva, com o fundo aparecendo só no raso.
+- **Reflexo da mata:** câmera espelhada própria, a 42% da resolução e refeita um quadro em cada três. Peixes, capim e partículas ficam fora dela. Fresnel e brilho do sol e da lua saem da rugosidade das ondas.
+- **Fundo:** a água lê a cor e a profundidade do que já foi pintado; por isso a margem, a pedra e a perna de quem nada entram na conta da turbidez.
+- **Quem entra na água** avisa por `toque-agua.js`: `tocaAgua` a cada quadro, `respingaAgua` uma vez. Vale para pessoa e bicho.
+- **Margem molhada:** `beira.js` (`molhaBeira`) é a fonte única da faixa molhada, para chão, pedra e tronco.
+- **Cachoeira:** paredão de arenito com musgo feito por código, com colisão; a água cai no tempo real de queda. Continua uma só no mapa.
+- **Custo medido** na RTX 4050 de notebook, 1080p, relógio da placa: 0,9 ms por quadro no ponto `rio` e 0,6 ms no `cachoeira` (limite: 1,2); na CPU, 1,3 a 1,6 ms. Outras frentes estavam abertas no mesmo computador, e o valor chegou a 2,6 ms quando elas usavam a placa.
+- Nada externo foi baixado: só código e texturas livres que já estavam no projeto.
+
+## 2026-12-27 — Animais: forma, pele e movimento
+
+- **Modelos novos por código** (`game3d/tools/bichos/`, só Python): capivara, aranha-caranguejeira, morcego e pirarucu. Substituem a capivara de `tools/blender/capivara.py`, a aranha e o morcego de cilindros e o tucunaré esticado.
+- **Pelo em camadas** (`src/pelagem.js`): a malha é desenhada até 20 vezes, um pouco mais para fora a cada vez. De longe os fios se juntam em mechas, para não virar granulado. `PELAGEM.camadas = 0` desliga.
+- **Material físico** (`src/pele.js`): relevo fino e aspereza na pose de descanso, regiões molhadas (olho, nariz), brilho ao longo do fio, luz que atravessa a asa e olho com córnea. A sucuri e o Amazonssauro não tinham olho visível.
+- **Movimento:** galope, cabeça que segue o jogador, patas plantadas ao agachar e deitar, aranha com passo de verdade, morcego que bate, dobra a asa e dorme pendurado, pirarucu que sobe para respirar.
+- **Comportamento:** trovão assusta (herbívoro foge em manada, caçador recua), chuva e noite mudam o quanto percebem, onça ferida foge.
+- **Custo medido** (RTX 4050 de notebook, 1080p, resolução cheia, sem outro teste rodando): 2 onças e 2 Amazonssauros na tela somam cerca de 0,8 ms (6,7 para 7,5 ms de mediana, já com o pós-processamento), dos quais 0,3 ms são lógica e ossos no processador. O limite de 1,2 ms vale para pessoas e animais juntos. Bicho fora da vista não é desenhado, e os da caverna só aparecem com o jogador lá dentro. Peixe: só os que estão à vista, modelo leve a partir de 380 unidades, e submerso a mais de 750 não é desenhado.
+- **Falta:** Oxalaia e Pycnonemosaurus esperam a decisão do Raphael e não receberam pele nova.
+
+## 2026-12-27 — Águas com o pós-processamento novo
+
+- A água **grava profundidade**: sem isso, névoa e feixes eram calculados até o fundo do rio e os peixes viravam silhueta. O fundo é copiado antes, então a transparência não muda.
+- Gotas e respingos vão na camada 2, depois do antisserrilhado temporal. A cortina da cachoeira fica na camada 0, para aparecer no espelho.
+- No ponto `rio`, a primeira versão perdeu para a antiga na comparação cega, por ser lisa e escura. Entraram ondinhas curtas da correnteza, mais reflexo e barro mais turvo.
+- **Custo** na RTX 4050 de notebook, 1080p, um navegador por vez: `rio` 0,97 ms, `cachoeira` 0,91 ms, nadando no sol 1,26 ms e nadando na tempestade 1,43 ms (acima do limite de 1,2). CPU: 0,9 a 1,1 ms. Jogo entre 66 e 101 quadros por segundo.
+
+- **Névoa só ao fundo** (27/12): começa a uns 9 m da câmera e a bruma a uns 15 m, para o primeiro plano não lavar.
+- **Quadro inteiro medido** com as quatro frentes juntas (9a8305b, RTX 4050 de notebook, 1080p, qualidade 4, sem outro teste aberto), mediana e pior 5%, em ms, antes desse ajuste da névoa. Placa: rio 6,7 e 8,2 · cachoeira 8,3 e 9,9 · campo 6,9 e 8,4 · retrato 9,4 e 10,8 · onça 8,6 e 10,1 · noite 8,0 e 9,5 · trilha na tempestade 9,0 e 10,2. Processador: 8,3 a 10,1 e 12,0 a 15,2. A trilha na chuva foi medida com o jogo ainda carregando (placa 9,3 e 13,6; processador 22 e 103) e não vale como regime.
+- **Nada da placa volta para o processador durante o jogo** (27/12). A nuvem na frente do sol (`Sky.medeSol`) é calculada no processador com uma cópia do ruído, lida uma vez ao abrir; quem mudar `densidade()` no shader muda também a cópia em JS. A média do céu fica numa textura de um ponto, lida pelo próprio mapa de ambiente. Medido na trilha, 1080p, com o jogo já aquecido, 10 s por medida: as leituras seguravam o jogo 45 a 66 ms no total, a pior 10,2 ms; agora zero, e a conta nova custa no máximo 0,8 ms a cada 48 quadros. O valor bate com o da placa em seis climas (diferença de até 0,006).
+
+## 2026-12-27 — Cachoeira em fios e rio menos opaco
+
+- A queda é uma lista de **fios** (`FIOS` em `waterfall.js`): centro, largura e, se houver, a altura da pedra em que o fio bate. A mesma lista abre os sulcos na beirada, faz a pedra avançar da face e solta névoa e gotas ali.
+- O paredão quebra em **blocos** (`blocos()`), não em ruído suave, e desce aos saltos nos flancos. Cada vértice guarda se é fenda ou quina (`aFenda`), o que escurece as fendas e guia o musgo.
+- A absorção do barro caiu a cerca de um quarto: no raso aparecem o fundo, as pernas e os peixes.
+- Custo na RTX 4050, 1080p: `rio` 1,01 ms, `cachoeira` 0,92 ms, nado no sol 1,33 ms, nado na tempestade 1,42 ms.
+
+## 2026-12-27 — Queda encostada no barranco (águas, rodada 3)
+
+- O paredão continua no morro: lombo de terra atrás, taludes deitados dos lados e capoeira plantada na própria malha. Só o riacho corta um vale nele.
+- Cada fio de `FIOS` pode bater em várias pedras (`bate`), com altura de saída e desvio próprios. `caminhos()` calcula a queda livre trecho a trecho, e a pedra avança até onde o fio chega.
+- Jatos brancos curtos (`jatos`) no pé de cada fio, na camada 2, e espuma que sai boiando.
+- Tucunarés nadam a 9–17 unidades (antes 6–10) e não saltam a menos de 300 da câmera. A água filtra também a luz que desce, então eles tomam a cor do rio.
+- Custo na RTX 4050, 1080p, sozinho na fila: `rio` 1,21 ms (no limite de 1,2), `cachoeira` 1,02 ms, nado no sol 1,35 ms, nado na tempestade 1,42 ms.
+
+- **Noite de fogo, não de azul** (27/12, rodada 3): luar, céu e horizonte noturnos quase neutros e mais escuros (céu de 2,5 para 1,25, lua de 1,7 para 1,2), névoa mais rala à noite, fogueira mais forte (de 3000 para 6000 à noite, alcance de 620 para 900) e fumaça acesa pela brasa em vez de branca.
+- **O véu claro que sobra vem dos feixes** (`uFeixe`, em `pos.js`): na cachoeira ele é a névoa bege na frente da mata; à noite, um véu cinza sobre a trilha. Conferido desligando cada fonte de névoa em separado no mesmo ponto.
+
+## 27/12: caminho da imagem, trecho de mata na chuva e caverna (integração)
+
+- **Referência:** Green Hell, só para comparar com capturas oficiais. Faixa medida (0 a 255): mata de dia com preto (5%) de 13 a 21, mediana de 49 a 62, saturação de 0,33 a 0,54. Câmera e jogabilidade continuam as nossas.
+- **Caminho da imagem** (`pos.js`): cena em HDR, oclusão e sombra de contato, névoa baixa, feixes de sol, suavização no tempo, brilho de lente, exposição medida, desfoque de movimento e AgX.
+- **Exposição sem realimentação:** a medição usa só a imagem do quadro atual. Com realimentação, o brilho derivava com o tempo e as fotos de teste saíam mais escuras que o jogo na placa. As fotos agora zeram o histórico antes de medir, e a chave da exposição foi recalibrada (0,075 de dia, 0,040 à noite).
+- **Pixel inválido:** NaN e infinito são trocados por zero antes do histórico; um só bastava para apagar a tela.
+- **Feixes de sol só onde há desenho:** apenas na direção do sol, sem lua, e subtraindo a claridade média em volta. Claridade uniforme virava véu bege.
+- **Folga do histórico proporcional à luz** (0,008 da luminância): fixa, deixava rastro do morcego na caverna.
+- **Abertura:** a tela "Preparando a mata" espera modelos, texturas e materiais, para o jogo não engasgar nos primeiros segundos.
+- **Pessoa** (`veste.js`): barro na barra, manchas e tecido molhado, poros, barba por fazer e fios de cabelo, tudo por código sobre os modelos existentes.
+- **Caverna:** foto de rocha projetada de três lados, estalactites escorridas, cristais em prisma e um arco de pedras na emenda entre túnel e salão.
+
+## 27/12: nada some na frente do jogador
+
+O raphael viu coisas sumindo enquanto andava. Eram duas causas, as duas de propósito no código:
+
+- **Recorte da vista:** toda planta com raiz no corredor entre a câmera e o personagem era apagada inteira. Saiu. Agora a câmera fica mais perto (7 m, antes 10 m) e se aproxima quando um tronco grosso ou penhasco tapa a vista. Só a folha a menos de 1,6 m da lente se desfaz. O recorte continua valendo para bichos.
+- **Troca de detalhe seca:** planta do chão virava foto a 13 m e sumia a 35 m, de um quadro para o outro. Agora cada instância traz `aTroca` (`vista.js`, `props3d.js`), e uma versão entra pixel a pixel enquanto a outra sai, nos últimos 15% da distância. O modelo inteiro vai até 17 m e a foto até 46 m.
+- **Qualidade automática** muda a distância do detalhe aos poucos (4% por segundo) e encurta menos.
+
+## 27/12: pessoas andam por biomecânica
+
+Andar, trotar e correr não vêm mais de clipe. Saem de uma ficha com fontes, com pé preso no chão e limites nas juntas. Ver `docs/13-locomocao.md`. A prova `tools/estudio/anda.mjs` roda sem navegador e falha se o pé deslizar, a junta saltar ou o ciclo não emendar.
+
+## 2026-12-27: a arma não atravessa mais o corpo
+
+O raphael viu a espada passando por dentro do personagem. Medido: correndo, a lâmina entrava 8 cm na coxa em 27% dos quadros, e o machado entrava 15 cm no peito durante o golpe.
+
+- `src/empunha.js` roda depois da marcha. A ponta vai para a frente e para fora, baixa quando parado, e é afastada do tronco, da cabeça, das pernas e do outro braço. Vale para facão, espada, machado e arco.
+- O machado passou a usar o golpe diagonal da espada: o clipe próprio dele passava o cabo pelo peito.
+- `tools/estudio/arma.mjs` prova isso em 11 situações nos dois corpos (o arco não tem golpe) e falha acima de 1,5 cm ou de 25° de giro por quadro fora do golpe. O corpo é aproximado por cápsulas com o raio mediano da malha, então dobras soltas da roupa podem encostar.
+- Fica em aberto: em alguns golpes a arma gira bastante dentro da mão, sem os dedos acompanharem.
+
+## 2026-12-27: o começo do jogo refeito para lembrar o Green Hell
+
+O raphael disse que o jogo não estava "nada parecido com green hell". Foco num trecho só: do ponto inicial até a beira do rio.
+
+- **Hora e clima:** o jogo abre às 7,9 h, logo depois da chuva, com o sol entrando de frente pela mata. Antes abria numa chuva cinza. T continua mudando o tempo.
+- **Cor:** contraste 1,72 e cor 1,18; céu e reflexos sem azul debaixo da copa; névoa dourada e verde de manhã. Tons no ponto inicial: preto (5%) 14, mediana 53, saturação 0,56. Faixa medida no Green Hell: 13 a 21, 49 a 62, 0,33 a 0,54.
+- **Trilha:** de 1,8 a 2,7 m de largura (era de 2,6 a 3,9), com folhas cobrindo o barro. Árvore jovem fica afastada para o galho não atravessar a câmera.
+- **Cachoeira:** cortina larga no meio e fios dos lados. Nenhum dinossauro nasce num cone de 28 graus para cada lado da vista inicial.
+- **Fogueira:** menor, sem tronco caído por cima.
+- **Crítico separado:** a cena nova está mais perto que a antiga, nota 6 no ponto inicial (antes das últimas correções). Falta fechar a margem do rio, melhorar a pele dos dinossauros, a pose do personagem e o chão molhado. A comparação foi feita sem capturas do Green Hell abertas: a rede da nuvem bloqueia a loja da Steam.
+
+## 2026-12-28: cachoeira refeita como as de Presidente Figueiredo (águas)
+
+Referência: fotos reais do Santuário e de outras quedas da região, só vistas, nada baixado para o jogo.
+
+- **Queda:** uma massa larga de um lado, outra média e dois fios finos no meio. A água sai lisa e cor de chá na beirada, abre vãos e clareia ao descer.
+- **Beirada:** irregular, com pedras no fio. O vale faz curva atrás, para não aparecer céu por cima da água.
+- **Pé:** a água cai dentro do poço, não na margem. A ponta some na espuma em vez de terminar em linha.
+- **Respingo:** nuvem baixa e densa no impacto. As plumas altas de antes pareciam capim.
+- **Profundidade:** o miolo da queda grava profundidade (ver a segunda rodada, abaixo). Sem isso, a sombra de contato da rocha era pintada por cima da água.
+- **Rocha molhada:** escura, com menos relevo e brilho mais largo. Com brilho fino ela parecia metal e mostrava quadradinhos.
+- **Rio:** o reflexo se dissolve na vertical, e a espuma usa menos sol direto, para a sombra do paredão não cortá-la em duas cores.
+- **Peixes pequenos:** nadam mais fundo e têm dorso escuro. De cima pareciam folhas laranja.
+- **Revisor separado:** nota 4,5 de 10 contra o Green Hell, de memória, antes das correções da beirada, do respingo, do pé e da rocha.
+
+## 2026-12-28: terreno e mata, rodada de qualidade
+
+- **Árvores grandes por código** (`src/copas.js`): tufos em massas irregulares, galhos que crescem até eles, sapopemas e epífitas. As fotos de longe saem dos mesmos modelos, com `tools/foto-longe.js` e `tools/foto-longe.py`. Mudou uma árvore, refaça a folha `tex/longe.webp`.
+- **Pedra por código** (`src/pedras.js`): boca da caverna e penhascos, com textura projetada dos três lados, musgo e raízes.
+- **Encosta íngreme tem plantio próprio** (`ENCOSTA` e `PAREDE` em `flora.js`): as camadas comuns recusam inclinação alta, e o morro ao lado da cachoeira aparecia pelado.
+- **Brilho das poças miúdas tem teto** (`terrain3d.js`): sem ele, o barro ao sol virava papel picado branco.
+- **Folha rente à câmera se abaixa** em vez de ficar pontilhada (`vento` em `flora.js`).
+- **Feixes de sol na caverna** (`pos.js`, `VISTA.uBoca`): o breu de dentro baixava a média de ar aberto e o buraco acendia inteiro. As amostras de dentro e logo na frente da boca não contam mais.
+- **Pontes** (`physics3d.js`): o pé não cai na fresta entre as tábuas; árvore e pedra não nascem na chegada.
+- **Folhiço e capim em blocos de 2 por 2 células**: menos triângulos com o mesmo desenho.
+- **Críticas independentes:** 6,0 no meio da rodada e 5,7 numa segunda, de outro revisor. As correções feitas depois da segunda não receberam nota nova.
+- **Em aberto:** margem sem erosão de verdade, estipes de palmeira achatados, caverna que ainda lembra um domo, trilha com 1,55 a 1,59 milhão de triângulos (meta 1,3).
+
+## 2026-12-28: fogueira refeita e céu de temporal
+
+Pedido do raphael: nível que surpreenda profissionais, com referências reais, conferência quadro a quadro e revisão independente.
+
+- **Fogueira (`src/fogueira.js`):** a chama é um volume percorrido raio a raio, com passo que encurta dentro do fogo (passo fixo desenhava curvas de nível). Ela pulsa 1,75 vez por segundo e sobe mais depressa com a altura, como em chama livre. Pedras, lenha, cinza e brasas são feitas por código. Nenhum arquivo de fora foi usado.
+- **Luz do fogo:** mais clara perto e com queda mais rápida. Na tempestade ela volta a aparecer no chão.
+- **Fogo sem perder a cor:** à noite o `pos.js` tira cor da imagem; a luz quente agora escapa de 70% dessa perda. Sem isso o fogo saía bege.
+- **Chão pisado** de cerca de 1,5 a 2,5 m em volta da fogueira (`trilha.js`), combinado com a frente de terreno.
+- **Céu:** crepúsculo com azul em cima e brasa no poente; na chuva o teto é cinza, com barriga de nuvem escura; à noite o horizonte é mais claro que o morro.
+- **Chuva:** véu de riscos ao longe e respingos menores, que somem com a distância. O sorteio das gotas usa `flat varying`, senão o respingo quebra em listras.
+- **Brilho da noite:** as 28 capturas oficiais do Green Hell têm mediana de 21 a 59 nas cenas de noite com fogo. As nossas ficam perto de 27 a 37, então o brilho geral não mudou.
+### Terreno: segunda rodada, no mesmo dia
+
+- **Palmeiras por código** (`src/palmeiras.js`): estipe redondo com anéis, palmito, folhas de idades diferentes. A folha do atlas e a casca são pintadas por `tools/palma.py`. O buriti ainda é o modelo antigo.
+- **Barranco do rio em degraus** (`amazonia.js`): só muda a altura acima da linha d'água, então o contorno do rio fica igual.
+- **Caverna em lajedo** (`pedras.js`, `naRocha`): largura limitada, porque mais larga ela invadia a margem e a câmera cortava a pedra.
+- **Copas**: menos cartas, tufos afastados e ramos soltos na borda; o reforço de opacidade ao longe caiu de 0,28 para 0,19, porque fechava os furos de céu.
+- **Pontes**: passo maior só no meio do tabuleiro (ajuste da frente de animais) e corpo mantido no tabuleiro sobre o vão. Quem pula ainda passa. Na entrada, quem chega rente ao corrimão é levado para o meio enquanto avança; parado, não desliza. Simulação com 480 travessias: 479 passam (antes, 433). A que falha, na ponte@8,-1 a 22 do eixo, já falhava.
+- **Terceira crítica independente:** 5,8, antes da correção das copas, das raízes e da pedra que cortava a tela.
+
+### Segunda rodada das águas (28/12, madrugada)
+
+- **Grão da queda:** gotas e riscos curtos ficam numa malha à parte, desenhada depois do antisserrilhado temporal. Dentro dele viravam borrão, e a queda parecia pano.
+- **Profundidade da queda:** agora só uma faixa lisa no miolo de cada fio grava profundidade, depois da névoa. Gravar pelos furos da água desenhava um contorno em volta de cada um.
+- **Forma da queda:** quase reta, sem a ondulação fixa da malha. As linhas são divididas metade por tempo e metade por altura.
+- **Espuma:** escorre em línguas correnteza abaixo e se rasga em renda longe do pé. De perto tem bolhas.
+- **Pedra:** mais escura e com mais relevo quando molhada, e só a face de trás faz sombra. A da frente sombreava a si mesma e saía granulada.
+- **Rio:** na água turva a sombra das árvores chega desbotada. A luz se desvia na medida física.
+- **Peixes pequenos:** a 22–34 de profundidade e com menos cor.
+- **Água que bate na pedra:** logo depois da batida é espuma miúda, sem torção, e o lençol some nas bordas. Torcida devagar, parecia veio de mármore.
+- **Salto dos peixes:** caiu de 4% para 0,6% de chance por segundo por peixe. Antes havia quase sempre um no ar, e nas fotos parecia parado.
+- **Medir cintilação:** repetir com a câmera andando mais devagar. Se cai junto com a velocidade, é detalhe passando pelo pixel, não defeito.
+- **Revisor separado:** notas de 3,5 a 6 antes das correções acima. Não houve nova nota depois delas.
+
+- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. A frente de águas viu um tufo parecido também na qualidade 4: esse caso não foi reproduzido, e falta ela confirmar se sumiu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.
+
+- **Sombra do fogo:** só o personagem, a lenha e as pedras projetam, em um mapa próprio refeito quadro sim, quadro não (`ligaSombra` em `fogueira.js`). Com a mata inteira seriam seis desenhos dela por quadro; por isso troncos e bichos ainda não fazem sombra do fogo.
+- **Camada de chuva, chama e fumaça (`pos.js`):** desenhada sem o deslocamento de câmera do temporal, com média dos vizinhos na borda, e a chama entra na conta do brilho.
+- **Relâmpago:** ganhou uma luz direcional do lado do raio, sem sombra. Forte demais ela pinta o chão molhado de branco; 1,1 é o limite que ficou bom.
+- **Véu de chuva ao longe:** some antes de tocar o chão ou a água, porque o corte desenhava um arco no rio.
+- **Fica em aberto:** os anéis da chuva no rio são discretos; os feixes de sol do amanhecer parecem fumaça laranja (`pos.js`).
+
+- **Planta que virava foto perto demais:** com a qualidade automática baixa, a distância de troca encurta para 65% e a foto da ubim aparece ampliada e verde-escura na beira da cachoeira. Na qualidade 4 acontecia igual logo depois dos 720 de distância: oito ubins em foto, empilhadas entre 717 e 807, formavam o tufo que a frente de águas viu. A ubim (120 faces) agora fica como modelo até 1150, e a foto das plantas baixas ganhou a cor do modelo. Testar mata sempre também com `qualidade.n = 0`.
+- **Plantas cedem à passagem** (`src/rastro.js`): grade de 64 por 64 casas em volta do jogador, com mola por casa, lida como textura por folhas, capim e brotos. Só cede o que está na altura do corpo; árvores não se mexem, e cipó, raiz e ramo do barranco cedem só onde encosta. Para um bicho também abrir a mata, chamar `encosta(bicho, x, y, z, meiaLargura)` a cada quadro, antes de `grass.update`. Cada folha se dobra inteira a partir do cabo e acompanha o seu talo (`prende`, na carga da flora): afastar vértice por vértice fazia folha e flor incharem. A sombra no chão não acompanha a folha empurrada.
+
+### 2026-12-28 · Contato, golpes e ar da mata
+
+- **Lança na tecla 5:** clique estoca, F ou botão direito arremessa, e ela fica cravada até ser recolhida. C faz outra com uma madeira. Motivo: pedido do Raphael ("usar lança").
+- **Tronco no caminho se atravessa andando ou correndo**, com a mão apoiada. Descartado: só pular com espaço, porque o jogador batia no tronco e parava.
+- **Oxalaia e Pycnonemosaurus saem de cena** (`GUARDADOS`, em `src/dinos.js`) até terem modelo novo. A escultura deles não aguenta ser vista de perto e estragava a primeira vista do jogo. Para voltar, basta tirar o nome da lista.
+- **A névoa sob as copas é azul-esverdeada e escura**, como nas capturas do Green Hell; antes era clara e amarelada. Dourado, só com o sol baixo. A folha voltou a brilhar com o sol forte; com a lua, não.
+- **Cristais da caverna viraram quartzo turvo**, com pouca luz própria. Os antigos pareciam plástico aceso.
+
+### 2026-12-28 · Segunda rodada, depois de uma revisão independente
+
+Um avaliador que não fez nada do jogo filmou 19 cenas e deu 5,5 de 10 contra o Green Hell. O que mudou por causa dele:
+
+- **O golpe vai para a árvore que a mira escolheu** (`attack.alvo`). Antes, um tronco fino ao lado ganhava do grosso à frente, e as lascas saíam das costas do personagem.
+- **Trocar de arma no meio do golpe cancela o golpe.** Antes a pose quebrava e o jogo parava. `arma.mjs` agora testa as trocas.
+- **Facão e machado feitos por código** (`src/ferramentas.js`), com fio gasto, ferrugem e madeira escurecida na pega. Os modelos antigos ficam no arquivo para a espada e o arco.
+- **Cabelo:** 1.500 fios soltos por cima da casca, raiz que desbota na testa, borda desfeita no pontilhado temporal. Pálpebra 2,6 mm mais baixa e pele menos laranja.
+- **O rio molha a roupa** até onde a água chegou, e ela seca em cerca de dois minutos.
+- **Troca de detalhe das árvores:** a faixa de transição só existe com a câmera andando. Parado, cada árvore fica inteira.
+- **Água de longe:** menos barro e mais reflexo. Espuma de margem só onde o terreno é raso.
+- **Luz:** sol mais forte em relação ao céu e curva final que abre a luz sem levantar o meio-tom. Medido na trilha às 10h e às 15h: preto 11 a 13, mediana 47 a 58, 1% mais claro 162 a 175 (capturas do Green Hell: 12 a 19, 47 a 56, 153 a 205).
+- **Câmera mais perto** (5,6 m em vez de 7 m). A roda do mouse continua mudando.
+
+- **Sombra do sol:** mapa de 3072 em vez de 2048 e filtro próprio (`src/sombra.js`). O de fábrica soma 17 leituras sem interpolar e desenhava uma grade de quadradinhos nas manchas de sol; o novo usa 16 leituras com peso contínuo.
+- **Medido na RTX 4050 (d9cd210, 1080p, qualidade 4):** 82 a 86 FPS andando, com uma queda a 69 a 76 que não se repetiu, contra 77 a 84 da web-integracao. O mapa de 3072 custou 0,2 a 0,4 ms na placa. O filtro novo ainda não foi medido lá.
+
+**Fica em aberto:** calça simples demais, chão pobre na trilha e no barranco (com a frente de terreno), Oxalaia e Pycnonemosaurus sem modelo, causa da queda de FPS que apareceu uma vez.
+
+### 2026-12-28 · Chão da trilha e do barranco
+
+- **Raízes são malha do chão, não planta solta** (`src/raizes.js`). Uma malha por pedaço do mapa, montada em fatias sobre os mesmos triângulos do terreno de perto. Com a altura exata do campo a raiz boiava ou sumia no meio do triângulo. As raízes antigas do barranco, que pareciam arames, saíram de `mudas.js`.
+- **Pegadas são um mapa de altura em volta do jogador** (`src/pegadas.js`, 1024 × 1024, 0,8 unidade por ponto) lido pelo material do chão. As antigas da trilha são sempre as mesmas para o mesmo mapa; as do jogador saem dos pés de `passo.js` e as últimas 500 ficam guardadas. Só aparecem em barro e areia.
+- **Meia encosta também recebe a foto projetada de cima.** Só de lado, a textura esticava em riscos.
+- **Na sombra, o barro escurece nas frestas pela própria cor**, porque sem sol o relevo não aparece.
+- **Plantas saem do tronco e depois de cada pé.** Escolher o maior empurrão parecia certo e piorava: medido, o tronco ia de 14% para 29% de planta dentro dele. Saindo de um corpo por vez, andando, o tronco ficou em 2% e os pés em 15% (antes, 24%).
+- **Revisão independente:** trilha de 4,5 para 5,5 e barranco de 4 para 4,5, antes das correções abaixo; a versão final não recebeu nota nova. O que ela achou e foi corrigido: faces das raízes viradas do avesso, raiz cortada em toco na beira da poça, pegada carimbada embaixo de ponte e guardada ao trocar de mapa, marcas amontoadas, riscos na meia encosta. As raízes só são desenhadas nos pedaços de detalhe máximo.
+
+**Fica em aberto:** barranco ainda sem blocos de terra com volume de verdade; pegadas discretas na sombra e na chuva; raiz não procura árvore do outro lado da borda do pedaço; a sombra no chão não acompanha a folha que cede; só o jogador empurra plantas e deixa pegada nova.
+
+### 2026-12-28 · Mata fechada não esconde mais o personagem
+
+Fora da trilha, as folhas entre a câmera e o personagem o tapavam por inteiro. Apagar planta está fora de questão (reclamação do raphael em 27/12), e chegar a câmera perto piorou, porque as folhas estão em volta dele. A saída foi curvar: na faixa da vista, a planta do chão se deita e o ramo que pende se ergue (`curvaVista` em `src/vista.js`, só no vértice). O movimento é para cima e para baixo, nunca para os lados, para a folha não saltar quando a câmera gira. Tronco, raiz e cipó não se curvam. Medido na RTX 4050 (1080p, qualidade 4): sem custo claro.
+
+O PR 18 (raízes, pegadas, folhas que cedem a cada pé) entrou no mesmo dia.
+
+### 2026-12-28 · Nada novo é preparado com o jogo rodando
+
+Havia travadas isoladas perto da cachoeira (de 82 a 415 ms na placa do raphael), algumas junto de um shader compilado no meio do jogo. Comparando a lista de shaders antes e depois de cada lugar, apareceram quatro causas:
+
+- **Rastro de movimento dos bichos** (`src/movimento.js`): quando o último sumia, o shader era descartado, e o próximo o compilava de novo. Agora dois moldes o seguram.
+- **Plantas e modelos ainda não vistos** (`src/props3d.js`): a malha, o material e a sombra só subiam para a placa ao aparecer. Agora a abertura desenha um grão de cada peça (`ensaio`).
+- **Sombra da fogueira** (`src/fogueira.js`): às vezes era desenhada dentro de outro passe (onda, céu), e o three compilava uma segunda versão. Agora só entra no desenho da cena.
+- **Ondas na água** (`src/ondas.js`): o shader nascia no primeiro toque na água. Agora roda uma vez na abertura.
+
+Conferido na nuvem: 109 shaders ao abrir e os mesmos 109 depois de andar, nadar e ir à cachoeira. O tempo das travadas precisa ser medido na placa; pode haver outra causa além dos shaders.
+
+Também em `src/vista.js`: o ramo erguido agora redistribui a altura toda, em vez de apertar só a parte de baixo. Antes os ramos viravam um teto reto e a folha da borda esticava.
+
+### 2026-12-28 · Abertura em bloco, som pronto antes da primeira tecla
+
+Medido na RTX 4050 depois da mudança anterior: ainda travavam a sombra das raízes (11 a 221 ms na chegada à cachoeira), a da pedra da gruta, a da fogueira, a primeira tecla (0,55 a 0,63 s, montando o som) e o primeiro trovão (170 a 210 ms). A abertura levava 31 s.
+
+- **Nada é desenhado até os shaders ficarem prontos** (`pinta` em `main.js`). Antes, os quadros por trás da tela de abertura compilavam um shader por vez, parando tudo. Agora 91 dos 108 são pedidos juntos, incluindo os passes de imagem (`pos.passes`). Medido na RTX 4050: a abertura caiu de 29 a 32 s para 14 a 15 s, a primeira tecla de 0,6 s para 19 ms e o primeiro trovão de 0,18 s para até 37 ms. Os tempos de cada etapa ficam em `window.__abertura`.
+- **Sombra de tudo o que existe na cena, à vista ou não**, desenhada uma vez no ensaio (`ensaia` em `fogueira.js`), com um grão de raiz sempre em cena (`moldeDeRaiz`).
+- **Som montado na abertura, com o áudio suspenso**; o primeiro toque só o libera. O Chrome avisa no console que o áudio espera um gesto: é esperado.
+- **Galho sobe com as folhas dele** quando sai da frente da câmera, só longe do tronco e acima de uns 2 m. Sem esse limite, raiz-escora e tronco saíam do chão.
+
+### 2026-12-28 · Calça com caimento de verdade
+
+A calça do homem vinha do modelo com 196 pontos (nove por volta da perna) e parecia um cano. `src/calca.js` refina a malha ao carregar (21 mil triângulos, um personagem só) e esculpe as dobras: sobra em cima da bota, vincos atrás do joelho, repuxo da coxa e do gancho, bolso de cargo cheio com aba. `veste.js` desenha costura, pesponto, joelho reforçado, trama e o gasto no lombo das dobras. O jeans da mulher já trazia dobras próprias: recebe só 22% das nossas e nenhuma costura a mais.
+
+Para olhar roupa de perto sem abrir o jogo: `node tools/estudio/roupa.mjs m|f saida '[{"ang":0.5,"dist":80,"alt":36,"mira":29}]'` (5 segundos).
+
+Quem desmaia agora vê a tela escurecer: a mudança de lugar refaz água, capim e mapa num quadro de uns 90 ms, que fica escondido. Testado com uma mordida de onça: a pessoa acordava ainda arrastada pelo empurrão e com a onça na caça; agora acorda parada e o bicho volta para o lugar dele.
+
+### 2026-12-28 · Barranco do rio com volume
+
+- **O volume é malha por cima do terreno** (`src/barranco.js`), não mudança de relevo: a altura em que se anda continua igual. Uma tira segue a linha da água e desenha beirada, vão por baixo, parede em camadas e o pé dentro d'água; torrões caídos entram na mesma malha.
+- **Tudo sai da posição no mundo**, nunca do comprimento da linha, para dois pedaços vizinhos se encontrarem sem emenda.
+- **Usa o material do próprio chão**, então não há shader novo para preparar na abertura, e chuva, faixa molhada e textura já combinam.
+- **De longe entra uma versão com um quarto das faces.** Só de perto, a margem aparecia de repente a 36 m.
+- **As plantas da margem abrem vãos** onde a beirada avança mais (`barrancoNu`). Sem isso o barranco ficava escondido.
+- **Raízes passam pela beirada e pendem**, afinando, em vez de colar na parede.
+- **Revisão independente:** barranco de 3,5 para 5,5, antes das correções; a versão final não recebeu nota nova.
+- **Medido na RTX 4050 (1080p, qualidade 4), parado na beira:** 9,8 e 10,3 ms em média nos dois lugares, contra 9,5 e 9,9 ms antes.
+
+**Fica em aberto:** o pé do jogador entra um pouco na beirada ao descer para a água (a altura não muda); torrões ainda com cara de pedra bem de perto; tronco grosso na margem entra reto na terra, sem raiz alargada; barranco sem colisão própria.
+
+### 2026-12-28 · Barranco (PR 19) e bote da onça (PR 20) juntos, com ajustes
+
+- **Bote com aviso.** Com a mira corrigida, a onça passou a acertar sempre, até quem corria. O raphael não pediu um jogo mais difícil: agora ela para, se encolhe e rosna por 0,55 s (estado `arma`), e a mira trava quando salta. Na simulação (`tools/estudio/bote.mjs`): parado, acerta 100%; andando, 42%; quem sai de lado ao ver o aviso, 5%; correndo de verdade, 0 de 6 (os outros casos eram o corredor preso num obstáculo).
+- **Tronco na beira.** Afunda até o ponto mais baixo do chão em volta dele; antes acabava num corte reto, no ar.
+- **Paredão do acampamento.** A face quase a pique era lisa e pelada, vista do rio. As plantas pendentes agora são distribuídas pela área da face, e não pela área no mapa. Montar cada pedaço continua custando o mesmo (cerca de 9 ms em média, na nuvem).
+
+### 2026-12-28 · Depois da medida de 741f1f4 na placa
+
+Medido na RTX 4050 contra ddbac03: andando, 81 contra 88 FPS de média; parado, cerca de 4% abaixo. Bote com teclado: parado, 9 de 9; correndo de lado depois do aviso, 0 de 19; andando de lado, 19 de 19 (escapar só correndo fica como regra).
+
+- **Sombra leve** (`sombraLeve` em `src/sombra.js`): a calça e o barranco projetam sombra com uma versão de menos faces sobre os mesmos pontos, guardada no fim do índice. São cerca de 120 mil triângulos a menos por quadro (conta feita na nuvem); a imagem não mudou.
+- **Onça**: não entra no paredão da cachoeira (`world.naRocha`); escalando, ganha 1,3 m de altura por segundo, em vez de quase 3, e começa a subir assim que percebe que não tem saída.
+- **Rosnado**: 5 dB mais baixo e mais fraco com a distância.
+- **Shader que nascia na caverna**: a abertura só termina depois de três mapas de sombra completos. Não reproduzido na nuvem; confirmar na placa.
+
+### 2026-12-28 · Barranco leve e a sombra da caverna
+
+Medido na RTX 4050 (`docs/medida-f2d84fc.md`): f2d84fc ficou nos mesmos 82 FPS; metade da diferença para ddbac03 é o desenho do barranco.
+
+- **Barranco por distância** (`porDistancia` em `src/sombra.js`): cada pedaço do mapa tem 9 casas, para não desenhar o que está fora da tela, e cada casa troca de detalhe pela distância da câmera, sobre os mesmos pontos: parede inteira até 7 m, parede rala e todos os torrões até 17 m, sem o farelo até 21 m, só torrões grandes depois. No reflexo da água, sempre o mais simples. Na margem são 57 mil triângulos por quadro em vez de 133 mil (nuvem). Fotos do leve e do completo lado a lado, a 5, 8, 11 e 17 m, não mostram diferença de volume.
+- **Calça**: a malha cheia só aparece com a câmera a menos de 3,5 m; a de um quarto das faces cobre o resto.
+- **Paredão do acampamento**: menos plantas nas faces mais íngremes, um pouco maiores.
+- **Shader da caverna, causa provada**: as peças opacas dividem um só material de sombra, e o three só confere a versão dele quando a peça anterior era instanciada e esta não é (ou o contrário). Dependendo da ordem de desenho, a versão das pedras sem foto não nascia na abertura e nascia ao entrar na caverna. O ensaio da abertura agora desenha cada tipo logo depois de um do tipo oposto. Forçando todas as combinações depois da abertura, antes nascia 1 shader (108 para 109), agora nenhum.
+- **Onça na pedra da cachoeira (PR 21)**, conferida junto com as mudanças acima, na nuvem: 8 sorteadas em volta da queda, nenhuma na pedra em 20 s; 5 postas lá dentro saíram em 1,2 a 3,7 s. O bote segue igual: parado, acerta 96%; saindo no aviso, 4%. São 109 shaders do começo ao fim, inclusive na caverna.
+
+### 2026-12-29 · Movimento igual em qualquer tela
+
+O raphael pediu três coisas: velocidade igual a 60 e 144 Hz com o tempo do quadro limitado a 0,05 s, diagonal sem ganho, e teclas separadas do cálculo com o jogador preso aos limites. O tempo limitado e a diagonal já existiam. Medido antes e depois com `tools/estudio/ritmo.mjs`, de 20 a 240 quadros por segundo:
+
+| | Antes | Agora |
+|---|---|---|
+| Correr 2 s | de 448,7 a 444,1 unidades | 443,6 em todas |
+| Altura do pulo | de 34,5 a 42,5 | 40,6 a 40,8 |
+| Avanço do golpe | de 35,6 a 41,3 | 40,2 em todas |
+| Ladeiras em que 60 e 144 Hz chegam a lugares diferentes | 4 de 60 | 0 de 60 |
+
+- **Conta exata em vez de velocidade x tempo**: arranque, avanço do golpe e queda usam a integral da curva. A ladeira é medida pelo menos 2 unidades à frente, porque com quadros curtos a folga deixava subir encosta mais íngreme.
+- **`src/controles.js`** é o único arquivo que conhece teclas e botões (tabela `LIGACOES`). **`src/andar.js`** tem as contas (tempo do quadro, direção, limite do mapa). O `Player` recebe só a ordem: direção, corre, pula.
+- **Controle de videogame** (mapeamento padrão): direcional esquerdo anda, com meia velocidade a meio curso; apertar o direcional corre; direito gira a câmera; A pula, X interage, Y fabrica, gatilhos golpeiam e arremessam, LB e RB trocam de item, botão de menu esquerdo abre o mapa. Testado só com um controle simulado.
+- **Limite do mapa**: 1 km de lado, com o acampamento perto do meio (`LIMITE` em `andar.js`). O mundo era infinito. Quem encosta para de ir para fora, continua andando ao longo dele e vê um aviso; o mapa escurece do lado de fora. O tamanho é escolha nossa.
+
+### 2026-12-29 · Depois da medida de 5018ac9 na placa
+
+`docs/medida-5018ac9.md`: 83,5 FPS andando (ddbac03: 89,4). O barranco leve não aumentou a média; o que pesa em (420, 860) não foi achado. A meta é 60, então paramos aqui com o desempenho.
+
+- **Degrau que surgia rente à água** ao chegar a 7 m da parede, de dentro do rio: a versão rala pulava as camadas de baixo. Como as faces quase não pesam na placa, o detalhe inteiro agora vai até 13 m e a versão do meio (até 23 m) tem todas as camadas, com metade dos passos ao longo da margem. As distâncias da seção "Barranco leve" valiam até aqui. Conferido na nuvem, a 6 e a 13 m, com os dois detalhes no mesmo lugar.

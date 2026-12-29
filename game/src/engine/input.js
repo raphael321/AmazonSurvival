@@ -6,6 +6,7 @@ export class Input {
     this.pressed = new Set();
     this.mouse = { x: 0, y: 0 };
     this.clicked = false;
+    this.clicked2 = false;
 
     addEventListener('keydown', (e) => {
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
@@ -22,6 +23,7 @@ export class Input {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       if (e.button === 0) this.clicked = true;
+      if (e.button === 2) this.clicked2 = true;
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -47,5 +49,6 @@ export class Input {
   endFrame() {
     this.pressed.clear();
     this.clicked = false;
+    this.clicked2 = false;
   }
 }

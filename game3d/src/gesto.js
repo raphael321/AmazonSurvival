@@ -1,0 +1,108 @@
+import * as THREE from 'three';
+import { LADOS, OSSOS, gira, ladoDoOsso } from './esqueleto.js';
+import { CAMPOS, GUARDAS } from './golpes.js';
+
+// Toca os quadros de golpes.js no esqueleto: bacia, tronco, cabeça, as duas mãos no cabo e o lugar de cada pé.
+// A pose vira uma lista de números, então um golpe sempre sai de onde o anterior estava, sem salto.
+
+const { Vector3: V, Quaternion: Q, MathUtils: U } = THREE;
+const N = Object.values(CAMPOS).reduce((a, b) => a + b, 0), ONDE = {};
+{ let i = 0; for (const [k, n] of Object.entries(CAMPOS)) { ONDE[k] = i; i += n; } }
+const lista = (q, base) => { const v = base ? base.slice() : new Array(N).fill(0); for (const k in CAMPOS) if (q[k]) q[k].forEach((x, i) => (v[ONDE[k] + i] = x)); return v; };
+
+/** Curva por todas as poses, sem quina e sem passar do ponto. quadros: [[t, números]] */
+export function curva(quadros) {
+  const n = quadros.length, T = (i) => quadros[i][0], P = (i) => quadros[i][1];
+  const incl = quadros.map((_, i) => P(0).map((_, k) => {
+    if (i === 0 || i === n - 1) return 0;
+    const a = (P(i)[k] - P(i - 1)[k]) / (T(i) - T(i - 1)), b = (P(i + 1)[k] - P(i)[k]) / (T(i + 1) - T(i));
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  }));
+  return (t) => {
+    if (t <= T(0)) return P(0);
+    if (t >= T(n - 1)) return P(n - 1);
+    let i = 0; while (T(i + 1) < t) i++;
+    const d = T(i + 1) - T(i), s = (t - T(i)) / d, s2 = s * s, s3 = s2 * s, a = P(i), b = P(i + 1), ia = incl[i], ib = incl[i + 1];
+    return a.map((x, k) => x * (2 * s3 - 3 * s2 + 1) + b[k] * (3 * s2 - 2 * s3) + d * (ia[k] * (s3 - 2 * s2 + s) + ib[k] * (s3 - s2)));
+  };
+}
+
+export class Gesto {
+  constructor(e) {
+    this.e = e;
+    this.peso = 0; this.entra = 0; this.arma = null; this.vec = lista(GUARDAS.facao); this.t = 0; this.sobra = 0;
+    this.antes = Object.fromEntries(OSSOS.map((n) => [n, new Q()]));
+    this.mira = new V(0, 0, 1);
+  }
+
+  /** ataque: { t, golpe, bateu } do Player, ou null. anda: 0 parado, 1 em marcha. */
+  avanca(dt, ataque, arma, anda) {
+    this.t += dt;
+    const base = lista(GUARDAS[arma] || GUARDAS.facao);
+    if (arma !== this.arma) { this.arma = arma; if (this.peso < 0.05) this.vec = base; this.sobra = Math.min(this.sobra, 0.1); this.curva = null; }
+    if (ataque && ataque.golpe) {
+      if (ataque !== this.atual || !this.curva) { // começa de onde a mão estiver
+        this.atual = ataque; this.travou = false;
+        const q = [[0, this.peso > 0.05 ? this.vec : base]];
+        let v = base;
+        for (const k of ataque.golpe.quadros) q.push([k.t, (v = lista(k, v))]);
+        q.push([ataque.golpe.dura, base]);
+        this.curva = curva(q);
+      }
+      if (ataque.bateu === 'duro' && !this.travou) { // a lâmina entra na madeira ou bate na pedra e para: solta com um puxão e volta
+        this.travou = true;
+        const v = this.vec, puxa = v.slice(), t = ataque.t, d = ONDE.d;
+        puxa[d + 2] -= 0.14; puxa[d + 1] += 0.05; puxa[ONDE.b + 2] -= 0.08; puxa[ONDE.p] -= 6; puxa[ONDE.p + 1] -= 9;
+        this.curva = curva([[t, v], [t + 0.07, v], [t + 0.24, puxa], [Math.max(t + 0.5, ataque.golpe.dura), base]]);
+      }
+      this.vec = this.curva(ataque.t);
+      this.sobra = 1.1; // depois do golpe fica um instante em guarda
+      this.entra = Math.min(1, this.entra + dt / 0.15);
+    } else {
+      this.atual = null;
+      const k = 1 - Math.exp(-dt * 12);
+      this.vec = this.vec.map((x, i) => x + (base[i] - x) * k);
+      this.sobra -= dt * (1 + 2.5 * anda);
+      this.entra = U.clamp(this.entra + (this.sobra > 0 ? dt / 0.15 : -dt / 0.45), 0, 1);
+    }
+    this.peso = U.smootherstep(this.entra, 0, 1);
+  }
+
+  pega(k, i = 0) { return this.vec[ONDE[k] + i]; }
+  v3(k) { return new V(this.pega(k), this.pega(k, 1), this.pega(k, 2)); }
+
+  /** Põe a pose no esqueleto, depois da marcha e antes das pernas. w: peso; anda: quanto a marcha manda na bacia. */
+  aplica(w, anda) {
+    const e = this.e, g = this.pega.bind(this), parado = w * (1 - anda), resp = Math.sin(this.t * 2.2) * 0.006;
+    for (const n of OSSOS) this.antes[n].copy(e.local[n]);
+    // bacia: parada, é toda do golpe; em marcha fica com as pernas
+    e.posBacia.x += g('b') * parado; e.posBacia.y += g('b', 1) * parado; e.posBacia.z += g('b', 2) * parado;
+    e.poe('Hips', e.D.Hips.clone().slerp(gira(g('b', 3), g('b', 4), g('b', 5)), parado));
+    e.anda();
+    const peito = gira(g('p'), g('p', 1) * (1 - 0.25 * anda), g('p', 2)), h = e.D.Hips.clone();
+    const D2 = e.D.Spine2.clone().slerp(peito, w);
+    for (const [n, k] of [['Spine', 0.34], ['Spine1', 0.67], ['Spine2', 1]]) { e.poe(n, h.clone().slerp(D2, k)); e.limita(n); }
+    const olha = gira(g('c'), g('c', 1), 0);
+    e.poe('Neck', e.D.Spine2.clone().slerp(olha, 0.5)); e.limita('Neck');
+    e.poe('Head', olha); e.limita('Head');
+    const d = this.v3('d'), dir = this.v3('l').normalize(), meio = () => e.P.LeftArm.clone().add(e.P.RightArm).multiplyScalar(0.5);
+    d.y += resp;
+    // clavícula: acompanha a mão que vai longe ou alto
+    const c0 = meio(), el = c0.clone().add(d);
+    for (const [L, p] of [['Right', el], ['Left', g('k') > 0.5 ? el.clone().addScaledVector(dir, g('k', 1)) : c0.clone().add(this.v3('e'))]]) {
+      const l = ladoDoOsso(L), r = p.clone().sub(e.P[L + 'Arm']).applyQuaternion(e.D.Spine2.clone().invert());
+      e.poe(L + 'Shoulder', e.D.Spine2.clone().multiply(gira(0, -l * U.clamp(r.z * 34 - 8, -14, 16), l * U.clamp((r.y + 0.15) * 34, 0, 18)))); e.limita(L + 'Shoulder');
+    }
+    const ponto = c0.add(d);
+    e.agarra('Right', ponto, dir, this.v3('q').normalize(), this.v3('g'));
+    this.mira.copy(dir);
+    const s = U.smoothstep(g('k'), 0, 1); // mão no cabo: quem leva é passo.seguraCabo(), depois que a arma assenta
+    if (s < 0.999) { e.braco('Left', c0.clone().sub(d).add(this.v3('e')), null, 35); e.poe('LeftHand', e.D.LeftForeArm.clone().multiply(gira(-8))); e.limita('LeftHand'); }
+    this.cabo = s * w; // a mão esquerda fecha no cabo
+    for (const n of OSSOS) if (!/Leg|Foot|Toe|Hips/.test(n)) e.local[n].copy(this.antes[n].slerp(e.local[n], /Arm|Hand|Shoulder|Neck|Head/.test(n) ? w : 1));
+    e.anda();
+  }
+
+  /** Onde o gesto quer cada pé, no espaço do corpo: [x, z, giro em graus]. */
+  pe(L) { const k = L === 'Left' ? 'fe' : 'fd'; return [this.pega(k), this.pega(k, 1), this.pega(k, 2)]; }
+}

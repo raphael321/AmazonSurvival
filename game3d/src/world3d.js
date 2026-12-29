@@ -1,8 +1,11 @@
-import { Field, T } from './field.js';
+import { Field, T, DEFAULTS3D } from './field.js';
 import { TerrainStreamer } from './terrain3d.js';
 import { PropPool } from './props3d.js';
 import { Bridges } from './bridges3d.js';
 import { Physics } from './physics3d.js';
+
+// ajustes que não mexem no relevo: a trilha continua valendo quando só eles mudam
+const SEM_RELEVO = new Set(['forestTrees', 'bush', 'deco', 'camu', 'rock', 'bridges', 'bridgeSpan', 'cliffs', 'build', 'blackWater', 'forestAmount', 'forestScale', 'corpo', 'aguaReal']);
 
 // Mundo 3D com a MESMA interface que o Player e a Capybara do 2D usam
 // (resolve, isFree, groundZ, findSpawn): a lógica deles roda aqui sem mudanças.
@@ -25,6 +28,19 @@ export class World3D {
   setParams(params) {
     this.field = new Field(params);
     this.params = this.field.p;
+    // relevo novo não combina com a trilha antiga (ela volta ao recarregar a página)
+    const relevo = JSON.stringify(Object.keys(DEFAULTS3D).filter((k) => !SEM_RELEVO.has(k)).map((k) => this.params[k]));
+    if (this.trilha && relevo === this.relevoTrilha) this.field.trilha = this.trilha;
+    this.relevo = relevo;
+    if (this.malhaPocas) this.malhaPocas.visible = this.field.trilha !== null;
+    this.bridges.clear();
+    this.streamer.clear();
+  }
+
+  // liga a trilha (altera H e o chão): refaz o que já tiver sido gerado
+  setTrilha(trilha) {
+    this.trilha = this.field.trilha = trilha;
+    this.relevoTrilha = this.relevo;
     this.bridges.clear();
     this.streamer.clear();
   }
@@ -77,10 +93,11 @@ export class World3D {
       const step = Math.hypot(x - px, y - py);
       // nadando dá para escalar a margem para sair do rio
       const limit = e.swimming ? 2.5 : this.params.maxSlope;
-      if (surf(x, y) - hHere <= limit * step + 0.5) return true;
-      // barranco baixo (até a cintura): sobe escalando
       if (step < 0.01) return true;
-      const ux = (x - px) / step, uy = (y - py) / step;
+      // medida ao menos 2 à frente: com quadros curtos o passo é tão pequeno que a folga deixava subir ladeira mais íngreme a 144 Hz que a 60
+      const ux = (x - px) / step, uy = (y - py) / step, L = Math.max(step, 2);
+      if (surf(px + ux * L, py + uy * L) - hHere <= limit * L + 0.5) return true;
+      // barranco baixo (até a cintura): sobe escalando
       return surf(px + ux * 45, py + uy * 45) - hHere <= 48 && surf(px + ux * 22, py + uy * 22) - hHere <= 44;
     };
     const ok = climbOk;
@@ -124,8 +141,13 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
   // o: objeto que quer nascer ali (árvore grande precisa de mais folga por causa da copa)
   inClearZone(x, y, o) {
     const k = o && o.kind === 'tree' ? (o.sp === 'sumauma' ? 420 : o.sp.startsWith('arvoreta') ? 50 : 170) : o && o.kind === 'planta' && o.sp === 'capim' ? -70 : 0;
-    for (const z of this.clearZones) if (Math.hypot(x - z.x, y - z.y) < z.r + k) return true;
-    return false;
+    for (const z of this.clearZones) {
+      // zona de vista: só tira o que é alto (tronco e copa jovem) da frente da cachoeira
+      if (z.vista) { if (o && (o.kind === 'tree' || o.sp === 'muda') && Math.hypot(x - z.x, y - z.y) < z.r + (o.collider || 0) + (o.sp.startsWith('arvoreta') || o.sp.startsWith('matamata') ? 150 : 0)) return true; continue; }
+      if (z.rasteira) { if (!(o && o.kind === 'tree') && Math.hypot(x - z.x, y - z.y) < z.r) return true; continue; } // tira só o mato baixo
+      if (Math.hypot(x - z.x, y - z.y) < z.r + k) return true;
+    }
+    return this.field.trilha !== null && this.field.trilha.ocupa(x, y, o);
   }
 
   setModels(models) {
@@ -144,9 +166,9 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
     }
     // instâncias refeitas quando chunks mudam ou o jogador anda um pouco (distância de desenho)
     const c0 = this.pool.center;
-    if (this.pool.dirty || !c0) {
+    if (this.pool.dirty || !c0 || (this.pool.velho && !this.pool.obra)) {
       const all = [];
-      for (const c of this.streamer.chunks.values()) for (const p of c.props.list) if (!this.cut.has(p.id)) all.push(p);
+      for (const c of this.streamer.chunks.values()) for (const p of c.props.list) if (!this.cut.has(p.id) && !(p.arv && this.cut.has(p.arv))) all.push(p); // o cipó cai com a árvore
       all.push(...this.extras);
       // pontes dos chunks carregados
       for (const c of this.streamer.chunks.values()) {
@@ -154,8 +176,10 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
         const b = this.bridges.forChunk(c.i, c.j);
         if (b) all.push(b.prop || (b.prop = { id: b.id, kind: 'bridge', x: b.x, y: b.y, z: b.deckZ, bridge: b }));
       }
-      this.pool.rebuild(all, x, y);
+      if (this.pool.dirty || !c0) this.pool.rebuild(all, x, y);
+      else { this.pool.velho = false; this.pool.obra = this.pool.junta(all); }
     }
+    this.pool.avanca(this.streamer.gasto > 2 ? 0.5 : 2.5);
   }
 
   nearestFruitBush(x, y, maxD) {

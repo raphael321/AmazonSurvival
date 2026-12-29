@@ -156,7 +156,7 @@ export class Amazonia {
     const a = (1 - fx) * (1 - fy), c = fx * (1 - fy), d = (1 - fx) * fy, e = fx * fy;
     const S = (F) => F[q] * a + F[q + 1] * c + F[q + N] * d + F[q + N + 1] * e;
     const n1 = this.n1, n2 = this.n2;
-    const wob = n2.noise(x / 210, y / 210) * 26 + n2.noise(x / 70, y / 70) * 8; // margem irregular
+    const wob = n2.noise(x / 210, y / 210) * 26 + n2.noise(x / 70, y / 70) * 11 + n2.noise(x / 33 + 5, y / 33) * 5; // margem irregular, com reentrâncias
     const e0 = (o.e0 = S(b.e0) + wob), bar = (o.bar = S(b.bar)), d1 = (o.d1 = S(b.d1) + wob * 0.45), w1 = (o.w1 = S(b.w1)), d2 = (o.d2 = S(b.d2) + wob * 0.6);
     o.tx = S(b.tx); o.ty = S(b.ty);
     const V = p.varzea;
@@ -184,12 +184,26 @@ export class Amazonia {
       ht = (12 + micro) * (1 - k) + ht * k;
       if (p.terrace > 0) ht += (Math.round(ht / 54) * 54 - ht) * p.terrace;
       h = hv + (ht - hv) * terra;
+      // relevo miúdo (raízes, montes, enxurrada) e sulcos de erosão no barranco; some perto da água
+      const seco = smooth(8, 34, h);
+      if (seco > 0) {
+        const bar4 = 4 * terra * (1 - terra), sulco = 1 - Math.abs(n1.noise(x / 74 + 51, y / 74 - 17)) * 2.6;
+        h += seco * (n1.noise(x / 96 - 7, y / 96 + 3) * 9 + n2.noise(x / 37, y / 37 + 21) * 3 - Math.max(0, sulco) * 17 * bar4 * bar4);
+      }
     }
     // ---- leitos ----
     const ai = 40 + 130 * inner, bi2 = 34 + 135 * inner;
     if (e0 < bi2) { const k = smooth(-ai, bi2, e0); h = -62 + (h + 62) * k; }
     if (d1 < 34) { const k = smooth(-w1 * 0.75 - 4, 34, d1); h = Math.min(h, -30 + (h + 30) * k); }
     if (d2 < 60) { const k = smooth(-70, 60, d2); h = Math.min(h, -44 + (h + 44) * k); }
+    // barranco solapado: na curva de fora a cheia corta a margem em degraus, com rampas onde a terra já desceu.
+    // Só muda a altura acima da linha d'água, então o contorno do rio fica igual.
+    if (h > 4 && e0 < 200 && inner < 0.3) {
+      const c = smooth(-0.10, 0.12, n1.noise(x / 330 + 63, y / 330 - 29)) * smooth(0.3, 0.05, inner) * smooth(200, 80, e0) * (1 - terra);
+      // a beirada desmancha em línguas e enxurradas: sem isto o degrau vira uma linha reta vista do outro lado do rio
+      const rasga = 0.25 + 1.0 * smooth(-0.30, 0.25, n1.noise(x / 62 + 9, y / 62 - 41) + 0.45 * n2.noise(x / 23 - 5, y / 23 + 13));
+      if (c > 0) h += c * rasga * (15 * smooth(6, 13, h + 3 * n2.noise(x / 31 + 2, y / 31)) + 5 * smooth(20, 25, h + n2.noise(x / 26, y / 26) * 5) - 2.5 * smooth(4, 6, h));
+    }
     o.h = h - (p.waterLevel - 0.8) * 30;
     return o;
   }

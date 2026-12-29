@@ -2,6 +2,8 @@
 // mata fechada, pontes marcadas e o jogador. A imagem do relevo é refeita só quando o
 // jogador anda (amostragem do campo de altura), e as pontes são buscadas aos poucos.
 
+import { LIMITE } from './andar.js';
+
 const MINI = { samples: 96, step: 64, px: 176 }; // 96 amostras × 64 u ≈ 6 km de lado
 const BIG = { samples: 220, step: 160, px: 560 }; // ≈ 35 km de lado
 
@@ -11,6 +13,7 @@ const COR = { rio: [122, 98, 62], igarape: [122, 98, 62], lago: [52, 92, 104], p
 const CSS = `
 #map-mini{position:fixed;bottom:max(12px,env(safe-area-inset-bottom,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:15;
   width:${MINI.px}px;height:${MINI.px}px;border:3px solid #1d1a12;border-radius:10px;box-shadow:0 0 0 2px rgba(217,192,138,.45);background:#2a2418;cursor:pointer}
+@media (max-width:760px){#map-mini{width:104px;height:104px;bottom:max(84px,calc(env(safe-area-inset-bottom,0px) + 76px))}}
 #map-big{position:fixed;inset:0;z-index:35;display:grid;place-items:center;background:rgba(11,17,12,.72)}
 #map-big[hidden]{display:none!important}
 #map-big figure{margin:0;padding:12px;background:#3a2a1c;border:3px solid #1d1a12;border-radius:10px;color:#f4ead2;font:600 13px "Trebuchet MS",system-ui,sans-serif;max-width:calc(100vw - 32px)}
@@ -41,8 +44,8 @@ export class GameMap {
     this.bigWrap.addEventListener('click', (e) => { if (e.target === this.bigWrap) this.toggle(false); });
     document.body.appendChild(this.bigWrap);
     this.layers = { mini: null, big: null };
+    this.obras = {}; // imagem do relevo sendo refeita
     this.timer = 0;
-    addEventListener('keydown', (e) => { if (e.code === 'KeyM') this.toggle(); });
   }
 
   makeCanvas(cfg) {
@@ -54,17 +57,19 @@ export class GameMap {
 
   toggle(v) {
     this.bigWrap.hidden = v === undefined ? !this.bigWrap.hidden : !v;
-    if (!this.bigWrap.hidden) this.layers.big = null; // refaz ao abrir
+    if (!this.bigWrap.hidden) this.layers.big = this.obras.big = null; // refaz ao abrir
   }
 
   // relevo em ImageData: cor por altitude/bioma + sombreamento pela inclinação (luz do noroeste)
-  terrainImage(cfg, cx, cy) {
+  // gerador: uma fileira por passo, para o minimapa não parar o jogo ao ser refeito
+  *terrainImage(cfg, cx, cy) {
     const f = this.world.field, n = cfg.samples, step = cfg.step;
     const img = new ImageData(n, n);
     const x0 = cx - (n / 2) * step, y0 = cy - (n / 2) * step;
     const H = new Float32Array((n + 1) * (n + 1));
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = f.H(x0 + i * step, y0 + j * step);
-    for (let j = 1; j <= n; j++)
+    for (let j = 0; j <= n; j++) { for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = f.H(x0 + i * step, y0 + j * step); yield; }
+    for (let j = 1; j <= n; j++) {
+      yield;
       for (let i = 1; i <= n; i++) {
         const h = H[j * (n + 1) + i], x = x0 + i * step, y = y0 + j * step, hab = f.habitat(x, y);
         let c = COR[hab];
@@ -81,6 +86,7 @@ export class GameMap {
         img.data[o + 2] = c[2];
         img.data[o + 3] = 255;
       }
+    }
     const layer = document.createElement('canvas');
     layer.width = n;
     layer.height = n;
@@ -94,7 +100,10 @@ export class GameMap {
     const S = canvas.width;
     // relevo: refeito quando o jogador se afasta de 1/6 do mapa do centro da última imagem
     if (!L || Math.hypot(player.x - L.cx, player.y - L.cy) > L.w / 6) {
-      this.layers[layerKey] = this.terrainImage(cfg, player.x, player.y);
+      const o = (this.obras[layerKey] ||= this.terrainImage(cfg, player.x, player.y)), longe = !L || Math.hypot(player.x - L.cx, player.y - L.cy) > L.w / 3;
+      const t0 = performance.now(); let p;
+      do p = o.next(); while (!p.done && (longe || performance.now() - t0 < 1.5)); // sem imagem que sirva (abriu, saltou de lugar): inteira já
+      if (p.done) { this.layers[layerKey] = p.value; this.obras[layerKey] = null; }
     }
     const lay = this.layers[layerKey];
     const sc = S / lay.w; // px por unidade do mundo
@@ -120,6 +129,12 @@ export class GameMap {
       g.lineWidth = w;
       g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke();
     }
+    // limite do mapa: de fora para dentro, escuro e com um risco
+    const [lx, ly] = toMap(-LIMITE, -LIMITE), ll = LIMITE * 2 * sc;
+    if (lx > 0 || ly > 0 || lx + ll < S || ly + ll < S) {
+      g.fillStyle = 'rgba(20,18,12,.6)'; g.beginPath(); g.rect(0, 0, S, S); g.rect(lx, ly, ll, ll); g.fill('evenodd');
+      g.strokeStyle = '#d9c08a'; g.lineWidth = Math.max(2, S / 220); g.strokeRect(lx, ly, ll, ll);
+    }
     // jogador: seta na direção em que olha
     const ang = Math.atan2(Math.sin(player.angle), Math.cos(player.angle));
     const r = Math.max(7, S / 32);
@@ -136,7 +151,7 @@ export class GameMap {
   update(dt, player) {
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer = 0.25;
+    this.timer = this.obras.mini ? 0.05 : 0.25;
     this.draw(this.mini, MINI, 'mini', player, 2);
     if (!this.bigWrap.hidden) this.draw(this.big, BIG, 'big', player, 6);
   }

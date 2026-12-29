@@ -59,43 +59,53 @@ export class Player {
 
   update(dt, input, world, aim, onStrike) {
     this.time += dt;
-    const [ax, ay] = screenDirToWorld(...input.axis());
+    // o jogo 3D entrega a ordem pronta (direção no mundo de comprimento até 1, corre, pula); o piloto 2D lê as teclas aqui
+    const ordem = input.ordem ? input.ordem() : { dir: screenDirToWorld(...input.axis()), corre: input.down('ShiftLeft', 'ShiftRight'), pula: input.hit && input.hit('Space') };
+    const [ax, ay] = ordem.dir;
     const moving = ax !== 0 || ay !== 0;
-    this.running = moving && input.down('ShiftLeft', 'ShiftRight') && !this.attack;
+    this.running = moving && ordem.corre && !this.attack;
     if (this.running) this.lastRun = this.time;
 
     let speed = (this.running ? 230 : 115) * (this.speedMul || 1);
     if (this.attack) speed *= 0.3;
-    const k = 1 - Math.exp(-dt * 14);
-    this.vx += (ax * speed - this.vx) * k;
-    this.vy += (ay * speed - this.vy) * k;
+    // arranque e parada: a conta exata da curva, e não velocidade x tempo do quadro, dá o mesmo caminho a 30, 60 ou 144 Hz
+    const k = 1 - Math.exp(-dt * 14), wx = ax * speed, wy = ay * speed;
+    const passo = [wx * dt + ((this.vx - wx) * k) / 14, wy * dt + ((this.vy - wy) * k) / 14];
+    this.vx += (wx - this.vx) * k;
+    this.vy += (wy - this.vy) * k;
 
-    if (input.clicked && (!this.attack || this.attack.t > T_ANTIC + T_STRIKE + T_HOLD)) {
+    // escolheGolpe (jogo 3D) devolve a ficha do golpe: { toca, solta, dura }; sem ela valem os tempos do piloto 2D
+    const G = this.attack && this.attack.golpe, solta = G ? G.solta : T_ANTIC + T_STRIKE + T_HOLD;
+    if (input.clicked && this.attack && this.attack.t <= solta && this.attack.t > solta * 0.4) this.attack.fila = true; // clique adiantado vale para o próximo
+    if ((input.clicked && !this.attack) || (this.attack && this.attack.t > solta && (input.clicked || this.attack.fila))) {
       this.attack = { t: 0, hit: false, aim: Math.atan2(aim[1] - this.y, aim[0] - this.x) };
+      if (this.escolheGolpe) this.attack.golpe = this.escolheGolpe(this, this.attack);
     }
 
     if (this.attack) {
       const a = this.attack;
-      this.angle = angleLerp(this.angle, a.aim, 1 - Math.exp(-dt * 30));
-      a.t += dt;
-      if (!a.hit && a.t >= T_ANTIC) {
+      this.angle = angleLerp(this.angle, a.aim, 1 - Math.exp(-dt * (a.golpe ? 14 : 30)));
+      const para = Math.min(dt, a.para || 0); // pausa curta quando a lâmina bate em algo
+      a.para = (a.para || 0) - para;
+      a.t += dt - para;
+      if (a.golpe) this.avancaGolpe(a, dt - para, dt, passo, wx, wy);
+      if (!a.hit && a.t >= (a.golpe ? a.golpe.toca : T_ANTIC)) {
         a.hit = true;
         // pequeno avanço no golpe
-        this.vx += Math.cos(a.aim) * 170;
-        this.vy += Math.sin(a.aim) * 170;
+        if (!a.golpe) { this.vx += Math.cos(a.aim) * 170; this.vy += Math.sin(a.aim) * 170; passo[0] = this.vx * dt; passo[1] = this.vy * dt; }
         onStrike && onStrike(this);
       }
-      if (a.t >= T_TOTAL) this.attack = null;
+      if (a.t >= (a.golpe ? a.golpe.dura : T_TOTAL)) this.attack = null;
     } else if (Math.hypot(this.vx, this.vy) > 10) {
       this.angle = angleLerp(this.angle, Math.atan2(this.vy, this.vx), 1 - Math.exp(-dt * 12));
     }
 
     const px = this.x, py = this.y;
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
+    this.x += passo[0];
+    this.y += passo[1];
     world.resolve(this, 12, px, py);
     // mundo com física (3D) cuida da altura: gravidade, degraus, pulo; senão segue o chão
-    if (input.hit && input.hit('Space')) this.wantJump = true;
+    if (ordem.pula) this.wantJump = true;
     if (world.stepZ) this.z = world.stepZ(this, dt);
     else this.z += (world.groundZ(this.x, this.y) - this.z) * (1 - Math.exp(-dt * 14));
 
@@ -105,6 +115,20 @@ export class Player {
     });
     this.bobZ = this.rig.bob * 1.8 - (this.running ? 2.5 : 0);
     this.computePose(dt);
+  }
+
+  // o corpo chega à distância certa do alvo enquanto arma o golpe, em vez de ser empurrado na hora da batida
+  avancaGolpe(a, andou, dt, passo, wx, wy) {
+    const de = a.golpe.toca * 0.45, ate = a.golpe.toca * 1.05;
+    const dentro = Math.min(a.t, ate) - Math.max(a.t - andou, de); // só a parte do quadro que cai no avanço
+    if (!(dentro > 0) || !a.anda) return;
+    const v = (a.anda / (ate - de)) * Math.min(1, (this.speedMul || 1) * 1.2);
+    this.vx = Math.cos(a.aim) * v; this.vy = Math.sin(a.aim) * v;
+    // o resto do quadro: antes do avanço vale o passo comum; depois dele a velocidade já vai caindo
+    const depois = Math.max(0, a.t - ate), antes = Math.max(0, dt - dentro - depois) / dt, k = 1 - Math.exp(-14 * depois);
+    passo[0] = passo[0] * antes + this.vx * dentro + wx * depois + ((this.vx - wx) * k) / 14;
+    passo[1] = passo[1] * antes + this.vy * dentro + wy * depois + ((this.vy - wy) * k) / 14;
+    this.vx += (wx - this.vx) * k; this.vy += (wy - this.vy) * k;
   }
 
   attackKey() {

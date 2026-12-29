@@ -37,11 +37,13 @@ export class Field {
     this.p = { ...DEFAULTS3D, ...params };
     this.gen = new Gen(this.p);
     this.amz = new Amazonia(this.p);
+    this.trilha = null; // trilha de barro e poças perto do início (trilha.js)
   }
 
   // altura em unidades do jogo (negativa = abaixo d'água)
   H(x, y) {
-    return this.amz.at(x, y).h;
+    const h = this.amz.at(x, y).h, t = this.trilha;
+    return t === null || x < t.x0 || x >= t.x1 || y < t.y0 || y >= t.y1 ? h : t.altura(x, y, h);
   }
 
   slope(x, y) {
@@ -75,6 +77,16 @@ export class Field {
     out.rocha = rocha;
     out.laterita = barranco * smooth(14, 40, h); // barranco de laterita: terra vermelha exposta
     out.sombra = (mata || terra < 0.5) && h > 2 ? (1 - areia) * (1 - baixio * 0.7) * (1 - rocha) : 0;
+    // trilha: barro batido no meio, folhas invadindo as bordas
+    const b = this.trilha === null ? 0 : this.trilha.peso(x, y);
+    if (b > 0) {
+      out.capim *= 1 - b;
+      out.areia *= 1 - 0.75 * b;
+      out.rocha *= 1 - b;
+      out.lama += (1 - 0.35 * out.areia - out.lama) * b;
+      out.laterita *= 1 - 0.6 * b;
+      out.sombra *= 1 - 0.45 * b;
+    }
     return out;
   }
 

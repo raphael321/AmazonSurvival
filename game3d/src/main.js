@@ -1,34 +1,52 @@
+import { filtroDaSombra, MAPA, LARGURA } from './sombra.js';
 import * as THREE from 'three';
+import { moldeDeRaiz } from './raizes.js';
+import { ARREMESSO } from './golpes.js';
+import { avanca, tenta } from './transpor.js';
+import { encosta } from './rastro.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
+import { Controles } from './controles.js';
+import { dentroDoMapa, paraOMundo, tempoDoQuadro } from './andar.js';
 import { Player } from '../../game/src/entities/player.js';
 import { Capybara } from '../../game/src/entities/capybara.js';
 import { drawHud } from '../../game/src/systems/hud.js';
 import { Popups, drawHeart } from '../../game/src/art/fx.js';
 import { World3D } from './world3d.js';
 import { DEFAULTS3D } from './field.js';
-import { PlayerMesh, CapybaraMesh } from './actors3d.js';
-import { Dinos } from './dinos.js';
+import { CapybaraMesh } from './capivara3d.js';
+import { PersonMesh } from './pessoa3d.js';
+import { molha } from './real.js';
+import { GUARDADOS, Dinos } from './dinos.js';
 import { Waterfall } from './waterfall.js';
 import { Inventory, Combat } from './combat.js';
 import { Cave } from './cave.js';
+import { Trilha, criaPocas, pocas } from './trilha.js';
 import { populateCave } from './cavelife.js';
 import { loadRigs } from './rigs.js';
 import { loadModels } from './assets.js';
 import { GameMap } from './map3d.js';
-import { updateWind, windSettings } from './wind.js';
+import { updateWind, windSettings, windUniforms } from './wind.js';
 import { Grass, grassSettings } from './grass.js';
 import { Water } from './water.js';
 import { WindTrails, Campfire } from './fx3d.js';
 import { GameCamera } from './camera3d.js';
 import { Fish } from './fish.js';
 import { Sky, SKY, SUN_DIR } from './sky.js';
+import { abertura } from './abertura.js';
 import { carregaTexturas } from './texturas.js';
 import { loadFlora } from './assets.js';
 import { registra } from './flora.js';
 import { VISTA } from './vista.js';
 import { LUZ, atualizaLuz } from './luz.js';
 import { Qualidade } from './qualidade.js';
+import { Chuva } from './chuva.js';
+import { Pos, imagem } from './pos.js';
+import { Som } from './som.js';
+import { criaPonto } from './pontos.js';
+import { materialPoca } from './poca.js';
+import { Tempo, TEMPOS, tempoSettings } from './tempo3d.js';
+import { CLIMA } from './clima.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
 // com IK, lógica do jogador e da capivara, HUD. Coordenadas do jogo -> three: (x, z, y).
@@ -41,17 +59,19 @@ const saveParams = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p))
 
 // ---------- renderer, cena, luz ----------
 const host = document.getElementById('app');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.AgXToneMapping; // curva de cinema: luz forte perde cor em vez de estourar
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false; // refeito quadro sim, quadro não (metade do custo)
 renderer.shadowMap.type = THREE.PCFShadowMap;
+filtroDaSombra(); // mais liso que o de fábrica
 host.appendChild(renderer.domElement);
 const hud = document.getElementById('hud');
 const hctx = hud.getContext('2d');
 
 const scene = new THREE.Scene();
+scene.matrixAutoUpdate = false; // fica na origem: assim quem está parado não é recalculado a cada quadro
 // perspectiva atmosférica: o longe se funde na cor do horizonte do céu
 scene.background = SKY.horizon;
 scene.fog = new THREE.FogExp2(SKY.horizon, 0.00023); // ar úmido da floresta
@@ -61,9 +81,11 @@ scene.add(hemi);
 // sol do topo-esquerda da tela (oeste no mundo), quente de fim de tarde
 const sun = new THREE.DirectionalLight('#ffedd0', 4.0);
 let caveLight = 0;
+for (const l of [hemi, sun]) l.layers.enable(2); // a camada da chuva também recebe luz
+const FUNDO_GRUTA = new THREE.Color('#0b0907');
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -1100, right: 1100, top: 1100, bottom: -1100, near: 50, far: 4000 });
+sun.shadow.mapSize.set(MAPA, MAPA);
+Object.assign(sun.shadow.camera, { left: -LARGURA / 2, right: LARGURA / 2, top: LARGURA / 2, bottom: -LARGURA / 2, near: 50, far: 4000 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
@@ -71,22 +93,26 @@ scene.add(sun, sun.target);
 const lightRefs = { hemi, sun, fog: scene.fog, hemiBase: 2.6, sunBase: 4.0, fogBase: SKY.horizon.clone(), fogDensity: 0.00023 };
 
 
+
 const camera = new THREE.PerspectiveCamera(55, 1, 5, 14000);
 const gameCam = new GameCamera(camera, renderer.domElement);
 const sky = new Sky(scene);
-LUZ.uSunDir.value.copy(SUN_DIR);
+const tempo = new Tempo(scene, renderer, sky, lightRefs, camera); // hora do dia, nuvens, chuva, vento e raios
 const qualidade = new Qualidade(renderer);
+const pos = new Pos(renderer, sun);
 
 // ---------- mundo e entidades ----------
 const params = loadParams();
 const world = new World3D(scene, params);
 const input = new Input(renderer.domElement);
+const controles = new Controles(input, { mouse2: () => gameCam.locked }); // o botão direito só arremessa com o mouse preso; solto, ele gira a câmera
 // cachoeira perto do começo: o jogador nasce de frente para ela
 const waterfall = new Waterfall(scene, world);
 const wfSite = waterfall.find(0, 0);
 let spawn = null;
 if (wfSite) {
   waterfall.build(wfSite);
+  world.naRocha = (x, y) => waterfall.rocha(x, y);
   world.clearZones = waterfall.clearZones;
   world.fixed = waterfall.props;
   world.extras = [...world.fixed];
@@ -96,7 +122,7 @@ if (!spawn) spawn = world.findSpawn(0, 0);
 if (wfSite) {
   // clareira do ponto inicial até a queda: nada de árvore tampando a vista
   const tx = waterfall.top[0], ty = waterfall.top[1];
-  for (let k = 0; k <= 6; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 6), y: spawn[1] + (ty - spawn[1]) * (k / 6), r: 170 });
+  for (let k = 0; k <= 6; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 6), y: spawn[1] + (ty - spawn[1]) * (k / 6), r: 170, corredor: true });
 }
 // caverna perto do início: a boca fica de frente para o jogador, numa clareira
 const cave = new Cave(scene, world);
@@ -108,10 +134,26 @@ if (caveSite) {
   // o modelo da boca é vazado dos dois lados: um maciço de pedra tampa o fundo
   const bx = caveSite.x - caveSite.front[0] * cave.size * 0.5, by = caveSite.y - caveSite.front[1] * cave.size * 0.5;
   world.fixed.push({ id: 'caverna-fundo', kind: 'cliff', variant: 2, size: 1.5, foot: 140, x: bx, y: by, z: world.field.H(bx, by) - 10, shadow: 0 });
+  // a pedra da caverna continua para os dois lados e para trás: afloramento, não um domo solto
+  const [ffx, ffy] = caveSite.front;
+  for (const [l, d, v, s] of [[-285, -150, 2, 1.0], [305, -120, 2, 1.25], [-150, -420, 2, 1.3], [210, -400, 2, 1.2], [470, -230, 2, 0.8]]) {
+    const x = caveSite.x + ffx * d - ffy * l, y = caveSite.y + ffy * d + ffx * l, z = world.field.H(x, y);
+    if (z > 6) world.fixed.push({ id: 'caverna-' + l, kind: 'cliff', variant: v, size: s, foot: 110 * s, x, y, z: z - 45, rot: Math.atan2(ffx, ffy) + l * 0.0012 });
+  }
   world.extras = [...world.fixed];
-  // caminho livre do início até a boca
-  for (let k = 1; k <= 5; k++) world.clearZones.push({ x: spawn[0] + (caveSite.x - spawn[0]) * (k / 6), y: spawn[1] + (caveSite.y - spawn[1]) * (k / 6), r: 140 });
+  // chegada livre só na frente da boca (o resto do caminho é a trilha)
+  world.clearZones.push({ x: spawn[0] + (caveSite.x - spawn[0]) * (5 / 6), y: spawn[1] + (caveSite.y - spawn[1]) * (5 / 6), r: 140 });
 }
+const fireSpot = world.findSpawn(spawn[0] - 220, spawn[1] + 120); // a trilha precisa saber onde fica o fogo antes de plantar
+if (wfSite) {
+  // o corredor reto só serviu para a caverna escolher lugar; agora a trilha abre a mata, e na
+  // direção da queda sai apenas o que é alto o bastante para tampar a vista
+  world.clearZones = world.clearZones.filter((z) => !z.corredor);
+  const tx = waterfall.top[0], ty = waterfall.top[1];
+  for (let k = 1; k <= 16; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 16), y: spawn[1] + (ty - spawn[1]) * (k / 16), r: 70 + k * 5, vista: true });
+  world.setTrilha(new Trilha(world.field, { inicio: spawn, olhar: [tx, ty], queda: waterfall.base, caverna: caveSite, fogueira: fireSpot }));
+}
+const pocasMesh = criaPocas(scene, world, materialPoca); // água das poças da trilha
 // começa olhando para a cachoeira
 if (waterfall.top) gameCam.yaw = Math.atan2(waterfall.top[1] - spawn[1], waterfall.top[0] - spawn[0]);
 const player = new Player(...spawn);
@@ -123,34 +165,54 @@ player.rig.groundRel = (x, y) => world.groundAt(x, y, player.z) - player.z;
 capy.rig.groundRel = (x, y) => world.groundAt(x, y, capy.z) - capy.z;
 player.height = 88; // cápsula de colisão
 capy.height = 52;
-player.swimDepth = -50; // nadando: água no peito
-capy.swimDepth = -22; // capivara nada com o lombo de fora
+capy.daPe = 24; capy.swimDepth = -22; // capivara nada com o lombo de fora
 // flora e texturas fotográficas
-loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e));
-carregaTexturas(window.__ASSET_BASE || '').catch((e) => console.error('texturas não carregaram', e));
-// modelos 3D carregam em segundo plano: o mundo abre na hora e eles aparecem ao chegar
-loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(m); dinos.models = m; cave.setModels(m); }).catch((e) => console.warn('modelos não carregaram', e));
+const cargas = []; // a tela de abertura espera por elas
+cargas.push(loadFlora(window.__ASSET_BASE || '').then((partes) => { registra(world.pool, partes); world.pool.dirty = true; }).catch((e) => console.error('flora não carregou', e)));
+cargas.push(carregaTexturas(window.__ASSET_BASE || '').catch((e) => console.error('texturas não carregaram', e)));
+cargas.push(loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(m); cave.setModels(m); }).catch((e) => console.warn('modelos não carregaram', e)));
 const gameMap = new GameMap(world);
 // clima: água com rio correndo, gramado em volta do personagem, traços de vento e fogueira
 const water = new Water(scene, world);
 const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
-const fish = new Fish(scene, world);
-const fireSpot = world.findSpawn(spawn[0] - 220, spawn[1] + 120);
+const fish = new Fish(scene, world, window.__ASSET_BASE || '');
+world.clearZones.push({ x: fireSpot[0], y: fireSpot[1], r: 100, rasteira: true }); // acampamento limpo em volta do fogo
 const campfire = new Campfire(scene, world, fireSpot[0], fireSpot[1]);
-const playerMesh = new PlayerMesh(scene);
-const capyMesh = new CapybaraMesh(scene);
+campfire.chama.scale.setScalar(0.62);
+const playerMesh = new PersonMesh(scene, window.__ASSET_BASE || '');
+campfire.ligaSombra(renderer, [playerMesh.group]);
+if (params.corpo !== 'f') params.corpo = 'm';
+playerMesh.chao = (x, y, z) => world.groundAt(x, y, z); // onde cada pé pisa
+const vestePessoa = () => playerMesh.carrega(params.corpo).catch((e) => console.error('personagem não carregou', e));
+cargas.push(vestePessoa());
+const capyMesh = new CapybaraMesh(scene, window.__ASSET_BASE || '');
 const popups = new Popups();
+const chuva = new Chuva(scene, world);
+const som = new Som(window.__ASSET_BASE || '');
+// altura da água se o ponto está numa poça (respingos e som do passo)
+world.nivelPoca = (x, y) => { for (const p of pocas) if (Math.abs(x - p.x) < p.r * 2 && Math.abs(y - p.y) < p.r * 2 && world.field.H(x, y) < p.nivel) return p.nivel + 1.3; };
+// o jogo abre logo depois da chuva: sol baixo entrando pela mata, chão molhado, ar úmido. T muda o tempo, que também muda sozinho
+params.chuva = false;
+if (!new URLSearchParams(location.search).has('clima')) tempo.pula('abrindo');
+const mudaTempo = () => { tempo.muda(params.chuva ? 'chuva' : 'sol'); saveParams(params); };
+som.aoIniciar = (ac, saida) => { tempo.trovao.ctx = ac; tempo.trovao.saida = saida; };
 // dinossauros (Ecos do Cretáceo): um de cada perto do começo, depois a população se mantém em volta
 const dinos = new Dinos(scene, world);
-dinos.showcase(spawn[0], spawn[1]);
+dinos.showcase(spawn[0], spawn[1], gameCam.yaw);
 // sucuris, aranhas e morcegos no salão da caverna
 if (cave.ready) populateCave(dinos, cave);
 // inventário (1–4: facão, machado, espada, arco) e combate
 const inv = new Inventory();
 const combat = new Combat(scene, world, dinos, inv);
+player.escolheGolpe = (p, a) => combat.escolhe(p, a);
+combat.aoBater = (tipo, longe) => {
+  const v = longe ? Math.max(0.1, 1 - longe.distanceTo(camera.position) / 1800) : 1;
+  som.toca(tipo === 'carne' ? 'carne' : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
+  if (!longe) gameCam.tranco(tipo === 'carne' ? 0.45 : 0.7);
+};
 // animais com esqueleto (onça, amazonssauro): trocam o corpo assim que o arquivo chega
-loadRigs(window.__ASSET_BASE || '').then((r) => { dinos.rigs = r; });
+cargas.push(loadRigs(window.__ASSET_BASE || '', GUARDADOS).then((r) => { dinos.rigs = r; }));
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
 
 // ---------- painel (Tweakpane) ----------
@@ -203,11 +265,18 @@ windF.addBinding(windSettings, 'gust', { label: 'rajadas', min: 0, max: 1, step:
 windF.addBinding(grassSettings, 'radius', { label: 'raio da grama', min: 250, max: 1200, step: 10 });
 windF.addBinding(grassSettings, 'density', { label: 'densidade', min: 0, max: 1.5, step: 0.05 }).on('change', () => grass.reset());
 windF.addBinding(grassSettings, 'height', { label: 'altura', min: 0.3, max: 2, step: 0.05 });
+const tempoF = pane.addFolder({ title: 'Tempo e hora', expanded: false });
+tempoF.addBinding(CLIMA, 'hora', { label: 'hora do dia', min: 0, max: 24, step: 0.05 }).on('change', (e) => { if (e.last) tempo.refaz = true; });
+tempoF.addBinding(tempoSettings, 'relogio', { label: 'o dia passa' });
+tempoF.addBinding(tempoSettings, 'automatico', { label: 'o tempo muda sozinho' });
+for (const k of Object.keys(TEMPOS)) tempoF.addButton({ title: `Ir para: ${k}` }).on('click', () => tempo.muda(k));
 const camF = pane.addFolder({ title: 'Câmera e mundo', expanded: false });
 camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, max: 1200, step: 10 });
 camF.addBinding(gameCam, 'sens', { label: 'sensibilidade do mouse', min: 0.0008, max: 0.006, step: 0.0001 });
-camF.addBinding(scene.fog, 'density', { label: 'névoa', min: 0, max: 0.0008, step: 0.00001 });
+for (const [k, label, max] of [['desfoque', 'desfoque de movimento', 1], ['feixes', 'feixes de sol', 2], ['brilho', 'brilho da lente', 2], ['contraste', 'contraste', 2.2], ['saturacao', 'cor', 1.5]]) camF.addBinding(imagem, k, { label, min: 0, max, step: 0.05 });
+camF.addBinding(som, 'volume', { label: 'volume do som', min: 0, max: 1, step: 0.05 });
 camF.addBinding(dinos, 'enabled', { label: 'dinossauros' });
+camF.addBinding(params, 'corpo', { label: 'personagem', options: { homem: 'm', mulher: 'f' } }).on('change', () => { saveParams(params); vestePessoa(); });
 // cor da água fica salva junto com os outros ajustes (sem botão: grava sozinho ao mudar)
 if (params.aguaReal === undefined) params.aguaReal = 1;
 water.uniforms.uFiel.value = params.aguaReal;
@@ -224,6 +293,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Backquote' || e.code === 'F1') { e.preventDefault(); pane.hidden = !pane.hidden; }
   // câmera travada em 3ª pessoa (a visão tática ficou só para depuração: F2)
   if (e.code === 'F2') gameCam.toggle();
+  if (e.code === 'KeyT' && !e.repeat) { params.chuva = !(CLIMA.estado === 'chuva' || CLIMA.estado === 'tempestade'); mudaTempo();
+    popups.add(sw / 2, sh * 0.3, params.chuva ? 'O tempo está fechando' : 'A chuva vai passar', { color: '#d8e4e6', life: 2 }); }
 });
 
 // ---------- tamanho ----------
@@ -262,6 +333,7 @@ function aimAtMouse() {
 function onStrike(p) {
   const fx = Math.cos(p.angle), fy = Math.sin(p.angle);
   // golpe com a arma da mão: animal à frente ou árvore (o machado derruba rápido)
+  if (p.attack && p.attack.golpe === ARREMESSO) { combat.arremessa(p, camera, playerMesh.armas.lanca); return; }
   combat.strike(p);
   const dx = capy.x - p.x, dy = capy.y - p.y, d = Math.hypot(dx, dy);
   if (d < 75 && (dx * fx + dy * fy) / (d || 1) > 0.2) {
@@ -291,141 +363,219 @@ function interact() {
   if (bush) {
     world.pick(bush);
     player.fruits++;
+    playerMesh.faz('coletar');
     const s = toScreen(player.x, player.y, player.z + 95);
     popups.add(s[0], s[1], '+1 camu-camu', { color: '#f29a4b' });
   }
 }
 
+// árvore ao alcance da mão livre: a palma encosta no tronco e fica no mesmo ponto enquanto o braço alcança
+let _apT = 0;
+function apoiaMao(dt) {
+  const v = Math.hypot(player.vx, player.vy), l = player.weapon === 'arco' ? 1 : -1, c = Math.cos(player.angle), s = Math.sin(player.angle);
+  if (player.attack || player.salta || player.swimming || player.grounded === false || v > 150 || caveLight > 0.4) { player.apoio = null; return; }
+  const ox = player.x - s * l * 10, oy = player.y + c * l * 10, oz = player.z + 66; // ombro livre
+  if (player.apoio) {
+    const p = player.apoio.ponto, dx = p.x * 48 - ox, dy = p.z * 48 - oy;
+    if (Math.hypot(dx, dy) > 30 || dx * c + dy * s < -9 || world.cut.has(player.apoio.id)) player.apoio = null; else return;
+  }
+  if ((_apT -= dt) > 0) return;
+  _apT = 0.12;
+  let melhor = null, d = 27;
+  for (const q of world.streamer.propsNear(ox, oy, 110)) {
+    if (q.kind !== 'tree' || world.cut.has(q.id) || !(q.collider > 6)) continue;
+    const dx = q.x - ox, dy = q.y - oy, r = Math.hypot(dx, dy) - q.collider * 0.8;
+    if (r < d && dx * c + dy * s > -r * 0.3 - 4 && (-dx * s + dy * c) * l > -14) { d = r; melhor = q; }
+  }
+  if (!melhor) return;
+  const t = combat.toca(melhor, { x: ox + c * 6, y: oy + s * 6, z: oz }, -2 - 8 * Math.abs(Math.sin(melhor.x)));
+  if (Math.hypot(t.ponto.x - ox, t.ponto.z - oy) < 30) player.apoio = { ponto: t.ponto.multiplyScalar(1 / 48), normal: t.normal, id: melhor.id };
+}
+
 let hint = '', fps = 60, fpsAcc = 0, fpsN = 0, last = performance.now(), last0 = 0, reported = false;
 
-// a entrada é relativa à tela: com a câmera em 45° vale a mesma conversão do isométrico
-const wrapInput = {
-  get mouse() { return input.mouse; },
+// O que o jogador pediu neste quadro. As teclas ficam em controles.js e as contas em andar.js; o Player só recebe a ordem.
+let quer = [0, 0];
+const ordens = {
   // o clique só vira golpe com arma de mão; com o arco ele atira (veja update)
-  get clicked() { return input.clicked && inv.atual.melee; },
-  down: (...c) => input.down(...c),
-  hit: (...c) => input.hit(...c),
-  // WASD relativo à câmera: W anda para onde a câmera olha. O Player converte "direção de tela"
-  // pela projeção isométrica; aqui entregamos a direção já invertida dessa conversão.
-  axis: () => {
-    const [ax, ay] = input.axis();
-    if (!ax && !ay) return [0, 0];
-    const { fwd, right } = gameCam.basis();
-    const wx = fwd[0] * -ay + right[0] * ax, wy = fwd[1] * -ay + right[1] * ax;
-    return [(wx - wy) * 0.7071, (wx + wy) * 0.41];
-  },
+  get clicked() { return controles.aperta('golpe') && inv.atual.melee && !player.semArma && !player.swimming && !player.salta; },
+  ordem: () => ({ dir: quer, corre: controles.segura('corre'), pula: controles.aperta('pula') }),
 };
+let avisoLimite = 0;
+
+// Tronco grosso ou penhasco entre a câmera e o personagem: a câmera chega mais perto. Nada some.
+function troncoNaFrente(alvo, dir, d) {
+  const h = Math.hypot(dir.x, dir.z) || 1, ux = dir.x / h, uy = dir.z / h, L = d * h;
+  let livre = L;
+  for (const p of world.streamer.propsNear(alvo.x + (ux * L) / 2, alvo.z + (uy * L) / 2, L / 2 + 120)) {
+    const raio = p.kind === 'cliff' ? p.foot * 0.8 : p.kind === 'tree' ? p.collider : 0;
+    if (raio < 15 || world.cut.has(p.id)) continue; // árvore fina não tapa
+    const dx = p.x - alvo.x, dy = p.y - alvo.z, t = dx * ux + dy * uy, lado = Math.abs(dx * uy - dy * ux);
+    if (t < 0 || lado > raio) continue;
+    const bate = t - Math.sqrt(raio * raio - lado * lado) - 14;
+    if (bate > 0) livre = Math.min(livre, bate);
+  }
+  return Math.max(110, livre / h);
+}
 
 function update(dt) {
+  controles.le();
+  gameCam.gira(controles.olha[0] * Math.abs(controles.olha[0]) * 3.2 * dt, controles.olha[1] * Math.abs(controles.olha[1]) * 2 * dt);
+  quer = paraOMundo(controles.eixo(), gameCam.basis());
+  if (controles.aperta('mapa')) gameMap.toggle();
   player.noclip = view.fly;
-  player.speedMul = view.fly ? 4 : player.swimming ? 0.55 : 1;
+  // na água o passo pesa: teto de velocidade pela profundidade (medido em piscina: com água no peito, metade do passo em terra)
+  const agua = view.fly || (player.z || 0) > 0 ? 0 : -player.z, solta = controles.segura('corre') && !player.attack ? 230 : 115;
+  const teto = player.swimming ? (solta > 200 ? 77 : 46) : agua > 4 ? THREE.MathUtils.lerp(230, solta > 200 ? 52 : 36, THREE.MathUtils.smoothstep(agua, 4, 50)) : 1e9;
+  player.speedMul = view.fly ? 4 : Math.min(1, teto / solta);
   world.update(dt, player.x, player.y);
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
-  player.update(dt, wrapInput, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
+  // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
+  if (!player.salta && !view.fly) tenta(world, player, dt, quer, controles.aperta('pula'));
+  if (player.salta) {
+    player.time += dt; if (player.running) player.lastRun = player.time;
+    const fez = avanca(player, dt);
+    if (fez === 'mao') { som.toca('baque', 0.3, 1.5); gameCam.tranco(0.12); }
+    if (fez === 'pousa') { som.toca('baque', 0.42, 1.05); gameCam.tranco(0.3); }
+  } else player.update(dt, ordens, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
   capy.update(dt, world, player);
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);
+  // por último, depois de tudo que move o jogador (passo, salto, empurrão de bicho)
+  avisoLimite = dentroDoMapa(player) ? 2 : Math.max(0, avisoLimite - dt);
+  if (avisoLimite === 2 && player.salta) player.salta = null;
+  for (const d of dinos.list) { // rosnado de quem se encolhe para o bote: o aviso que dá tempo de sair do caminho
+    if (d.state === 'arma' && !d.sp.cave && !d.rosnou) som.toca('rosnado', 0.42 * Math.max(0, 1 - Math.max(0, Math.hypot(d.x - player.x, d.y - player.y) - 100) / 700), 0.95 + Math.random() * 0.12); // abaixo do trovão, e mais fraco de longe
+    d.rosnou = d.state === 'arma';
+  }
   for (const ev of dinoEvents) {
     // mordida: dano e empurrão; sem vida, acorda de volta no acampamento
     const d = ev.dino, s = toScreen(player.x, player.y, player.z + 95);
     player.hp = Math.max(0, player.hp - d.sp.bite);
     const kx = player.x - d.x, ky = player.y - d.y, kl = Math.hypot(kx, ky) || 1;
-    for (let k = 0; k < 6; k++) { const px = player.x, py = player.y; player.x += (kx / kl) * 14; player.y += (ky / kl) * 14; world.resolve(player, 14, px, py); }
+    player.vx += (kx / kl) * 620; player.vy += (ky / kl) * 620; player.attack = null; // empurrão com o corpo cedendo, em vez de aparecer mais longe
+    player.dor = { x: kx / kl, y: ky / kl, forca: Math.min(1.3, 0.6 + d.sp.bite / 40) };
+    som.toca('carne', 0.7, 0.8); gameCam.tranco(0.9);
     popups.add(s[0], s[1], `-${d.sp.bite} ${d.sp.nome}!`, { color: '#e2553d' });
     if (player.hp <= 0) {
       [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]);
       player.z = world.groundZ(player.x, player.y);
       player.hp = player.maxHp;
+      player.vx = player.vy = 0; player.dor = null; // acorda parado: o empurrão da mordida ainda o arrastava
+      d.angry = 0; d.medo = 25; d.target = d.home; d.setState('walk', 20); // e o bicho larga a caça, senão atacava quem acabou de acordar
+      desmaio();
       const t = toScreen(player.x, player.y, player.z + 95);
       popups.add(t[0], t[1], 'Você desmaiou e acordou no acampamento', { color: '#f29a4b', life: 3 });
     }
   }
   // vida volta devagar
   player.hp = Math.min(player.maxHp, player.hp + dt * 1.5);
-  if (input.hit('KeyE')) interact();
+  if (controles.aperta('interage')) interact();
   // itens: 1–4 trocam; com o arco, o clique atira; C faz 5 flechas com 1 madeira
-  inv.update(input);
+  inv.update(controles);
   player.weapon = inv.id;
-  if (input.clicked && !inv.atual.melee) combat.shoot(player, camera);
-  if (input.hit('KeyC')) {
+  if (controles.aperta('golpe') && !inv.atual.melee && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
+  // lança: botão direito (com o mouse preso) ou F arremessa; quem fica sem ela faz outra com madeira ou vai buscar
+  player.semArma = inv.id === 'lanca' && inv.lancas <= 0 && !(player.attack && player.attack.golpe === ARREMESSO && !player.attack.hit);
+  if (inv.id === 'lanca' && inv.lancas > 0 && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
+  const at = player.attack;
+  if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
+  if (controles.aperta('fabrica') && inv.id === 'lanca') {
+    const s = toScreen(player.x, player.y, player.z + 100);
+    if (inv.madeira > 0) { inv.madeira--; inv.lancas++; popups.add(s[0], s[1], '+1 lança', { color: '#d8c9a0' }); }
+    else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
+  } else if (controles.aperta('fabrica')) {
     const s = toScreen(player.x, player.y, player.z + 100);
     if (inv.madeira > 0) { inv.madeira--; inv.flechas += 5; popups.add(s[0], s[1], '+5 flechas', { color: '#d8c9a0' }); }
     else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
   }
-  combat.update(dt);
+  apoiaMao(dt);
+  combat.update(dt, player);
   for (const ev of combat.events) { const s = toScreen(ev.x, ev.y, ev.z); popups.add(s[0], s[1], ev.texto, { color: ev.cor }); }
   combat.events.length = 0;
   popups.update(dt);
 
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
-  hint = '';
+  hint = player.semArma ? 'Recolha a lança (chegue perto) ou C — fazer outra com 1 madeira' : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : '';
   if (dCapy < 85 && capy.state !== 'flee') hint = capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)';
   else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = dinos.nearest(player.x, player.y, 700, player.z);
-    if (d) hint = d.state === 'charge' || d.state === 'leap' ? `${d.sp.nome} vai dar o bote — corra!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
+    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
   }
 
+  if (avisoLimite > 0) hint = 'Fim do mapa: daqui para a frente a mata não tem passagem';
+
   // câmera 3/4 a 45° (sudeste olhando para noroeste), segue suave
-  const fov = gameCam.mode === 'terceira' ? 55 : 32;
-  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  gameCam.corpo(dt, { fase: (playerMesh.fase || 0) + 0.15, veloc: player.swimming ? 0 : Math.hypot(player.vx || 0, player.vy || 0), vz: player.vz || 0, chao: player.grounded !== false });
+  const fov = gameCam.mode === 'terceira' ? gameCam.fov : 32;
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   gameCam.follow(dt, player.angle, Math.hypot(player.vx || 0, player.vy || 0) > 20);
   // dentro da caverna: o terreno é o teto (não empurra a câmera) e a rocha limita a distância
   const inCave = cave.ready && cave.inside(player.x, player.y, player.z);
-  gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : null;
-  gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y));
+  player.subsolo = inCave; // na caverna, estar abaixo do nível do rio não é estar na água
+  const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
+  gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : troncoNaFrente;
+  gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
+  gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => Math.max(0, world.groundZ(x, y))); // por cima do rio, a câmera fica fora d'água
+  molha(CLIMA.molhado * (1 - caveLight));
+  tempo.update(dt, player, camera, caveLight);
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
   sky.mesh.visible = caveLight < 0.5;
+  scene.environmentIntensity = (1 - 0.9 * caveLight) * tempo.brilho;
   water.mesh.visible = caveLight < 0.5;
-  renderer.setClearColor(caveLight < 0.5 ? SKY.horizon : '#0b0907');
-  // árvore entre a câmera e o personagem some (a colisão física continua valendo)
-  if (gameCam.mode === 'terceira') {
-    const ax = camera.position.x, ay = camera.position.z, bx = player.x, by = player.y;
-    const len = Math.hypot(bx - ax, by - ay) || 1;
-    const hide = new Set();
-    for (const p of world.streamer.propsNear((ax + bx) / 2, (ay + by) / 2, len / 2 + 120)) {
-      if (p.kind !== 'cliff') continue; // a flora se recorta sozinha (VISTA)
-      const u = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / (len * len)));
-      if (u > 0.92) continue; // atrás do personagem não atrapalha
-      const dd = Math.hypot(p.x - (ax + (bx - ax) * u), p.y - (ay + (by - ay) * u));
-      if (dd < (p.foot * 0.8)) hide.add(p.id);
-    }
-    world.pool.setHidden(hide);
-  } else world.pool.setHidden(new Set());
+  if (pocasMesh) pocasMesh.visible = CLIMA.molhado > 0.03 && caveLight < 0.5;
+  // na gruta o fundo é escuro
+  scene.background = caveLight < 0.5 ? SKY.horizon : FUNDO_GRUTA;
+  renderer.toneMappingExposure = 2.3; // a adaptação à luz é medida na imagem (pos.js)
   target.copy(gameCam.target);
   sky.update(world.time, camera);
   // sombra: a cada 2 quadros, com o centro preso na grade de texels (sombra não treme ao andar)
   if (view.shadows && (quadro++ & 1) === 0) {
-    const tx = 2200 / 2048;
+    const tx = LARGURA / MAPA;
     _sx.set(-SUN_DIR.z, 0, SUN_DIR.x).normalize();
     _sy.crossVectors(SUN_DIR, _sx);
     const a = Math.round(target.dot(_sx) / tx) * tx - target.dot(_sx), b = Math.round(target.dot(_sy) / tx) * tx - target.dot(_sy);
     sun.target.position.copy(target).addScaledVector(_sx, a).addScaledVector(_sy, b);
     sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 1800);
     renderer.shadowMap.needsUpdate = true;
+    if (world.pool.ensaio === 2 && pinta) sombrasDoEnsaio++;
   }
   atualizaLuz(hemi, sun);
-  world.pool.detalhe = qualidade.detalhe;
-  world.pool.cull(camera);
+  // a qualidade automática muda o detalhe aos poucos: de uma vez, um anel inteiro da mata trocaria junto
+  world.pool.detalhe += Math.max(-0.04 * dt, Math.min(0.04 * dt, qualidade.detalhe - world.pool.detalhe));
+  world.pool.cull(camera, dt);
   // círculo livre em volta do personagem na tela (em pixels do buffer)
   {
     const pr = renderer.getPixelRatio(), v = _sx.set(player.x, player.z + 50, player.y), prof = v.distanceTo(camera.position);
-    VISTA.uAlvoW.value.copy(v);
     v.project(camera);
-    VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' ? prof - 45 : 0);
+    VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' && !view.semRecorte && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? prof - 45 : 0);
+    // mata fechada: o que está no caminho da vista se curva
+    const quer = gameCam.mode === 'terceira' && !view.semRecorte && caveLight < 0.4 ? 1 : 0, V = VISTA.uVista.value;
+    V.set(gameCam.target.x, gameCam.target.y + 6, gameCam.target.z, V.w + (quer - V.w) * (1 - Math.exp(-dt * 3)));
   }
   updateWind(world.time);
-  water.update(player.x, player.y);
-  waterfall.update(dt);
-  grass.update(player.x, player.y, player.z);
+  water.update(player.x, player.y, 2, player);
+  waterfall.update(dt, water);
+  // bichos também abrem a mata por onde passam
+  if (Math.hypot(capy.x - player.x, capy.y - player.y) < 300) encosta(capy, capy.x, capy.y, capy.z, 16);
+  for (const d of dinos.list) if (d.pelvis && Math.hypot(d.x - player.x, d.y - player.y) < 340) encosta(d, d.pelvis[0], d.pelvis[1], d.z, Math.min(44, (d.bodyR || 40) * 0.7));
+  grass.update(player.x, player.y, player.z, player.swimming || player.subsolo ? null : playerMesh.passo);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
   campfire.update(dt, world.time, camera, sh);
-  playerMesh.update(player);
-  capyMesh.update(capy);
+  playerMesh.update(player, dt);
+  capyMesh.update(capy, world, dt);
   gameMap.update(dt, player);
+  camera.updateMatrixWorld();
+  chuva.update(dt, world.time, camera, sh, caveLight < 0.4, qualidade.detalhe);
+  if (som.ac) {
+    const w = waterfall.base || [1e6, 1e6], dx = w[0] - player.x, dy = w[1] - player.y, dq = Math.hypot(dx, dy) || 1, { right } = gameCam.basis();
+    som.update(dt, { gruta: caveLight, queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming, correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
+      piso: world.nivelPoca(player.x, player.y) || world.field.H(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha' });
+  }
 }
 
 function drawOverlay() {
@@ -442,20 +592,34 @@ function drawOverlay() {
   inv.draw(hctx, sw, sh);
 }
 
+// desmaiou: tudo escurece e volta aos poucos, já no acampamento
+const breu = document.createElement('div');
+breu.style.cssText = 'position:fixed;inset:0;z-index:4;background:#000;opacity:0;pointer-events:none';
+document.body.append(breu);
+function desmaio() {
+  breu.getAnimations().forEach((a) => a.cancel());
+  breu.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 2200, easing: 'ease-out' });
+}
+
+let sombrasDoEnsaio = 0;
+let aberto = false, pinta = false; // na abertura nada é desenhado até os shaders ficarem prontos: desenhar antes os compilava um por um, com o jogo parado
 function frame(now) {
   requestAnimationFrame(frame);
   if (!sw || !sh) { last = now; return; }
   try {
     // o relógio do requestAnimationFrame pode começar antes do performance.now(): nunca negativo
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    const dt = tempoDoQuadro(now - last);
     fpsAcc += now - last;
     fpsN++;
     last = now;
-    qualidade.mede(now - (last0 || now));
+    if (aberto) qualidade.mede(now - (last0 || now)); // durante a abertura os quadros não valem
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
     update(dt);
-    renderer.render(scene, camera);
+    if (!pinta) { scene.updateMatrixWorld(); input.endFrame(); return; }
+    qualidade.inicio();
+    pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
+    qualidade.fim();
     drawOverlay();
     input.endFrame();
     Object.assign(stats, { fps, chunks: world.streamer.chunks.size, fila: world.streamer.stats.queue, msChunk: world.streamer.stats.ms, draws: renderer.info.render.calls });
@@ -464,5 +628,13 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+dinos.segura = true;
+scene.add(moldeDeRaiz());
+cargas.push(new Promise((r) => setTimeout(r, 0)).then(() => { som.inicia(); if (tempo.trovao.ctx) tempo.trovao.prepara(); }));
+abertura({
+  renderer, scene, camera, alvo: () => pos.ajusta(), cargas, passes: () => pos.passes(camera),
+  ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
+}).then(() => { aberto = pinta = true; dinos.segura = false; });
 
-window.__game = { qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)

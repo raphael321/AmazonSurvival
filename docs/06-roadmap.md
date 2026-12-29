@@ -1,5 +1,7 @@
 # 06 — Roadmap
 
+> **Atualização 2026-12-27:** o jogo voltou para o navegador (`game3d/`, Three.js). O plano Unity abaixo está parado.
+
 > **Atualização 2026-12-25:** o jogo mudou para o Unity (ver `07-decisoes.md`). As etapas abaixo são da versão de navegador; o plano atual é este:
 
 ## Plano Unity

@@ -10,15 +10,21 @@ export const windUniforms = {
   uTime: { value: 0 },
   uWindDir: { value: new THREE.Vector2(0.8, 0.6) },
   uWindStr: { value: 1 },
+  // caminho já percorrido pelo vento (segundos): sem e com a força. Use no lugar de
+  // uWindDir * uTime, que dispara quando a direção ou a força mudam no meio do jogo.
+  uWindDesl: { value: new THREE.Vector2() },
+  uWindDeslF: { value: new THREE.Vector2() },
 };
 
-export const windSettings = { strength: 0.8, direction: 35, gust: 0.35 };
+// clima e rajada são escritos pelo tempo (tempo3d.js); os outros vêm do painel
+export const windSettings = { strength: 0.8, direction: 35, gust: 0.35, clima: 1, rajada: 0.3 };
 
 // Perlin 2D clássico (Stefan Gustavson) em GLSL, com nomes prefixados para não colidir.
 export const WIND_GLSL = /* glsl */ `
 uniform float uTime;
 uniform vec2 uWindDir;
 uniform float uWindStr;
+uniform vec2 uWindDesl, uWindDeslF;
 vec4 wPermute(vec4 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
 vec2 wFade(vec2 t) { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
 float wNoise(vec2 P) {
@@ -42,7 +48,7 @@ float wNoise(vec2 P) {
 // vento no ponto (vetor no plano xz): direção global × força com rajadas que viajam
 // rajadas largas e lentas: faixas grandes de ruído que atravessam o campo devagar
 vec2 windAt(vec2 p) {
-  float g = wNoise(p * 0.0009 - uWindDir * uTime * 0.14);
+  float g = wNoise(p * 0.0009 - uWindDesl * 0.14);
   return uWindDir * uWindStr * (0.5 + 0.5 * g);
 }
 `;
@@ -84,17 +90,25 @@ export function swaying(material) {
 // lado CPU (partículas): mesmo comportamento, ruído Perlin do jogo
 const perlin = makePerlin(4242);
 export function windAt(x, y, t) {
-  const d = windUniforms.uWindDir.value, s = windUniforms.uWindStr.value;
-  const g = perlin.noise(x * 0.0009 - d.x * t * 0.14, y * 0.0009 - d.y * t * 0.14);
+  const d = windUniforms.uWindDir.value, s = windUniforms.uWindStr.value, o = windUniforms.uWindDesl.value;
+  const g = perlin.noise(x * 0.0009 - o.x * 0.14, y * 0.0009 - o.y * 0.14);
   const k = s * (0.5 + 0.5 * g);
   return [d.x * k, d.y * k];
 }
 
 // atualiza direção (muda devagar) e força (rajadas no tempo)
+let antes = 0;
 export function updateWind(t) {
+  const dt = Math.max(0, Math.min(0.1, t - antes));
+  antes = t;
   windUniforms.uTime.value = t;
   const base = THREE.MathUtils.degToRad(windSettings.direction);
   const a = base + perlin.noise(t * 0.02, 7.3) * 0.45;
   windUniforms.uWindDir.value.set(Math.cos(a), Math.sin(a));
-  windUniforms.uWindStr.value = windSettings.strength * (1 - windSettings.gust * 0.5 + windSettings.gust * 0.5 * (perlin.noise(t * 0.08, 3.1) + 1));
+  // tempestade: rajadas mais fundas e mais rápidas
+  const g = Math.min(0.9, windSettings.gust + 0.45 * windSettings.rajada);
+  const n = perlin.noise(t * 0.08, 3.1) + windSettings.rajada * 0.6 * perlin.noise(t * 0.45, 9.7);
+  windUniforms.uWindStr.value = Math.max(0.05, windSettings.strength * windSettings.clima * (1 - g * 0.5 + g * 0.5 * (n + 1)));
+  windUniforms.uWindDesl.value.addScaledVector(windUniforms.uWindDir.value, dt);
+  windUniforms.uWindDeslF.value.addScaledVector(windUniforms.uWindDir.value, dt * windUniforms.uWindStr.value);
 }
