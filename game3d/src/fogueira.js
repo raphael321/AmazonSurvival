@@ -442,7 +442,7 @@ void main() {
 
   update(dt, t, camera, sh) {
     // chuva forte abafa o fogo sem apagar; o vento deita a chama
-    const vivo = (this.vivo = 1 - 0.55 * CLIMA.chuva), u = this.fogo, passo = Math.min(dt, 0.1);
+    const vivo = (this.vivo = (1 - 0.55 * CLIMA.chuva) * (this.forca ?? 1)) /* forca: quanta lenha resta (noite.js) */, u = this.fogo, passo = Math.min(dt, 0.1);
     u.uVivo.value = vivo; u.uT.value = (u.uT.value + passo * (0.85 + 0.15 * vivo)) % 400; // 400 = múltiplo de todas as voltas do desenho
     const [wx, wy] = windAt(this.x, this.y, t);
     u.uDeita.value.set(wx, wy);

@@ -124,10 +124,13 @@ export class Sobrevive {
       const sobre = { x: F.x, y: F.y, z: F.z + 46 };
       if (pronto) return { onde: noMundo(pronto.g, 26), texto: K.estado(pronto) === 'pronto' ? `E — tirar ${pronto.id === 'carne' ? 'a carne' : 'o peixe'} do fogo (no ponto)` : 'E — tirar do fogo (queimou)', faz: () => this.tiraDoFogo(pronto) };
       if (P && P.t >= 24) return { onde: noMundo(K.cuia, 18), texto: P.tipo === 'cha' ? 'E — pegar o chá' : 'E — pegar a água fervida', faz: () => this.tiraPanela() };
-      const livre = K.livre(ang, F);
+      const livre = K.livre(ang, F), N = this.noite, falta = N && (F.lenha ?? 1) < (CLIMA.noite > 0.2 ? 0.8 : 0.45) && this.tem('madeira');
+      const deitaLenha = { onde: sobre, texto: 'E — pôr lenha no fogo', faz: () => this.poeLenha(ang, F) };
+      if (falta && F.lenha < 0.25) return deitaLenha;
       if (livre !== null && this.temCuia && this.cuia.nivel > 0 && /barrenta|clara/.test(this.cuia.tipo)) return { onde: sobre, texto: this.tem('casca_ipe') && this.v.febre > 3 ? 'E — ferver o chá de casca de ipê' : 'E — ferver a água da cuia', faz: () => this.poePanela(livre) };
       const cru = this.tem('carne_crua') ? 'carne' : this.tem('peixe_cru') ? 'peixe' : null;
       if (cru && livre !== null) return { onde: sobre, texto: cru === 'carne' ? 'E — assar carne' : 'E — assar peixe', faz: () => this.assa(cru, livre) };
+      if (falta) return deitaLenha;
     }
     const a = this.agua();
     if (a && (this.v.sede < 92 || p.z < 0)) return { fraco: true, onde: { x: a.x, y: a.y, z: 10, anda: true }, texto: `E — beber do rio${this.temCuia && this.cuia.nivel < 1 ? ' · R — encher a cuia' : ''}`, faz: () => this.bebe(a) };
@@ -166,6 +169,15 @@ export class Sobrevive {
     this.chega(s.x, s.y, F, (aim) => this.faz('fincar', { aim, ponto, segura: [{ o: id, de: 0.1, ate: 1.2, em: [0, 0.2, 0], assado: 0 }], marcos: [[1.18, () => {
       if (!this.gasta(id === 'carne' ? 'carne_crua' : 'peixe_cru')) return;
       this.cozinha.finca(id, ang, F, this.playerMesh.maos.coisas[id]); this.som.toca('madeira', 0.18, 1.8);
+    }]] }));
+  }
+
+  poeLenha(ang, F) {
+    const s = this.lugar(F.x, F.y, ang, 55), m = this.lugar(F.x, F.y, ang, 21), ponto = { ...m, z: this.world.groundZ(m.x, m.y) + 13 };
+    this.chega(s.x, s.y, F, (aim) => this.faz('fincar', { aim, ponto, segura: [{ o: 'lenha', de: 0.1, ate: 1.2, em: [0, 0.05, 0], gira: [0, 0, 0] }], marcos: [[1.18, () => {
+      const [n] = this.noite.porVez, tem = Math.min(n, this.tem('madeira')); if (!tem) return;
+      mochila.tira('madeira', tem); this.noite.poeLenha(F, tem / n); this.som.toca('madeira', 0.3, 0.9);
+      this.combat.impactos.solta('casca', new V(m.x, ponto.z, m.y), new V(0, 1, 0), new V(0, 1, 0), 4, 0.5);
     }]] }));
   }
 
@@ -266,7 +278,10 @@ export class Sobrevive {
   }
   podeDormir() { return this.sentado && this.pertoDoFogo() && (CLIMA.hora >= 18.5 || CLIMA.hora < 5); }
   dorme() {
-    if (this.dinos.list.some((d) => !d.dead && d.sp.aggressive && !d.sp.cave && Math.hypot(d.x - this.player.x, d.y - this.player.y) < 700)) return this.avisa('Há um predador por perto', '#e2553d');
+    const N = this.noite, s = N ? N.sono() : { ate: 6.3, inteira: true };
+    if (s.nao) return this.avisa(s.nao, '#f29a4b', 3);
+    this.sonho = s;
+    if (!N?.abrigo?.firme && this.dinos.list.some((d) => !d.dead && d.sp.aggressive && !d.sp.cave && Math.hypot(d.x - this.player.x, d.y - this.player.y) < 700)) return this.avisa('Há um predador por perto', '#e2553d');
     this.escurece(); this.dormindo = 0.7;
   }
 
@@ -297,7 +312,11 @@ export class Sobrevive {
     if (p.hp <= 0 && vida < 0) this.desmaia(this.v.sede <= 0 ? 'de sede' : this.v.fome <= 0 ? 'de fome' : 'de febre');
     if (this.v.avisos.length) this.avisa(this.v.avisos.shift(), '#f2c14e', 3.2);
     if (this.dormindo > 0 && !this.sentado) { this.dormindo = 0; this.sono?.getAnimations().forEach((a) => a.cancel()); } // mordida ou levantou antes de pegar no sono
-    if (this.dormindo > 0 && (this.dormindo -= dt) <= 0) { this.dormindo = 0; this.v.dorme(); p.hp = p.maxHp; this.tempo.pula(CLIMA.estado === 'tempestade' ? 'chuva' : CLIMA.estado, 6.3); this.avisa('Amanheceu', '#d8c9a0', 2.5); }
+    if (this.dormindo > 0 && (this.dormindo -= dt) <= 0) { this.dormindo = 0; 
+      const s = this.sonho, k = s.parte ?? 1, de = CLIMA.hora; this.v.dorme(k); p.hp = Math.min(p.maxHp, p.hp + p.maxHp * k);
+      this.tempo.pula(CLIMA.estado === 'tempestade' ? 'chuva' : CLIMA.estado, s.ate); this.noite?.acorda(s, de);
+      if (s.inteira) this.avisa('Amanheceu', '#d8c9a0', 2.5); else this.avisa('O fogo virou brasa e um esturro acordou você. Ponha lenha!', '#f29a4b', 5);
+    }
     // febre e fraqueza na vista: a borda escurece e pulsa devagar
     const mal = Math.max(U.smoothstep(this.v.febre, 20, 80) * (0.75 + 0.2 * Math.sin(this.t * 2.3)), U.smoothstep(p.maxHp * 0.3 - p.hp, 0, p.maxHp * 0.3) * 0.8);
     if (Math.abs(mal - (this.mal || 0)) > 0.004) { this.mal = mal; this.breu.style.opacity = mal.toFixed(3); }
@@ -339,7 +358,7 @@ export class Sobrevive {
 
   /** O que mais se pode fazer aqui, além do E: { texto, onde?, fisga? } ou nada. */
   dica() {
-    if (this.sentado) return { texto: this.podeDormir() ? 'R — dormir até amanhecer · ande para levantar' : this.pertoDoFogo() ? 'Descansando perto do fogo · ande para levantar' : 'Descansando · perto do fogo é melhor' };
+    if (this.sentado) return { texto: this.podeDormir() ? `R — dormir${this.noite && !this.noite.sono().inteira ? ' enquanto o fogo durar' : ' até amanhecer'} · ande para levantar` : this.pertoDoFogo() ? 'Descansando perto do fogo · ande para levantar' : 'Descansando · perto do fogo é melhor' };
     if (this.ocupado || (this.livre && !this.livre())) return null;
     const a = this.acao(); if (a && !a.fraco) return null;
     if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) {
