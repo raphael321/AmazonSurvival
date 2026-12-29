@@ -234,7 +234,7 @@ export class RigBody {
       const W = this.meiaLarg * k, lat = clamp(Math.atan2(G(d.x - fy * W, d.y + fx * W) - G(d.x + fy * W, d.y - fx * W), 2 * W), -0.5, 0.5) * 0.45 * (1 - d.swim) * (d.jz > 0 ? 0 : 1);
       this.lateral = this.lateral === undefined ? lat : this.lateral + (lat - this.lateral) * (1 - Math.exp(-dt * 6));
     }
-    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch + senta * (sp.senta?.gira || 0) - (sp.senta?.abaixa || 0) * (d.fareja || 0));
+    this.group.rotation.set(roll - (this.lateral || 0), -d.a, this.pitch + leapPitch + senta * (sp.senta?.gira || 0) * (1 - 0.2 * (1 - (d.maos || 0))) - (sp.senta?.abaixa || 0) * (d.fareja || 0));
     this.group.scale.setScalar(k);
     // ossos: volta para a pose de descanso, depois animação pronta e camada procedural
     for (const b of Object.values(this.bones)) b.quaternion.copy(b.userData.rest);
@@ -269,7 +269,7 @@ export class RigBody {
     const roar = d.state === 'roar' && !sp.crouch ? 1 : 0, eat = d.state === 'eat' ? 1 : 0;
     // rodeando: cabeça baixa e fixa no alvo
     const stalkHead = d.state === 'stalk' ? -0.15 : 0;
-    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead - senta * (sp.senta?.gira || 0) * (0.86 + 0.62 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
+    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead - senta * (sp.senta?.gira || 0) * (1 - 0.2 * (1 - (d.maos || 0))) * (0.86 + 0.62 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
     this.look += (pitchT - this.look) * (1 - Math.exp(-dt * 5));
     // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta
     const yawT = d.olha != null && !d.dead ? clamp(-d.olha, -1.1, 1.1) * (1 - 0.6 * run) : Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);

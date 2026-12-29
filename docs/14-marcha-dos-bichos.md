@@ -43,6 +43,12 @@ Comportamento em `pensaPresa` (`src/dinos.js`), prova em `node tools/estudio/cut
 O joelho agora aponta um quarto de volta a partir da perna; antes a direção sumia com a perna esticada na horizontal, e o galope dava trancos.
 Isso vale para os quatro bichos: na prova, os trancos dos outros ficaram na mesma faixa.
 
+A revisão independente achou e foram corrigidos: um trovão antes da primeira fuga estragava a posição e fazia os bichos sumirem;
+perseguida na beira do rio, ela travava no barranco (42 de 120 casos, agora nenhum); corria por cima da água; o aviso dela escondia o de um bicho perigoso.
+
+Ainda abaixo do ideal: ao parar de repente depois do galope a perna de trás dá um tranco maior que o da onça e o da capivara;
+deitada em ladeira, a barriga entra até 5 cm no chão; o tranco da corrida cresce com a velocidade (314° na régua da prova, a 6,9 m/s).
+
 ## Rodada da revisão independente (28/12)
 
 - A sola acompanha o plano do chão (dois declives medidos em volta da pata, uma vez por apoio). Em ladeira de 0,6 o pé do Amazonssauro afundava 23 cm; agora até 2,5 cm.
