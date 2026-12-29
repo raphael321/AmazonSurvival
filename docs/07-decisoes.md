@@ -562,5 +562,5 @@ O raphael pediu três coisas: velocidade igual a 60 e 144 Hz com o tempo do quad
 - **Galho seco** (`src/galho-seco.js`): parte das árvores grandes ganha um galho quebrado abaixo da copa. No meio das folhas ela ficava escondida. É uma peça da árvore com a casca do tronco; `pool.enfeita` (`props3d.js`) a acrescenta.
 - **Quando decola:** gente a menos de 8 m, gente correndo a menos de 14 m, trovão forte, árvore cortada ou depois de 25 a 75 s. Na chuva fica mais tempo no galho. Não ataca e não pode ser caçada.
 - **Sons:** as duas gravações já usadas no Unity (`harpia_1`, `harpia_2`).
-- **Provas:** `node tools/estudio/harpia-voo.mjs` (sem navegador: pousos, saltos de posição, troncos), `harpia.mjs` (folha de poses) e as cenas `harpia` e `harpia-filme` do `jogo.mjs`.
+- **Provas:** `node tools/estudio/harpia-voo.mjs` (sem navegador: pousos, saltos de posição, troncos), `harpia.mjs` (folha de poses) e as cenas `harpia`, `harpia-provas` (trovão, árvore cortada, chuva, noite, caverna) e `harpia-filme` do `jogo.mjs`.
 - Atravessa folhas ao entrar e sair da copa; tronco ela desvia. É uma harpia só.

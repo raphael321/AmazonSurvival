@@ -149,6 +149,25 @@ try {
       console.log('fps com ela', T[0].join(' '), '| sem ela', T[1].join(' '));
       await p.evaluate(() => { [__game.gameCam.update, __game.gameCam.corpo] = __H.volta; __game.harpia.update = __H.up; __game.view.semRecorte = false; });
     }
+    if (c === 'harpia-provas') {
+      // cada motivo para sair do galho, no jogo de verdade: trovão, árvore cortada, gente chegando; e chuva, noite, caverna e som
+      await limpa(); await p.waitForFunction(() => __game.harpia.estado !== 'espera', null, { timeout: 15000 });
+      await p.evaluate(() => { const H = __game.harpia, s = __game.som, toca = s.toca.bind(s); window.__S = []; s.toca = (n, ...r) => { if (String(n).startsWith('harpia')) __S.push(n + ' ' + (+r[0]).toFixed(2)); return toca(n, ...r); }; H.volta = () => { H.estado = 'espera'; H.prox = 0; H.galho = null; }; });
+      const novo = async () => { await p.evaluate(() => __game.harpia.volta()); await p.waitForFunction(() => __game.harpia.estado === 'pousada' && __game.harpia.rel > 2.3, null, { timeout: 15000 }); await p.evaluate(() => { __game.harpia.espera = 60; }); };
+      const saiu = (ms) => p.waitForFunction(() => ['decola', 'voa'].includes(__game.harpia.estado), null, { timeout: ms }).then(() => 'saiu', () => 'NÃO saiu');
+      await novo(); console.log('parada, sem motivo:', await saiu(3000));
+      await p.evaluate(() => __game.avisa('trovao', { dist: 300, forca: 0.9, x: __game.player.x + 300, y: __game.player.y })); console.log('trovão:', await saiu(3000));
+      await novo(); await p.evaluate(() => { __game.world.cut.add(__game.harpia.galho.arv.id); __game.world.pool.dirty = true; }); console.log('árvore cortada:', await saiu(2000));
+      await novo(); const v = await p.evaluate(() => { const g = __game, G = g.harpia.galho.pos; g.player.x = G.x + 180; g.player.y = G.z; g.player.z = g.world.groundZ(G.x + 180, G.z); return +(Math.hypot(G.x - g.player.x, G.y - g.player.z, G.z - g.player.y) / 48).toFixed(1); }); console.log('gente a', v, 'm:', await saiu(2500));
+      console.log('sons pedidos', JSON.stringify(await p.evaluate(() => [__S, ['harpia_1', 'harpia_2'].map((n) => n + ' ' + !!__game.som.buf?.[n])])));
+      await novo(); await p.evaluate(() => __game.tempo.pula('chuva', 14.75)); await p.waitForTimeout(3000);
+      const ch = await p.evaluate(async () => { const H = __game.harpia; if (H.estado !== 'pousada') H.volta(); await new Promise((r) => setTimeout(r, 1500)); const a = H.espera, t = H.t; await new Promise((r) => setTimeout(r, 2000)); return { estado: H.estado, chuva: +(+__game.CLIMA.chuva).toFixed(2), gasto_por_s: +((a - H.espera) / (H.t - t)).toFixed(2) }; }); console.log('chuva', JSON.stringify(ch));
+      const cam = () => p.evaluate(() => { const g = __game, H = g.harpia, u = g.gameCam.update; g.view.semRecorte = true; if (!g.gameCam.livreH) { g.gameCam.livreH = u; g.gameCam.update = () => { const c = g.camera; c.position.set(H.P.x + Math.sin(H.rumo + 0.7) * 260, H.P.y + 50, H.P.z + Math.cos(H.rumo + 0.7) * 260); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(H.P.x, H.P.y + 6, H.P.z); }; } });
+      await cam(); await p.waitForTimeout(1200); await foto('prova-chuva');
+      await p.evaluate(() => __game.tempo.pula('sol', 22)); await p.waitForTimeout(1500); await foto('prova-noite'); console.log('noite: estado', await p.evaluate(() => __game.harpia.estado));
+      await p.evaluate(() => { const g = __game, h = g.cave.hall; if (g.gameCam.livreH) g.gameCam.update = g.gameCam.livreH; g.player.x = h.x; g.player.y = h.y; g.player.z = h.floor + 5; }); await p.waitForTimeout(2500);
+      console.log('na caverna: visível', await p.evaluate(() => __game.harpia.corpo.grupo.visible));
+    }
     if (c === 'harpia-filme') {
       // filme quadro a quadro (24 por segundo) com o relógio do jogo inteiro na mão: decola, plana e pousa. Depois: ffmpeg -framerate 24 -i filme-%04d.jpg
       await limpa(); await p.waitForFunction(() => __game.harpia.estado !== 'espera', null, { timeout: 15000 });
