@@ -50,7 +50,7 @@ export const SPECIES = {
   paca: {
     nome: 'Paca', marcha: 'paca', biped: false, rig: 'paca', presa: true, noturna: true, swim: true, gela: 0.8, aggressive: false, habitat: 'mata', length: 36, walk: 24, run: 265, turn: 6, hp: 18, carne: 3,
     bodyW: 7, bodyH: 13, corpo: 20, galopa: true, onda: 12, vista: 1900, deita: 0.3, pasta: 1.0, tomba: -0.3, cai: [-0.3, 0.25], reflexo: 0.3,
-    pelo: { compr: 0.62, fio: 0.12, cai: 1.7, gris: 0.15, camadas: 0.7, alcance: 0.55 }, pele: { tam: 0.9, forca: 0.15, rugas: 0.15 },
+    pelo: { compr: 0.42, fio: 0.095, cai: 1.5, gris: 0.25, camadas: 0.6, alcance: 0.55 }, pele: { tam: 0.9, forca: 0.15, rugas: 0.15 },
   },
 };
 

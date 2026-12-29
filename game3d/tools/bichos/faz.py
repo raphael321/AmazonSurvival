@@ -313,11 +313,11 @@ def paca_pintura(w=2048, h=1024):
     rng = np.random.default_rng(7)
     nuvem = sum(gaussian_filter(rng.standard_normal((h, w)), s) * s for s in (9, 28)) * 1.1
     fina = gaussian_filter(rng.standard_normal((h, w)), (2, 5)); fina /= fina.std()
-    C = np.tile([0.052, 0.025, 0.0125], (h, w, 1))
+    C = np.tile([0.048, 0.0265, 0.0155], (h, w, 1))
 
     def poe(cor, k):
         C[...] += (np.array(cor) - C) * np.clip(k, 0, 1)[..., None]
-    poe([0.092, 0.042, 0.018], suave(0.265, 0.175, z) * 0.8)
+    poe([0.082, 0.043, 0.022], suave(0.265, 0.175, z) * 0.8)
     poe([0.030, 0.016, 0.010], suave(0.300, 0.345, z) * suave(0.24, 0.12, x) * 0.7)
     barriga = suave(0.152, 0.124, z + 0.006 * nuvem) * suave(-0.215, -0.150, x) * suave(0.175, 0.125, x)
     poe([0.50, 0.37, 0.24], barriga * 0.9)
@@ -336,7 +336,7 @@ def paca_pintura(w=2048, h=1024):
     poe([0.52, 0.41, 0.285], creme * 0.94)
     pe = suave(0.115, 0.070, z) * np.maximum(suave(-0.09, -0.12, x), suave(0.055, 0.075, x) * suave(0.20, 0.17, x))
     poe([0.040, 0.022, 0.014], pe * 0.85)
-    poe([0.115, 0.060, 0.034], suave(0.345, 0.385, x) * suave(0.205, 0.225, z) * 0.6)
+    poe([0.070, 0.044, 0.031], suave(0.345, 0.385, x) * suave(0.205, 0.225, z) * 0.6)
     C *= (1 + 0.10 * nuvem)[..., None]
     s = np.clip(C, 0, 1)
     s = np.where(s <= 0.0031308, s * 12.92, 1.055 * s ** (1 / 2.4) - 0.055)
@@ -423,7 +423,7 @@ def paca():
     mistura(C, [0.115, 0.080, 0.060], np.maximum(suave(0.018, 0.004, pata), np.maximum(suave(0.034, 0.050, q[:, 1]) * np.maximum(suave(0.055, 0.080, x), suave(-0.060, -0.085, x)), suave(-0.62, -0.20, Nq[:, 2]) * suave(0.030, 0.052, q[:, 1]))) * (1 - (1 - clara) ** 5))
     C[:, :3] *= (0.72 + 0.28 * suave(-0.9, 0.2, N[:, 2]))[:, None]
     # pelo curto e duro, sem lã por baixo; raso na cabeça e nas pernas
-    C[:, 3] = (1 - 0.55 * suave(0.225, 0.300, x)) * (1 - 0.80 * suave(0.150, 0.085, z))
+    C[:, 3] = (1 - 0.72 * suave(0.205, 0.290, x)) * (1 - 0.45 * suave(0.325, 0.365, x)) * (1 - 0.80 * suave(0.150, 0.085, z))
     C[:, 3] *= (1 - perto(P_OLHO, 0.026, 0.0130)) * (1 - eh_orelha) * suave(0.028, 0.055, z) * (1 - perto((0.396, 0.006, 0.243), 0.026, 0.014))
     UV = np.stack(((x - P_LO[0]) / (P_HI[0] - P_LO[0]), 1 - (z - P_LO[2]) / (P_HI[2] - P_LO[2])), -1)
 
@@ -467,7 +467,7 @@ def paca():
     for s in (1, -1):
         e, f = esfera(P_OLHO * [1, s, 1], 0.0108, 18, 12)
         olhos.append(peca(e, f, (0.012, 0.006, 0.004, 0), rigido(len(e), ossos, 'Head_2')))
-    glb(f'{TMP}/bicho-paca.glb', [('paca', {'imagem': True, 'cores': True}, peca(V, F, C, W, UV)), ('olho', {'aspero': 0.06}, junta(olhos))], ossos, paca_pintura())
+    glb(f'{TMP}/bicho-paca.glb', [('paca', {'imagem': True, 'cores': True}, peca(V, F, C, W, UV)), ('olho', {'aspero': 0.16}, junta(olhos))], ossos, paca_pintura())
     fecha('bicho-paca', 0.075, 0.003)
 
 
