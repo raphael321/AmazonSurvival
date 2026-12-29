@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
 import { afinaMaterial } from './real.js';
 
@@ -118,6 +118,22 @@ export function fruta(id) {
   else for (const [x, z, a] of [[0, 0, 0.4], [0.012, 0.022, 2.1]]) { const o = malha(deforma(bola(10), (v) => { const c = 1 - 0.32 * Math.abs(v.x); v.set(v.x * 0.023, (v.y > 0 ? v.y * 0.6 : v.y) * 0.0125 * c, v.z * 0.0105 * c); }), M.castanha); o.position.set(x, 0, z); o.rotation.y = a; g.add(o); }
   g.poe = (_, etapa = 0) => g.children.forEach((o, i) => (o.visible = i >= etapa));
   return g;
+}
+/** Ouriços caídos ao pé da castanheira: bolas de casca lenhosa do tamanho de uma laranja grande, duas partidas com as castanhas à mostra. Peça do chão, em metros. */
+export function ouricos() {
+  const L = [], poe = (g, cor) => { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(cor, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); L.push(g); };
+  for (let i = 0; i < 8; i++) {
+    const a = i * 0.9 + 0.35 * Math.sin(i * 7.3), d = i ? 0.15 + 0.05 * Math.sin(i * 3.1) + (i > 5 ? 0.12 : 0) : 0.02, r = 0.056 + 0.008 * Math.sin(i * 5.7), aberto = i === 2 || i === 5;
+    const g = deforma(bola(aberto ? 16 : 12), (v) => {
+      const k = 1 + 0.045 * n3(v.x * 3 + i, v.y * 3, v.z * 3) + 0.03 * n3(v.x * 9, v.y * 9 + i, v.z * 9), topo = Math.max(0, v.y - 0.86); v.multiplyScalar(r * k); v.y -= topo * r * 0.7;
+      if (aberto && v.y > r * 0.42) { const q = Math.hypot(v.x, v.z) / (r * 0.9); v.y = r * (0.42 + 0.05 * Math.sin(v.x * 300)) - r * 0.95 * Math.max(0, 1 - q * q * 1.35); } // boca partida: oca por dentro
+    });
+    g.rotateZ(aberto ? 0.5 : i * 1.3); g.rotateY(i * 2.1); g.translate(Math.cos(a) * d, 0.058 + r * 0.86, Math.sin(a) * d); poe(g, [1, 1, 1]);
+    if (aberto) for (let k = 0; k < 5; k++) { const b = deforma(bola(4), (v) => v.set(v.x * 0.021, v.y * 0.011, v.z * 0.011)); b.rotateY(k * 1.256); b.translate(Math.cos(k * 1.256) * 0.022, r * 0.12, Math.sin(k * 1.256) * 0.022); b.rotateZ(0.5); b.rotateY(i * 2.1); b.translate(Math.cos(a) * d, 0.058 + r * 0.86, Math.sin(a) * d); poe(b, [1, 0.96, 1]); }
+  }
+  const g = mergeGeometries(L); g.computeBoundingBox(); g.computeBoundingSphere();
+  const m = pinta('ourico', 'float f = nc(p * 95.0) * 0.6 + nc(p * 300.0) * 0.4, v = nc(p * 24.0); c = vColor.g < 0.985 ? mix(vec3(0.12, 0.065, 0.034), vec3(0.27, 0.165, 0.095), f) : mix(vec3(0.050, 0.031, 0.020), vec3(0.185, 0.118, 0.074), f * 0.75 + v * 0.25); r = 0.93;', { vertexColors: true });
+  return { geometry: g, material: m, size: new V(0.5, 26 / 48, 0.5) }; // props3d põe na altura 26: aqui isso dá a escala real
 }
 export function casca() {
   const g = new THREE.Group(), p = new THREE.PlaneGeometry(0.07, 0.2, 10, 26);

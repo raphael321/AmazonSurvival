@@ -59,9 +59,9 @@ export class Sobrevive {
   ordem(quer) {
     const a = this.vai, p = this.player;
     if (!a) return quer;
-    if (Math.hypot(...quer) > 0.3 || a.t > 2.2 || p.attack || p.swimming) { this.vai = null; return quer; }
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (d < 5) { this.vai = null; if (Math.hypot(p.vx, p.vy) > 60) { p.vx *= 0.5; p.vy *= 0.5; } a.comeca(Math.atan2(a.ponto.y - p.y, a.ponto.x - p.x)); return [0, 0]; }
+    if (Math.hypot(...quer) > 0.3 || (a.t > 2.2 && d > 20) || p.attack || p.swimming) { this.vai = null; return quer; }
+    if (d < 5 || (a.t > 0.9 && d < 14 && Math.hypot(p.vx, p.vy) < 12) || a.t > 2.2) // chegou, ou algo barrou bem perto: o braço alcança { this.vai = null; if (Math.hypot(p.vx, p.vy) > 60) { p.vx *= 0.5; p.vy *= 0.5; } a.comeca(Math.atan2(a.ponto.y - p.y, a.ponto.x - p.x)); return [0, 0]; }
     const k = Math.min(0.9, 0.25 + d / 40);
     return [(dx / d) * k, (dy / d) * k];
   }
@@ -73,8 +73,8 @@ export class Sobrevive {
     if (p.subsolo || p.swimming || p.salta || p.z > 7 || p.z < -46 || this.world.nivelPoca?.(p.x, p.y)) return null;
     let m = null;
     for (let k = 0; k < 9; k++) {
-      const a = p.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.35, x = p.x + Math.cos(a) * 25, y = p.y + Math.sin(a) * 25;
-      if (H(x, y) < -2.5) { m = { x, y, z: -2, aim: a }; break; }
+      const a = p.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.35, x = p.x + Math.cos(a) * 24, y = p.y + Math.sin(a) * 24;
+      if (H(x, y) < -2.5) { m = { x, y, z: -1, aim: a }; break; }
     }
     return m;
   }
@@ -181,7 +181,7 @@ export class Sobrevive {
   corta(c) {
     const { d } = c;
     if (!this.facao()) return this.avisa('Precisa do facão', '#f29a4b');
-    const borda = c.r * 0.55, ponto = { x: c.x + c.nx * borda, y: c.y + c.ny * borda, z: d.z + Math.min(22, c.r * 0.6) }, s = { x: ponto.x + c.nx * 30, y: ponto.y + c.ny * 30 };
+    const borda = Math.max(c.r * 0.55, c.r - 2), ponto = { x: c.x + c.nx * borda, y: c.y + c.ny * borda, z: d.z + Math.min(18, c.r * 0.5) }, s = { x: ponto.x + c.nx * 30, y: ponto.y + c.ny * 30 };
     this.chega(s.x, s.y, ponto, (aim) => this.age(CORTAR, { aim, ponto, segura: [{ o: 'naco', mao: 'e', de: CORTAR.marcos.tira[0], ate: 3.05, em: [0, 0, 0.04] }], marcos: [
       ...CORTAR.marcos.corta.map((t) => [t, () => { this.som.toca('carne', 0.32, 1.25 + Math.random() * 0.2); this.combat.impactos.solta('carne', new V(ponto.x, ponto.z, ponto.y), new V(c.nx, 0.6, c.ny).normalize(), new V(-c.ny, 0, c.nx), 3, 0.35); }]),
       [CORTAR.marcos.tira[0], () => { const n = Math.min(d.porCorte, d.carneResta); d.carneResta -= n; this.ganha('carne_crua', n); if (d.carneResta <= 0) d.guarda = (d.deadT || 0) + 90; }],
@@ -282,6 +282,31 @@ export class Sobrevive {
     // febre e fraqueza na vista: a borda escurece e pulsa devagar
     const mal = Math.max(U.smoothstep(this.v.febre, 20, 80) * (0.75 + 0.2 * Math.sin(this.t * 2.3)), U.smoothstep(p.maxHp * 0.3 - p.hp, 0, p.maxHp * 0.3) * 0.8);
     if (Math.abs(mal - (this.mal || 0)) > 0.004) { this.mal = mal; this.breu.style.opacity = mal.toFixed(3); }
+  }
+  /** De costas não se vê a mão chegar: num gesto parado a câmera desliza para o lado e depois volta. Quem mexe no mouse manda. */
+  camera(dt, cam) {
+    const A = this.ato, P = this.player, gesto = A && A.nome !== 'fisgar' && (!A.at.golpe.passo || Math.hypot(P.vx, P.vy) < 25);
+    cam.agacha = U.damp(cam.agacha || 0, gesto && A.at.golpe.baixo ? A.at.golpe.baixo : 0, 3, dt);
+    if (cam.mode !== 'terceira' || cam.idle < 0.3 || cam.dragging) { this.volta0 = null; this.lado = 0; return; }
+    if (gesto && A.at.t > 0.25) {
+      if (!this.lado) { this.volta0 ??= [cam.yaw, cam.pitch]; const d = Math.atan2(Math.sin(cam.yaw - A.at.aim), Math.cos(cam.yaw - A.at.aim)); this.lado = this.vista(cam, A.at.aim, d); }
+      const q = A.at.aim + this.lado, d = Math.atan2(Math.sin(q - cam.yaw), Math.cos(q - cam.yaw)), k = 1 - Math.exp(-dt * 2.4 * U.smoothstep(A.at.t, 0.25, 0.9));
+      cam.yaw += d * k; cam.pitch += (0.2 - cam.pitch) * k;
+    } else if (!gesto && this.volta0) {
+      this.lado = 0; const d = Math.atan2(Math.sin(this.volta0[0] - cam.yaw), Math.cos(this.volta0[0] - cam.yaw)), k = 1 - Math.exp(-dt * 3);
+      cam.yaw += d * k; cam.pitch += (this.volta0[1] - cam.pitch) * k; if (Math.abs(d) < 0.02 || Math.hypot(P.vx, P.vy) > 40) this.volta0 = null;
+    }
+  }
+  /** Lado de onde se vê o gesto sem tronco nem barranco na frente. d: onde a câmera está agora, contado da frente da pessoa. */
+  vista(cam, aim, d) {
+    const p = this.player, D = Math.max(160, cam.dist), tr = this.world.streamer.propsNear(p.x, p.y, D + 60).map((q) => ({ x: q.x, y: q.y, collider: q.kind === 'cliff' ? q.foot : /^(tronco|matacao|pedra)/.test(q.sp || '') ? 60 * (q.s || 1) : q.kind === 'tree' ? q.collider : 0 })).filter((q) => q.collider > 3); let m = d, nota = 1e9;
+    for (const c of [1.15, -1.15, 0.8, -0.8, 1.6, -1.6, 2.1, -2.1, 0.4, -0.4]) {
+      const fx = -Math.cos(aim + c), fy = -Math.sin(aim + c); let n = Math.abs(Math.atan2(Math.sin(c - d), Math.cos(c - d))) * 0.5 + (Math.abs(c) < 0.6 ? 1.2 : 0) + (Math.abs(c) > 1.9 ? 0.4 : 0);
+      for (const q of tr) { const x = q.x - p.x, y = q.y - p.y, t = x * fx + y * fy, l = Math.abs(x * fy - y * fx), r = q.collider + 14 + t * 0.06; if (t > 12 && t < D + 25 && l < r + 12) n += l < r ? 3 : 1; }
+      for (const t of [0.35, 0.7, 1]) if (this.world.groundZ(p.x + fx * D * t, p.y + fy * D * t) > p.z + 45 + D * t * 0.2) n += 3;
+      if (n < nota) { nota = n; m = c; }
+    }
+    return m;
   }
   /** Balanço da câmera com febre, em radianos [giro, altura]. */
   tontura() { const k = U.smoothstep(this.v.febre, 35, 85) * 0.022; return [Math.sin(this.t * 0.83) * k, Math.sin(this.t * 0.61 + 1) * k * 0.6]; }

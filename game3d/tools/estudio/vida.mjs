@@ -45,7 +45,7 @@ try {
   const espera = (ms) => p.waitForTimeout(ms);
   await p.evaluate(() => { const g = __game; g.dinos.enabled = false; for (const d of g.dinos.todos) d.body?.dispose(); g.dinos.todos = []; g.tempoSettings.automatico = false; g.tempoSettings.relogio = false; g.tempo.pula('sol', 9.5); g.item = (id, n) => g.itens.recebe(id, n); });
   // põe a pessoa num lugar, virada para um ponto, com a câmera de lado
-  const vai = (x, y, ax, ay, lado = 1.1, dist = 190, alto = 0.22) => p.evaluate(([x, y, ax, ay, lado, dist, alto]) => { const g = __game, q = g.player; Object.assign(q, { x, y, vx: 0, vy: 0, attack: null, z: g.world.groundAt ? g.world.groundAt(x, y, 1e3) : g.world.groundZ(x, y) }); q.angle = Math.atan2(ay - y, ax - x); g.gameCam.yaw = q.angle + lado; g.gameCam.pitch = alto; g.gameCam.dist = dist; }, [x, y, ax, ay, lado, dist, alto]);
+  const vai = (x, y, ax, ay, lado = 0, dist = 230, alto = 0.3) => p.evaluate(([x, y, ax, ay, lado, dist, alto]) => { const g = __game, q = g.player; Object.assign(q, { x, y, vx: 0, vy: 0, attack: null, z: g.world.groundAt ? g.world.groundAt(x, y, 1e3) : g.world.groundZ(x, y) }); q.angle = Math.atan2(ay - y, ax - x); g.gameCam.yaw = q.angle + lado; g.gameCam.pitch = alto; g.gameCam.dist = dist; g.gameCam.idle = 9; g.gameCam.dragging = false; g.vida.volta0 = null; }, [x, y, ax, ay, lado, dist, alto]);
   const estado = () => p.evaluate(() => { const g = __game, v = g.vida.v, q = g.player; return { fome: +v.fome.toFixed(1), sede: +v.sede.toFixed(1), febre: +v.febre.toFixed(1), germes: +v.germes.toFixed(2), vida: +q.hp.toFixed(0), ato: g.vida.ato?.nome || null, dica: g.vida.dica(), z: +q.z.toFixed(1), cuia: g.vida.cuia, bolsa: Object.fromEntries(g.itens.mochila.casas.filter(Boolean).map((c) => [c.id, c.n])) }; });
   const mede = (cond, texto) => { console.log(cond ? 'ok    ' : 'FALHOU', texto); if (!cond) falhas++; };
   // distância entre a mão (ou o que ela segura) e o alvo do gesto, na hora marcada
@@ -54,11 +54,15 @@ try {
   const ate = (t, max = 9000) => p.waitForFunction((t) => __game.player.attack && __game.player.attack.t - (__game.player.attack.golpe.comeco || 0) >= t, t, { timeout: max }).catch(() => console.log('não chegou em', t));
   const fim = () => p.waitForFunction(() => !__game.vida.ocupado && !__game.player.attack, null, { timeout: 12000 }).catch(() => console.log('gesto não acabou'));
   // beira do rio: chão baixo com água logo à frente
-  const beira = await p.evaluate(() => { const g = __game, H = (x, y) => g.world.field.H(x, y), P = g.campfire; let m = null; for (let r = 150; r < 4500 && !m; r += 40) for (let k = 0; k < 40; k++) { const a = k * 0.157, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, h = H(x, y); if (h < 0.5 || h > 3) continue; for (let j = 0; j < 12; j++) { const b = j * 0.524; if (H(x + Math.cos(b) * 25, y + Math.sin(b) * 25) < -4 && H(x + Math.cos(b) * 90, y + Math.sin(b) * 90) < -30 && g.world.isFree(x, y, 14)) { m = { x, y, ax: x + Math.cos(b) * 60, ay: y + Math.sin(b) * 60, r }; break; } } if (m) break; } return m; });
+  const beira = await p.evaluate(() => { const g = __game, H = (x, y) => g.world.field.H(x, y), P = g.campfire; let m = null; for (let r = 150; r < 4500 && !m; r += 40) for (let k = 0; k < 40; k++) { const a = k * 0.157, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r, h = H(x, y); if (h < -10 || h > 6) continue; for (let j = 0; j < 12; j++) { const b = j * 0.524; if (H(x + Math.cos(b) * 25, y + Math.sin(b) * 25) < -4 && H(x + Math.cos(b) * 90, y + Math.sin(b) * 90) < -26 && !g.world.colliders(x, y).some((c) => Math.hypot(x - c.x, y - c.y) < c.collider + 20)) { m = { x, y, ax: x + Math.cos(b) * 60, ay: y + Math.sin(b) * 60, r }; break; } } if (m) break; } return m; });
   console.log('beira', JSON.stringify(beira));
   const F = await p.evaluate(() => ({ x: __game.campfire.x, y: __game.campfire.y }));
   const roda = async (nome, f) => { if (!quer(nome)) return; try { await f(); } catch (e) { falhas++; console.log('FALHOU', nome, e.message.split('\n')[0]); } };
 
+  await roda('vara', async () => { // o que é a vara no chão ao lado do pé
+    await vai(beira.x, beira.y, beira.ax, beira.ay); await tecla('Digit5'); await p.evaluate(() => { __game.gameCam.pitch = 0.5; }); await espera(2500); await foto('vara');
+    console.log(await p.evaluate(() => { const g = __game, r = [], P = g.player; g.scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.visible) return; let q = o, v = true, nomes = []; while (q) { v &&= q.visible; nomes.push(q.name || q.type); q = q.parent; } if (!v) return; const m = o.getWorldPosition(g.camera.position.clone()); if (Math.hypot(m.x - P.x, m.z - P.y) < 110) r.push(nomes.slice(0, 4).join('<') + ' ' + [m.x - P.x, m.y, m.z - P.y].map(Math.round)); }); return r.join('\n') + '\nprops ' + g.world.streamer.propsNear(P.x, P.y, 120).map((q) => q.kind + '/' + q.sp + '/' + q.variant).join(' ') + ' lancas ' + g.combat.lancas.length; }));
+  });
   await roda('rio', async () => {
     await vai(beira.x, beira.y, beira.ax, beira.ay); await espera(1500); const a = await estado(); console.log(a.dica);
     await tecla('KeyE'); await ate(0.3); await foto('rio-1'); await ate(1.0); await foto('rio-2'); const d = await mao(); await ate(1.75); await foto('rio-3'); await ate(2.2); await foto('rio-4'); await fim();
@@ -71,7 +75,7 @@ try {
   });
   await roda('fogo', async () => {
     await p.evaluate(() => { __game.item('carne_crua', 2); __game.item('peixe_cru', 1); });
-    for (let i = 0; i < 3; i++) { await vai(F.x + 75, F.y + 30, F.x, F.y, 1.0); await espera(700); if (!i) console.log((await estado()).dica); await tecla('KeyE'); await ate(1.12); await foto(`fogo-${i}-finca`); await fim(); }
+    for (let i = 0; i < 3; i++) { await vai(F.x + 75, F.y + 30, F.x, F.y); await espera(700); if (!i) console.log((await estado()).dica); await tecla('KeyE'); await ate(1.12); await foto(`fogo-${i}-finca`); await fim(); }
     await vai(F.x + 80, F.y + 60, F.x, F.y, 0.7, 170, 0.3); await espera(700); await foto('fogo-cru');
     mede(await p.evaluate(() => __game.vida.cozinha.noFogo.length) === 3, 'três espetos no fogo');
     await p.evaluate(() => { for (const e of __game.vida.cozinha.noFogo) e.t = 23; }); await espera(400); await foto('fogo-pronto');
@@ -80,14 +84,14 @@ try {
   });
   await roda('cha', async () => {
     await p.evaluate(() => { const g = __game; g.vida.cozinha.noFogo.slice().forEach((e) => g.vida.cozinha.tira(e)); g.itens.mochila.casas.fill(null); g.item('casca_ipe', 2); g.vida.v.febre = 60; g.vida.v.doente = 300; g.vida.cuia = { onde: 'mao', nivel: 1, tipo: 'barrenta' }; });
-    await vai(F.x + 75, F.y + 30, F.x, F.y, 1.0); await espera(700); console.log((await estado()).dica); await foto('cha-febre'); await tecla('KeyE'); await ate(1.1); await foto('cha-1'); await fim(); await foto('cha-2');
+    await vai(F.x + 75, F.y + 30, F.x, F.y); await espera(700); console.log((await estado()).dica); await foto('cha-febre'); await tecla('KeyE'); await ate(1.1); await foto('cha-1'); await fim(); await foto('cha-2');
     await p.evaluate(() => { __game.vida.cozinha.panela.t = 23.5; }); await espera(1200); await foto('cha-3'); await tecla('KeyE'); await fim(); const a = await estado(); mede(a.cuia.tipo === 'cha', 'chá pronto'); await tecla('KeyQ'); await ate(1.4); await foto('cha-4'); await ate(2.3); await foto('cha-5'); await fim(); await espera(3000);
     const b = await estado(); mede(b.febre < a.febre - 2, `febre de ${a.febre} para ${b.febre}`);
   });
   await roda('caca', async () => {
     await vai(F.x + 200, F.y + 200, F.x + 400, F.y + 300); await espera(500);
     const d = await p.evaluate(() => { const g = __game, P = g.player; g.dinos.enabled = true; const d = g.dinos.spawn('onca', P.x + 80, P.y + 40); d.z = g.world.groundZ(d.x, d.y); g.combat.hitAnimal(d, 999, d.x, d.y, d.z + 60); return [d.x, d.y]; });
-    await espera(2600); await vai(d[0] + 62, d[1] + 25, d[0], d[1], 1.0); await espera(400); console.log((await estado()).dica); await foto('caca-0');
+    await espera(2600); await vai(d[0] + 62, d[1] + 25, d[0], d[1]); await espera(400); console.log((await estado()).dica); await foto('caca-0');
     for (let i = 0; i < 4; i++) { await tecla('KeyE'); if (!i) { await ate(0.9); await foto('caca-1'); await ate(1.5); await foto('caca-2'); console.log('mão que puxa a', await mao('e'), 'cm'); await ate(2.45); await foto('caca-3'); await ate(2.8); await foto('caca-4'); } await fim(); }
     const e = await estado(); mede(e.bolsa.carne_crua >= 4, 'carne ' + JSON.stringify(e.bolsa)); await p.evaluate(() => { const g = __game; g.dinos.enabled = false; });
   });
@@ -100,16 +104,16 @@ try {
     mede((await estado()).bolsa.peixe_cru >= 1, 'peixe na mochila'); await tecla('Digit1');
   });
   for (const [cena, teste, item] of [['ipe', "q.kind === 'tree' && q.sp === 'ipe'", 'casca_ipe'], ['castanha', "q.kind === 'deco' && q.variant === 1", 'castanha']]) await roda(cena, async () => {
-    const q = await p.evaluate((t) => { const g = __game, f = new Function('q', 'return ' + t); for (let r = 600; r < 9000; r += 900) { const L = g.world.streamer.propsNear(g.campfire.x, g.campfire.y, r).filter(f); if (L[0]) return { x: L[0].x, y: L[0].y, c: L[0].collider || 0, r }; } return null; }, teste);
-    if (!q) return console.log(cena, 'nenhum por perto');
-    await vai(q.x + q.c + 45, q.y + 5, q.x, q.y, 1.2); await espera(3500); console.log((await estado()).dica); await tecla('KeyE'); await ate(1.0); await foto(cena + '-1'); await ate(1.7); await foto(cena + '-2'); await ate(2.1, 1500); await foto(cena + '-3'); await fim(); const e = await estado(); mede(e.bolsa[item] >= 1, item + ' ' + JSON.stringify(e.bolsa));
+    const q = await p.evaluate((t) => { const g = __game, f = new Function('q', 'return ' + t); const L = [...g.world.streamer.chunks.values()].flatMap((c) => c.props.list).filter(f).map((q) => ({ x: q.x, y: q.y, c: q.collider || 0, r: Math.round(Math.hypot(q.x - g.campfire.x, q.y - g.campfire.y)) })).sort((a, b) => a.r - b.r); return L[0] || null; }, teste);
+    if (!q) return console.log(cena, 'nenhum por perto'); console.log(cena, 'a', (q.r / 48).toFixed(0), 'm da fogueira');
+    await vai(q.x + q.c + 45, q.y + 5, q.x, q.y); await espera(3500); console.log((await estado()).dica); await tecla('KeyE'); await ate(1.0); await foto(cena + '-1'); await ate(1.7); await foto(cena + '-2'); await ate(2.1, 1500); await foto(cena + '-3'); await fim(); const e = await estado(); mede(e.bolsa[item] >= 1, item + ' ' + JSON.stringify(e.bolsa));
   });
   await roda('come', async () => {
     await p.evaluate(() => { __game.item('carne_assada', 1); __game.item('camucamu', 1); __game.vida.v.fome = 40; }); await vai(F.x + 160, F.y + 90, F.x, F.y, 2.3, 130, 0.12); await espera(700); const a = await estado(); await tecla('KeyQ'); await ate(0.6); await foto('come-1'); await ate(0.95); await foto('come-2'); await ate(1.7); await foto('come-3'); await ate(3.4); await foto('come-4'); await fim();
     const b = await estado(); mede(b.fome > a.fome + 28, `fome de ${a.fome} para ${b.fome}`); await p.evaluate(() => { __game.vida.v.fome = 80; __game.vida.v.sede = 60; }); await tecla('KeyQ'); await ate(0.85); await foto('come-5'); await fim();
   });
   await roda('senta', async () => {
-    await p.evaluate(() => { __game.vida.v.descanso = 30; __game.tempo.pula('sol', 19.5); }); await vai(F.x + 95, F.y + 40, F.x, F.y, 1.3, 190, 0.2); await espera(900); await tecla('KeyR'); await ate(0.7); await foto('senta-1'); await ate(2.5); await foto('senta-2'); const a = await p.evaluate(() => __game.vida.v.descanso); await espera(3000); const b = await p.evaluate(() => __game.vida.v.descanso); mede(b > a + 3, `descanso de ${a.toFixed(0)} para ${b.toFixed(0)}`); console.log((await estado()).dica);
+    await p.evaluate(() => { __game.vida.v.descanso = 30; __game.tempo.pula('sol', 19.5); }); await vai(F.x + 95, F.y + 40, F.x, F.y); await espera(900); await tecla('KeyR'); await ate(0.7); await foto('senta-1'); await ate(2.5); await foto('senta-2'); const a = await p.evaluate(() => __game.vida.v.descanso); await espera(3000); const b = await p.evaluate(() => __game.vida.v.descanso); mede(b > a + 3, `descanso de ${a.toFixed(0)} para ${b.toFixed(0)}`); console.log((await estado()).dica);
     await tecla('KeyR'); await espera(4000); const h = await p.evaluate(() => __game.CLIMA.hora); mede(h < 7 && h > 6, 'acordou às ' + h.toFixed(1)); await foto('senta-3'); await p.keyboard.down('KeyW'); await espera(500); await foto('senta-4'); await espera(1500); await p.keyboard.up('KeyW'); await fim(); mede(!(await estado()).ato, 'levantou');
   });
   await roda('fps', async () => {
