@@ -596,3 +596,11 @@ O raphael aprovou o item "salvar o jogo: base e mochila continuam lá quando voc
 - **Cada parte cuida do seu estado**: `salvo.parte(nome, { guarda, volta })`, uma linha (explicado em `src/salvo.js`). Save antigo sem a parte vale como jogo novo só nela; parte desconhecida é mantida.
 - **Lugar salvo**: o jogador fica seguro ali até tudo carregar, porque antes o chão, a casa e a caverna ainda não existem. Se o mundo mudou e a gruta não está mais ali, acorda no acampamento. No painel há "Voltar ao acampamento".
 - **Provas**: `tools/estudio/salvo.mjs` (regras, sem navegador) e `salvo-jogo.mjs` (fecha o navegador, troca a versão, apaga o navegador). A conta, nas duas, é de mentira: a de verdade só existe na página publicada.
+
+### 2026-12-29 · Casa protege dos bichos
+
+O teste de salvar mostrou a onça mordendo quem estava dentro de casa. Bicho não conhecia o que o jogador constrói.
+
+- Chão com construção em cima conta como paredão: nenhum bicho entra, salta por cima ou nasce ali (`barrado` em `src/dinos.js`).
+- A mordida precisa de caminho livre até o corpo (`Obras.parede`) e de altura parecida: em cima de casa ou pedra a mais de 2 m a boca não chega. No assoalho sem parede, na beira, ainda morde.
+- Prova: `tools/estudio/casa-onca.mjs`, 0 mordidas dentro da casa e 13 do lado de fora, encostado na parede. `bote.mjs` continua com 100% de acerto em quem está parado.
