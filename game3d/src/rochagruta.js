@@ -75,11 +75,12 @@ export function rochaGruta() {
       .replace('#include <aomap_fragment>', /* glsl */ `{ // de fora, a luz do dia morre logo depois da boca; quem está dentro enxerga pela tocha
     float fora = smoothstep(150.0, 330.0, dot(cameraPosition.xz - uBoca.xy, uBoca.zw)), fundo = 230.0 - dot(vPG.xz - uBoca.xy, uBoca.zw);
     float breu = mix(1.0, 0.05, fora * smoothstep(0.0, 210.0, fundo));
-    reflectedLight.indirectDiffuse *= breu * vG3.x; reflectedLight.directDiffuse *= breu * mix(0.6, 1.0, vG3.x); reflectedLight.indirectSpecular *= breu * vG3.x * mix(1.0, 0.06, poca); reflectedLight.directSpecular *= breu * vG3.x * (1.0 - 3.4 * poca * (1.0 - poca)); // sem fio aceso na beira da água
+    reflectedLight.indirectDiffuse *= breu * vG3.x; reflectedLight.directDiffuse *= breu * mix(0.6, 1.0, vG3.x); reflectedLight.indirectSpecular *= breu * vG3.x * mix(1.0, 0.06, poca); reflectedLight.directSpecular *= breu * vG3.x * (1.0 - 3.4 * poca * (1.0 - poca)) * mix(1.0, 0.12, poca); // sem fio aceso na beira da água
     if (poca > 0.01) { // a poça espelha a caverna: escura, com a claridade da chaminé quando o reflexo passa por ela
       vec3 olho = normalize(vPG - cameraPosition), rf = vec3(olho.x, -olho.y, olho.z); vec2 pc = uCham.xz - vPG.xz; float tr = max(0.0, dot(pc, rf.xz) / max(1e-4, dot(rf.xz, rf.xz)));
-      float hr = vPG.y + rf.y * tr, perto = smoothstep(95.0, 20.0, length(pc - rf.xz * tr)) * smoothstep(uCham.y - 260.0, uCham.w, hr), fr = 0.02 + 0.98 * pow(1.0 - abs(olho.y), 5.0);
-      reflectedLight.indirectSpecular += (uDia * 0.10 * perto + vec3(0.030, 0.021, 0.013)) * fr * poca; }
+      float hr = vPG.y + rf.y * tr, perto = smoothstep(95.0, 20.0, length(pc - rf.xz * tr)) * smoothstep(uCham.y - 260.0, uCham.w, hr), fr = 0.02 + 0.70 * pow(1.0 - abs(olho.y), 5.0);
+      float espelho = texture2D(tRocha, vec2(dot(vPG.xz + rf.xz * 420.0, vec2(0.0021, 0.0017)), vPG.y / 500.0 + rf.y * 1.6)).g; // a parede do outro lado, tremida
+      reflectedLight.indirectSpecular += (uDia * 0.08 * perto + vec3(0.030, 0.022, 0.015) * espelho * espelho * 5.0) * fr * poca; }
     // o alto da chaminé está claro: a saída fica depois da curva
     float alto = smoothstep(uCham.y, uCham.w, vPG.y) * smoothstep(210.0, 120.0, distance(vPG.xz, uCham.xz)); reflectedLight.indirectDiffuse += diffuseColor.rgb * uDia * alto * alto; }`);
   });
@@ -132,7 +133,7 @@ export function facho(de, ate, r0, r1) {
   const g = new THREE.CylinderGeometry(r0, r1, 1, 32, 1, true), m = new THREE.ShaderMaterial({
     name: 'facho_gruta', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uDia: LUZ.uDia },
     vertexShader: 'varying vec3 vN, vP; varying float vA; void main() { vA = position.y + 0.5; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform vec3 uDia; varying vec3 vN, vP; varying float vA; void main() { float f = abs(dot(normalize(vN), normalize(vP))); gl_FragColor = vec4(uDia * f * f * f * (0.15 + 0.85 * vA) * smoothstep(0.0, 0.25, vA) * smoothstep(40.0, 160.0, -vP.z) * 0.045, 1.0); }',
+    fragmentShader: 'uniform vec3 uDia; varying vec3 vN, vP; varying float vA; void main() { float f = abs(dot(normalize(vN), normalize(vP))); gl_FragColor = vec4(uDia * f * f * f * (0.15 + 0.85 * vA) * smoothstep(0.0, 0.25, vA) * smoothstep(40.0, 160.0, -vP.z) * 0.032, 1.0); }',
   });
   const o = new THREE.Mesh(g, m), d = de.clone().sub(ate), l = d.length();
   o.position.copy(de).add(ate).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); o.scale.y = l;
