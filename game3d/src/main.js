@@ -573,7 +573,7 @@ function update(dt) {
   let ajuda = '';
   const bicho = dinos.nearest(player.x, player.y, 700, player.z), perigo = bicho && !bicho.dead && bicho.sp.aggressive;
   if (dCapy < 85 && capy.state !== 'flee') hint = capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)';
-  else if ((uso = movel())) hint = uso.texto;
+  else if (!vida.ocupado && (uso = movel())) hint = uso.texto;
   else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
   else if (!perigo && (ajuda = [vida.dica(), beira && !player.salta && !vida.ocupado ? (vida.acao() ? beira.replace(' ou E', '').replace(' · E — subir', '') : beira) : ''].filter(Boolean).join(' · '))) hint = ajuda;
   else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';

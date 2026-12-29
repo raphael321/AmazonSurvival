@@ -83,7 +83,7 @@ try {
     const e = await estado(); mede((e.bolsa.carne_assada || 0) + (e.bolsa.peixe_assado || 0) === 1, 'assado na mochila ' + JSON.stringify(e.bolsa));
   });
   await roda('cha', async () => {
-    await p.evaluate(() => { const g = __game; g.vida.cozinha.noFogo.slice().forEach((e) => g.vida.cozinha.tira(e)); g.itens.mochila.casas.fill(null); g.item('casca_ipe', 2); g.vida.v.febre = 60; g.vida.v.doente = 300; g.vida.cuia = { onde: 'mao', nivel: 1, tipo: 'barrenta' }; });
+    await p.evaluate(() => { const g = __game; g.vida.cozinha.noFogo.slice().forEach((e) => g.vida.cozinha.tira(e)); for (const id of ['carne_crua', 'peixe_cru']) g.itens.mochila.tira(id, g.itens.mochila.conta(id)); if (!g.itens.mochila.conta('cuia')) g.item('cuia', 1); g.item('casca_ipe', 2); g.vida.v.febre = 60; g.vida.v.doente = 300; g.vida.cuia = { onde: 'mao', nivel: 1, tipo: 'barrenta' }; });
     await vai(F.x + 75, F.y + 30, F.x, F.y); await espera(700); console.log((await estado()).dica); await foto('cha-febre'); await tecla('KeyE'); await ate(1.1); await foto('cha-1'); await fim(); await foto('cha-2');
     await p.evaluate(() => { __game.vida.cozinha.panela.t = 23.5; }); await espera(1200); await foto('cha-3'); await tecla('KeyE'); await fim(); const a = await estado(); mede(a.cuia.tipo === 'cha', 'chá pronto'); await tecla('KeyQ'); await ate(1.4); await foto('cha-4'); await ate(2.3); await foto('cha-5'); await fim(); await espera(3000);
     const b = await estado(); mede(b.febre < a.febre - 2, `febre de ${a.febre} para ${b.febre}`);
@@ -91,7 +91,7 @@ try {
   await roda('caca', async () => {
     await vai(F.x + 200, F.y + 200, F.x + 400, F.y + 300); await espera(500);
     const d = await p.evaluate(() => { const g = __game, P = g.player; g.dinos.enabled = true; const d = g.dinos.spawn('onca', P.x + 80, P.y + 40); d.z = g.world.groundZ(d.x, d.y); g.combat.hitAnimal(d, 999, d.x, d.y, d.z + 60); return [d.x, d.y]; });
-    await espera(2600); await vai(d[0] + 62, d[1] + 25, d[0], d[1]); await espera(400); console.log((await estado()).dica); await foto('caca-0');
+    await espera(2600); await vai(d[0] + 62, d[1] + 25, d[0], d[1]); await espera(400); console.log((await estado()).dica); console.log(await p.evaluate(() => { const g = __game, P = g.player, d = g.dinos.list.find((q) => q.dead); return JSON.stringify(d ? { dist: Math.round(Math.hypot(d.x - P.x, d.y - P.y)), pelvis: d.pelvis?.map((v) => Math.round(v)), boca: d.mouth?.map((v) => Math.round(v)), eu: [P.x, P.y, P.z].map(Math.round), z: Math.round(d.z), r: Math.round(d.bodyR), morto: d.deadT, carne: d.carneResta, ocupado: g.vida.ocupado, golpe: !!P.attack, chao: P.grounded, livre: g.vida.livre() } : 'nenhum morto'); })); await foto('caca-0');
     for (let i = 0; i < 4; i++) { await tecla('KeyE'); if (!i) { await ate(0.9); await foto('caca-1'); await ate(1.5); await foto('caca-2'); console.log('mão que puxa a', await mao('e'), 'cm'); await ate(2.45); await foto('caca-3'); await ate(2.8); await foto('caca-4'); } await fim(); }
     const e = await estado(); mede(e.bolsa.carne_crua >= 4, 'carne ' + JSON.stringify(e.bolsa)); await p.evaluate(() => { const g = __game; g.dinos.enabled = false; });
   });

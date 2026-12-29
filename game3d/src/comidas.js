@@ -144,7 +144,7 @@ export function casca() {
 /** Cuia de barro. agua(nivel 0 a 1, tipo): 'barrenta', 'clara', 'fervida' ou 'cha'; ferve: 0 a 1 mexe a superfície. */
 export function cuia() {
   const g = new THREE.Group(), corpo = malha(gomo(), materiais().cuia);
-  const mat = pinta('caldo', 'float f = nc(vec3(p.xz * 60.0, uAssa * 3.0)); c = vec3(1.0) * (0.85 + 0.3 * f); r = 0.08;'), sup = malha(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), mat);
+  const mat = pinta('caldo', 'float f = nc(vec3(p.xz * 60.0, uAssa * 3.0)); c = vec3(1.0) * (0.85 + 0.3 * f); r = 0.22;', { envMapIntensity: 0.3 }), sup = malha(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), mat);
   sup.castShadow = false; g.add(corpo, sup);
   const COR = { barrenta: '#5a4326', clara: '#26352c', fervida: '#33443c', cha: '#4a1d0b' };
   g.agua = (nivel, tipo = 'clara') => { sup.visible = nivel > 0.02; const y = U.lerp(-0.04, 0.018, nivel); sup.position.y = y; const r = U.lerp(0.04, 0.0765, Math.sqrt(U.clamp(nivel, 0, 1))); sup.scale.set(r, 1, r); mat.color.set(COR[tipo] || COR.clara); };

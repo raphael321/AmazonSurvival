@@ -63,9 +63,9 @@ export class Sobrevive {
     const a = this.vai, p = this.player;
     if (!a) return quer;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (Math.hypot(...quer) > 0.3 || (a.t > 2.2 && d > 20) || p.attack || p.swimming) { this.vai = null; return quer; }
+    if (Math.hypot(...quer) > 0.3 || (a.t > 3 && d > 20) || p.attack || p.swimming) { this.vai = null; return quer; }
     // chegou, ou algo barrou bem perto: o braço alcança
-    if (d < 5 || (a.t > 0.9 && d < 14 && Math.hypot(p.vx, p.vy) < 12) || a.t > 2.2) { this.vai = null; if (Math.hypot(p.vx, p.vy) > 60) { p.vx *= 0.5; p.vy *= 0.5; } a.comeca(Math.atan2(a.ponto.y - p.y, a.ponto.x - p.x)); return [0, 0]; }
+    if (d < 5 || (a.t > 0.9 && d < 14 && Math.hypot(p.vx, p.vy) < 12) || a.t > 3) { this.vai = null; if (Math.hypot(p.vx, p.vy) > 60) { p.vx *= 0.5; p.vy *= 0.5; } a.comeca(Math.atan2(a.ponto.y - p.y, a.ponto.x - p.x)); return [0, 0]; }
     const k = Math.min(0.9, 0.25 + d / 40);
     return [(dx / d) * k, (dy / d) * k];
   }
@@ -88,9 +88,9 @@ export class Sobrevive {
     const p = this.player; let m = null;
     for (const d of this.dinos.list) {
       if (!d.dead || !(d.carneResta > 0) || !d.pelvis || !d.mouth || d.deadT < 1.2) continue;
-      const [ax, ay] = d.pelvis, [bx, by] = d.mouth, t = U.clamp(((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1), 0, 0.6);
+      const [ax, ay] = d.pelvis, [bx, by] = d.mouth, t = U.clamp(((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1), 0, 0.75);
       const x = ax + (bx - ax) * t, y = ay + (by - ay) * t, dd = Math.hypot(p.x - x, p.y - y) || 1, r = (d.bodyR || 30);
-      if (dd < r + 80 && Math.abs(d.z - p.z) < 60 && (!m || dd < m.dd)) m = { d, x, y, dd, r, nx: (p.x - x) / dd, ny: (p.y - y) / dd };
+      if (dd < r + 110 && Math.abs(d.z - p.z) < 60 && (!m || dd < m.dd)) m = { d, x, y, dd, r, nx: (p.x - x) / dd, ny: (p.y - y) / dd };
     }
     return m;
   }
