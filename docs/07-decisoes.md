@@ -546,3 +546,16 @@ Raphael mostrou em vídeo: as folhas entre a câmera e o personagem viravam tira
 - **Regra nova: nenhuma folha muda de forma para abrir a vista.** Todo ponto de um talo e das folhas presas a ele recebe o mesmo giro em volta do pé (`deitaVista` em `src/vista.js`; pé e rumo do talo gravados em `aHaste` e `aRumo` por `src/rastro.js`). As normais giram junto.
 - **Árvores**: tronco e raiz ficam no lugar; cada folha sobe inteira, movida pelo centro (`aMeio`). Folha rente à lente se afasta inteira para fora da tela. Nada some.
 - **Lado da inclinação**: para fora da vista; no meio, para o lado da câmera. Com a passagem de um lado ao outro em 100 unidades, a ponta da planta anda por quadro 7,5% da altura (percentil 90, câmera girando 90 graus por segundo); com 30 unidades eram 43% e a planta chicoteava.
+
+### 2026-12-29 · Caverna refeita por dentro, com minérios
+
+Raphael pediu "cavernas bem modeladas com minérios". O túnel era um tubo e o salão uma bolha com cones e cristais que brilhavam sozinhos.
+
+- **Uma malha só** (`src/gruta.js`): a caverna é um campo de distância, e dele sai a malha do túnel, do salão e de três galerias com câmara no fundo, sem emenda. Montar custa 1,3 s no processador, dentro da abertura.
+- **Referência**: caverna em arenito da região de Presidente Figueiredo (Maroaga). Camadas deitadas que recuam e avançam, teto em degraus, pilares, lajes caídas e areia no piso. Sem estalactites grandes, que são de calcário. A forma é nossa, não é cópia de uma caverna.
+- **Luz**: os cristais luminosos saíram. A claridade desce por uma chaminé inclinada e acompanha a hora do dia. A tocha e a chaminé fazem sombra macia andando dentro de uma textura 3D com a distância até a parede, sem mapa de sombra. Eram três luzes de cristal; agora é uma, o que alivia todos os materiais do jogo.
+- **Minérios** (`src/minerio.js`): 15 veios, pintados na rocha e com pedaços encaixados num nicho. Hematita (túnel e salão), cassiterita, malaquita, ouro e ametista (galerias). Todos existem na Amazônia, mas não juntos numa caverna de arenito: isso é liberdade do jogo.
+- **Extração**: só com a picareta. O pedaço racha, cai, fica no chão e é recolhido com E. O que não cabe na mochila continua lá, e na parede sobra o toco. O inventário recebe tudo por `guardaMinerio`.
+- **Picareta** (`src/picareta.js`): pedra lascada, cabo e fibra, como a receita. O golpe é a mistura de uma pose alta e uma baixa conforme a altura do minério.
+- **Testes sem navegador**: `gruta.mjs` (anda da boca ao fundo de cada galeria e volta), `picareta.mjs` (altura do bico) e `minerio.mjs` (extrai os 15 veios com corpo e física: 90% das pancadas com o bico a até 1,3 cm do minério no corpo masculino e 5,1 cm no feminino).
+- **Lascas dentro da caverna** caíam na altura do morro lá em cima; agora usam o piso da caverna.
