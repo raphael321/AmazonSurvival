@@ -188,3 +188,9 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - `controle.js` ganhou `liga` e `desliga` de um recurso do HDRP por vez, para medir o peso de cada um.
 - **Primeiro FPS** (no editor, RTX 4050 de notebook, com outros programas abertos): 34 a 37 em 1080p e 24 em 1440p. Meta: 60.
 - Menu, criação de personagem, caminhada e sons (mata, rio, vento, aves, passos) funcionam em Play.
+
+## 2026-12-29 — Skills de gamedev e brief do protótipo Vagalume
+
+- 83 skills de `gamedev-skills/awesome-gamedev-agent-skills` (commit `07bce98`, Apache-2.0) em `.claude/skills/`. Instaladas com `-a claude-code --copy`: sem isso o instalador cria links simbólicos, que podem quebrar no Windows. Versões em `skills-lock.json`.
+- `design/game-brief.md` segue o modelo de uma página de `Donchitos/Claude-Code-Game-Studios` (commit `abc0de7`, MIT). O resto daquele repositório não foi instalado.
+- O protótipo é à parte: fica em `prototypes/vagalume/` e não toca em `game3d/`. O que o Raphael não disse está marcado *(guessed)* no brief.
