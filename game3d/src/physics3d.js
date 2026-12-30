@@ -74,7 +74,7 @@ export class Physics {
         p.phys.inverse = new THREE.Matrix4().copy(p.phys.m).invert();
         p.phys.scale = new THREE.Vector3().setFromMatrixScale(p.phys.m).x;
       }
-      out.push({ model, bvh: bvhFor(model), m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale, ponte: p.bridge || null });
+      out.push({ model, bvh: bvhFor(model), m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale, ponte: p.bridge || null, madeira: !!(p.tipo || p.bridge || p.sp?.startsWith('tronco')) });
     };
     for (const p of this.solidos(x, y, r + 400)) take(p);
     for (const p of w.extras) take(p);

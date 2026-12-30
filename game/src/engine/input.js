@@ -15,6 +15,9 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
+    // botão preso conta como tecla: Mouse0, Mouse2 (mousedown, porque com um botão já apertado o pointerdown do outro não vem)
+    canvas.addEventListener('mousedown', (e) => this.keys.add('Mouse' + e.button));
+    addEventListener('mouseup', (e) => this.keys.delete('Mouse' + e.button));
     canvas.addEventListener('pointermove', (e) => {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
