@@ -568,7 +568,7 @@ export function registra(pool, partes) {
   const esp = {};
   // o escaneamento do tronco_b tem 500 faces para 3 m e aparece facetado: usa a malha do tronco_a no mesmo comprimento
   const ta = partes.tronco_a__R, tb = partes.tronco_b__R;
-  if (ta && tb) {
+  if (ta && tb && !tb.fab) {
     const lado = (g) => { g.computeBoundingBox(); const v = g.boundingBox.getSize(new THREE.Vector3()); return Math.max(v.x, v.z); };
     const k = lado(tb.geometry) / lado(ta.geometry);
     partes = { ...partes, tronco_b__R: { ...ta, geometry: ta.geometry.clone().scale(k, k, k).rotateY(2.1) } };
