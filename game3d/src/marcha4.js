@@ -181,12 +181,13 @@ export class Quadrupede {
   }
 
   /** Depois do tronco posado: cada pata no seu lugar do mundo e a perna atrás dela. solto = 0 no chão, 1 no ar (pulo) ou nadando. */
-  pes(d, chao, { solto = 0, nado = 0, deita = 0, vz = 0, senta = 0, maos = 0, boca = null }) {
+  pes(d, chao, { solto = 0, nado = 0, deita = 0, vz = 0, senta = 0, maos = 0, boca = null, arma = 0, sapateia = 0, agil = 0, bote = 0 }) {
+    if (vz) this.vzUlt = vz; else if (bote && solto > 0.01) vz = this.vzUlt || 0; // pousou: a pose do ar se desfaz a partir da descida, sem voltar à da subida
     const { B, M, k, f, dt } = this, h = this.h * k, tau = 2 * PI, cx = cos(d.a), sx = sin(d.a);
     const vx = this.v > 0.02 * h ? this.vx : 0, vy = this.v > 0.02 * h ? this.vy : 0, tApoio = f.apoio * this.ciclo;
     B.group.updateMatrixWorld(true);
     // ponto do corpo (frente, lado) no mundo daqui a t segundos
-    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 : deita * P.l.alt * 0.16 + senta * P.l3 * 2.1)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
+    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 + arma * 0.13 * this.h : deita * P.l.alt * 0.16 + senta * P.l3 * 2.1 + arma * 0.16 * this.h)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
     for (const P of this.pernas) {
       const at = lerp((P.l.front ? f.par : 0) + (P.l.left ? 0 : 0.5), GALOPE[P.nome], M.galope ? this.galope : 0), ph = mod1(this.fase - at), C = P.C;
       if (!P.pe) {
@@ -197,15 +198,16 @@ export class Quadrupede {
       const pe = P.pe, andando = max(this.v, abs(this.giroV) * abs(P.casa.x) * k) > 0.045 * h;
       const agora = casa(P, 0), longe = hypot(pe.x - agora[0], pe.y - agora[1]), passo = (f.passada * h * f.apoio) / 2;
       if (!pe.ar) {
-        const sai = andando ? ph >= f.apoio && ph < 0.93 : longe > 0.13 * h && this.pernas.every((o) => o === P || !o.pe?.ar);
+        const sai = andando ? ph >= f.apoio && ph < 0.93 : longe > 0.13 * h && this.pernas.filter((o) => o !== P && o.pe?.ar).length < (agil > 0.3 ? 2 : 1); // agil: freou ou errou o bote e junta as patas depressa
         if (sai || longe > passo * 1.5 + 0.16 * h || ((P.erro || 0) > 0.05 * h && longe > 0.12 * h && this.pernas.filter((o) => o.pe?.ar).length < 2)) { pe.ar = true; pe.de = [pe.x, pe.y, pe.z, pe.g]; pe.rel = null; pe.t = 0; pe.ph0 = andando && ph >= f.apoio ? ph : f.apoio; pe.u0 = pe.u; }
         else pe.u = andando ? cl(ph / f.apoio, 0, 1) : pe.u + (0.4 - pe.u) * (1 - Math.exp(-dt * 7));
       }
       if (pe.ar) {
         const falta = andando && ph >= f.apoio ? (1 - ph) * this.ciclo : 0;
-        const novo = andando && ph >= f.apoio ? (ph - pe.ph0) / max(1 - pe.ph0, 0.02) : pe.t + dt / 0.34;
-        pe.t = max(pe.t, min(novo, pe.t + dt / 0.07)); if (andando && ph < f.apoio) pe.t = max(pe.t, 0) + dt / 0.12;
-        const [x, y, g] = casa(P, falta + (andando ? tApoio / 2 : 0));
+        const novo = andando && ph >= f.apoio ? (ph - pe.ph0) / max(1 - pe.ph0, 0.02) : pe.t + dt / lerp(0.34, 0.17, min(1, agil));
+        const era = pe.t; pe.t = max(pe.t, min(novo, pe.t + dt / 0.07)); if (agil > 0.3) pe.t = max(pe.t, era + dt / 0.2); // freando, o relógio do passo para: a pata não espera por ele no ar
+        if (andando && ph < f.apoio) pe.t = max(pe.t, 0) + dt / 0.12;
+        const adiante = falta + (andando ? tApoio / 2 : 0), [x, y, g] = casa(P, agil > 0.3 ? min(adiante, this.v / 1600) : adiante);
         pe.para = [x, y, chao(x, y), g]; pe.falta = falta;
         if (pe.t >= 1) { pe.ar = false; pe.x = x; pe.y = y; pe.z = pe.para[2]; pe.g = g; pe.t = 1; pe.u = 0; }
       }
@@ -214,7 +216,7 @@ export class Quadrupede {
       if (pe.ar) {
         const t = cl(pe.t, 0, 1), s = suave(t), r = cl((t - 0.05) / 0.85, 0, 1), t2 = r * r, t3 = t2 * r, volta = 0.85 * (1 - f.apoio) * this.ciclo,
           // visto do corpo: sai e chega recuando com o chão (não arrasta), sem passar muito do ponto na corrida
-          rec = -min(volta, 1.1 * tApoio), hm = 2 * t3 - 3 * t2 + r, hp = 3 * t2 - 2 * t3, cai = max(0, t - 0.42) / 0.58, sobe = min(1, t / 0.38), alto = (1 - (1 - sobe) ** 2.4) * (1 - cai * cai) * f.ergue * h * (P.l.front ? 1.1 : 0.7);
+          rec = -min(volta, 1.1 * tApoio), hm = 2 * t3 - 3 * t2 + r, hp = 3 * t2 - 2 * t3, cai = max(0, t - 0.42) / 0.58, sobe = min(1, t / 0.38), alto = (1 - (1 - sobe) ** 2.4) * (1 - cai * cai) * f.ergue * (1 - 0.65 * min(1, agil)) * h * (P.l.front ? 1.1 : 0.7);
         if (r <= 0) { px = pe.de[0]; py = pe.de[1]; } else if (r >= 1) { px = pe.para[0]; py = pe.para[1]; } else {
           pe.rel ||= [pe.de[0] - d.x, pe.de[1] - d.y];
           const ate = max(0, pe.falta - 0.1 * (1 - f.apoio) * this.ciclo);
@@ -232,13 +234,15 @@ export class Quadrupede {
         const s = suave(maos), l = boca.lado * P.lado, a1 = (maos * (1 - maos)) * 0.5 * h;
         px = lerp(px, boca.x - sx * l + cx * a1, s); py = lerp(py, boca.y + cx * l + sx * a1, s); pz = lerp(pz, boca.z, s); pg = d.a; incl = lerp(incl, 20, s); if (K) canela = lerp(canela, 250, s);
       }
+      if (sapateia && !P.l.front && !pe.ar) pz += max(0, sapateia * P.lado) * 0.09 * h; // antes do bote: as patas de trás pisam no lugar, uma de cada vez
       if (solto > 0.001) {
         // no ar: estica na subida, junta as patas à frente para receber na descida. Na água: rema
         const sobe = cl(vz / 300, -1, 1), rema = nado > 0.5 ? tau * (d.t * 1.5 + (P.l.front ? 0.25 : 0) + (P.l.left ? 0 : 0.5)) : 0;
         const N = M.nada?.[P.l.front ? 'frente' : 'tras'] || [0, 0.26, 0.3, 0.12]; // remada: centro e curso para a frente, altura e curso da pata
         const fr = nado > 0.5 ? N[0] + cos(rema) * N[1] : (P.l.front ? 0.38 : -0.42 * sobe + 0.06), ba = nado > 0.5 ? N[2] + N[3] * sin(rema) : 0.24 + (P.l.front ? 0.1 * sobe : -0.02);
-        const X = P.casa.x * k + fr * h, Z = P.casa.z * k; P.q.getWorldPosition(a);
-        const s = suave(solto); px = lerp(px, d.x + cx * X - sx * Z, s); py = lerp(py, d.y + sx * X + cx * Z, s); pz = lerp(pz, a.y - h * (1 - ba), s); pg = d.a; incl = lerp(incl, nado > 0.5 ? 20 + 30 * sin(rema) : (P.l.front ? 25 : 60), s); if (K) canela = lerp(canela, P.l.front ? 95 : 105, s);
+        const emp = P.l.front ? 0 : cl(vz / 260 + 0.75, -1, 1), fr1 = bote ? lerp(fr, P.l.front ? 0.58 + 0.12 * sobe : emp > 0 ? -0.95 * emp : -0.12 * emp, bote) : fr, ba1 = bote ? lerp(ba, P.l.front ? 0.42 + 0.16 * sobe : 0.2 + 0.12 * max(0, emp), bote) : ba; // bote: corpo esticado, mãos à frente e patas de trás empurrando
+        const X = P.casa.x * k + fr1 * h, Z = P.casa.z * k; P.q.getWorldPosition(a);
+        const s = suave(solto); px = lerp(px, d.x + cx * X - sx * Z, s); py = lerp(py, d.y + sx * X + cx * Z, s); pz = lerp(pz, a.y - h * (1 - ba1), s); pg = d.a; incl = lerp(incl, nado > 0.5 ? 20 + 30 * sin(rema) : (P.l.front ? 25 : 60 + 50 * bote * max(0, emp)), s); if (K) canela = lerp(canela, P.l.front ? 95 : bote ? lerp(105, emp > 0 ? 38 : 120, abs(emp) * bote) : 105, s);
         if (solto > 0.6) { pe.x = px; pe.y = py; pe.z = chao(px, py); pe.g = d.a; pe.ar = false; pe.u = 0.2; }
       }
       // troca brusca (parou no meio do passo, pata que teve de sair antes da hora): a diferença some em um décimo de segundo

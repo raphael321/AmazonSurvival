@@ -1,4 +1,5 @@
 import { CLIMA } from './clima.js';
+import { AVISO, arfa, rosna, urra } from './voz-onca.js';
 
 // Som: chuva criada na hora (Web Audio; o trovão está em trovao.js), mais gravações de mata, cachoeira e passos.
 // O navegador só libera áudio depois do primeiro clique ou tecla.
@@ -41,17 +42,10 @@ export class Som {
     this.buf.baque = this.faz(0.35, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.05 * (r() - a); d[i] = a * E(-t * 18) * 2.2 + S(6.283 * (70 - 60 * t) * t) * E(-t * 16) * 0.6; } });
     // bico na pedra: estalo seco, um tinido curto e a rocha respondendo
     this.buf.pedra = this.faz(0.4, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.5 * (r() - a); d[i] = a * E(-t * 120) * 1.5 + S(6.283 * 1730 * t) * E(-t * 62) * 0.2 + S(6.283 * 2890 * t + 0.7) * E(-t * 95) * 0.13 + S(6.283 * 240 * t) * E(-t * 40) * 0.4 + (t > 0.06 && Math.random() < 0.02 * E(-t * 11) ? r() * 0.32 : 0); } });
-    // rosnado: pulsos graves e irregulares da garganta, com sopro por cima
-    this.buf.rosnado = this.faz(0.85, 1, (d, sr) => {
-      let fase = 0, a = 0, b = 0, forca = 1;
-      for (let i = 0; i < d.length; i++) {
-        const t = i / d.length, w = r(); fase += (46 + 26 * S(Math.PI * t)) / sr;
-        if (fase >= 1) { fase -= 1; forca = 0.65 + 0.35 * Math.random(); }
-        a += 0.16 * (w - a); b += 0.035 * (a - b);
-        const pulso = E(-fase * 5) * forca, corpo = S(6.283 * 3 * fase) * 0.5 + S(6.283 * 5 * fase + 0.7) * 0.32 + S(6.283 * 8 * fase + 2) * 0.16;
-        d[i] = Math.tanh((corpo + (a - b) * 2.4) * pulso * 1.9) * Math.min(1, t * 9) * Math.min(1, (1 - t) * 3.2) * 0.8;
-      }
-    });
+    // a onça no ataque: rosnado do aviso, urro do salto e o ofegar de quem errou
+    this.buf.rosnado = this.faz(AVISO, 1, rosna); this.buf.urro = this.faz(0.5, 1, urra); this.buf.arfa = this.faz(1.45, 1, arfa);
+    // latido de alarme da capivara: curto e rouco
+    this.buf.latido = this.faz(0.16, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, f = 520 - 1500 * t; a += 0.35 * (r() - a); d[i] = Math.tanh((S(6.283 * f * t) + 0.5 * S(12.566 * f * t) + a * 1.6) * 1.6) * Math.min(1, t * 160) * E(-t * 24) * 0.8; } });
     // esturro da onça ao longe: uma série de urros curtos e roucos, que apressa e depois morre
     this.buf.esturro = this.faz(4.6, 1, (d, sr) => {
       const N = [0.1, 0.72, 1.28, 1.8, 2.29, 2.77, 3.27, 3.85]; let a = 0, b = 0, c = 0;
@@ -103,13 +97,16 @@ export class Som {
     return g;
   }
 
-  toca(nome, vol, tom = 1) {
+  /** lado: -1 esquerda, 1 direita. Devolve como calar o som antes do fim. */
+  toca(nome, vol, tom = 1, lado = 0) {
     const b = this.buf[nome];
     if (!b || this.ac.state !== 'running') return; // suspenso, os sons se juntariam e sairiam todos de uma vez
     const s = this.ac.createBufferSource(), g = this.ac.createGain();
     s.buffer = b; s.playbackRate.value = tom; g.gain.value = vol;
-    s.connect(g).connect(this.geral);
+    let fim = s.connect(g); if (lado) { const p = this.ac.createStereoPanner(); p.pan.value = lado; fim = fim.connect(p); }
+    fim.connect(this.geral);
     s.start();
+    return () => { const t = this.ac.currentTime; g.gain.setTargetAtTime(0, t, 0.03); s.stop(t + 0.2); };
   }
 
   /** o: { gruta 0..1, queda: [distância, lado -1..1], fase do passo, andando, correndo, piso } */
