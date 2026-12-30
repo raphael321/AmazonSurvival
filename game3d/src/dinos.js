@@ -46,6 +46,12 @@ export const SPECIES = {
     bodyW: 4, bodyH: 9, corpo: 16, galopa: true, onda: 9, vista: 1900, deita: 0.46, pasta: 1.2, senta: { gira: 0.7, avanca: 0.185, desce: -0.07, abaixa: 0.13 }, tomba: -0.42, cai: [-0.42, 0.3], reflexo: 0.3, maos: [0.205, -0.085, 0.017],
     pelo: { compr: 0.85, fio: 0.1, cai: 1.5, gris: 0.75, camadas: 0.8, alcance: 0.5 }, pele: { tam: 0.7, forca: 0.15, rugas: 0.15 },
   },
+  // paca: sai de noite, perto da água. Come de cabeça baixa (não segura comida com as mãos), gela ao ouvir gente e foge para o rio. ~70 cm
+  paca: {
+    nome: 'Paca', marcha: 'paca', biped: false, rig: 'paca', presa: true, noturna: true, swim: true, vau: 10, gela: 0.8, aggressive: false, habitat: 'mata', length: 36, walk: 24, run: 265, turn: 6, hp: 18, carne: 3,
+    bodyW: 7, bodyH: 13, corpo: 20, galopa: true, onda: 12, vista: 1900, deita: 0.3, pasta: 1.0, tomba: -0.3, cai: [-0.3, 0.25], reflexo: 0.3,
+    pelo: { compr: 0.42, fio: 0.095, cai: 1.5, gris: 0.25, camadas: 0.6, alcance: 0.55 }, pele: { tam: 0.9, forca: 0.15, rugas: 0.15 },
+  },
 };
 
 // ---------- um dinossauro ----------
@@ -126,7 +132,7 @@ export class Dino {
   // susto: herbívoro dispara para longe, caçador larga a caça por um tempo
   assusta(rumo, tempoS = 3) {
     if (this.dead || this.sp.cave) return;
-    if (this.sp.grazer || this.sp.presa) { this.desvio = 0; this.zig = 1; this.rumo = rumo; this.setState('flee', tempoS); }
+    if (this.sp.grazer || this.sp.presa) { this.rio = undefined; this.desvio = 0; this.zig = 1; this.rumo = rumo; this.setState('flee', tempoS); }
     else if (this.state === 'stalk' || this.state === 'roar') this.setState('retreat', 2.5);
     else if (this.state === 'rest') this.setState('idle', 1.5);
   }
@@ -261,7 +267,7 @@ export class Dino {
 
   // Bicho de caça: come, fareja, escuta. Quanto mais depressa alguém vem, de mais longe ela ouve; parado, passa despercebido.
   pensaPresa(dt, world, player) {
-    const sp = this.sp, surdo = 1 - 0.35 * tempo.chuva;
+    const sp = this.sp, surdo = (1 - 0.35 * tempo.chuva) * (sp.gela || 1), h = world.field.H(this.x, this.y); // quem gela deixa chegar mais perto antes de correr
     let foge = null, ouviu = null;
     for (const p of [player, ...(this.perigos || [])]) {
       if (p.dead) continue;
@@ -269,7 +275,7 @@ export class Dino {
       if (dist < ouve) { if (!foge || dist < foge.dist) foge = { p, dist }; } else if (dist < ouve * 1.7 && (p.ritmo || 0) > 12) ouviu = p;
     }
     const calma = this.state !== 'flee' && this.state !== 'vigia';
-    if (foge && this.state !== 'flee') { this.setState('flee', 2.2 + Math.random() * 1.5); this.rumo = null; this.zig = 0; this.lance = Math.random() < 0.5 ? 1 : -1; this.deQuem = foge.p; }
+    if (foge && this.state !== 'flee') { this.setState('flee', 2.2 + Math.random() * 1.5); this.rumo = null; this.rio = undefined; this.zig = 0; this.lance = Math.random() < 0.5 ? 1 : -1; this.deQuem = foge.p; }
     else if (ouviu && calma) { this.deQuem = ouviu; this.empe = this.state === 'come' || Math.random() < 0.5; this.setState('vigia', 2.5 + Math.random() * 3); }
     this.olha = null;
     if (!this.saiDaPedra(dt, world)) switch (this.state) {
@@ -277,10 +283,23 @@ export class Dino {
         const p = this.deQuem || player, longe = Math.atan2(this.y - p.y, this.x - p.x);
         this.zig -= dt;
         if (this.zig <= 0) { this.zig = 0.45 + Math.random() * 0.5; this.lance *= -1; this.desvio = this.lance * (0.35 + Math.random() * 0.5); }
+        if (sp.swim && h < -(sp.vau || 30)) { // no rio: mergulha, nada para longe e só volta à terra quando o perigo passou
+          this.ar = (this.ar || 0) + dt; this.preso = 0;
+          this.steer(dt, longe + this.desvio * 0.5, 105, world);
+          if (this.timer <= 0) { if (Math.hypot(p.x - this.x, p.y - this.y) > 650) this.setState('idle', 0.1); else this.timer = 0.8; }
+          break;
+        }
+        if (this.rio === null && (this.semRio = (this.semRio ?? 2.5) - dt) <= 0) { this.rio = undefined; this.semRio = 2.5; } // não achou ou não deu para chegar: tenta de novo de outro lugar
+        if (sp.swim && this.rio === undefined) this.rio = this.achaAgua(world, longe);
+        if (this.rio && this.preso < 0.4) {
+          const a = Math.atan2(this.rio[1] - this.y, this.rio[0] - this.x);
+          if (Math.cos(a - longe) < -0.35) this.rio = undefined; // o perigo ficou no caminho: procura outra saída
+          else { this.escala = Math.max(this.escala, 0.3); this.preso = this.speed < 60 ? (this.preso || 0) + dt : 0; this.timer = Math.max(this.timer, 0.5); this.steer(dt, a + this.desvio * 0.35, sp.run, world); break; }
+        }
         // encurralada no barranco ou na beira da água: escolhe a saída mais longe de quem persegue, e sem saída sobe o barranco
         this.preso = this.speed < 60 ? (this.preso || 0) + dt : 0;
         if (this.preso > 0.45) {
-          this.preso = 0; this.lado = -(this.lado || 1); this.desvio = 0; this.zig = 1.4;
+          this.preso = 0; if (this.rio) { this.semRio = 2.5; this.rio = null; } this.lado = -(this.lado || 1); this.desvio = 0; this.zig = 1.4;
           let melhor = null, nota = -1.2;
           for (let k = 0; k < 16; k++) {
             const a = longe + (k * Math.PI) / 8, n = Math.cos(a - longe) + Math.random() * 0.5;
@@ -304,6 +323,8 @@ export class Dino {
         const tx = this.target ? this.target[0] - this.x : 0, ty = this.target ? this.target[1] - this.y : 0;
         if (!this.target || this.timer <= 0 || Math.hypot(tx, ty) < 40) { this.setState('idle', 0.6 + Math.random() * 1.5); break; }
         this.steer(dt, Math.atan2(ty, tx), sp.walk * (this.pressa || 1), world);
+        if (this.margem && h > -12) this.escala = Math.max(this.escala, 0.3); // sobe o barranco da margem
+        if (this.margem && h > 6) { this.margem = false; this.home = [this.x, this.y]; } // saiu da água: passa a viver deste lado
         break;
       }
       case 'come': case 'fareja': case 'rest':
@@ -313,19 +334,49 @@ export class Dino {
       default: // parada um instante, escolhendo o que fazer
         this.want = 0;
         if (this.timer <= 0) {
-          const r = Math.random(), dorme = 0.55 * tempo.noite;
-          if (r < dorme) this.setState('rest', 12 + Math.random() * 14);
+          const r = Math.random(), dorme = sp.noturna ? 0.85 * (1 - tempo.noite) : 0.55 * tempo.noite;
+          if (h < (sp.vau ? 4 : -2)) { this.target = this.achaTerra(world, player); this.pressa = 2; this.margem = !!this.target; this.setState(this.target ? 'walk' : 'idle', this.target ? 40 : 1); } // na água não come nem dorme: vai para a margem
+          else if (r < dorme) this.setState('rest', 12 + Math.random() * 14);
           else if (r < dorme + 0.3) this.setState('come', 7 + Math.random() * 9);
           else if (r < dorme + 0.55) this.setState('fareja', 2 + Math.random() * 3);
-          else { this.target = this.pickTarget(world); this.pressa = Math.random() < 0.25 ? 2.4 : 0.8 + Math.random() * 0.5; this.setState(this.target ? 'walk' : 'idle', 4 + Math.random() * 7); }
+          else {
+            this.target = this.pickTarget(world);
+            // passeio não atravessa o rio: nadar é para fugir
+            if (this.target && [0.25, 0.5, 0.75, 1].some((m) => world.field.H(this.x + (this.target[0] - this.x) * m, this.y + (this.target[1] - this.y) * m) < -2)) { this.target = null; if ((this.ilhada = (this.ilhada || 0) + 1) > 5) { this.ilhada = 0; this.home = [this.x, this.y]; } } // a casa ficou do outro lado: muda de casa
+            this.pressa = Math.random() < 0.25 ? 2.4 : 0.8 + Math.random() * 0.5; this.setState(this.target ? 'walk' : 'idle', 4 + Math.random() * 7); }
         }
     }
     const vai = (n, alvo, r) => { this[n] = (this[n] || 0) + (alvo - (this[n] || 0)) * (1 - Math.exp(-dt * r)); };
     const parada = this.speed < 6;
     vai('rest', this.state === 'rest' ? 1 : 0, this.state === 'flee' ? 9 : 1.5);
-    vai('senta', parada && (this.state === 'come' || (this.state === 'vigia' && this.empe)) ? 1 : 0, this.state === 'flee' ? 14 : 4);
+    vai('fundo', this.state === 'flee' && this.swim > 0.6 && (this.ar || 0) < 12 ? 1 : 0, 3); if (this.swim < 0.3) this.ar = 0;
+    vai('senta', sp.senta && parada && (this.state === 'come' || (this.state === 'vigia' && this.empe)) ? 1 : 0, this.state === 'flee' ? 14 : 4);
     vai('maos', this.state === 'come' && this.senta > 0.85 && this.timer > 0.7 ? 1 : 0, this.state === 'flee' ? 18 : 6);
     vai('fareja', this.state === 'fareja' || (this.state === 'come' && this.senta < 0.5) ? 1 : 0, 5);
+  }
+
+  // a água funda mais perto que não fica do lado do perigo
+  achaAgua(world, longe) {
+    for (let r = 80; r <= 720; r += 60) {
+      let melhor = null, nota = -0.2;
+      for (let k = 0; k < 14; k++) { const a = longe + (k * Math.PI) / 7, n = Math.cos(a - longe), x = this.x + Math.cos(a) * r, y = this.y + Math.sin(a) * r; if (n > nota && world.field.H(x, y) < -34) { nota = n; melhor = [x + Math.cos(a) * 60, y + Math.sin(a) * 60]; } }
+      if (melhor) return melhor;
+    }
+    return null;
+  }
+
+  // de dentro do rio: a margem baixa mais perto que não seja a de quem a espantou
+  achaTerra(world, player, giro = 0) {
+    const p = this.deQuem && !this.deQuem.dead ? this.deQuem : player, f = world.field;
+    for (const longe of [600, 380, 0]) for (let r = 60; r <= 1100; r += 60) {
+      let melhor = null, nota = 1e9;
+      for (let k = 0; k < 16; k++) {
+        const a = this.a + giro + (k * Math.PI) / 8, x = this.x + Math.cos(a) * r, y = this.y + Math.sin(a) * r, h = f.H(x, y), n = Math.abs(angDiff(this.a + giro, a));
+        if (n < nota && h > 8 && h < 90 && Math.hypot(x - p.x, y - p.y) > longe && f.slope(x, y) < 0.9 && this.okGround(world, x, y)) { nota = n; melhor = [x + Math.cos(a) * 50, y + Math.sin(a) * 50]; }
+      }
+      if (melhor) return melhor;
+    }
+    return null;
   }
 
   // bote: o tempo no ar e a velocidade saem da distância, para cair no jogador e não onde calhar
@@ -418,9 +469,12 @@ export class Dino {
     return false;
   }
 
+  // bicho pequeno que nada: no raso as patas vão no fundo do rio, e não na superfície
+  leito(h) { return this.sp.vau && h < 0 ? Math.max(-this.sp.vau, h) * (1 - this.swim) : 0; }
+
   // levou um golpe: fica bravo por um tempo (herbívoros só atacam assim)
   provoke() {
-    if (this.sp.presa) { this.setState('flee', 4); return; }
+    if (this.sp.presa) { this.rio = undefined; this.setState('flee', 4); return; }
     this.angry = 25;
     if (this.state !== 'chase') this.setState('roar', 1.2);
   }
@@ -464,6 +518,7 @@ export class Dino {
       if (this.state !== 'walk' && !(this.angry > 0) && !this.ronda) this.medo = 4;
       // procura um lugar com o caminho livre na saída
       this.target = null;
+      if (this.margem) this.target = this.achaTerra(world, player, this.lado * (1 + Math.random())); // outro ponto da margem
       for (let k = 0; k < 6 && !this.target; k++) { const p = this.pickTarget(world), a = p && Math.atan2(p[1] - this.y, p[0] - this.x); if (p && [30, 80, 140].every((m) => this.okGround(world, this.x + Math.cos(a) * m, this.y + Math.sin(a) * m))) this.target = p; }
       if (!this.target) this.escala = Math.max(this.escala, 5); // sem saída por lado nenhum: já começa a subir, em vez de ficar parada
       this.setState(this.target ? 'walk' : 'idle', this.target ? 8 : 0.6);
@@ -474,10 +529,11 @@ export class Dino {
     // entrou correndo ou caiu do bote dentro d'água
     if (this.naAgua && ((!eraAgua && this.speed > 90) || (this.noAr && !noAr))) respingaAgua(this.x, this.y, clamp(this.speed / 350, 0.3, 1), sp.onda || 25);
     this.noAr = noAr;
-    const swimT = sp.swim && h < -30 ? 1 : 0;
-    this.swim += (swimT - this.swim) * (1 - Math.exp(-dt * 2));
+    const swimT = sp.swim && h < -(sp.vau || 30) ? 1 : 0;
+    this.swim += (swimT - this.swim) * (1 - Math.exp(-dt * (sp.vau ? 5 : 2)));
+    if (this.dead && this.fundo) this.fundo *= Math.exp(-dt * 1.2); // abatida no mergulho: o corpo sobe e boia
     // chão: terreno (água rasa = superfície) ou, na caverna, o piso dela
-    const g = sp.cave ? world.floorAt(this.x, this.y, this.z) : Math.max(0, h);
+    const g = sp.cave ? world.floorAt(this.x, this.y, this.z) : Math.max(0, h) + this.leito(h);
     if (isFinite(g)) this.z += (g - this.z) * (1 - Math.exp(-dt * 30)); // rápido: na encosta, correndo, o corpo ficava meio metro no ar
     // mordida
     if ((sp.aggressive || this.angry > 0) && (this.state === 'charge' || this.state === 'leap') && this.biteCd <= 0 && this.mouth) {
@@ -517,6 +573,7 @@ export class Dinos {
   spotFor(kind, cx, cy, rMin, rMax) {
     const w = this.world, f = w.field;
     for (let k = 0; k < 400; k++) {
+      if (kind === 'paca' && k > 24) return null; // poucas tentativas por vez: sem rio por perto não nasce, e a busca não pesa no quadro
       const a = Math.random() * Math.PI * 2, r = rMin + Math.random() * (rMax - rMin);
       const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
       const h = f.H(x, y), s = f.slope(x, y), v = this.vista;
@@ -529,7 +586,9 @@ export class Dinos {
         continue;
       }
       if (h < 10 || barrado(w, x, y, 80)) continue;
-      if ((kind === 'pycno' || kind === 'onca' || kind === 'cutia') && !f.forest(x, y) && k < 300) continue;
+      if ((kind === 'pycno' || kind === 'onca' || SPECIES[kind].presa) && !f.forest(x, y) && k < 300) continue;
+      // a paca vive perto do rio
+      if (kind === 'paca' && ![0, 1, 2, 3, 4, 5, 6, 7].some((i) => f.H(x + Math.cos(i * 0.785) * 420, y + Math.sin(i * 0.785) * 420) < -34)) continue;
       if (kind === 'amazon' && f.forest(x, y) && k < 300) continue;
       return [x, y];
     }
@@ -590,15 +649,15 @@ export class Dinos {
     // longe demais: some; população repõe longe da vista
     this.todos = this.todos.filter((d) => {
       // longe demais some; abatido fica d.guarda segundos no chão
-      const keep = Math.hypot(d.x - player.x, d.y - player.y) < 6000 && !(d.dead && d.deadT > d.guarda);
+      const keep = Math.hypot(d.x - player.x, d.y - player.y) < (d.sp.noturna && !d.dead && tempo.noite < 0.1 ? 1950 : 6000) && !(d.dead && d.deadT > d.guarda); // de dia a paca volta para a toca quando ninguém está perto
       if (!keep && d.body) d.body.dispose();
       return keep;
     });
-    const want = { amazon: 3, pycno: 1, oxalaia: 1, onca: this.rigs && this.rigs.onca ? 1 : 0, cutia: this.rigs && this.rigs.cutia ? 3 : 0 };
+    const want = { amazon: 3, pycno: 1, oxalaia: 1, onca: this.rigs && this.rigs.onca ? 1 : 0, cutia: this.rigs && this.rigs.cutia ? 3 : 0, paca: this.rigs && this.rigs.paca && tempo.noite > 0.3 ? 2 : 0 }; // a paca só sai no escuro
     for (const k of GUARDADOS) want[k] = 0;
     for (const d of this.list) want[d.kind]--;
     for (const kind of Object.keys(want)) if (want[kind] > 0 && Math.random() < dt * 0.3) {
-      const s = this.spotFor(kind, player.x, player.y, ...(kind === 'cutia' ? [1950, 3100] : [2600, 4200])); // a pequena some no mato bem antes
+      const s = this.spotFor(kind, player.x, player.y, ...(SPECIES[kind].presa ? [1950, 3100] : [2600, 4200])); // a pequena some no mato bem antes
       if (s) this.spawn(kind, s[0], s[1]);
     }
     const naCaverna = !!this.world.cave && this.world.cave.inside(player.x, player.y, player.z);
