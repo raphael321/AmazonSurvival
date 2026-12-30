@@ -728,3 +728,18 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Corpo da capivara contra a mata:** dois círculos, no meio e na cabeça, para o focinho não entrar no tronco. A pé, a pessoa não atravessa o bicho; a domada dá licença.
 - **Provas:** `tools/estudio/montar.mjs` (contato, alcance e trancos, sem navegador), `montado.mjs` (fotos) e `cavalga.mjs` (o jogo de verdade, quadro a quadro).
 - **Na caverna** ela entra com gente no lombo, na velocidade de fora, e dá para descer lá dentro (a profundidade da caverna contava como água).
+
+## 2026-12-30: canoa, cheia e seca
+
+- **O rio tem um ano de três dias** (72 horas do relógio do jogo; `HORAS` em `src/nivel.js`). Ele sobe 54 cm e desce 56 cm em volta do nível em que o mapa foi feito. Dormir também conta. Num jogo novo ou salvo antes disto, começa no nível de sempre, subindo. Na Amazônia a variação real é de 4 a 15 m (aguasamazonicas.org); aqui é menor para o mapa de 1 km continuar jogável.
+- **O chão não muda, só a água.** `field.H(x, y)` é a altura fixa do chão; `field.A(x, y)` é a altura contada a partir da água de agora; `RIO.z` é o nível. **Código novo que pergunta "é água?" usa `A` ou `RIO.z`, nunca `H < 0`.** Os shaders leem o mesmo número em `uNivel`. Nenhuma planta, pedra ou construção some por causa do rio.
+- **Na cheia** a várzea alaga, a fogueira no baixo apaga e a canoa entra na mata. **Na seca** aparecem praias. O canal ficou mais fundo para continuar havendo rio. Oito das 23 pontes ficam com água por cima do tabuleiro na cheia, e ainda dá para atravessá-las a pé.
+- **Casa de palafita:** a fundação sempre nasceu 75 cm acima da água, então o piso fica seco no auge da cheia. Quem põe móvel ou fogueira em lugar baixo recebe o aviso "Na cheia a água chega até aqui".
+- **A boca da caverna** ganhou um terraço 13 unidades acima da cheia, e a primeira descida ficou um pouco mais íngreme para o interior continuar quase igual.
+- **`CLIMA.estiagem`** vai de 0 (cheia) a 1 (seca). É para o fogo no mato.
+- **A canoa** é de um tronco só, aberto a fogo, como descreveu o padre João Daniel no século 18 (periodicos.ufpa.br, Amazônica, 16595). Tem 4,2 m por 74 cm; as medidas são estimativa nossa. Custa 20 madeiras, 4 carvões e 2 cordas, e se faz perto da água. Não copia o casco de nenhum povo em particular.
+- **Como se usa:** E na ponta empurra pela areia; boiando, E entra. W rema para onde a câmera olha, A e D viram, S volta, Shift força e cansa. E sai: no raso, de pé; no fundo, nadando. Largada, ela fica onde está e sobe e desce com o rio. Não se usa arma a bordo.
+- **Remada:** um lado por vez, com troca de lado no alto; para virar, rema-se por fora da curva. Tempos da puxada e giro do tronco partem de medidas de canoagem (PMC3737920), suavizados para um passeio. 1,8 m/s no calmo e cerca de 3 m/s forçando (nadar: 1 a 1,6).
+- **Arquivos:** `src/canoa.js` (contas e teclas), `canoa-corpo.js` (forma), `remada.js` (corpo de quem rema, entra, sai e empurra). O shader da água não desenha dentro das duas canoas mais perto.
+- **Provas:** `paredes.mjs rio.js`, `paredes.mjs canoa-jogo.js`, `canoa-foto.mjs` (provador) e `aberto.mjs` (deixa o jogo de verdade aberto e roda cenas nele).
+- **Falta:** FPS na RTX; som próprio do remo (usa os sons que já existiam); bicho não sobe nem vira a canoa; não dá para pescar a bordo.

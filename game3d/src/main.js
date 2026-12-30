@@ -759,7 +759,7 @@ function update(dt) {
   gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
   vida.camera(dt, gameCam);
   { const [a, b] = vida.tontura(); gameCam.yaw += a - (vida.gx || 0); gameCam.pitch += b - (vida.gy || 0); vida.gx = a; vida.gy = b; }
-  gameCam.update(dt, player.x, player.y, player.z + montaria.alto, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y)); // por cima do rio, a câmera fica fora d'água
+  gameCam.update(dt, player.x, player.y, player.z + montaria.alto + canoas.alto, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y)); // por cima do rio, a câmera fica fora d'água
   camera.updateMatrixWorld(); obras.yaw = gameCam.yaw; obras.update(dt, player, camera);
   molha(CLIMA.molhado * (1 - caveLight));
   tempo.update(dt, player, camera, caveLight);

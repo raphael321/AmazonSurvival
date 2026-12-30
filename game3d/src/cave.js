@@ -34,6 +34,7 @@ export class Cave {
 
   // ponto plano em terra, perto do início, com o morro subindo atrás (o túnel fica enterrado)
   find(sx, sy) {
+    this.world.field.alto = null; // procura no relevo de origem, sem o terraço da caverna de antes
     const f = this.world.field;
     let best = null;
     for (let r = 500; r <= 2600; r += 150)
@@ -60,7 +61,7 @@ export class Cave {
     const f = this.world.field, S = this.size;
     this.site = site;
     // a boca é uma descida para baixo do nível do rio: fica num terraço que a cheia não alcança
-    const antes = site.h, x0 = site.x + site.front[0] * this.size * 0.34, y0 = site.y + site.front[1] * this.size * 0.34, piso0 = Math.min(antes, f.H(x0, y0));
+    f.alto = null; const antes = f.H(site.x, site.y), x0 = site.x + site.front[0] * this.size * 0.34, y0 = site.y + site.front[1] * this.size * 0.34, piso0 = Math.min(antes, f.H(x0, y0));
     f.alto = { ...this.trecho(site), r: 175, some: 430, h: CHEIA + 13 };
     site.h = f.H(site.x, site.y);
     const [fx, fy] = site.front, inx = -fx, iny = -fy;

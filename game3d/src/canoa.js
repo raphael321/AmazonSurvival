@@ -28,7 +28,7 @@ bool noCasco(vec2 p) {
   for (int i = 0; i < 2; i++) {
     vec2 d = p - uCanoas[i].xy, f = uCanoas[i].zw;
     float t = abs(dot(d, f)) / ${G.toFixed(1)}, l = abs(dot(d, vec2(f.y, -f.x)));
-    if (t < 0.93 && l < (0.075 + ${(CASCO.boca - 0.075).toFixed(3)} * pow(max(0.0, 1.0 - pow(t, 2.5)), 0.85)) * 45.0 - 1.6) return true;
+    if (t < 0.67 && l < ((0.075 + ${(CASCO.boca - 0.075).toFixed(3)} * pow(1.0 - pow(t, 2.5), 0.85)) * 48.0 - 1.0) * (0.82 - 0.16 * t * t)) return true; // o vão do casco na linha d'água; nas pontas ele é madeira cheia
   }
   return false;
 }`;
@@ -41,6 +41,8 @@ export class Canoas {
     this.obras.canoas = this; this.obras.geo.canoa = this.geo; this.obras.corpos.canoa = { geometry: this.geo };
   }
 
+  /** Quanto o alvo da câmera desce com quem está sentado: a canoa sai de trás da barra de itens. */
+  get alto() { return this.ativo ? -20 * suave(0.3, 1, this.u) : 0; }
   /** O corpo do jogador é da canoa: entrando, sentado ou saindo. */
   get ativo() { return this.estado === 'entra' || this.estado === 'dentro' || this.estado === 'sai'; }
   get dentro() { return this.estado === 'dentro'; }
@@ -78,7 +80,7 @@ export class Canoas {
   assenta(c, dt) {
     const P = this.plano(c), z = (P.a + P.b) / 2, bico = Math.atan2(P.a - P.b, 2 * G), F = this.world.field, [ex, ey] = this.em(c, 0, 11), [dx, dy] = this.em(c, 0, -11);
     const rola = P.toca ? prende(Math.atan2(F.H(dx, dy) - F.H(ex, ey), 22), -0.35, 0.35) * suave(0, 0.7, P.toca) * (RIO.z - CALA > F.H(c.x, c.y) + 3 ? 0.2 : 1) : 0; // positivo: borda esquerda desce
-    c.toca = P.toca; c.boia = P.fundo;
+    c.toca = P.toca; c.boia = P.fundo; c.alto = -CALA - P.fundo; // alto: o ponto mais alto do chão sob a quilha, a partir da água
     if (!dt) { c.z = z; c.bico = bico; c.rola = rola; c.vb = c.vr = c.vz = 0; return; }
     c.t += dt;
     const livre = 1 - Math.min(1, P.toca * 2.5), onda = livre * (Math.sin(c.t * 1.3) * 0.5 + Math.sin(c.t * 2.1 + 1) * 0.3), n = Math.max(1, Math.ceil(dt * 90)), h = dt / n;
@@ -153,7 +155,7 @@ export class Canoas {
   // ---------- empurrar ----------
   pega(c) {
     const { s } = this.longe(c), ponta = s >= 0 ? 1 : -1; this.c = c; // vai para a ponta mais perto
-    const [x, y] = this.em(c, ponta * (G + 22));
+    const [x, y] = this.em(c, ponta * (G + 17));
     this.vida.chega(x, y, { x: c.x, y: c.y }, () => { if (!this.lista.includes(c)) return; this.estado = 'empurra'; this.ponta = ponta; this.t = 0; this.v = 0; this.volta0 = null; this.som('madeira', 0.16, 0.9); });
     this.estado = 'vai'; this.t = 0;
   }
@@ -174,17 +176,17 @@ export class Canoas {
     // quem empurra também esbarra: a canoa cede para o lado; sem lugar para o corpo, os dois param
     let x, y, livre = false;
     for (let i = 0; i < 3 && !livre; i++) {
-      [x, y] = this.em(c, e * (G + 22)); const q = { x, y, z: p.z, height: 88, grounded: true, swimming: false }; this.world.resolve(q, 11, px, py);
+      [x, y] = this.em(c, e * (G + 17)); const q = { x, y, z: p.z, height: 88, grounded: true, swimming: false }; this.world.resolve(q, 11, px, py);
       const dx = q.x - x, dy = q.y - y; livre = Math.hypot(dx, dy) < 1.5; if (!livre) { const t = Math.min(1, 3 / Math.hypot(dx, dy)); c.x += dx * t; c.y += dy * t; }
     }
-    if (!livre) { const [a, b] = this.em(c, e * (G + 22)), q = { x: a, y: b, z: p.z, height: 88, grounded: true, swimming: false }; this.world.resolve(q, 11, px, py); livre = Math.hypot(q.x - a, q.y - b) < 7; x = q.x; y = q.y; }
-    if (!livre || this.apertada(c)) { c.x = x0; c.y = y0; c.ang = a0; this.v = 0; [x, y] = this.em(c, e * (G + 22)); if (Math.hypot(x - px, y - py) > 7) { x = px; y = py; } }
+    if (!livre) { const [a, b] = this.em(c, e * (G + 17)), q = { x: a, y: b, z: p.z, height: 88, grounded: true, swimming: false }; this.world.resolve(q, 11, px, py); livre = Math.hypot(q.x - a, q.y - b) < 7; x = q.x; y = q.y; }
+    if (!livre || this.apertada(c)) { c.x = x0; c.y = y0; c.ang = a0; this.v = 0; [x, y] = this.em(c, e * (G + 17)); if (Math.hypot(x - px, y - py) > 7) { x = px; y = py; } }
     p.vx = dt > 0 ? prende((x - px) / dt, -200, 200) : 0; p.vy = dt > 0 ? prende((y - py) / dt, -200, 200) : 0; p.x = x; p.y = y; p.time += dt; p.running = false;
     p.angle += prende(dif(Math.atan2(fy, fx), p.angle), -7 * dt, 7 * dt);
     p.z = this.world.stepZ(p, dt); c.prop.phys = c.phys;
-    const v = Math.abs(this.v); this.arrasto = (this.arrasto || 0) + v * dt; if (this.arrasto > 34) { this.arrasto = 0; if (c.toca > 0.2) this.som('passo', 0.2, 0.6); }
+    const v = Math.abs(this.v); this.arrasto = (this.arrasto || 0) + v * dt; if (this.arrasto > 34) { this.arrasto = 0; if (c.toca > 0.2) this.som('arrasto', 0.26, 0.85 + Math.random() * 0.25); }
     if (v > 8 && c.boia > -4) { const [ax, ay] = this.em(c, -e * G * 0.8); tocaAgua(ax, ay, 14, 0.3); }
-    p.empurraCanoa = { esforco: suave(4, 26, v) * (this.v > 0 ? 1 : -1), maos: [1, -1].map((l) => { const t = e * 0.965; _v.set(l * -e * (meiaBoca(t) * 0.55), CASCO.alto + 0.12, t * CASCO.meio).applyMatrix4(c.malha.matrixWorld); return _v.clone(); }) };
+    p.empurraCanoa = { esforco: suave(4, 26, v) * (this.v > 0 ? 1 : -1), maos: [1, -1].map((l) => { const t = e * 0.98; _v.set(l * -e * (meiaBoca(t) * 0.55), CASCO.alto + 0.245, t * CASCO.meio).applyMatrix4(c.malha.matrixWorld); return _v.clone(); }) };
     if (p.swimming) { this.solta(); this.avisa('Aqui não dá pé: suba na canoa', '#f2c14e'); }
   }
 
@@ -263,7 +265,7 @@ export class Canoas {
     if (mag > 0.15) { this.freia = false; if (Math.cos(d) < -0.55 && c.u < 45) { re = true; d = -dif(Math.atan2(-qy, -qx), c.ang) * -1; } }
     if (this.freia) { re = c.u > 0; if (Math.abs(c.u) < 25) { this.freia = false; this.apeia(); } }
     // encalhada com água funda para o lado em que se rema: finca o remo no fundo e ela solta
-    const e = re ? -1 : 1, F = this.world.field; this.desatola = c.toca > 0.2 && mag > 0.15 && F.H(...this.em(c, e * G * 1.25)) < F.H(...this.em(c, e * G * 0.2)) - 1.5;
+    const e = re ? -1 : 1, F = this.world.field; this.desatola = c.toca > 0.2 && mag > 0.15 && F.A(...this.em(c, e * G * 1.25)) < -1 && c.alto < 8;
     const quer = mag > 0.15 || this.freia;
     this.rema += ((quer ? 1 : 0) - this.rema) * aprox(dt, quer ? 5 : 2.4); this.forte = (this.forte || 0) + ((corre && quer && !re ? 1 : 0) - (this.forte || 0)) * aprox(dt, 3);
     // de que lado: para virar, rema-se do lado de fora da curva; reto, troca de vez em quando

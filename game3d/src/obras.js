@@ -5,7 +5,7 @@ import { bvhFor } from './physics3d.js';
 import { materialDeObra, carregaTexturasDeObra } from './obra-material.js';
 import { Casa, ALTO, camadaDe, deBorda } from './casa.js';
 import { ITENS, OBRAS, Mochila, mochila } from './itens.js';
-import { RIO } from './nivel.js';
+import { RIO, CHEIA } from './nivel.js';
 
 // Construções: a peça fantasma que encaixa, colocar, desmontar, abrir porta, baú, rede e fogueira.
 // As regras de encaixe ficam em casa.js. O desenho é do PropPool, como a mata: cada peça é um objeto de world.obras
@@ -427,6 +427,7 @@ export class Obras {
     this.som('madeira', 0.55, 0.8); setTimeout(() => this.som('baque', 0.35, 1.2), 130);
     this.lascas(p, 7);
     if (t === 'canoa') this.escolhe(null); // uma basta
+    else if (O.movel && !O.linha && p.z < CHEIA) this.aviso('Na cheia a água chega até aqui');
     this.mudou = true;
     return true;
   }

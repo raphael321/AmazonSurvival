@@ -2,7 +2,7 @@
 // De dia dorme, de noite anda e come; foge para o rio, mergulha, não fica presa e volta à terra; nasce só no escuro e perto da água.
 import { abre } from './cru.mjs';
 const { THREE, World3D, Dinos, CLIMA } = await abre("export { World3D } from './world3d.js'; export { Dinos } from './dinos.js'; export { CLIMA } from './clima.js';"), HZ = 60;
-const mundo = { groundZ: () => 40, floorAt: () => 40, naRocha: () => false, streamer: { propsNear: () => [] }, field: { H: () => 40, slope: () => 0, forest: () => true } }, f0 = Math.round;
+const mundo = { groundZ: () => 40, floorAt: () => 40, naRocha: () => false, streamer: { propsNear: () => [] }, field: { H: () => 40, A: () => 40, slope: () => 0, forest: () => true } }, f0 = Math.round;
 let falhou = 0; const confere = (nome, ok, txt) => { if (!ok) falhou++; console.log(`${ok ? 'ok ' : 'NÃO'} ${nome}: ${txt}`); };
 const D1 = (W) => { const D = new Dinos(null, W); D.spotFor = () => null; return D; };
 CLIMA.noite = 1;

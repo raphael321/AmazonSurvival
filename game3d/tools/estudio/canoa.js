@@ -11,7 +11,7 @@ window.monta = async () => {
   const W = (window.W = { field: F, extras: [], obras: [], cut: new Set(), streamer: { propsNear: () => [] }, physics: { bodiesNear: () => [], pushOut: () => false }, empurraDoTronco: () => false, noTronco: () => false, resolve() {}, groundZ: (x, y) => Math.max(F.H(x, y), RIO.z - 56), stepZ: (e) => { const h = F.H(e.x, e.y); e.swimming = h < RIO.z - 54; return e.swimming ? RIO.z - 56 : h; } });
   const p = (window.p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, grounded: true, weapon: 'facao', hp: 100, time: 0 });
   const vida = { get vai() { return null; }, ocupado: false, chega(x, y, ponto, f) { p.x = x; p.y = y; p.z = W.stepZ(p); p.angle = Math.atan2(ponto.y - y, ponto.x - x); assenta(0.6); setTimeout(f); } };
-  const obras = { geo: {}, corpos: {}, matSolto: materialDeObra(), prop: (tipo, m, d) => { const q = { m, phys: { inverse: null }, ...d }; W.obras.push(q); return q; } };
+  const obras = { esconde() {}, geo: {}, corpos: {}, matSolto: materialDeObra(), prop: (tipo, m, d) => { const q = { m, phys: { inverse: null }, ...d }; W.obras.push(q); return q; } };
   window.C = new Canoas({ scene: window.P.scene, world: W, player: p, obras, vida, avisa: (t) => console.log(t), som() {}, tranco() {} });
 };
 const assenta = (s) => { for (let i = 0; i < s * 60; i++) window.passa({}); };
@@ -31,6 +31,6 @@ window.folha = async (cenas, vistas, w, h) => {
   for (const q of cenas) { await prepara(q); let t = 0, S = null; const R = P.passo.remada, m = { Left: 0, Right: 0 }; R.erro = {}; R.pico = 0;
     for (const T of q.tempos) { while (t < T - 1e-6) { t += 1 / 60; passa(q); for (const k of ['Left', 'Right']) m[k] = Math.max(m[k], R.falta[k]); if (q.serie) (S ||= []).push([+t.toFixed(2), +C.fase.toFixed(2), +C.k.toFixed(1), +R.w.toFixed(2), ...['Left', 'Right'].map((k) => Math.round(R.falta[k] * 100)), Math.round(R.deb)].join(' ')); }
       vistas.forEach((v, j) => { x.drawImage(foto2(v, w, h), w * i, h * j, w, h); if (!j) { x.fillStyle = '#fff'; x.font = '15px sans-serif'; x.fillText(`${q.nome || ''} ${t.toFixed(2)} f${C.fase.toFixed(2)}`, w * i + 6, 18); } }); i++; }
-    L.push({ nome: q.nome, falta: m, erro: R.erro, pico: R.pico, u: C.lista[0].u, estado: C.estado, x: C.lista[0].x, serie: S?.filter((_, i) => i % q.serie === 0) }); }
+    L.push({ nome: q.nome, falta: m, fim: { ...R.falta }, erro: R.erro, pico: R.pico, u: C.lista[0].u, estado: C.estado, x: C.lista[0].x, serie: S?.filter((_, i) => i % q.serie === 0) }); }
   return [cv.toDataURL('image/jpeg', 0.9), L];
 };

@@ -134,16 +134,16 @@ export class Remada {
   }
 
   /** Empurrar pela ponta: antes das pernas, a bacia desce e recua. k: 0 a 1. */
-  abaixa(k) { const e = this.e; e.posBacia.y -= 0.13 * k; e.posBacia.z -= 0.16 * k; e.poe('Hips', e.D.Hips.clone().premultiply(gira(20 * k, 0, 0))); e.anda(); }
+  abaixa(k) { const e = this.e; e.posBacia.y -= 0.19 * k; e.posBacia.z -= 0.17 * k; e.poe('Hips', e.D.Hips.clone().premultiply(gira(28 * k, 0, 0))); e.anda(); }
   empurra(dt, k, maos, esforco) {
-    const e = this.e, Dh = e.D.Hips.clone(), Dt = gira(50 + 7 * Math.abs(esforco), 0, 0);
+    const e = this.e, Dh = e.D.Hips.clone(), Dt = gira(64 + 7 * Math.abs(esforco), 0, 0);
     ['Spine', 'Spine1', 'Spine2'].forEach((o, i) => { e.poe(o, e.D[o].clone().slerp(Dh.clone().slerp(Dt, (i + 1) / 3), k)); e.limita(o); });
     const olha = gira(14, 0, 0); e.poe('Neck', e.D.Neck.clone().slerp(e.D.Spine2.clone().slerp(olha, 0.6), k)); e.limita('Neck'); e.poe('Head', e.D.Head.clone().slerp(olha, k)); e.limita('Head');
     LADOS.forEach((L) => {
       const l = ladoDoOsso(L), antes = ['Arm', 'ForeArm', 'Hand'].map((n) => e.local[L + n].clone()), alvo = maos.reduce((a, b) => (b.x * l > a.x * l ? b : a));
-      e.agarra(L, alvo, new V(l * 0.25, 0, 1).normalize(), new V(l * 0.8, 0.1, -0.6)); this.falta[L] = e.pega[L] ? e.pega[L].p.clone().applyQuaternion(e.W[L + 'Hand']).add(e.P[L + 'Hand']).distanceTo(alvo) : 0;
+      e.agarra(L, alvo, new V(-l, 0, 0.25).normalize(), new V(l * 0.8, 0.5, -0.5)); this.falta[L] = e.pega[L] ? e.pega[L].p.clone().applyQuaternion(e.W[L + 'Hand']).add(e.P[L + 'Hand']).distanceTo(alvo) : 0;
       ['Arm', 'ForeArm', 'Hand'].forEach((n, i) => { e.local[L + n].copy(antes[i].slerp(e.local[L + n], k)); e.anda([L + n]); });
     });
-    this.pega = k;
+    this.pega = k * 0.62;
   }
 }

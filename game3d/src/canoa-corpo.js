@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export const CASCO = { meio: 2.1, boca: 0.37, alto: 0.37, cala: 0.13, parede: 0.034, fundo: 0.06, banco: -0.72, assento: 0.27 };
 export const REMO = { comprido: 1.42, pa: 0.46, larga: 0.105 };
 
-const { Vector3: V, MathUtils: U } = THREE, liso = (a, b, v) => U.smoothstep(v, a, b), TRONCO = 1, CORDA = 3;
+const { Vector3: V, MathUtils: U } = THREE, liso = (a, b, v) => (a < b ? U.smoothstep(v, a, b) : 1 - U.smoothstep(v, b, a)), TRONCO = 1, CORDA = 3;
 /** Meia largura do casco na borda, em t (−1 popa, 1 proa). */
 export const meiaBoca = (t) => { const a = Math.min(1, Math.abs(t)); return 0.075 + (CASCO.boca - 0.075) * (1 - a ** 2.5) ** 0.85; };
 const quilha = (t) => 0.17 * Math.abs(t) ** 3.4, borda = (t) => CASCO.alto + 0.12 * Math.abs(t) ** 2.6 + (t > 0 ? 0.03 * t * t : 0);
