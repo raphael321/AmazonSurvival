@@ -160,6 +160,7 @@ export class World3D {
     if (!naGruta && this.empurraDoTronco(e, rad, px, py) && !ok(e.x, e.y)) { e.x = px; e.y = py; }
     // paredes, estacas, bancada, pedras: a cápsula é empurrada pela forma real
     if (bodies.length) this.batePedra(e, rad, px, py, pedido, bodies, ok);
+    if (this.cave) this.cave.barraCasca(e, px, py);
   }
 
   batePedra(e, rad, px, py, pedido, bodies, ok) {
