@@ -18,7 +18,7 @@ for (const corpo of corpos.length ? corpos : ['m', 'f']) {
     const P = new M.PersonMesh(new THREE.Scene()); P.pedido = corpo; P.monta(g, { scene: itens });
     const chao = (x) => Math.max(0, F.alto(x / METRO) * METRO);
     P.chao = (x, y, z) => { const h = chao(x); return h <= z + 24 ? h : 0; };
-    const world = { field: { H: () => 0 }, colliders: () => [], physics: { bodiesNear: () => [{}], barra: () => false, alturaEm: (b, x) => F.alto(x / METRO) * METRO } };
+    const world = { field: { H: () => 0 }, noTronco: () => false, physics: { bodiesNear: () => [{}], barra: () => false, alturaEm: (b, x) => F.alto(x / METRO) * METRO } };
     let frente = 0; while (!(F.alto(frente) > 0.55)) frente += 0.01;
     const p = { x: (frente - (F.rente ?? 0.32)) * METRO, y: 0, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, grounded: true, weapon: arma }, antes = {}, pior = { tranco: [0], mao: [0], dentro: [0], chute: [0] }, nota = (k, x, ...q) => { if (x > pior[k][0]) pior[k] = [x, ...q]; };
     let foi = false, dura = 0;

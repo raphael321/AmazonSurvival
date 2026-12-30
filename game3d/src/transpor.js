@@ -48,7 +48,7 @@ export function tenta(world, p, dt, quer, pediu) {
   const topo = c.topo - p.z, modo = corre ? (topo < 0.66 * M ? 'pula' : 'corre') : 'anda', depois = modo === 'anda' ? 27 : modo === 'corre' ? 50 : 58;
   const fim = c.longe + depois, X = p.x + dx * fim, Y = p.y + dy * fim, chao = world.groundAt(X, Y, p.z + 6);
   if (chao - p.z > 34 || chao - p.z < -58 || world.physics.inDeepWater(X, Y, chao)) return false;
-  for (const s of [c.perto, c.longe, fim]) for (const t of world.colliders(p.x + dx * s, p.y + dy * s)) if (Math.hypot(t.x - p.x - dx * s, t.y - p.y - dy * s) < t.collider + 11) return false; // árvore no caminho
+  for (const s of [c.perto, c.longe, fim]) if (world.noTronco(p.x + dx * s, p.y + dy * s, p.z, 11)) return false; // árvore no caminho
   comeca(p, { ...c, modo, fim, chao, dx, dy, cascaDe: (s, lado) => { const l = sonda(world, p, dx, dy, alcance + 40, lado), h = l ? l.casca(s) : -Infinity; return h > c.topo - 20 ? h : c.topo; } });
   return true;
 }
@@ -85,7 +85,7 @@ export function beiraDeSubir(world, p, dx, dy, alcance) {
   if (world.cave?.naCasca(X, Y, p.z + topo)) return null; // a fresta entre a pedra da entrada e o túnel
   // parede no caminho do corpo (a de uma casa alta passa do teto que alt() enxerga)
   for (const h of [topo + 22, topo + 60]) for (const b of corpos) if (F.barra(b, p.x, p.y, p.z + h, dx, dy, fim + 12)) return null;
-  for (const t of world.colliders(X, Y)) if (Math.hypot(t.x - X, t.y - Y) < t.collider + 10) return null; // árvore no lugar
+  if (world.noTronco(X, Y, p.z + topo, 10)) return null; // árvore no lugar
   return { perto, mao: Math.min(mao + 5, fim), fim, topo, alt };
 }
 

@@ -705,3 +705,13 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Corpo:** o clipe do arco já existia, mas o arco ficava deitado como um bastão. Agora tronco e braço seguem a mira, a mão direita segura a corda de verdade, a corda dobra, as pontas do arco cedem e a flecha fica encaixada.
 - **Provas:** `tools/estudio/arco.mjs` (mira, mão na corda, punho, arco no corpo) e `projetil.mjs` (onde crava, a 20 e a 144 quadros por segundo).
 - **Falta:** flecha cravada não volta ao reabrir o jogo; som de corda próprio (usa vento e madeira).
+
+## 2026-12-30 · Paredes invisíveis e sólidos que se atravessavam
+
+- **Pedido do Raphael:** "caçe bugs de paredes invisiveis e etc".
+- **Causas:** cada árvore era um círculo só. Na sumaúma ele fechava o vão entre as raízes (parede no vazio); no angelim, no açaí e na paxiúba era menor que o tronco (dava para entrar nele). E as árvores de cima da caverna seguravam quem andava lá dentro.
+- **Tronco com a forma real** (`src/troncos.js`): círculos por faixa de altura, medidos na malha de cada espécie por `node tools/estudio/paredes.mjs tools/estudio/troncos.js > src/troncos.js`. **Trocou o modelo de uma árvore, gere de novo.** Nenhuma planta foi apagada.
+- **Na caverna** as árvores da superfície não contam.
+- **Fenda sem saída** (`src/destrava.js`): no paredão da cachoeira, quem caía numa fenda não saía mais. Depois de 1,2 s tentando, o jogo prova 16 rumos com um corpo de mentira; se nenhum sai, a tela pisca e a pessoa volta ao último lugar aberto, com aviso. Se dá para subir com Espaço, espera mais 4 s antes.
+- **Provas:** `tools/estudio/paredes.mjs` roda o mundo de verdade sem desenhar; `casa-solida.js` testa casa, porta, árvore cortada e toco.
+- **Falta:** a face do barranco do rio ainda cruza o corpo de quem sai da água (sólida, prenderia o nadador); torrões da margem e hastes finas da mamorana não seguram; os bichos ainda usam o círculo antigo das árvores.
