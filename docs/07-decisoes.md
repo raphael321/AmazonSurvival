@@ -695,4 +695,4 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Provas:** `node tools/estudio/harpia-voo.mjs` (sem navegador: pousos, saltos de posição, troncos), `harpia.mjs` (folha de poses) e as cenas `harpia`, `harpia-provas` (trovão, árvore cortada, chuva, noite, caverna) e `harpia-filme` do `jogo.mjs`.
 - Atravessa folhas ao entrar e sair da copa; tronco ela desvia. É uma harpia só.
 
-- **2026-12-30, Megascans:** o Raphael pediu para usar a biblioteca da Epic no jogo e escolheu deixar o repositório privado, condição da licença para guardar as peças. Caminho, licença e ordem das trocas em `docs/14-megascans.md`. Nenhuma peça da Epic entra no GitHub enquanto o repositório estiver público.
+- **2026-12-30, Megascans:** o Raphael pediu para usar a biblioteca da Epic no jogo e escolheu deixar o repositório privado, condição da licença para guardar as peças. Caminho, licença e ordem das trocas em `docs/16-megascans.md`. Nenhuma peça da Epic entra no GitHub enquanto o repositório estiver público.
