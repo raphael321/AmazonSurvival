@@ -165,7 +165,9 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   if (qm.x > 0.004) {
     float rq = clamp((grao - 0.10) * 2.6, 0.0, 1.0), lq = clamp((lodo - 0.08) * 4.0, 0.0, 1.0), kq = smoothstep(0.22, 0.70, qm.x + (rq - 0.5) * 0.35 + (lq - 0.5) * 0.25);
     float cz = smoothstep(0.42, 0.95, 0.55 * lq + 0.7 * rq) * (1.0 - 0.75 * uMolhado);
-    gQ.xy = vec2(kq, qm.y * smoothstep(0.35, 0.9, 1.0 - rq + 0.35 * lq));
+    // brasa só em ninhos espalhados, nas frestas do grão; o resto é carvão frio
+    float ninho = smoothstep(0.42, 0.90, sin(P.x * 0.093 + 2.1 * sin(P.y * 0.061)) * sin(P.y * 0.107 + 1.8 * sin(P.x * 0.071)) + 0.45 * qm.y);
+    gQ.xy = vec2(kq, qm.y * ninho * smoothstep(0.80, 1.0, 1.0 - rq) * 0.8);
     vec3 preto = mix(vec3(0.021, 0.0185, 0.017) * (0.6 + 0.9 * rq) + solo * 0.10, vec3(0.25, 0.243, 0.23) * (0.55 + 0.7 * rq), cz * 0.62);
     solo = mix(solo, preto, kq * (1.0 - 0.72 * qm.z));
   }

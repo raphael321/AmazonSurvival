@@ -51,7 +51,7 @@ export class Tocha {
     return { texto: 'E — acender a tocha', onde: f, faz: () => this.golpe(Math.atan2(f.y - this.player.y, f.x - this.player.x)) };
   }
   /** O gesto é o mesmo do clique: a ponta vai ao chão à frente. */
-  golpe(aim) { if (!this.player.attack) this.player.attack = { t: 0, hit: false, aim }; }
+  golpe(aim) { const p = this.player; if (p.attack) return; p.attack = { t: 0, hit: false, aim }; p.attack.golpe = p.escolheGolpe?.(p, p.attack) || null; p.attack.aim = aim; }
 
   /** A ponta tocou o que está à frente. */
   encosta(p) {

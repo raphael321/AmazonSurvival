@@ -42,7 +42,7 @@ void main() {
   float pulo = 0.80 + 0.20 * sin(t * 5.3 + aF.w * 40.0) + 0.14 * sin(t * 11.7 + aF.w * 71.0); h *= pulo;
   vec3 p = aF.xyz, olha = cameraPosition - p; olha.y = 0.0; olha = normalize(olha + 1e-3); vec3 r = vec3(olha.z, 0.0, -olha.x);
   float dobra = pow(y, 1.4) * h * (aG.w > 0.1 && aG.w < 0.9 ? 0.45 : 1.0); // rente ao chão da mata quase não venta
-  p.xz += uWindDir * dobra * (0.55 * uWindStr + 0.16 * sin(t * 3.1 + aF.w * 23.0) * uWindStr);
+  p.xz += uWindDir * dobra * (0.66 * uWindStr / (1.0 + 0.45 * uWindStr) + 0.16 * sin(t * 3.1 + aF.w * 23.0) * uWindStr);
   p.xz += vec2(sin(t * 2.7 + aF.w * 51.0), cos(t * 2.3 + aF.w * 37.0)) * dobra * 0.10;
   p += r * position.x * aG.y; p.y += y * h * (1.0 - 0.13 * uWindStr);
   vQ = vec2(position.x, y); vG = vec4(aF.w, aG.w, aG.z, aG.x / max(aG.y, 1.0));
@@ -207,7 +207,7 @@ export class Incendio {
     }
     const vivo = S.acesas.size > 0, nada = !vivo && !S.queimadas.size;
     U.uQueima.value.z = nada ? 0 : 1; U.uQueima.value.w += (S.seca * (1 - CLIMA.molhado) - U.uQueima.value.w) * Math.min(1, dt * 0.5);
-    if (nada) { U.uQueima.value.x = p.x; U.uQueima.value.y = p.y; }
+    if (nada) { U.uQueima.value.x = p.x; U.uQueima.value.y = p.y; if (this.chamas.geometry.instanceCount > TOCHAS) this.poeChamas(camera); }
     else if ((this.tChama -= dt) <= 0) { this.tChama = 0.1; this.mapeia(p.x, p.y, this.tudo); this.tudo = false; if (vivo || this.chamas.geometry.instanceCount) this.poeChamas(camera); }
 
     // clarão: uma cor só para tudo o que está perto da chama, tremendo com ela
@@ -356,7 +356,7 @@ export class Incendio {
 
   // ---------- salvo ----------
   guarda() { return this.sim.guarda(); }
-  volta(d) { this.sim.volta(d); this.tudo = true; this.tChama = 0; this.puffs.length = 0; }
+  volta(d) { this.sim.volta(d); this.tudo = true; this.tChama = 0; this.puffs.length = 0; if (this.quentes) this.quentes.length = 0; }
 }
 const _v = new THREE.Vector3();
 export { FOGO };

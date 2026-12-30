@@ -24,7 +24,7 @@ const ctx = dono ? await b.newContext({ viewport: { width: LARG, height: ALT } }
 p.on('pageerror', (e) => { erros++; console.log('erro:', e.stack.slice(0, 500)); }); p.on('console', (m) => m.type() === 'error' && console.log('página:', m.text().slice(0, 900)));
 // o relógio: depois de aberto, um quadro só anda quando a prova manda, e só desenha quando ela quer foto
 await p.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); let fila = null; window.requestAnimationFrame = (f) => { if (window.__mao && String(f).includes('render.calls')) { fila = f; return 0; } return raf(f); };
-  window.__passa = (n, desenha) => { const g = __game; window.__rel ??= performance.now(); for (let i = 0; i < n; i++) { const pinta = desenha && i >= n - 3; if (!g.__r) g.__r = g.pos.render.bind(g.pos); g.pos.render = (...a) => { window.__arg = a; if (pinta) g.__r(...a); }; __rel += 1000 / 60; const f = fila; fila = null; f(__rel); window.__olho?.(); } }; });
+  window.__passa = (n, desenha) => { const g = __game; window.__rel ??= performance.now(); for (let i = 0; i < n; i++) { const pinta = desenha && i >= n - 3; if (!g.__r) g.__r = g.pos.render.bind(g.pos); const R = g.renderer; R.__d ??= R.render; R.render = pinta ? R.__d : () => {}; /* o céu e os reflexos desenhados à toa enchem a fila da placa simulada */ g.pos.render = (...a) => { window.__arg = a; if (pinta) g.__r(...a); }; __rel += 1000 / 60; const f = fila; fila = null; f(__rel); R.render = R.__d; window.__olho?.(); } }; });
 if (!dono) await p.setViewportSize({ width: LARG, height: ALT });
 const G = (f, a) => p.evaluate(f, a), passa = (s) => G((n) => __passa(n), Math.round(s * 60));
 const abre = async () => {
@@ -56,7 +56,7 @@ const cenas = {
     await limpa(0.85); await G(() => { const g = __game; g.mochila.poe('tocha', 2); g.inv.sel = g.player.weapon = 'tocha'; });
     const [x, y] = await clareira(); await vai(x, y, 0); await msg(); await clica(); ok((await msg()).some((t) => t.includes('apagada')) && !await G(() => __game.incendio.aceso), 'tocha apagada não põe fogo e avisa');
     const F = await G(() => { const f = __game.obras.fogos[0]; return [f.x, f.y]; }); await vai(F[0] - 88, F[1], 0); await passa(0.3); ok(await G(() => __game.tocha.acao()?.texto?.includes('acender')), 'perto da fogueira aparece "acender a tocha"');
-    await G(() => __game.tocha.acao().faz()); await passa(1.6); ok(await G(() => __game.tocha.acesa && !!__game.incendio.tocha), 'acendeu na fogueira');
+    await G(() => __game.tocha.acao().faz()); await passa(0.6); const baixo = await G(() => __game.tocha.onde.y - __game.player.z); ok(baixo < 30, `a ponta da tocha desce até ${(baixo / 48).toFixed(2)} m do chão`); await passa(1); ok(await G(() => __game.tocha.acesa && !!__game.incendio.tocha), 'acendeu na fogueira');
     await clica(); await passa(1); ok(!await G(() => __game.incendio.aceso), 'no terreiro da fogueira o mato não pega');
     await vai(x, y, 0); await clica(); ok(await G(() => __game.incendio.sim.acesas.size > 0), 'no capim seco pegou');
     await limpa(0.1, 'sol'); await msg(); await clica(); ok(!await G(() => __game.incendio.aceso) && (await msg()).some((t) => /verde|molhado/.test(t)), 'no capim verde não pega e avisa');
@@ -83,7 +83,7 @@ const cenas = {
     let perto = 1e9, max = 0; for (let i = 0; i < 45; i++) { await passa(2); const [d, m] = await G(([x, y]) => { const g = __game, O = g.obras; let d = 1e9; for (const c of g.incendio.sim.acesas.values()) if (O.ocupa(c.x, c.y, 0)) d = 0; else d = Math.min(d, Math.hypot(c.x - x, c.y - y)); return [d, g.incendio.sim.acesas.size]; }, [x, y]); perto = Math.min(perto, d); max = Math.max(max, m); if (!m) break; }
     const e = await G(() => { const g = __game, S = g.incendio.sim; return { pecas: g.obras.casas.at(-1).casa.pecas.length, queimadas: S.queimadas.size, aviso: g.incendio.avisouBase, vida: g.player.hp }; });
     ok(e.pecas === 1 && perto > 0, `fogo de até ${max} células passou a ${(perto / 48).toFixed(1)} m do meio da fundação, que segue inteira (${e.queimadas} células queimadas)`);
-    const v = await G(() => { const g = __game, d = JSON.parse(JSON.stringify(g.incendio.guarda())), S = g.incendio.sim, n = new Set([...S.queimadas.keys(), ...S.acesas.keys()]).size, tam = JSON.stringify(d).length; g.incendio.volta(d); return [n, g.incendio.sim.queimadas.size, g.incendio.sim.acesas.size, tam]; }); ok(Math.abs(v[0] - v[1]) <= 2 && !v[2], `salvar e voltar: ${v[0]} → ${v[1]} células queimadas, nada aceso (${v[3]} letras)`);
+    const v = await G(() => { const g = __game, d = JSON.parse(JSON.stringify(g.incendio.guarda())), S = g.incendio.sim, n = new Set([...S.queimadas.keys(), ...S.acesas.keys()]).size, tam = JSON.stringify(d).length; g.incendio.volta(d); return [n, g.incendio.sim.queimadas.size, g.incendio.sim.acesas.size, tam]; }); await passa(0.3); await G(() => __game.incendio.volta({ seca: 0.5 })); await passa(0.3); ok(!await G(() => __game.incendio.chamas.visible), 'jogo novo carregado não herda chama na tela'); ok(Math.abs(v[0] - v[1]) <= 2 && !v[2], `salvar e voltar: ${v[0]} → ${v[1]} células queimadas, nada aceso (${v[3]} letras)`);
   },
   // o fogo queima quem entra nele e a chuva o apaga
   async chuva() {
