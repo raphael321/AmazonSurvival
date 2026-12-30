@@ -315,7 +315,7 @@ const vida = new Sobrevive({ scene, world, player, playerMesh, inv, combat, fish
 vida.pilha = 0;
 const montaria = new Montaria({ world, player, capy, mesh: capyMesh, vida, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f) });
 // corda com gancho e cipó: subir nas pedras altas (escalada.js)
-const escalada = new Escalada({ scene, world, player, vida, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f), mao: (l = 'd') => playerMesh.maos.pega[l].getWorldPosition(new THREE.Vector3()) });
+const escalada = new Escalada({ scene, world, player, vida, coleta, vistas: { ...(caveSite ? { gruta: { x: caveSite.x ?? fireSpot[0], y: caveSite.y ?? fireSpot[1], nome: 'Caverna', tipo: 'gruta' } } : {}), ...(waterfall.top ? { queda: { x: waterfall.top[0], y: waterfall.top[1], nome: 'Cachoeira', tipo: 'queda' } } : {}) }, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f), mao: (l = 'd') => playerMesh.maos.pega[l].getWorldPosition(new THREE.Vector3()) });
 salvo.parte('escalada', { guarda: () => escalada.guarda(), volta: (d) => escalada.volta(d) });
 escalada.cipos();
 const semMaos = () => montaria.ativo || escalada.ativo; // no lombo ou na corda: nada de arma, construção ou coleta

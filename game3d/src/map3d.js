@@ -135,6 +135,18 @@ export class GameMap {
       g.fillStyle = 'rgba(20,18,12,.6)'; g.beginPath(); g.rect(0, 0, S, S); g.rect(lx, ly, ll, ll); g.fill('evenodd');
       g.strokeStyle = '#d9c08a'; g.lineWidth = Math.max(2, S / 220); g.strokeRect(lx, ly, ll, ll);
     }
+    // lugares que ele já viu (escalada.js): pedra alta, caverna e queda; o nome só no mapa grande e onde couber
+    const postas = [], mr = Math.max(5, S / 62);
+    for (const m of this.world.marcas || []) {
+      const [x, y] = toMap(m.x, m.y); if (x < mr || y < mr || x > S - mr || y > S - mr) continue;
+      g.beginPath(); if (m.tipo === 'pedra') { g.moveTo(x - mr, y + mr * 0.75); g.lineTo(x - mr * 0.5, y - mr * 0.8); g.lineTo(x + mr * 0.5, y - mr * 0.8); g.lineTo(x + mr, y + mr * 0.75); g.closePath(); } else if (m.tipo === 'gruta') { g.arc(x, y, mr * 0.85, Math.PI, 0); g.lineTo(x + mr * 0.85, y + mr * 0.7); g.lineTo(x - mr * 0.85, y + mr * 0.7); g.closePath(); } else g.arc(x, y, mr * 0.75, 0, 6.2832);
+      g.fillStyle = { pedra: '#e9dfc4', gruta: '#4a3b2c', queda: '#8fd0e0' }[m.tipo]; g.fill(); g.lineWidth = Math.max(1.5, S / 300); g.strokeStyle = '#1d1a12'; g.stroke();
+      if (cfg === BIG) {
+        g.font = `600 ${Math.round(S / 42)}px "Trebuchet MS",system-ui,sans-serif`; g.textBaseline = 'middle'; const w = g.measureText(m.nome).width, h = S / 34;
+        const lugar = [[x + mr * 1.4, y], [x - mr * 1.4 - w, y], [x - w / 2, y - mr - h * 0.6], [x - w / 2, y + mr + h * 0.6]].find(([a, b]) => a > 2 && a + w < S - 2 && Math.hypot(a + w / 2 - S / 2, (b - S / 2) * 3) > w / 2 + S / 32 && !postas.some((q) => a < q[0] + q[2] && a + w > q[0] && Math.abs(b - q[1]) < h));
+        if (lugar) { postas.push([lugar[0], lugar[1], w]); g.lineWidth = 3.5; g.strokeText(m.nome, ...lugar); g.fillStyle = '#f4ead2'; g.fillText(m.nome, ...lugar); }
+      }
+    }
     // jogador: seta na direção em que olha
     const ang = Math.atan2(Math.sin(player.angle), Math.cos(player.angle));
     const r = Math.max(7, S / 32);
