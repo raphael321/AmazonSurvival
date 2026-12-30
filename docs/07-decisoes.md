@@ -727,3 +727,4 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **No lombo não se usa arma.** A da cintura fica por fora da anca. Mordida tira vida e freia, mas não derruba; desmaiar solta, e a capivara reaparece perto.
 - **Corpo da capivara contra a mata:** dois círculos, no meio e na cabeça, para o focinho não entrar no tronco. A pé, a pessoa não atravessa o bicho; a domada dá licença.
 - **Provas:** `tools/estudio/montar.mjs` (contato, alcance e trancos, sem navegador), `montado.mjs` (fotos) e `cavalga.mjs` (o jogo de verdade, quadro a quadro).
+- **Na caverna** ela entra com gente no lombo, na velocidade de fora, e dá para descer lá dentro (a profundidade da caverna contava como água).

@@ -47,13 +47,15 @@ export class Montaria {
 
   /** Ponto ao lado do bicho. lado: 1 esquerda, -1 direita. */
   ponto(lado) { const c = this.capy; return [c.x + Math.sin(c.angle) * LADO * lado, c.y - Math.cos(c.angle) * LADO * lado]; }
+  /** Na caverna, estar abaixo do nível do rio não é estar na água. */
+  naGruta() { const c = this.capy, g = this.world.cave; return !!g && g.ready && g.inside(c.x, c.y, c.z); }
   /** Há chão firme e espaço para um corpo em pé ali? */
   cabe(x, y) {
     const c = this.capy, e = { x, y, z: c.z, height: 88, grounded: true };
     this.world.resolve(e, 11, c.x, c.y);
     if (Math.hypot(e.x - x, e.y - y) > 5) return false;
     const g = this.world.groundAt(x, y, c.z);
-    return Math.abs(g - c.z) < 20 && g > -44;
+    return Math.abs(g - c.z) < 20 && (g > -44 || this.naGruta());
   }
   /** O lado livre, com preferência pelo pedido. */
   livreDe(prefere) { for (const l of [prefere, -prefere]) if (this.cabe(...this.ponto(l))) return l; return 0; }
@@ -133,7 +135,7 @@ export class Montaria {
   /** O bicho levado por quem monta: vira aos poucos, acelera e freia, salta, nada. */
   bicho(dt, qx, qy, corre, pula) {
     const c = this.capy, W = this.world, mag = Math.min(1, Math.hypot(qx, qy)), nada = c.swimming, anda = this.montado;
-    const d = mag > 0.05 ? dif(Math.atan2(qy, qx), c.angle) : 0, fundo = nada ? 0 : Math.max(0, -c.z);
+    const d = mag > 0.05 ? dif(Math.atan2(qy, qx), c.angle) : 0, fundo = nada || c.z > -4 || this.naGruta() ? 0 : -c.z;
     let alvo = mag * (nada ? (corre ? RITMO.nadoForte : RITMO.nado) : (corre ? RITMO.galope : RITMO.trote) * (1 - 0.58 * suave(4, 32, fundo)));
     alvo *= prende(0.3 + 0.75 * Math.cos(d), 0.26, 1); // para virar muito, primeiro diminui
     // na ladeira forte ela perde o embalo
