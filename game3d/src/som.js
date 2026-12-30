@@ -2,7 +2,7 @@ import { CLIMA } from './clima.js';
 
 // Som: chuva criada na hora (Web Audio; o trovão está em trovao.js), mais gravações de mata, cachoeira e passos.
 // O navegador só libera áudio depois do primeiro clique ou tecla.
-const NOMES = ['amb_fundo', 'amb_corredeira', ...[1, 2, 3, 4, 5].flatMap((i) => ['passo_lama_' + i, 'passo_agua_' + i]), ...[1, 2, 3, 4, 5, 6].map((i) => 'passo_folha_' + i)];
+const NOMES = ['amb_fundo', 'amb_corredeira', 'harpia_1', 'harpia_2', ...[1, 2, 3, 4, 5].flatMap((i) => ['passo_lama_' + i, 'passo_agua_' + i]), ...[1, 2, 3, 4, 5, 6].map((i) => 'passo_folha_' + i)];
 
 export class Som {
   constructor(base = '') {

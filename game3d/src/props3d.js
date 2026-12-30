@@ -148,6 +148,7 @@ export class PropPool {
       const corte = p.picked ? 0.38 : 1; // colhida, fica a touceira baixa até rebrotar
       const m = compose(p.x, p.z, p.y, p.rot, M * p.s * Math.sqrt(corte), M * (p.alto || p.s) * corte, p.inc);
       for (const n of e.pecas) out.push([n, m]);
+      this.enfeita?.(p, m, out); // galho seco (galho-seco.js)
       const f = foto(p.sp);
       if (f) {
         const [w, h, t, n] = f, k = new THREE.Matrix4();

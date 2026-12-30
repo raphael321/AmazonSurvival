@@ -179,6 +179,22 @@ Formato: data · decisão · motivo · alternativas descartadas. Atualize sempre
 - **Aprovados pelo Raphael** pela prévia `unity/previas/sons.mp4` (2026-12-26). Não trocar os sons sem pedido.
 - **Não testado no Unity:** o código só foi compilado aqui.
 
+## 2026-12-26 — Harpia de asas abertas (em avaliação)
+
+- No modelo pousado as asas são só um relevo do corpo; não há asa por dentro para desdobrar. `harpia_voo.fbx` aproveita corpo, cabeça e pés e ganha asas e cauda novas, pena por pena, feitas por código (`unity/tools/blender/harpia_voo.py` e `harpia_penas.py`).
+- 18 ossos (4 por asa), duas animações: `voar` (22 quadros) e `planar` (90 quadros). 2 m de asa a asa, 39.318 triângulos, textura extra `harpia_asas_d.jpg`.
+- O modelo pousado continua igual. O jogo ainda não usa a versão de voo: falta a aprovação do Raphael e o código de decolar, voar e pousar.
+- **Não testado no Unity.**
+
+## 2026-12-27 — Harpia de voo para o navegador (em avaliação)
+
+- `game3d/www/assets/bicho-harpia-voo.glb` (852 KB, 28.318 triângulos, 2 chamadas de desenho, clipes `voar` e `planar`). O jogo ainda não carrega este arquivo: espera a aprovação das asas.
+- Mapas de cor, normal e oclusão/aspereza/metal no formato do glTF, lidos por `afinaMaterial`. É a exceção ao `_nr.webp` do `12-padrao-visual.md`, que o carregador de `.glb` não lê. Aspereza: penas 0,75 a 0,85 · patas 0,55 · bico 0,34 · garras 0,38 · olhos 0,06.
+- O relevo das penas é calculado sobre o corpo em 3D, e não a partir da foto da textura: os mapas antigos (`harpia_n.jpg`) marcavam as emendas entre as ilhas.
+- Para refazer: `harpia_voo.py` com o terceiro argumento (`.blend`), depois `game3d/tools/harpia/malha.py`, `mapas.py` e `exporta.py`.
+- As penas saíam do `harpia_voo.py` com a face virada para dentro: o forro claro aparecia por cima e o lado de cima da asa não recebia sol. O `exporta.py` vira as faces e desenha só a frente de cada uma. O `harpia_voo.fbx` do Unity continua como estava.
+- Pendente: medir no jogo, com a luz e o FPS de verdade.
+
 ## 2026-12-26 — Primeira abertura no Unity (6000.3.31f1, no PC)
 
 - Abriu **sem erro de compilação** e o "Montar jogo" terminou **sem avisos**. Os `.meta` entraram num commit só deles.
@@ -668,3 +684,13 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 ## 2026-12-30 — Sombra do fogo pronta na abertura
 
 - Assar pela primeira vez parava o jogo: a carne na mão entrava na luz da fogueira e a placa compilava a sombra dela na hora. O ensaio da abertura (`pares` em `src/fogueira.js`) só alternava peça instanciada com peça solta, e junto do fogo não há instanciada. Agora alterna também com ossos e sem ossos. Conferido: 126 programas depois da abertura e nenhum novo ao assar, na ronda da onça e na paliçada.
+
+## 2026-12-29 · Harpia voando no jogo
+
+- **Asas aprovadas pelo Raphael** (2026-12-29). A harpia passa a viver no jogo: pousa, observa, decola, circula acima da mata, plana e pousa em outra árvore (`src/harpia.js`).
+- **Duas malhas, uma escultura:** pousada (`bicho-harpia-pousada.glb`, asas fechadas) e de voo (`bicho-harpia-voo.glb`). A de voo faz a pose da pousada e recolhe as asas, e a troca acontece com as duas na mesma posição. As duas usam o mesmo material do corpo.
+- **Galho seco** (`src/galho-seco.js`): parte das árvores grandes ganha um galho quebrado abaixo da copa. No meio das folhas ela ficava escondida. É uma peça da árvore com a casca do tronco; `pool.enfeita` (`props3d.js`) a acrescenta.
+- **Quando decola:** gente a menos de 8 m, gente correndo a menos de 14 m, trovão forte, árvore cortada ou depois de 25 a 75 s. Na chuva fica mais tempo no galho. Não ataca e não pode ser caçada.
+- **Sons:** as duas gravações já usadas no Unity (`harpia_1`, `harpia_2`).
+- **Provas:** `node tools/estudio/harpia-voo.mjs` (sem navegador: pousos, saltos de posição, troncos), `harpia.mjs` (folha de poses) e as cenas `harpia`, `harpia-provas` (trovão, árvore cortada, chuva, noite, caverna) e `harpia-filme` do `jogo.mjs`.
+- Atravessa folhas ao entrar e sair da copa; tronco ela desvia. É uma harpia só.

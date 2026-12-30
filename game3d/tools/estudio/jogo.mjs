@@ -257,6 +257,74 @@ try {
       await p.evaluate(() => __game.avisa?.('trovao', { dist: 300, forca: 0.9 }));
       await p.waitForTimeout(700); console.log('depois do trovão', JSON.stringify(await est())); await foto('trovao');
     }
+    if (c === 'harpia') {
+      // pousada vista do chão e de perto, decolagem, planeio e pouso; o tempo dela anda só quando a cena manda, para a foto sair no instante certo
+      await limpa();
+      const est = await p.evaluate(async () => {
+        const g = __game, H = g.harpia, up = H.update.bind(H); for (let i = 0; i < 200 && H.estado === 'espera'; i++) await new Promise((r) => setTimeout(r, 50));
+        const Q = (window.__H = { falta: 0, up, cam: { chao: 1, fov: 55 } }); H.update = (dt, ...a) => { const d = Math.min(dt, Q.falta); Q.falta -= d; H.eventos.length = 0; if (d > 0) up(d, ...a); };
+        Q.volta = [g.gameCam.update, g.gameCam.corpo]; g.gameCam.corpo = () => {};
+        g.gameCam.update = () => { const c = g.camera, P = H.P, k = Q.cam; if (k.chao) { const ax = P.x - g.player.x, ay = P.z - g.player.y, l = Math.hypot(ax, ay) || 1; c.position.set(g.player.x + ax / l * 40, g.player.z + 80, g.player.y + ay / l * 40); } else c.position.set(P.x + Math.sin(H.rumo + k.a) * k.d * 48, P.y + k.y * 48, P.z + Math.cos(H.rumo + k.a) * k.d * 48); c.fov = k.fov || 40; c.updateProjectionMatrix(); c.lookAt(P.x, P.y + 10, P.z); g.gameCam.target.set(g.player.x, g.player.z + 72, g.player.y); };
+        g.view.semRecorte = true; const G = H.galho; return { estado: H.estado, sp: G?.arv.sp, folhas: G?.folhas, alto_m: +((H.P.y - g.player.z) / 48).toFixed(1), dist_m: +(Math.hypot(H.P.x - g.player.x, H.P.z - g.player.y) / 48).toFixed(1) };
+      });
+      console.log('harpia', JSON.stringify(est));
+      const cam = (k) => p.evaluate((k) => { __H.cam = k; __game.pos.novo = true; }, k), anda = async (s) => { await p.evaluate((s) => { __H.falta = s; }, s); await p.waitForFunction(() => __H.falta <= 1e-6); await p.waitForTimeout(450); }, agora = () => p.evaluate(() => { const H = __game.harpia; return `${H.estado} ${H.rel.toFixed(2)} vel ${(H.V.length() / 48).toFixed(1)}`; });
+      await cam({ chao: 1, fov: 55 }); await anda(0.5); await foto('harpia-chao'); await cam({ chao: 1, fov: 14 }); await p.waitForTimeout(500); await foto('harpia-chao-zoom');
+      await cam({ a: 0.7, d: 4.2, y: 0.5 }); await p.waitForTimeout(500); await foto('harpia-galho');
+      await cam({ a: 1.1, d: 6, y: 0.4 }); await p.evaluate(() => { __game.harpia.espera = -1; });
+      for (const [i, s] of [0.28, 0.12, 0.12, 0.2, 0.3, 0.5].entries()) { await anda(s); await foto('harpia-sai' + i); console.log('sai', i, await agora()); }
+      await anda(3); await cam({ a: 0.8, d: 7, y: 2 }); await anda(2); await foto('harpia-voa-cima'); console.log(await agora());
+      await cam({ chao: 1, fov: 30 }); await anda(1.5); await foto('harpia-voa-chao');
+      await p.evaluate(() => { __game.harpia.voltas = -1; }); await cam({ a: 1.0, d: 7, y: 0.6 });
+      for (let i = 0; i < 160; i++) { await p.evaluate(() => { __H.falta = 0.3; }); await p.waitForFunction(() => __H.falta <= 1e-6); if ((await agora()).startsWith('pousa ')) break; }
+      console.log('galho', await p.evaluate(() => { const H = __game.harpia, G = H.galho, r = H.curvaP.rumo, a = Math.atan2(G.pos.x - G.arv.x, G.pos.z - G.arv.y); __H.cam = { a: Math.atan2(Math.sin(a - r), Math.cos(a - r)) > 0 ? 0.9 : -0.9, d: 6, y: 0.5 }; return G.arv.sp + (G.seco ? ' seco' : ' com folhas'); }));
+      const falta = await p.evaluate(() => __game.harpia.curvaP.T - __game.harpia.rel); console.log('pousa em', falta.toFixed(2)); let r = falta;
+      for (const [i, q] of [1.6, 0.9, 0.45, 0.2, 0.02, -0.25, -0.5, -0.9].entries()) { if (r - q > 0) await anda(r - q); r = q; await foto('harpia-pousa' + i); console.log('pousa', i, await agora()); }
+      // custo: a mesma vista com e sem ela, alternadas
+      await cam({ a: 0.7, d: 4.2, y: 0.5 }); await p.evaluate(() => { const H = __game.harpia; H.update = (dt, ...a) => { H.espera = 99; H.rel = 0; if (!__H.some) __H.up(dt, ...a); H.corpo.grupo.visible = !__H.some; }; });
+      const T = [[], []]; for (let v = 0; v < 8; v++) { await p.evaluate((x) => { __H.some = x; }, v % 2 === 1); await p.waitForTimeout(300); const m = await mede(1.5); T[v % 2].push(m.fps); }
+      console.log('fps com ela', T[0].join(' '), '| sem ela', T[1].join(' '));
+      await p.evaluate(() => { [__game.gameCam.update, __game.gameCam.corpo] = __H.volta; __game.harpia.update = __H.up; __game.view.semRecorte = false; });
+    }
+    if (c === 'harpia-provas') {
+      // cada motivo para sair do galho, no jogo de verdade: trovão, árvore cortada, gente chegando; e chuva, noite, caverna e som
+      await limpa(); await p.waitForFunction(() => __game.harpia.estado !== 'espera', null, { timeout: 15000 });
+      await p.evaluate(() => { const H = __game.harpia, s = __game.som, toca = s.toca.bind(s); window.__S = []; s.toca = (n, ...r) => { if (String(n).startsWith('harpia')) __S.push(n + ' ' + (+r[0]).toFixed(2)); return toca(n, ...r); }; H.volta = () => { H.estado = 'espera'; H.prox = 0; H.galho = null; }; });
+      const novo = async () => { await p.evaluate(() => __game.harpia.volta()); await p.waitForFunction(() => __game.harpia.estado === 'pousada' && __game.harpia.rel > 2.3, null, { timeout: 15000 }); await p.evaluate(() => { __game.harpia.espera = 60; }); };
+      const saiu = (ms) => p.waitForFunction(() => ['decola', 'voa'].includes(__game.harpia.estado), null, { timeout: ms }).then(() => 'saiu', () => 'NÃO saiu');
+      await novo(); console.log('parada, sem motivo:', await saiu(3000));
+      await p.evaluate(() => __game.avisa('trovao', { dist: 300, forca: 0.9, x: __game.player.x + 300, y: __game.player.y })); console.log('trovão:', await saiu(3000));
+      await novo(); await p.evaluate(() => { __game.world.cut.add(__game.harpia.galho.arv.id); __game.world.pool.dirty = true; }); console.log('árvore cortada:', await saiu(2000));
+      await novo(); const v = await p.evaluate(() => { const g = __game, G = g.harpia.galho.pos; g.player.x = G.x + 180; g.player.y = G.z; g.player.z = g.world.groundZ(G.x + 180, G.z); return +(Math.hypot(G.x - g.player.x, G.y - g.player.z, G.z - g.player.y) / 48).toFixed(1); }); console.log('gente a', v, 'm:', await saiu(2500));
+      console.log('sons pedidos', JSON.stringify(await p.evaluate(() => [__S, ['harpia_1', 'harpia_2'].map((n) => n + ' ' + !!__game.som.buf?.[n])])));
+      await novo(); await p.evaluate(() => __game.tempo.pula('chuva', 14.75)); await p.waitForTimeout(3000);
+      const ch = await p.evaluate(async () => { const H = __game.harpia; if (H.estado !== 'pousada') H.volta(); await new Promise((r) => setTimeout(r, 1500)); const a = H.espera, t = H.t; await new Promise((r) => setTimeout(r, 2000)); return { estado: H.estado, chuva: +(+__game.CLIMA.chuva).toFixed(2), gasto_por_s: +((a - H.espera) / (H.t - t)).toFixed(2) }; }); console.log('chuva', JSON.stringify(ch));
+      const cam = () => p.evaluate(() => { const g = __game, H = g.harpia, u = g.gameCam.update; g.view.semRecorte = true; if (!g.gameCam.livreH) { g.gameCam.livreH = u; g.gameCam.update = () => { const c = g.camera; c.position.set(H.P.x + Math.sin(H.rumo + 0.7) * 260, H.P.y + 50, H.P.z + Math.cos(H.rumo + 0.7) * 260); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(H.P.x, H.P.y + 6, H.P.z); }; } });
+      await cam(); await p.waitForTimeout(1200); await foto('prova-chuva');
+      await p.evaluate(() => __game.tempo.pula('sol', 22)); await p.waitForTimeout(1500); await foto('prova-noite'); console.log('noite: estado', await p.evaluate(() => __game.harpia.estado));
+      await p.evaluate(() => { const g = __game, h = g.cave.hall; if (g.gameCam.livreH) g.gameCam.update = g.gameCam.livreH; g.player.x = h.x; g.player.y = h.y; g.player.z = h.floor + 5; }); await p.waitForTimeout(2500);
+      console.log('na caverna: visível', await p.evaluate(() => __game.harpia.corpo.grupo.visible));
+    }
+    if (c === 'harpia-filme') {
+      // filme quadro a quadro (24 por segundo) com o relógio do jogo inteiro na mão: decola, plana e pousa. Depois: ffmpeg -framerate 24 -i filme-%04d.jpg
+      await limpa(); await p.waitForFunction(() => __game.harpia.estado !== 'espera', null, { timeout: 15000 });
+      await p.evaluate(() => {
+        const g = __game, H = g.harpia, raf = window.requestAnimationFrame.bind(window), Q = (window.__F = { t: performance.now(), fila: [], raf, pos: null });
+        window.requestAnimationFrame = (cb) => { Q.fila.push(cb); return 0; };
+        Q.passo = async () => { Q.t += 1000 / 24; const L = Q.fila; Q.fila = []; for (const f of L) f(Q.t); await new Promise(raf); };
+        g.view.semRecorte = true; g.gameCam.corpo = () => {};
+        g.gameCam.update = () => { const c = g.camera, P = H.P, k = Q.pos; if (k) c.position.set(...k); else c.position.set(P.x + Math.sin(H.rumo + 2.5) * 260, P.y + 85, P.z + Math.cos(H.rumo + 2.5) * 260); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(P.x, P.y + 6, P.z); g.gameCam.target.set(g.player.x, g.player.z + 72, g.player.y); };
+        // câmera parada perto do galho, do lado livre do tronco
+        Q.mira = (G, rumo) => { const a = Math.atan2(G.pos.x - G.arv.x, G.pos.z - G.arv.y), s = Math.sin(a - rumo) > 0 ? 1 : -1, b = rumo + s * 0.75; Q.pos = [G.pos.x + Math.sin(b) * 330, G.pos.y + 50, G.pos.z + Math.cos(b) * 330]; };
+        Q.mira(H.galho, H.rumo); H.espera = 0.7; H.prox = 9;
+      });
+      await p.waitForTimeout(300);
+      let n = 0; const roda = async (ate, grava = true) => { for (let i = 0; i < 24 * 40; i++) { const e = await p.evaluate(async (a) => { await __F.passo(); return new Function('H', 'return ' + a)(__game.harpia); }, ate); if (grava) await foto('filme-' + String(n++).padStart(4, '0')); if (e) return; } };
+      await roda("H.estado === 'decola' && H.rel > 3.2"); await roda("H.estado === 'voa' && H.rel > 4", false);
+      await p.evaluate(() => { __F.pos = null; }); await roda('true', false); await p.evaluate(() => { __F.ate = __game.harpia.t + 3; }); await roda('H.t > __F.ate');
+      await p.evaluate(() => { __game.harpia.voltas = -1; }); await roda("H.estado === 'pousa'", false); await p.evaluate(() => { const H = __game.harpia; __F.mira(H.galho, H.curvaP.rumo); });
+      await roda("H.estado !== 'pousa' || H.curvaP.T - H.rel < 2.6", false); await roda("H.estado === 'pousada' && H.rel > 1.3"); console.log('quadros', n, await p.evaluate(() => __game.harpia.galho.arv.sp));
+    }
     if (c === 'morcego') {
       // morcego voando reto no salão, de perto: rastro (com e sem temporal/desfoque) e pixel inválido
       await limpa();
