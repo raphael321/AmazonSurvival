@@ -22,4 +22,5 @@ window.foto = (v, w, h) => {
   sol.position.set(p.x + 90, 150, 110); sol.target.position.set(p.x, 40, 0); chao.position.x = p.x;
   r.render(cena, cam); return r.domElement.toDataURL('image/jpeg', 0.92);
 };
+window.R = r; window.SOL = (t) => { sol.position.set(t.x + 90, t.z + 150, t.y + 110); sol.target.position.set(t.x, t.z + 40, t.y); chao.position.set(t.x, 0, t.y); };
 window.pronto = true;

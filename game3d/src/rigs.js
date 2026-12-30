@@ -221,9 +221,10 @@ export class RigBody {
     const crouchDrop = (d.crouch || 0) * this.height * k * 0.18;
     // quem tem física própria (capivara) já sabe a sua altura: ponte, nado, pulo
     const chao = d.proprioZ ? d.z : Math.min(gC, (gB + gF) / 2) - 2;
-    this.group.position.set(d.x, chao - restDrop - crouchDrop - d.swim * this.height * k * (0.6 + 1.1 * (d.fundo || 0)) + (d.jz || 0), d.y);
+    this.group.position.set(d.x, chao - restDrop - crouchDrop - (d.proprioZ ? 0 : d.swim * this.height * k * (0.6 + 1.1 * (d.fundo || 0))) + (d.jz || 0), d.y);
     // no pulo o corpo sobe de nariz e desce de nariz
-    const leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
+    let leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
+    if (d.proprioZ) leapPitch = this.empina = (this.empina || 0) + (leapPitch - (this.empina || 0)) * (1 - Math.exp(-dt * 11)); // quem salta com alguém no lombo não vira de estalo
     // sentada nas ancas (cutia): o tronco gira para trás e vai para a frente, de modo que a bacia desce no lugar
     const senta = sp.senta ? (d.senta || 0) * (d.dead ? Math.exp(-d.deadT * 6) : 1) : 0;
     if (senta) { this.group.position.x += fx * sp.senta.avanca * L * senta; this.group.position.z += fy * sp.senta.avanca * L * senta; this.group.position.y += (G(d.x + fx * sp.senta.avanca * L * senta, d.y + fy * sp.senta.avanca * L * senta) - G(d.x, d.y)) - sp.senta.desce * L * senta; }
