@@ -85,7 +85,7 @@ export class CorpoDoArco {
     const o = this.o, puxando = tiro.fase === 'puxa', quer = puxando ? U.lerp(REPOUSO, CHEIO, tiro.puxa) : REPOUSO;
     if (tiro.fase === 'solta' && tiro.t < dt * 1.5) this.vibra = 1;
     this.vibra *= Math.exp(-dt * 9);
-    if (w < 0.002 || !mira) { this.flecha.visible = false; this.poeCorda(REPOUSO); return; }
+    if (w < 0.002 || !mira) { this.braco = this.saiu = null; this.flecha.visible = false; this.poeCorda(REPOUSO); return; }
     for (const n of MEXE) (this.antes ||= {})[n] = o[n].quaternion.clone();
     this.raiz.updateWorldMatrix(true, true);
     // tronco e braço do arco para a mira
@@ -106,14 +106,21 @@ export class CorpoDoArco {
     const segura = puxando ? U.smoothstep(tiro.t, 0.08, 0.26) : tiro.fase === 'solta' ? 1 - U.smoothstep(tiro.t, 0.02, 0.24) : 0;
     this.segura = segura;
     let y = quer + (tiro.fase === 'solta' ? this.vibra * 0.03 * Math.sin(tiro.t * 170) : 0);
+    if (segura <= 0.001) this.braco = this.saiu = null;
     if (segura > 0.001) { // solta a corda, a mão fica onde estava e só depois relaxa
       if (puxando) this.pega = y;
       const no = this.arco.localToWorld(new V(0, puxando ? y : this.pega ?? y, 0)), dedos = () => this.onde(o.RightHandIndex2, new V()).add(this.onde(o.RightHandMiddle2, _b)).multiplyScalar(0.5);
       const clipe = [o.RightArm.quaternion.clone(), o.RightForeArm.quaternion.clone()];
-      // cotovelo para fora, para trás e um pouco para cima, sempre no mesmo lado: o braço dobrado não troca de plano
-      const polo = new V().crossVectors(mira, new V(0, 1, 0)).normalize().multiplyScalar(0.8).addScaledVector(mira, -0.5).addScaledVector(_c.set(0, 1, 0), 0.12);
+      // cotovelo para fora, alto e um pouco para trás, sempre no mesmo lado. A conta parte da pose do quadro anterior:
+      // partindo do clipe, ela às vezes achava a outra solução e o braço virava de estalo
+      const polo = new V().crossVectors(mira, new V(0, 1, 0)).normalize().multiplyScalar(0.8).addScaledVector(mira, -0.3).addScaledVector(_c.set(0, 1, 0), 0.4);
+      if (this.braco) { o.RightArm.quaternion.copy(this.braco[0]); o.RightForeArm.quaternion.copy(this.braco[1]); o.RightArm.updateWorldMatrix(false, true); }
       for (let volta = 0; volta < 5; volta++) this.alcanca(no.clone().sub(dedos()).add(this.onde(o.RightHand, _d)), polo);
-      const k = segura * w; o.RightArm.quaternion.copy(clipe[0].slerp(o.RightArm.quaternion, k)); o.RightForeArm.quaternion.copy(clipe[1].slerp(o.RightForeArm.quaternion, k)); o.RightArm.updateWorldMatrix(false, true);
+      this.braco = [o.RightArm.quaternion.clone(), o.RightForeArm.quaternion.clone()];
+      // entra e sai da corda andando a partir de onde o braço está: misturar duas poses quase opostas trocava de lado no meio
+      const k = segura * w, antes = this.saiu || { q: clipe, k: 0 }, passo = k > 0.999 ? 1 : k >= antes.k ? (k - antes.k) / Math.max(1e-4, 1 - antes.k) : 1 - k / antes.k, rumo = k >= antes.k ? this.braco : clipe;
+      const q = [0, 1].map((i) => antes.q[i].clone().slerp(rumo[i], U.clamp(passo, 0, 1))); this.saiu = { q, k };
+      o.RightArm.quaternion.copy(q[0]); o.RightForeArm.quaternion.copy(q[1]); o.RightArm.updateWorldMatrix(false, true);
       if (puxando && tiro.puxa > 0) { const r = this.arco.worldToLocal(dedos()); if (segura > 0.99) y = U.clamp(r.y, CHEIO - 0.08, REPOUSO); } // o braço que não chega até lá puxa até onde chega
     }
     this.poeCorda(y);
