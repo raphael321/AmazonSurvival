@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { afinaMaterial } from './real.js';
+import { MEGASCANS } from './megascans-meta.js';
 
 // Carrega os pacotes de objetos (já separados e comprimidos com meshopt + WebP) e devolve
 // { nome: { geometry, material, inkGeometry, size } } com material físico (docs/12-padrao-visual.md).
@@ -86,9 +87,13 @@ export function inflate(geometry, t) {
 
 // flora do Blender: { 'sumauma__T': { geometry, matName } } (texturas vêm de texturas.js)
 export async function loadFlora(base = '') {
-  const gltf = await loadOne(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), base, 'assets/flora.glb');
-  gltf.scene.updateMatrixWorld(true);
+  // as peças da Fab (tools/megascans) entram por cima das de mesmo nome
+  const [flora, fab] = await Promise.all([loadGlb(base, 'assets/flora.glb'), Object.keys(MEGASCANS).length ? loadGlb(base, 'assets/megascans.glb').catch((e) => (console.error('megascans não carregou', e), null)) : null]);
   const out = {};
-  gltf.scene.traverse((o) => { if (o.isMesh) out[o.name] = { geometry: toFloat(o.geometry, o.matrixWorld), matName: o.material.name }; });
+  for (const gltf of [flora, fab]) {
+    if (!gltf) continue;
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse((o) => { if (o.isMesh) out[o.name] = { geometry: toFloat(o.geometry, o.matrixWorld), matName: o.material.name, fab: gltf === fab }; });
+  }
   return out;
 }
