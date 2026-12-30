@@ -5,7 +5,7 @@ import { bvhFor } from './physics3d.js';
 import { materialDeObra, carregaTexturasDeObra } from './obra-material.js';
 import { Casa, ALTO, camadaDe, deBorda } from './casa.js';
 import { ITENS, OBRAS, Mochila, mochila } from './itens.js';
-import { RIO, CHEIA } from './nivel.js';
+import { RIO, CHEIA, alagada } from './nivel.js';
 
 // Construções: a peça fantasma que encaixa, colocar, desmontar, abrir porta, baú, rede e fogueira.
 // As regras de encaixe ficam em casa.js. O desenho é do PropPool, como a mata: cada peça é um objeto de world.obras
@@ -120,13 +120,15 @@ export class Obras {
     return false;
   }
 
+  /** O assoalho por cima deste ponto do chão: { x, y, z } (z embaixo dele) ou null. */
+  assoalho(x, y, folga = 0) { const c = this.sobCasa(x, y, folga); return c ? { x: c.x, y: c.y, z: c.z + this.corpos.fundacao.geometry.boundingBox.max.y * M - 12 } : null; }
   sobCasa(x, y, folga = 0) {
     for (const c of this.casas) {
       if (Math.abs(x - c.x) > c.r + folga || Math.abs(y - c.y) > c.r + folga) continue;
       const [lx, , lz] = this.local(c, x, y), l = 1.5 + folga / M;
-      for (const p of c.casa.pecas) if (p.tipo === 'fundacao' && Math.abs(lx - p.vaga[0] * 3) < l && Math.abs(lz - p.vaga[1] * 3) < l) return true;
+      for (const p of c.casa.pecas) if (p.tipo === 'fundacao' && Math.abs(lx - p.vaga[0] * 3) < l && Math.abs(lz - p.vaga[1] * 3) < l) return c;
     }
-    return false;
+    return null;
   }
   /** Há paliçada neste ponto do chão? O portão aberto deixa o vão livre. */
   naLinha(x, y, folga = 0, fora = null) { return this.linhas.some((q) => !fora?.includes(q) && this.naPeca(q, x, y, folga)); }
@@ -138,7 +140,7 @@ export class Obras {
 
   /** O móvel deste tipo mais perto, até r unidades. A fogueira do acampamento conta. */
   perto(tipo, x, y, z, r = 150) {
-    const L = tipo === 'fogueira' ? this.fogos : this.moveis.filter((q) => q.tipo === tipo);
+    const L = tipo === 'fogueira' ? this.fogos.filter((f) => !alagada(f)) : this.moveis.filter((q) => q.tipo === tipo);
     let melhor = null, d = r;
     for (const q of L) { const e = Math.hypot(q.x - x, q.y - y, (q.z - z) * 0.8); if (e < d) { d = e; melhor = q; } }
     return melhor;
@@ -346,6 +348,7 @@ export class Obras {
     }
     for (const q of W.obras) if (q.casa !== A.casa || !q.casa) if (dentro(q.x, q.y, q.casa ? 1.6 * M : 20) && !(q.tipo === 'toco' && q.z + 20 < e[13])) return nega(q.casa ? 'Perto demais de outra casa' : 'Tem algo no caminho');
     for (const f of this.fogos) if (dentro(f.x, f.y, 40)) return nega('Perto demais do fogo');
+    for (const c of this.canoas?.lista || []) if ([-100, -50, 0, 50, 100].some((s) => dentro(...this.canoas.em(c, s), 18))) return nega('A canoa está no caminho');
     if (W.cave && W.cave.ready && Math.hypot(x - W.cave.mouth.x, y - W.cave.mouth.y) < W.cave.size * 0.9) return nega('Na boca da caverna não dá');
     if (W.bridges.distToDeck(x, y) < 2.4 * M) return nega('Perto demais da ponte');
   }
@@ -362,6 +365,7 @@ export class Obras {
     const raio = t === 'rede' ? 74 : t === 'bancada' ? 48 : 34;
     if (r.prop && !r.prop.peca) return nega('Tem algo no caminho');
     for (const q of this.world.streamer.propsNear(p.x, p.z, 200)) if (!r.prop && !this.world.cut.has(q.id) && (q.kind === 'tree' ? q.collider : q.phys ? q.phys.reach * 0.5 : -1e3) + raio * 0.8 > Math.hypot(q.x - p.x, q.y - p.z)) return nega('Tem algo no caminho');
+    if (this.canoas?.tocaCasco(p.x, p.z, raio * 0.8)) return nega('A canoa está no caminho');
     if (this.naLinha(p.x, p.z, raio * 0.6)) return nega('Tem algo no caminho');
     for (const q of [...this.moveis, ...this.fogos]) if (!q.linha && Math.hypot(q.x - p.x, q.y - p.z) < raio + 34 && Math.abs(q.z - p.y) < 90) return nega('Tem algo no caminho');
     A.pode = true;
@@ -404,6 +408,7 @@ export class Obras {
     for (const s of [-0.85, -0.5, 0, 0.5, 0.85]) {
       const [u, v] = em(s);
       if (this.sobCasa(u, v, 4)) return nega('A casa está no caminho');
+      if (this.canoas?.tocaCasco(u, v, 12)) return nega('A canoa está no caminho');
       if (Math.abs(s) < 0.8 && this.naLinha(u, v, -6, vizinhas)) return nega('Já tem cerca aqui');
     }
     if (W.cave && W.cave.ready && Math.hypot(x - W.cave.mouth.x, y - W.cave.mouth.y) < W.cave.size * 0.9) return nega('Na boca da caverna não dá');
@@ -467,7 +472,7 @@ export class Obras {
   usa(player, yaw, abre) {
     const fx = Math.cos(yaw), fy = Math.sin(yaw); let melhor = null, nota = 1e9, onde = null;
     for (const p of [this.fogos[0], ...this.world.obras]) {
-      if (!['porta', 'portao_folha', 'bancada', 'bau', 'rede', 'fogueira'].includes(p.tipo)) continue;
+      if (!['porta', 'portao_folha', 'bancada', 'bau', 'rede', 'fogueira'].includes(p.tipo) || (p.tipo === 'fogueira' && alagada(p))) continue;
       const k = p.fechada ? p.fechada.elements : null, x = k ? p.x + (k[0] / M) * 24 : p.x, y = k ? p.y + (k[2] / M) * 24 : p.y, dx = x - player.x, dy = y - player.y, d = Math.hypot(dx, dy);
       if (d > (p.tipo === 'rede' ? 110 : 92) || Math.abs(p.z - player.z) > 60) continue;
       const f = (dx * fx + dy * fy) / (d || 1); if (f < 0.1 && d > 40) continue;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CLIMA } from './clima.js';
-import { RIO } from './nivel.js';
+import { alagada } from './nivel.js';
 
 // A noite: onças rondam quem está fora. O fogo com lenha, a paliçada fechada e a casa de portas fechadas protegem.
 // Aqui ficam quando elas vêm, onde é seguro e a lenha das fogueiras; o bote em si é o de sempre (dinos.js).
@@ -104,7 +104,7 @@ export class Noite {
     const n = CLIMA.hora >= 18 || CLIMA.hora < 6;
     for (const f of this.obras.fogos) {
       f.lenha ??= 1;
-      if (f.z + 5 < RIO.z) { if (f.lenha > 0) { f.lenha = 0; if (Math.hypot(f.x - this.player.x, f.y - this.player.y) < 900) this.avisa('O rio apagou a fogueira', '#9fc8d8', 4); } } // fica no lugar: seca quando a água baixar
+      if (alagada(f)) { if (f.lenha > 0) { f.lenha = 0; if (Math.hypot(f.x - this.player.x, f.y - this.player.y) < 900) this.avisa('O rio apagou a fogueira', '#9fc8d8', 4); } } // fica no lugar: seca quando a água baixar
       if (n) f.lenha = Math.max(0, f.lenha - dt / NOITE.lenha);
       const v = 0.14 + 0.86 * smoothstep(f.lenha, 0, 0.5); f.vivo = (f.vivo ?? v) + (v - (f.vivo ?? v)) * Math.min(1, dt * 1.5);
       if (f.grupo) f.grupo.children[2].scale.setScalar(0.62 * (0.35 + 0.65 * f.vivo));

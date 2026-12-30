@@ -508,7 +508,7 @@ function interact() {
     });
     return;
   }
-  const uso = canoas.oferta() || movel();
+  const uso = canoas.oferta(gameCam.yaw) || movel();
   if (uso) { uso.faz(); return; }
   const bush = !player.subsolo && world.nearestFruitBush(player.x, player.y, 80); // de dentro da caverna não se colhe a moita lá de cima
   if (bush) {
@@ -639,8 +639,8 @@ function update(dt) {
   // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
   const pediuPulo = controles.aperta('pula');
   if (view.fly) { if (montaria.ativo) montaria.larga(); if (canoas.estado) canoas.larga(); }
-  const montado = montaria.update(dt, { quer, corre: controles.segura('corre'), pula: pediuPulo }) // no lombo, quem leva o jogador é a capivara
-    || canoas.update(dt, { quer, corre: controles.segura('corre') && vida.corre() });
+  const noLombo = montaria.update(dt, { quer, corre: controles.segura('corre'), pula: pediuPulo }) // no lombo, quem leva o jogador é a capivara
+  const montado = canoas.update(dt, { quer, corre: controles.segura('corre') && vida.corre() }) || noLombo; // as canoas paradas seguem o rio mesmo com o jogador no lombo
   if (montado) { /* nada de salto nem escalada */ }
   else if (!player.salta && !view.fly && !vida.ocupado) tenta(world, player, dt, quer, pediuPulo);
   // alto ou largo demais para passar por cima: agarra a beirada e sobe (E sobe também no que é baixo)
@@ -720,7 +720,7 @@ function update(dt) {
   if (semMaos()) uso = null;
   else if (dCapy < 85 && !capy.tamed && capy.state !== 'flee') { if (!vida.ocupado) avisos.poe(player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)', { x: capy.x, y: capy.y, z: (capy.z || 0) + 44, anda: true }); }
   else if (!vida.ocupado && (uso = minerioPerto())) avisos.poe(`E — recolher ${ITENS[uso.tipo].nome.toLowerCase()}`, { x: uso.pos.x, y: uso.pos.z, z: uso.pos.y + 16 });
-  else if (!vida.ocupado && (uso = canoas.oferta() || movel())) avisos.poe(uso.texto, uso.onde);
+  else if (!vida.ocupado && (uso = canoas.oferta(gameCam.yaw) || movel())) avisos.poe(uso.texto, uso.onde);
   else if (!player.subsolo && (uso = world.nearestFruitBush(player.x, player.y, 80))) avisos.poe('E — colher camu-camu', { x: uso.x, y: uso.y, z: (uso.z || 0) + 44 });
   else if (!vida.ocupado && semPressa(uso = aoAlcance())) avisos.poe(uso.texto, uso.onde);
   else if (montaria.pode()) avisos.poe(MONTAR, { x: capy.x, y: capy.y, z: (capy.z || 0) + 46, anda: true });

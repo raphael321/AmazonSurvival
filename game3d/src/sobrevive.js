@@ -7,7 +7,7 @@ import { cuia as fazCuia } from './comidas.js';
 import { ITENS, mochila, recebe } from './itens.js';
 import { CLIMA } from './clima.js';
 import { respingaAgua, tocaAgua } from './toque-agua.js';
-import { RIO } from './nivel.js';
+import { RIO, alagada } from './nivel.js';
 
 // Junta tudo o que é viver na mata: o que o jogador pode fazer com E, Q e R onde está, o gesto de cada coisa e o
 // efeito dela no corpo. As contas ficam em vitais.js, os movimentos em gestos-vida.js.
@@ -120,7 +120,7 @@ export class Sobrevive {
     if (c) return { texto: 'E — cortar a carne', onde: { x: c.x, y: c.y, z: c.d.z + 40 }, faz: () => this.corta(c) };
     if (this.cuia.onde === 'chao' && Math.hypot(this.malhaCuia.position.x - p.x, this.malhaCuia.position.z - p.y) < 62) return { texto: 'E — pegar a cuia de barro', onde: noMundo(this.malhaCuia, 18), faz: () => this.pegaCuia() };
     const df = Math.hypot(F.x - p.x, F.y - p.y);
-    if (df < 125 && Math.abs(F.z - p.z) < 50 && F.z + 5 >= RIO.z) {
+    if (df < 125 && Math.abs(F.z - p.z) < 50 && !alagada(F)) {
       const ang = Math.atan2(p.y - F.y, p.x - F.x), K = this.cozinha, pronto = K.noFogo.filter((e) => e.F === F && K.estado(e) !== 'cru').sort((a, b) => b.t - a.t)[0], P = K.panela?.F === F ? K.panela : null;
       const sobre = { x: F.x, y: F.y, z: F.z + 46 };
       if (pronto) return { onde: noMundo(pronto.g, 26), texto: K.estado(pronto) === 'pronto' ? `E — tirar ${pronto.id === 'carne' ? 'a carne' : 'o peixe'} do fogo (no ponto)` : 'E — tirar do fogo (queimou)', faz: () => this.tiraDoFogo(pronto) };
@@ -255,6 +255,7 @@ export class Sobrevive {
   podeUsar() { const p = this.player; return p.hp > 0 && !p.naCanoa && !this.ocupado && !p.attack && !p.swimming && !p.salta && p.grounded !== false; }
 
   consome() {
+    if (this.player.naCanoa) { this.avisa('Com o remo nas mãos não dá: saia da canoa para comer ou beber', '#f29a4b'); return; }
     if (!this.podeUsar()) return;
     const id = this.melhor();
     if (id === 'cuia') return this.bebeCuia();
@@ -357,11 +358,13 @@ export class Sobrevive {
     }
     return m;
   }
-  /** Desmontaram a fogueira: o que estava nela volta para a mochila. */
+  /** Desmontaram a fogueira, ou o rio subiu nela: o que estava nela volta para a mochila. */
   apagados() {
     const L = this.obras?.fogos, K = this.cozinha; if (!L) return;
-    for (const e of [...K.noFogo]) if (!L.includes(e.F)) { K.tira(e); this.ganha(this.vira(e)); }
-    if (K.panela && !L.includes(K.panela.F)) { const P = K.tiraPanela(); this.cuia = { onde: 'mao', nivel: P.nivel, tipo: P.tipo }; }
+    const foi = (F) => !L.includes(F) || alagada(F), molhou = (K.noFogo.some((e) => L.includes(e.F) && alagada(e.F)) || (K.panela && L.includes(K.panela.F) && alagada(K.panela.F)));
+    if (molhou) this.avisa('O rio chegou à fogueira: você recolheu o que estava nela', '#9fc8d8', 4);
+    for (const e of [...K.noFogo]) if (foi(e.F)) { K.tira(e); this.ganha(this.vira(e)); }
+    if (K.panela && foi(K.panela.F)) { const P = K.tiraPanela(); this.cuia = { onde: 'mao', nivel: P.nivel, tipo: P.tipo }; }
   }
   vira(e) { const s = this.cozinha.estado(e); return s === 'queimado' ? 'carvao' : `${e.id === 'carne' ? 'carne' : 'peixe'}_${s === 'cru' ? (e.id === 'carne' ? 'crua' : 'cru') : e.id === 'carne' ? 'assada' : 'assado'}`; }
   /** Balanço da câmera com febre, em radianos [giro, altura]. */

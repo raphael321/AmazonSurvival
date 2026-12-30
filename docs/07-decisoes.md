@@ -740,6 +740,9 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **A canoa** é de um tronco só, aberto a fogo, como descreveu o padre João Daniel no século 18 (periodicos.ufpa.br, Amazônica, 16595). Tem 4,2 m por 74 cm; as medidas são estimativa nossa. Custa 20 madeiras, 4 carvões e 2 cordas, e se faz perto da água. Não copia o casco de nenhum povo em particular.
 - **Como se usa:** E na ponta empurra pela areia; boiando, E entra. W rema para onde a câmera olha, A e D viram, S volta, Shift força e cansa. E sai: no raso, de pé; no fundo, nadando. Largada, ela fica onde está e sobe e desce com o rio. Não se usa arma a bordo.
 - **Remada:** um lado por vez, com troca de lado no alto; para virar, rema-se por fora da curva. Tempos da puxada e giro do tronco partem de medidas de canoagem (PMC3737920), suavizados para um passeio. 1,8 m/s no calmo e cerca de 3 m/s forçando (nadar: 1 a 1,6).
+- **Pontes** ficam baixas demais para a canoa passar por baixo com alguém sentado. O jogo avisa; dá para descer e empurrar pela margem.
+- **Fogueira alagada** devolve a cuia e o assado que estavam nela, e não se usa até secar.
+- **Canoa guardada debaixo da casa ou da ponte:** quando o rio sobe, ela não atravessa as tábuas; escorrega para fora.
 - **Arquivos:** `src/canoa.js` (contas e teclas), `canoa-corpo.js` (forma), `remada.js` (corpo de quem rema, entra, sai e empurra). O shader da água não desenha dentro das duas canoas mais perto.
-- **Provas:** `paredes.mjs rio.js`, `paredes.mjs canoa-jogo.js`, `canoa-foto.mjs` (provador) e `aberto.mjs` (deixa o jogo de verdade aberto e roda cenas nele).
+- **Provas:** `paredes.mjs rio.js`, `paredes.mjs canoa-jogo.js`, `paredes.mjs canoa-cantos.js` (casa, ponte, capivara, fogueira, tecla E), `canoa-foto.mjs` (provador) e `aberto.mjs` (deixa o jogo de verdade aberto e roda cenas nele).
 - **Falta:** FPS na RTX; som próprio do remo (usa os sons que já existiam); bicho não sobe nem vira a canoa; não dá para pescar a bordo.

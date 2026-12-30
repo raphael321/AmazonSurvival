@@ -11,6 +11,8 @@ export const MAPA = { topo: CHEIA + 7, faixa: 100 };
 
 /** z: altura da água agora. u: a mesma, para os shaders. */
 export const RIO = { z: 0, u: { value: 0 } };
+/** Fogueira com a água por cima da lenha. */
+export const alagada = (f) => f.z + 5 < RIO.z;
 export const poeNivel = (z) => { RIO.z = RIO.u.value = z; };
 
 const TAU = Math.PI * 2, MEIO = (CHEIA + SECA) / 2, AMP = (CHEIA - SECA) / 2, INICIO = Math.asin(-MEIO / AMP);

@@ -12,6 +12,7 @@ import { tocaAgua, respingaAgua } from './toque-agua.js';
 
 const M = 48, G = CASCO.meio * M, CALA = CASCO.cala * M;
 const PONTOS = [-0.93, -0.62, -0.31, 0, 0.31, 0.62, 0.93]; // onde a quilha pode tocar o chão, em frações do meio comprimento
+const SENTADO = 56; // da quilha ao alto da cabeça de quem rema
 const CORPO = [[-0.9, 8], [-0.5, 14], [0, 17], [0.5, 14], [0.9, 8]]; // o casco visto de cima, em círculos: fração, raio
 const ENTRA = 1.55, SAI = 1.25;
 export const RITMO = { calmo: 1.5, forte: 1.08, vel: 120, velForte: 172 }; // segundos por remada; velocidades que elas dão
@@ -77,12 +78,20 @@ export class Canoas {
     let toca = 0; /* quanto do peso está no chão */ PONTOS.forEach((t, i) => { const p = (t + 1) / 2; if (L[i] > b * (1 - p) + a * p - 0.6) toca++; });
     return { a, b, toca: toca ? Math.max(toca / PONTOS.length, Math.min(1, ((a + b) / 2 - agua) / CALA)) : 0, fundo: agua - Math.max(...L) };
   }
+  /** O assoalho ou a ponte mais baixa por cima do casco: { x, y, z } ou null. */
+  debaixo(c) {
+    let m = null; const P = this.world.bridges;
+    for (const s of [-0.95, -0.5, 0, 0.5, 0.95]) for (const t of [this.obras.assoalho?.(...this.em(c, s * G), 12), P?.porCima?.(...this.em(c, s * G), 30)]) if (t && t.z > c.z - 5 && (!m || t.z < m.z)) m = t;
+    return m;
+  }
   assenta(c, dt) {
-    const P = this.plano(c), z = (P.a + P.b) / 2, bico = Math.atan2(P.a - P.b, 2 * G), F = this.world.field, [ex, ey] = this.em(c, 0, 11), [dx, dy] = this.em(c, 0, -11);
+    const P = this.plano(c), teto = this.debaixo(c), z = Math.min((P.a + P.b) / 2, teto ? teto.z - 21 : 1e9), bico = Math.atan2(P.a - P.b, 2 * G), F = this.world.field, [ex, ey] = this.em(c, 0, 11), [dx, dy] = this.em(c, 0, -11);
     const rola = P.toca ? prende(Math.atan2(F.H(dx, dy) - F.H(ex, ey), 22), -0.35, 0.35) * suave(0, 0.7, P.toca) * (RIO.z - CALA > F.H(c.x, c.y) + 3 ? 0.2 : 1) : 0; // positivo: borda esquerda desce
     c.toca = P.toca; c.boia = P.fundo; c.alto = -CALA - P.fundo; // alto: o ponto mais alto do chão sob a quilha, a partir da água
     if (!dt) { c.z = z; c.bico = bico; c.rola = rola; c.vb = c.vr = c.vz = 0; return; }
     c.t += dt;
+    // guardada debaixo da casa e o rio subiu: não atravessa o assoalho, escorrega para fora
+    if (teto && z > teto.z - 24) { const dx = c.x - teto.x, dy = c.y - teto.y, l = Math.hypot(dx, dy) || 1; c.x += (l > 1 ? dx / l : 1) * 14 * dt; c.y += (l > 1 ? dy / l : 0) * 14 * dt; }
     const livre = 1 - Math.min(1, P.toca * 2.5), onda = livre * (Math.sin(c.t * 1.3) * 0.5 + Math.sin(c.t * 2.1 + 1) * 0.3), n = Math.max(1, Math.ceil(dt * 90)), h = dt / n;
     for (let i = 0; i < n; i++) {
       c.vz += (90 * (z + onda - c.z) - 13 * c.vz) * h; c.z += c.vz * h;
@@ -98,9 +107,9 @@ export class Canoas {
     c.ang += c.gira * dt; c.x += (k * c.u + n * c.w) * dt; c.y += (n * c.u - k * c.w) * dt;
     const W = this.world, corpos = W.physics.bodiesNear(c.x, c.y, 200), F = W.field; let sx = 0, sy = 0, sg = 0, forte = 0, q = 0;
     CORPO.forEach(([s, r], i) => {
-      const zs = c.z + Math.sin(c.bico) * s * G, [x, y] = this.em(c, s * G), [px, py] = antes[i], e = { x, y, z: zs, height: i === 1 ? 62 : 30, grounded: false, swimming: true }; // na popa vai gente sentada
+      const zs = c.z + Math.sin(c.bico) * s * G, [x, y] = this.em(c, s * G), [px, py] = antes[i], e = { x, y, z: zs, height: i === 1 ? SENTADO : 30, grounded: false, swimming: true }; // na popa vai gente sentada
       W.empurraDoTronco(e, r, px, py);
-      if (corpos.length) { e.z = zs - 20; W.physics.pushOut(e, r, 20 + (i === 1 ? 62 : 30), corpos); }
+      if (corpos.length) { e.z = zs - 20; W.physics.pushOut(e, r, 20 + (i === 1 ? SENTADO : 30), corpos); }
       // barranco: chão mais alto que a borda na frente do casco
       const alto = F.H(e.x, e.y) - (zs + quilha(s) + 15);
       if (alto > 0 && F.H(e.x, e.y) > F.H(px, py)) { e.x = px; e.y = py; }
@@ -112,6 +121,7 @@ export class Canoas {
       const l = Math.hypot(sx, sy) || 1, nx = sx / l, ny = sy / l, vx = k * c.u + n * c.w, vy = n * c.u - k * c.w, contra = vx * nx + vy * ny;
       if (contra < 0) { const X = vx - nx * contra * 1.15, Y = vy - ny * contra * 1.15; c.u = X * k + Y * n; c.w = X * n - Y * k; if (contra < -38 && !(c.bateu > 0)) { c.bateu = 0.6; this.som('madeira', prende(-contra / 160, 0.2, 0.7), 0.6); this.tranco(prende(-contra / 220, 0.1, 0.6)); c.vb += 0.25 * Math.sign(c.u || 1) * prende(-contra / 160, 0, 1); } }
       c.gira *= Math.exp(-dt * 5);
+      if (this.dentro && this.c === c && c.t > (this.tPonte || 0) && W.bridges?.distToDeck(...this.em(c, Math.sign(c.u || 1) * G * 0.6)) < 70) { this.tPonte = c.t + 25; this.avisa('Ponte baixa: a canoa não passa por baixo. Desça e empurre pela margem', '#d8c9a0', 5); }
       if (this.apertada(c, corpos)) { c.x = x0; c.y = y0; c.ang = a0; c.u *= 0.4; c.w = 0; c.gira = 0; } // entre dois troncos: não passa
     }
     c.bateu = Math.max(0, (c.bateu || 0) - dt);
@@ -129,12 +139,16 @@ export class Canoas {
   }
 
   // ---------- o que dá para fazer ----------
+  /** O casco de alguma canoa chega a menos de r deste ponto? */
+  tocaCasco(x, y, r = 0) { return this.lista.some((c) => { const k = Math.cos(c.ang), n = Math.sin(c.ang), s = prende((x - c.x) * k + (y - c.y) * n, -G, G); return Math.hypot(x - c.x - k * s, y - c.y - n * s) < meiaBoca(s / G) * M + r; }); }
   longe(c) { const p = this.player, k = Math.cos(c.ang), n = Math.sin(c.ang), dx = p.x - c.x, dy = p.y - c.y, s = prende(dx * k + dy * n, -G * 0.95, G * 0.95), [x, y] = this.em(c, s); return { d: Math.hypot(p.x - x, p.y - y) - meiaBoca(s / G) * M, s, x, y }; }
   /** A tecla E junto de uma canoa parada: { texto, onde, faz } ou nada. */
-  oferta() {
+  oferta(yaw = null) {
     const p = this.player; if (this.estado || this.vida.ocupado || p.subsolo || p.salta || p.attack || p.hp <= 0) return null;
     let m = null, L = null; for (const c of this.lista) { const l = this.longe(c); if (l.d < 34 && Math.abs(c.z - p.z) < 70 && (!L || l.d < L.d)) { m = c; L = l; } }
     if (!m) return null;
+    // só para quem olha para ela: de costas, o E é do baú, da fogueira, da fruta
+    if (yaw !== null) { const dx = L.x - p.x, dy = L.y - p.y; if (dx * Math.cos(yaw) + dy * Math.sin(yaw) < 0.25 * Math.hypot(dx, dy)) return null; }
     const onde = { x: L.x, y: L.y, z: m.z + 26, anda: true };
     if (m.boia > 0.5) return { texto: 'E — entrar na canoa', onde, faz: () => this.entra(m) };
     if (p.swimming || p.grounded === false) return null;
@@ -340,6 +354,10 @@ export class Canoas {
     let agua = false; for (let d = 60; d <= 720 && !agua; d += 60) for (let k = 0; k < 16; k++) if (F.A(x + Math.cos(k * 0.3927) * d, y + Math.sin(k * 0.3927) * d) < -14) { agua = true; break; }
     if (!agua && F.A(x, y) > -14) return nega('Longe do rio: ela é pesada para carregar pela mata');
     if (CORPO.some(([s, q]) => W.noTronco(...this.em(c, s * G), c.z, q + 5) || W.obras.some((o) => Math.hypot(o.x - this.em(c, s * G)[0], o.y - this.em(c, s * G)[1]) < (o.casa ? 80 : 34)))) return nega('Tem algo no caminho');
+    for (const s of [-0.95, -0.5, 0, 0.5, 0.95]) {
+      const [a, b] = this.em(c, s * G), O = this.obras;
+      if (this.tocaCasco(a, b, 16) || O.naLinha(a, b, 14) || O.sobCasa(a, b, 14) || [...O.moveis, ...O.fogos].some((q) => !q.linha && Math.abs(q.z - c.z) < 90 && Math.hypot(q.x - a, q.y - b) < 48)) return nega('Tem algo no caminho');
+    }
     for (const [s] of CORPO) { const [a, b] = this.em(c, s * G); if (W.streamer.propsNear(a, b, 160).some((q) => !W.cut.has(q.id) && q.kind !== 'tree' && q.phys && q.kind !== 'catar' && Math.hypot(q.x - a, q.y - b) < (q.phys.reach || 20) * 0.45 + 12)) return nega('Tem pedra ou tronco no caminho'); }
   }
   poe(A) { const c = this.nova(A.canoa.x, A.canoa.y, A.canoa.ang); c.z += 9; return c.prop; }

@@ -109,6 +109,12 @@ export class Bridges {
     return null;
   }
 
+  /** O tabuleiro por cima deste ponto: { x, y (no eixo, à frente do ponto), z embaixo das tábuas } ou null. */
+  porCima(x, y, meia) {
+    for (const b of this.near(x, y)) { const rx = x - b.x, ry = y - b.y, u = rx * b.dx + ry * b.dy; if (Math.abs(u) < b.length / 2 && Math.abs(rx * b.dy - ry * b.dx) < meia) return { x: b.x + b.dx * u, y: b.y + b.dy * u, z: b.deckZ - 7 }; }
+    return null;
+  }
+
   // distância até o eixo da ponte mais próxima (segmento de ponta a ponta)
   distToDeck(x, y) {
     let best = Infinity;
