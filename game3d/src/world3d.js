@@ -11,7 +11,7 @@ const SEM_RELEVO = new Set(['forestTrees', 'bush', 'deco', 'camu', 'rock', 'brid
 const FOLGA_TRONCO = 180; // a sapopema mais comprida da samaúma, com o corpo encostado
 const _tc = [];
 /** Círculos do tronco na altura do corpo de quem está em z (joelho ao peito): [x, y, raio, ...] no mundo. A lista é reaproveitada. */
-function formaDoTronco(p, z) {
+export function formaDoTronco(p, z) {
   _tc.length = 0;
   const F = TRONCOS[p.sp];
   if (!F) { _tc.push(p.x, p.y, p.collider); return _tc; }

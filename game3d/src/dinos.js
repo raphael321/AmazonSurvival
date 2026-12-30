@@ -2,6 +2,7 @@ import { RigBody } from './rigs.js';
 import { tempo, ouveTrovao } from './tempo-bicho.js';
 import { respingaAgua } from './toque-agua.js';
 import { naCaverna, bocaOcupa, rochaEntre } from './rocha-bicho.js';
+import { formaDoTronco } from './world3d.js';
 
 // Animais do mundo ("Ecos do Cretáceo" e a onça): espécies, comportamento por máquina de estados
 // simples e população em volta do jogador. O corpo é sempre um modelo com ossos (rigs.js); aranha e
@@ -62,6 +63,19 @@ const SUBIDA = 62; // unidades de altura por segundo ao escalar barranco
 
 // onde bicho nenhum entra: o paredão da cachoeira, o que o jogador construiu e a boca da caverna
 const barrado = (w, x, y, corpo = 20) => (!!w.naRocha && w.naRocha(x, y)) || (!!w.ocupado && w.ocupado(x, y, corpo * 0.7)) || bocaOcupa(w, x, y, corpo * 0.7);
+
+// troncos (pela forma deles, com as sapopemas) e penhascos que chegam a r deste ponto: círculos [x, y, raio, ...]
+function solidos(w, x, y, z, r) {
+  const L = [];
+  for (const p of w.streamer.propsNear(x, y, r + 400)) {
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (p.kind === 'cliff') { if (d < p.foot * 0.8 + r) L.push(p.x, p.y, p.foot * 0.8); continue; }
+    if (!p.collider || (w.cut && w.cut.has(p.id)) || d > (p.sp === 'sumauma' ? 145 : 70) * (p.s || 1) + p.collider + r) continue;
+    const T = formaDoTronco(p, z);
+    for (let i = 0; i < T.length; i += 3) if (Math.hypot(T[i] - x, T[i + 1] - y) < T[i + 2] + r) L.push(T[i], T[i + 1], T[i + 2]);
+  }
+  return L;
+}
 
 export class Dino {
   constructor(kind, x, y, world) {
@@ -411,11 +425,10 @@ export class Dino {
     for (let r = 20; r < dist + 20; r += 20) if (!this.okGround(world, this.x + fx * Math.min(r, dist), this.y + fy * Math.min(r, dist))) return false;
     if (this.sp.cave || !world.streamer) return true;
     const folga = (this.bodyR || 20) * 0.7;
-    for (const p of world.streamer.propsNear(this.x + fx * dist / 2, this.y + fy * dist / 2, dist / 2 + 200)) {
-      const cr = p.kind === 'cliff' ? p.foot * 0.8 : p.collider;
-      if (!cr) continue;
-      const dx = p.x - this.x, dy = p.y - this.y, s = dx * fx + dy * fy;
-      if (s > 0 && s < dist && Math.abs(dx * fy - dy * fx) < cr + folga) return false;
+    const T = solidos(world, this.x + fx * dist / 2, this.y + fy * dist / 2, this.z, dist / 2 + folga);
+    for (let i = 0; i < T.length; i += 3) {
+      const dx = T[i] - this.x, dy = T[i + 1] - this.y, s = dx * fx + dy * fy;
+      if (s > 0 && s < dist && Math.abs(dx * fy - dy * fx) < T[i + 2] + folga) return false;
     }
     return true;
   }
@@ -425,7 +438,7 @@ export class Dino {
     // e o lado do desvio fica escolhido por um tempo: trocando a cada quadro o bicho tremia parado na margem
     // a onça também desvia dos troncos antes de encostar: rondando devagar, ficava andando no lugar contra a árvore
     const folga = (this.bodyR || 20) * 0.75, T = [];
-    if (this.sp.temeFogo && world.streamer) for (const p of world.streamer.propsNear(this.x, this.y, 400)) { const cr = p.kind === 'cliff' ? p.foot * 0.8 : p.collider; if (cr) T.push([p.x - this.x, p.y - this.y, cr + folga]); }
+    if (this.sp.temeFogo && world.streamer) { const L = solidos(world, this.x, this.y, this.z, 140 * this.scale + folga); for (let i = 0; i < L.length; i += 3) T.push([L[i] - this.x, L[i + 1] - this.y, L[i + 2] + folga]); }
     const semTronco = (a, look) => { const c = Math.cos(a), s = Math.sin(a); return !T.some(([x, y, r]) => { const k = x * c + y * s; return k > 0 && k < look + r && Math.abs(x * s - y * c) < r && Math.hypot(x - c * Math.min(k, look), y - s * Math.min(k, look)) < r; }); };
     let arvores = T.length > 0;
     const livre = (a, look) => (!arvores || semTronco(a, look)) && (this.sp.temeFogo ? [0.06, 0.3, 0.65, 1] : [0.3, 0.65, 1]).every((k) => this.okGround(world, this.x + Math.cos(a) * look * k, this.y + Math.sin(a) * look * k));
@@ -732,15 +745,19 @@ export class Dinos {
         continue;
       }
       const r0 = (d.bodyR || 30);
-      for (const p of w.streamer.propsNear(d.x, d.y, r0 + 400)) {
-        const cr = p.kind === 'cliff' ? p.foot * 0.8 : p.collider;
-        if (!cr) continue;
-        for (const [cx, cy, r] of pts(d)) {
-          const dx = cx - p.x, dy = cy - p.y, dd = Math.hypot(dx, dy), m = cr + r * 0.7;
-          if (dd >= m || dd < 0.01) continue;
-          d.x += (dx / dd) * (m - dd); d.y += (dy / dd) * (m - dd);
+      const P = pts(d), T = solidos(w, d.x, d.y, d.z, r0 + (P.length > 1 ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0));
+      let mx = 0, my = 0;
+      // o tronco são muitos círculos juntos: só o mais fundo empurra de cada vez, senão a soma jogava o bicho longe
+      if (T.length) for (const [cx, cy, r] of P) for (let volta = 0; volta < 3; volta++) {
+        let f = 0.01, ux = 0, uy = 0;
+        for (let i = 0; i < T.length; i += 3) {
+          const dx = cx + mx - T[i], dy = cy + my - T[i + 1], dd = Math.hypot(dx, dy), e = T[i + 2] + r * 0.7 - dd;
+          if (e > f && dd > 0.01) { f = e; ux = dx / dd; uy = dy / dd; }
         }
+        if (!ux && !uy) break;
+        mx += ux * f; my += uy * f;
       }
+      d.x += mx; d.y += my;
     }
     for (const d of L) if (d.antes && barrado(w, d.x, d.y, d.bodyR)) [d.x, d.y] = d.antes; // um empurrão não põe ninguém dentro do paredão
   }
