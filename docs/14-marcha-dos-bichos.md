@@ -82,3 +82,10 @@ Modelo em `tools/bichos/faz.py` (`paca`), comportamento em `pensaPresa`, prova e
 - `arranque: 600`: a paca acelera a cerca de 1,3 g; com 1100, como a cutia, o tranco da pata era maior.
 
 Defeitos que restam: tranco curto da pata na arrancada (`arrancada.mjs`, 48 fases: mediana 274°, pior 369°; antes 324° e 453°) e no galope (cerca de 255° reto, 285° na curva). Mudar passada, altura do pé, folga ou dobra não melhora, e amortecer o joelho piora muito. Deitada, as pernas não ficam bem recolhidas.
+
+## Bicho e rocha (30/12)
+
+- `src/rocha-bicho.js`: quem anda em cima da terra segue a altura do terreno, e o terreno não sabe da caverna. `naCaverna` diz se o jogador está lá embaixo (bicho de cima e jogador de baixo não se percebem, não se mordem e não se empurram); `bocaOcupa` fecha o buraco do túnel e a pedra da boca; `rochaEntre` impede a mordida através de rocha ou penhasco.
+- Tronco: `solidos` em `dinos.js` usa a forma real (`formaDoTronco`) e ignora árvore cortada.
+- `contorna`: quem travou sai do canto por 2,5 s antes de voltar a encarar.
+- Provas: `caverna-bichos.mjs [1|2|3]` e `tronco-bichos.mjs`, com `RAIZ=` para a versão antiga.

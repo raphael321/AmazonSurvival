@@ -167,6 +167,7 @@ export class Dino {
     this.biteCd -= dt;
     this.angry = Math.max(0, (this.angry || 0) - Math.max(0, dt));
     this.medo = Math.max(0, (this.medo || 0) - Math.max(0, dt));
+    this.contorna = Math.max(0, (this.contorna || 0) - dt);
     if (sp.presa) { this.pensaPresa(dt, world, player); return; }
     const hostile = (sp.aggressive && !this.medo) || this.angry > 0.5;
     const hunting = ['roar', 'stalk', 'charge', 'arma', 'leap', 'retreat'].includes(this.state);
@@ -174,7 +175,7 @@ export class Dino {
     const sentido = (1 - 0.3 * tempo.chuva) * (sp.crouch && !sp.cave ? 1 + 0.35 * tempo.noite : 1);
     this.olha = sameSpace && !player.dead && dp < 520 && this.state !== 'rest' && this.state !== 'flee' ? angDiff(this.a, Math.atan2(dy, dx)) : null;
     if (this.olha !== null && Math.abs(this.olha) > 2) this.olha = null; // atrás do corpo não dá para olhar
-    const alert = hostile && !hunting && sameSpace && dp < sentido * (this.angry > 0 ? 900 : sp.habitat === 'rio' ? 650 : sp.cave ? 520 : sp.leap ? 700 : 560) && !player.dead;
+    const alert = hostile && !hunting && !this.contorna && sameSpace && dp < sentido * (this.angry > 0 ? 900 : sp.habitat === 'rio' ? 650 : sp.cave ? 520 : sp.leap ? 700 : 560) && !player.dead;
     // desiste da caça: jogador longe, morto, ou o bicho longe demais de casa
     if (hunting && (dp > 1500 || !sameSpace || player.dead || Math.hypot(this.x - this.home[0], this.y - this.home[1]) > 2600)) {
       this.target = this.home; this.setState('walk', 20);
@@ -540,7 +541,7 @@ export class Dino {
     const anda = this.state === 'walk' || this.state === 'stalk' || this.state === 'charge' || this.state === 'retreat' || (this.state === 'ronda' && !(this.ronda?.pausa > 0));
     this.travado = anda && this.speed < Math.max(8, 300 * dt) ? (this.travado || 0) + dt : Math.max(0, (this.travado || 0) - dt * 2);
     if (this.travado > 1.6) {
-      this.travado = 0; this.lado = -(this.lado || 1); this.fora = null;
+      this.travado = 0; this.lado = -(this.lado || 1); this.fora = null; this.contorna = 2.5; // sai do canto antes de encarar de novo: irritada, voltava a rosnar no mesmo lugar
       // sem saída por lado nenhum, ou duas vezes seguidas no mesmo lugar: está preso na faixa entre a água funda e o barranco. Sobe o barranco no braço
       const saida = [...Array(12)].some((_, k) => [30, 80, 140].every((m) => this.okGround(world, this.x + Math.cos(k * 0.524) * m, this.y + Math.sin(k * 0.524) * m)));
       if (!saida || (this.presoEm && Math.hypot(this.x - this.presoEm[0], this.y - this.presoEm[1]) < 40)) this.escala = 5;

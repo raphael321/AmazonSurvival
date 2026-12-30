@@ -8,6 +8,16 @@ for (let k = 0; k <= 6; k++) W.clearZones.push({ x: sp[0] + (wf.top[0] - sp[0]) 
 const C = new M.Cave(cena, W), sitio = C.find(...sp); C.build(sitio, null); W.cave = C;
 try { C.setModels({}); } catch (e) { if (!C.mouthBody) { console.log('FALHA a boca não montou:', e.message); process.exit(1); } }
 W.clearZones.push({ x: sitio.x, y: sitio.y, r: C.size * 0.8 });
+{ // os mesmos penhascos em volta da boca que o main.js põe
+  const bx = sitio.x - sitio.front[0] * C.size * 0.5, by = sitio.y - sitio.front[1] * C.size * 0.5;
+  W.fixed.push({ id: 'caverna-fundo', kind: 'cliff', variant: 2, size: 1.5, foot: 140, x: bx, y: by, z: W.field.H(bx, by) - 10, shadow: 0 });
+  // a pedra da caverna continua para os dois lados e para trás: afloramento, não um domo solto
+  const [ffx, ffy] = sitio.front;
+  for (const [l, d, v, s] of [[-285, -150, 2, 1.0], [305, -120, 2, 1.25], [-150, -420, 2, 1.3], [210, -400, 2, 1.2], [470, -230, 2, 0.8]]) {
+    const x = sitio.x + ffx * d - ffy * l, y = sitio.y + ffy * d + ffx * l, z = W.field.H(x, y);
+    if (z > 6) W.fixed.push({ id: 'caverna-' + l, kind: 'cliff', variant: v, size: s, foot: 110 * s, x, y, z: z - 45, rot: Math.atan2(ffx, ffy) + l * 0.0012 });
+  }
+}
 const H = (x, y) => W.field.H(x, y), G = C.gruta, parte = process.argv[2]; let ruim = 0;
 const prova = (nome, ok, t) => { if (!ok) ruim++; console.log(ok ? 'ok  ' : 'NÃO ', nome + ':', t); };
 
@@ -22,8 +32,10 @@ const corpo = (d) => { const c = Math.cos(d.a), s = Math.sin(d.a), L = (d.sp.len
 // um jogador parado em (x, y, z) e um bicho que quer pegá-lo, por alguns segundos
 const roda = (x, y, z, kind, bx, by, seg, casa) => {
   D.todos = []; const d = D.spawn(kind, bx, by); if (casa) { d.z = casa[2]; d.home = [casa[0], casa[1]]; }
-  const r = { mordidas: 0, pelaRocha: 0, buraco: 0, cruzou: 0, puxao: 0, pertoS: 0, parada: 0 }, P = { x, y, z, hp: 100, dead: false }; W.streamer.clear(); for (let i = 0; i < 300; i++) { W.streamer.update(bx, by); if (!W.streamer.stats.queue) break; }
+  const r = { mordidas: 0, pelaRocha: 0, buraco: 0, cruzou: 0, puxao: 0, pertoS: 0, parada: 0, encalhada: 0 }, P = { x, y, z, hp: 100, dead: false }; W.streamer.clear(); for (let i = 0; i < 300; i++) { W.streamer.update(bx, by); if (!W.streamer.stats.queue) break; }
+  let ex = d.x, ey = d.y, et = 0;
   for (let i = 0; i < seg * 60; i++) {
+    if (Math.hypot(d.x - ex, d.y - ey) > 25 || d.state === 'arma' || d.state === 'rest') { ex = d.x; ey = d.y; et = 0; } else if ((et += DT) > 3) r.encalhada += DT; // mais de 3 s no mesmo lugar
     if (process.env.RASTRO && i % 60 === 0) console.log('  ', i / 60, d.state, 'v', d.speed | 0, Math.round(d.x), Math.round(d.y), 'dist', Math.hypot(d.x - x, d.y - y) | 0, 'livre', d.okGround(W, d.x, d.y), 'trav', (d.travado || 0).toFixed(1));
     d.angry = 5; corpo(d); const a = [d.x, d.y, d.z + 30], ev = []; P.x = x; P.y = y; D.update(DT, P, ev); r.puxao = Math.max(r.puxao, Math.hypot(P.x - x, P.y - y));
     if (ev.length) { r.mordidas += ev.length; const p = [x, y, z + 55], q = [d.x, d.y, d.z + (d.jz || 0) + 30]; if (corta(C.body, p, q) || corta(C.mouthBody, p, q)) r.pelaRocha++; }
@@ -52,6 +64,16 @@ if (!parte || parte === '2') {
   }
   const s = soma(L); prova(`onça em volta da boca, ${L.length} rodadas`, s.cruzou === 0 && s.buraco < 0.5 && s.pelaRocha === 0, `atravessou o arco ${s.cruzou} vezes, ${s.buraco.toFixed(1)} s sobre o buraco, ${s.pelaRocha} mordidas através da pedra`);
   prova('e continua caçando do lado de fora', s.mordidas > L.length, `${s.mordidas} mordidas em campo aberto`);
+}
+// 2b. vinda de longe, como nasce no jogo, com os penhascos em volta: não pode ficar encalhada num canto
+if (!parte || parte === '2') {
+  const L = [], [fx, fy] = sitio.front, livre = new M.Dinos(cena, W).spawn('onca', 0, 0); livre.bodyR = 20;
+  for (const [f, l] of [[330, 0], [450, 260], [450, -260], [700, 0]]) for (let k = 0; k < 12; k++) {
+    const x = sitio.x + fx * f - fy * l, y = sitio.y + fy * f + fx * l, a = k * 0.5236, bx = x + Math.cos(a) * 640, by = y + Math.sin(a) * 640;
+    if (H(x, y) < 4 || H(bx, by) < 10 || miolo(x, y) || miolo(bx, by) || !livre.okGround(W, bx, by) || W.fixed.some((p) => p.kind === 'cliff' && Math.hypot(p.x - bx, p.y - by) < p.foot + 40)) continue;
+    const q = roda(x, y, H(x, y), 'onca', bx, by, 40); L.push(q); if (process.env.VER) console.log('longe', f, l, 'de', k, JSON.stringify(q));
+  }
+  const s = soma(L); prova(`onça vinda de longe, ${L.length} rodadas de 40 s`, s.encalhada / L.length < 4 && s.mordidas > L.length, `${s.mordidas} mordidas, ${(s.encalhada / L.length).toFixed(1)} s encalhada por rodada, ${L.filter((q) => q.encalhada > 10).length} com mais de 10 s`);
 }
 // 3. os bichos do salão: mordem quem está à vista, não quem está atrás de um pilar ou da parede
 if (!parte || parte === '3') {
