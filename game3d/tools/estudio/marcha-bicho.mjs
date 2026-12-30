@@ -1,4 +1,4 @@
-// Prova da marcha dos bichos, sem navegador: node tools/estudio/marcha-bicho.mjs [onca|amazon|capivara]
+// Prova da marcha dos bichos, sem navegador: node tools/estudio/marcha-bicho.mjs [onca|amazon|capivara|cutia]
 // Mede pata que escorrega, tranco nas juntas, emenda do ciclo e a ordem em que as patas tocam o chão.
 // RAIZ = outra versão do game3d mede o "antes" com a mesma régua. Unidades: cm e graus.
 import { abre, modelo } from './cru.mjs';
@@ -8,6 +8,8 @@ const M = await abre("export { RigBody } from './rigs.js';"), { THREE, RigBody }
 const BICHOS = {
   onca: ['bicho-onca.glb', { marcha: 'onca', length: 120, walk: 85, run: 420, galopa: true, crouch: true }, [40, 85, 130, 180, 250, 420]],
   capivara: ['bicho-capivara.glb', { length: 60, walk: 38, run: 200, galopa: true }, [38, 90, 200]],
+  cutia: ['bicho-cutia.glb', { marcha: 'cutia', length: 27, walk: 27, run: 330, galopa: true }, [16, 27, 65, 110, 200, 330]],
+  paca: ['bicho-paca.glb', { marcha: 'paca', length: 36, walk: 24, run: 265, galopa: true }, [14, 24, 60, 110, 180, 265]],
   amazon: ['bicho-amazonssauro.glb', { marcha: 'amazon', length: 600, walk: 55, run: 130 }, [30, 55, 90, 130]],
 };
 const so = process.argv[2], f1 = (x) => +x.toFixed(1);

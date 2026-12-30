@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Tudo em duas malhas instanciadas, com tamanho fixo: nada nasce durante o jogo.
 
 const N = 160, TALHOS = 40, G = 620;
-const COR = { madeira: ['#b88f5a', '#a47a48', '#5a4632'], casca: ['#4a3a2a', '#5e4b36'], carne: ['#4d0d0a', '#5f120d'], terra: ['#4b3826', '#5d4630'], pedra: ['#8d877a', '#6f6a60'] };
+const COR = { madeira: ['#b88f5a', '#a47a48', '#5a4632'], casca: ['#4a3a2a', '#5e4b36'], carne: ['#4d0d0a', '#5f120d'], terra: ['#4b3826', '#5d4630'], pedra: ['#8d877a', '#6f6a60'], hematita: ['#5a2a22', '#4a4446'], cassiterita: ['#3a2a20', '#241a14'], malaquita: ['#2f8a63', '#1f6a4a'], ouro: ['#e0d8c8', '#d9a83a'], ametista: ['#8a62b8', '#5f3f8a'], folha: ['#3c5522', '#566f2c', '#6d7a34'] };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color(), _v = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 
 function talho() { // corte em cunha: lenho claro no fundo, casca levantada nas bordas
@@ -64,7 +64,7 @@ export class Impactos {
       q.fora = false; vivas++; q.t += dt;
       if (!q.parada) {
         q.v.y -= G * dt; q.v.multiplyScalar(1 - 0.9 * dt); q.p.addScaledVector(q.v, dt); q.a += q.w * dt;
-        const h = this.world.groundZ(q.p.x, q.p.z);
+        const h = this.gruta ? this.world.floorAt(q.p.x, q.p.z, q.p.y - 40) : this.world.groundZ(q.p.x, q.p.z); // lá embaixo o chão é o da caverna
         if (q.p.y < h + 0.3) { q.p.y = h + 0.3; if (q.gota || Math.abs(q.v.y) < 60) q.parada = true; q.v.y *= -0.25; q.v.x *= 0.45; q.v.z *= 0.45; q.w *= 0.4; }
       }
       const some = Math.min(1, (q.vida - q.t) * 3);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { uMolhadoBicho } from './tempo-bicho.js';
 import { recorta, VISTA } from './vista.js';
-import { luzPropria } from './pele.js';
+import { luzPropria, noBreu } from './pele.js';
 
 // Pele dos bichos: pelo em camadas, e escamas em relevo. O molhado da pele vem de
 // afinaMaterial (real.js); aqui só os fios encharcam.
@@ -183,7 +183,7 @@ function comprimentos(mesh, D, nu, len) {
  * compr = comprimento do fio e fio = distância entre fios, em unidades do jogo; cai = quanto o fio
  * tomba para trás; nu = regiões sem pelo.
  */
-export function pelagem(mesh, escala, frente, { compr = 1.2, fio = 0.55, cai = 0.8, nu = null, len = 1, camadas = 1, seco = false } = {}) {
+export function pelagem(mesh, escala, frente, { compr = 1.2, fio = 0.55, cai = 0.8, nu = null, len = 1, camadas = 1, seco = false, gris = 0, alcance = 1 } = {}) {
   const { D, k, tras, baixo } = preparo(mesh, escala, frente);
   const g = new THREE.InstancedBufferGeometry();
   g.index = mesh.geometry.index;
@@ -197,6 +197,7 @@ export function pelagem(mesh, escala, frente, { compr = 1.2, fio = 0.55, cai = 0
     uCompr: { value: compr / k }, uFio: { value: k / fio }, uTras: { value: tras.multiplyScalar(cai).addScaledVector(baixo, cai * 0.55) },
     uN: { value: 1 }, uQuadroPelo: VISTA.uQuadro, // muda a cada quadro: o antisserrilhado temporal desfaz o ruído
     uMolhado: seco ? { value: 0 } : uMolhadoBicho,
+    uGris: { value: gris }, // fio em faixas (escuro, claro, ponta escura), o mosqueado da cutia
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -221,7 +222,7 @@ varying vec3 vFioT;`)
   fioT = (bindMatrixInverse * skinMatrix * bindMatrix * vec4(fioT, 0.0)).xyz;
 #endif
   vFioT = normalMatrix * fioT;`);
-    sh.fragmentShader = 'varying vec3 vFio;\nvarying vec3 vFioT;\nvarying float vAlt;\nvarying float vTem;\nuniform float uMolhado, uQuadroPelo;\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying vec3 vFio;\nvarying vec3 vFioT;\nvarying float vAlt;\nvarying float vTem;\nuniform float uMolhado, uQuadroPelo, uGris;\n' + sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + CELULA + /* glsl */ `
 // um fio por célula: devolve cobertura e um sorteio por fio
 vec2 fioEm(vec3 p, float h, float px) {
@@ -245,11 +246,13 @@ vec2 fioEm(vec3 p, float h, float px) {
   if (cobre < 0.08) discard;
   float tom = mix(mix(0.42, 0.7, macio), mix(1.22, 1.08, macio), vAlt) * mix(0.72 + 0.56 * f.y, 1.0, max(longe, macio * 0.6));
   diffuseColor.rgb *= mix(1.0, tom, min(1.0, vTem * 2.0)) * (1.0 - 0.38 * uMolhado);
+  { float faixa = smoothstep(0.36, 0.5, vAlt + 0.3 * (f.y - 0.5)) * (1.0 - smoothstep(0.72, 0.86, vAlt + 0.3 * (f.y - 0.5)));
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.5, 0.46, 0.42), vec3(1.9, 1.75, 1.45), faixa * step(0.35, f.y)), uGris * min(1.0, vTem * 3.0) * (1.0 - longe)); }
   diffuseColor.a = cobre;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.52, uMolhado);')
       // a raiz fica na sombra dos outros fios
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  { float c = mix(0.42, 1.12, vAlt); reflectedLight.indirectDiffuse *= c; reflectedLight.indirectSpecular *= c; }');
-    luzPropria(sh, 'pelo');
+    luzPropria(sh, 'pelo'); noBreu(sh);
   };
   m.customProgramCacheKey = () => 'pelo';
   recorta(m);
@@ -263,7 +266,7 @@ vec2 fioEm(vec3 p, float h, float px) {
   const w = new THREE.Vector3(), q = new THREE.Vector3();
   casca.onBeforeRender = (_r, _s, cam) => {
     const osso = mesh.skeleton.bones[0], e = Math.cbrt(Math.abs(osso.matrixWorld.determinant()));
-    const dist = q.setFromMatrixPosition(cam.matrixWorld).distanceTo(w.setFromMatrixPosition(osso.matrixWorld)) / Math.max(0.2, e / escala);
+    const dist = q.setFromMatrixPosition(cam.matrixWorld).distanceTo(w.setFromMatrixPosition(osso.matrixWorld)) / Math.max(0.2, e / escala) / alcance;
     const perto = 1 - THREE.MathUtils.smoothstep(dist, ajustes.perto, ajustes.longe);
     U.uN.value = Math.max(1, Math.round(ajustes.camadas * camadas * (0.35 + 0.65 * perto)));
     g.instanceCount = dist > ajustes.longe || !ajustes.camadas ? 0 : U.uN.value;

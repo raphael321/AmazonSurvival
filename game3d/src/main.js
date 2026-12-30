@@ -2,8 +2,9 @@ import { filtroDaSombra, MAPA, LARGURA } from './sombra.js';
 import * as THREE from 'three';
 import { moldeDeRaiz } from './raizes.js';
 import { ARREMESSO } from './golpes.js';
-import { avanca, tenta } from './transpor.js';
+import { avanca, tenta, escala, beiraDeSubir, sonda } from './transpor.js';
 import { encosta } from './rastro.js';
+import { Sobrevive } from './sobrevive.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
 import { Controles } from './controles.js';
@@ -41,7 +42,7 @@ import { loadFlora } from './assets.js';
 import { registra } from './flora.js';
 import { VISTA } from './vista.js';
 import { LUZ, atualizaLuz } from './luz.js';
-import { Qualidade } from './qualidade.js';
+import { MODOS, Qualidade } from './qualidade.js';
 import { Chuva } from './chuva.js';
 import { Pos, imagem } from './pos.js';
 import { Som } from './som.js';
@@ -49,6 +50,16 @@ import { criaPonto } from './pontos.js';
 import { materialPoca } from './poca.js';
 import { Tempo, TEMPOS, tempoSettings } from './tempo3d.js';
 import { CLIMA } from './clima.js';
+import { ARVORES } from './flora.js';
+import { mochila, recebe, ITENS } from './itens.js';
+import { baseDosIcones } from './icones.js';
+import { Obras } from './obras.js';
+import { Coleta } from './coleta.js';
+import { Bolsa } from './bolsa.js';
+import { Avisos } from './avisos.js';
+import { Regias } from './regia.js';
+import { Noite } from './noite.js';
+import { Salvo, perguntaNaTela } from './salvo.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
 // com IK, lógica do jogador e da capivara, HUD. Coordenadas do jogo -> three: (x, z, y).
@@ -101,6 +112,7 @@ const gameCam = new GameCamera(camera, renderer.domElement);
 const sky = new Sky(scene);
 const tempo = new Tempo(scene, renderer, sky, lightRefs, camera); // hora do dia, nuvens, chuva, vento e raios
 const qualidade = new Qualidade(renderer);
+try { const m = +localStorage.getItem(STORE + '-imagem'); if (m === 1 || m === 2) qualidade.escolhe(m); } catch { /* sem armazenamento */ }
 const pos = new Pos(renderer, sun);
 
 // ---------- mundo e entidades ----------
@@ -176,6 +188,7 @@ cargas.push(loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(
 const gameMap = new GameMap(world);
 // clima: água com rio correndo, gramado em volta do personagem, traços de vento e fogueira
 const water = new Water(scene, world);
+if (cave.ready) water.uniforms.uGruta.value.set(cave.mouth.x, cave.mouth.y, 1500);
 const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
 const fish = new Fish(scene, world, window.__ASSET_BASE || '');
@@ -209,14 +222,93 @@ if (cave.ready) populateCave(dinos, cave);
 // inventário (1–4: facão, machado, espada, arco) e combate
 const inv = new Inventory();
 const combat = new Combat(scene, world, dinos, inv);
-player.escolheGolpe = (p, a) => combat.escolhe(p, a);
+combat.corpo = () => params.corpo;
+if (cave.ready) { // minério: a picareta solta, E recolhe
+  combat.minerios = cave.minerios;
+  cave.minerios.aoCair = (p) => som.toca('pedra', 0.35 * Math.max(0.1, 1 - Math.hypot(p.pos.x - player.x, p.pos.z - player.y) / 700), 0.6);
+}
+player.escolheGolpe = (p, a) => vida.pesca.escolhe(a) || combat.escolhe(p, a);
 combat.aoBater = (tipo, longe) => {
   const v = longe ? Math.max(0.1, 1 - longe.distanceTo(camera.position) / 1800) : 1;
-  som.toca(tipo === 'carne' ? 'carne' : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
+  som.toca(tipo === 'carne' || tipo === 'pedra' ? tipo : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
   if (!longe) gameCam.tranco(tipo === 'carne' ? 0.45 : 0.7);
 };
+// mochila, coleta e construção (itens.js, coleta.js, obras.js, bolsa.js)
+baseDosIcones(window.__ASSET_BASE || '');
+const toca = (n, v, t) => som.toca(n, v, t), aviso = (t, ruim) => bolsa.diz(t, ruim);
+const obras = new Obras(scene, world, { aviso, som: toca, relva: grass, impactos: combat.impactos, fogo: campfire });
+const regias = new Regias(world);
+const coleta = new Coleta(world, { aviso, som: toca, impactos: combat.impactos, gesto: () => playerMesh.faz('coletar') });
+coleta.quem = player; coleta.corpoDoToco = obras.corpos.toco;
+combat.aoTombar = (q, rumo) => coleta.tombou(q, rumo, ARVORES[q.sp].madeira);
+Object.defineProperty(player, 'fruits', { get: () => mochila.conta('camucamu'), set: (v) => { const d = v - mochila.conta('camucamu'); if (d > 0) recebe('camucamu', d); else if (d < 0) mochila.tira('camucamu', -d); } });
+const prende = () => { try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch { /* o navegador só deixa logo depois de um clique */ } };
+const TELA = new Set(['mochila', 'fabrica', 'construir']);
+const bolsa = new Bolsa({
+  som: toca, perto: (t) => !!obras.perto(t, player.x, player.y, player.z || 0, 170), larga: (id, n) => coleta.larga(id, n), constroi: (id) => obras.escolhe(id),
+  aoAbrir: () => { controles.calado = TELA; obras.escolhe(null); if (document.pointerLockElement) document.exitPointerLock(); },
+  aoFechar: () => { controles.calado = null; prende(); },
+});
+addEventListener('wheel', (e) => { if (!obras.modo || bolsa.aberta) return; e.preventDefault(); e.stopPropagation(); obras.gira(Math.sign(e.deltaY)); }, { capture: true, passive: false });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && obras.modo) obras.escolhe(null); }); // Esc
+// progresso salvo: cada parte guarda e devolve o seu estado (como acrescentar uma: salvo.js)
+const salvo = new Salvo(params.seed, { vale: () => params.seed === salvo.semente, aviso, pergunta: perguntaNaTela });
+salvo.parte('mochila', mochila);
+salvo.parte('obras', obras);
+salvo.parte('coleta', coleta);
+if (cave.minerios) salvo.parte('minerios', cave.minerios);
+// onde o jogador esteve firme pela última vez: no meio de um salto, de uma escalada ou do modo voo vale o lugar de antes
+const firme = { x: player.x, y: player.y, z: player.z, gruta: false };
+let chegada = null; // lugar salvo, seguro até tudo carregar: antes disso o chão e a caverna ainda não existem
+const _r = (v) => Math.round(v * 10) / 10;
+// 'vida' é a parte da sobrevivência (fome, sede); aqui o personagem no mundo
+salvo.parte('jogador', {
+  guarda: () => ({ x: _r(firme.x), y: _r(firme.y), z: _r(firme.z), gruta: firme.gruta, hp: Math.round(player.hp), olha: Math.round(gameCam.yaw * 100) / 100, arma: inv.sel, corpo: params.corpo }),
+  volta: (d) => {
+    if (d.hp > 0) player.hp = Math.min(player.maxHp, d.hp);
+    if (Number.isFinite(d.olha)) gameCam.yaw = player.angle = d.olha;
+    if (mochila.conta(d.arma) > 0) inv.sel = d.arma;
+    if ((d.corpo === 'm' || d.corpo === 'f') && d.corpo !== params.corpo) { params.corpo = d.corpo; saveParams(params); vestePessoa(); }
+    if ([d.x, d.y, d.z].every(Number.isFinite)) { chegada = { x: d.x, y: d.y, z: d.z, gruta: !!d.gruta }; Object.assign(firme, chegada); segura(); }
+  },
+});
+// lança arremessada e não recolhida volta para a mão
+salvo.parte('lancas', { guarda: () => combat.lancas.length, volta: (n) => { const sobra = n > 0 ? recebe('lanca', Math.min(n, 20)) : 0; if (sobra) coleta.larga('lanca', sobra, firme.x, firme.y); } });
+salvo.parte('capivara', { passivo: true, guarda: () => ({ x: _r(capy.x), y: _r(capy.y), confianca: capy.trust, domada: capy.tamed }), volta: (d) => {
+  capy.trust = d.confianca || 0; capy.tamed = !!d.domada;
+  if (capy.tamed && Number.isFinite(d.x) && Number.isFinite(d.y)) { capy.x = d.x; capy.y = d.y; capy.z = world.groundZ(d.x, d.y); capy.home = [d.x, d.y]; }
+} });
+salvo.parte('tempo', { passivo: true, guarda: () => ({ hora: Math.round(CLIMA.hora * 100) / 100, estado: CLIMA.estado }), volta: (d) => {
+  if (Number.isFinite(d.hora) && TEMPOS[d.estado] && !/[?&](clima|hora)=/.test(location.search)) tempo.pula(d.estado, d.hora);
+} });
+function segura() { Object.assign(player, { x: chegada.x, y: chegada.y, z: chegada.z, subsolo: chegada.gruta, vx: 0, vy: 0, vz: 0 }); }
+const acampa = () => { [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]); player.z = world.groundZ(player.x, player.y); player.vx = player.vy = player.vz = 0; player.salta = null; };
+/** Tudo carregado: solta o jogador no lugar salvo. Se o mundo mudou ali numa versão nova, procura chão. */
+function chega() {
+  if (!chegada) return;
+  segura();
+  const H = world.field.H(chegada.x, chegada.y);
+  if (chegada.gruta && !cave.inside(chegada.x, chegada.y, chegada.z)) acampa();
+  else if (!chegada.gruta && chegada.z < H - 10) player.z = world.groundZ(player.x, player.y); // o terreno subiu
+  chegada = null;
+}
+cargas.push(Promise.all([obras.carrega(window.__ASSET_BASE || '').catch((e) => console.error('construções não carregaram', e)), salvo.abre()]).then(async () => {
+  salvo.volta();
+  bolsa.mudo = false;
+  // o lugar salvo pode ser longe do começo: espera a mata dali nascer atrás da tela de abertura
+  if (chegada) for (let i = 0, vazia = 0; i < 100 && vazia < 3; i++) { await new Promise((r) => setTimeout(r, 100)); vazia = i > 4 && !world.streamer.stats.queue ? vazia + 1 : 0; }
+}));
 // animais com esqueleto (onça, amazonssauro): trocam o corpo assim que o arquivo chega
 cargas.push(loadRigs(window.__ASSET_BASE || '', GUARDADOS).then((r) => { dinos.rigs = r; }));
+// fome, sede, cansaço e febre; caça, pesca e cozinha
+const vida = new Sobrevive({ scene, world, player, playerMesh, inv, combat, fish, campfire, som, tempo, dinos, obras, mira: () => { const [x, y] = gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(); return Math.atan2(y - player.y, x - player.x); }, desmaia: (de) => desmaia('Você desmaiou ' + de), fecha: () => bolsa.fecha(), livre: () => !obras.modo && !bolsa.aberta,
+  avisa: (texto, color, life) => { const [x, y] = toScreen(player.x, player.y, player.z + 100); popups.add(x, y - vida.pilha++ * 20, texto, { color, life }); } });
+vida.pilha = 0;
+// noite perigosa: ronda das onças, lenha das fogueiras e onde é seguro (noite.js)
+const noite = new Noite({ scene, world, player, dinos, obras, campfire, som, camera, avisa: (...x) => vida.avisa(...x) });
+vida.noite = noite;
+salvo.parte('noite', { passivo: true, guarda: () => noite.guarda(), volta: (d) => noite.volta(d) });
+salvo.parte('vida', { passivo: true, guarda: () => vida.guarda(), volta: (d) => vida.volta(d) });
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
 
 // ---------- painel (Tweakpane) ----------
@@ -291,6 +383,7 @@ camF.addBinding(view, 'shadows', { label: 'sombras' }).on('change', () => { sun.
 camF.addBinding(params, 'seed', { label: 'seed', min: 1, max: 99999, step: 1 }).on('change', rebuild);
 camF.addButton({ title: 'Nova seed' }).on('click', () => { params.seed = 1 + Math.floor(Math.random() * 99998); pane.refresh(); rebuild(); });
 camF.addButton({ title: 'Padrão' }).on('click', () => { Object.assign(params, DEFAULTS3D); pane.refresh(); rebuild(); });
+camF.addButton({ title: 'Voltar ao acampamento' }).on('click', acampa); // saída para quem salvou preso em algum lugar
 camF.addButton({ title: 'Copiar JSON' }).on('click', () => navigator.clipboard?.writeText(JSON.stringify(params, null, 2)).catch(() => {}));
 pane.hidden = true;
 addEventListener('keydown', (e) => {
@@ -307,8 +400,9 @@ function resize() {
   sw = host.clientWidth || innerWidth;
   sh = host.clientHeight || innerHeight;
   if (!sw || !sh) return;
+  qualidade.aplica(); // a resolução depende do tamanho da janela
   renderer.setSize(sw, sh, false);
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
   hud.width = Math.round(sw * dpr);
   hud.height = Math.round(sh * dpr);
   camera.aspect = sw / sh;
@@ -337,6 +431,7 @@ function aimAtMouse() {
 function onStrike(p) {
   const fx = Math.cos(p.angle), fy = Math.sin(p.angle);
   // golpe com a arma da mão: animal à frente ou árvore (o machado derruba rápido)
+  if (p.attack && p.attack.fisga) { vida.pesca.bate(p.attack); return; }
   if (p.attack && p.attack.golpe === ARREMESSO) { combat.arremessa(p, camera, playerMesh.armas.lanca); return; }
   combat.strike(p);
   const dx = capy.x - p.x, dy = capy.y - p.y, d = Math.hypot(dx, dy);
@@ -351,7 +446,37 @@ function inCaveHint() {
   return cave.inside(player.x, player.y, player.z);
 }
 
+/** Pedaço de minério solto ao alcance da mão. */
+const minerioPerto = () => (player.subsolo && cave.ready ? cave.minerios.solto(player.x, player.y, player.z) : null);
+// há bicho ou fruta ao alcance do E? Eles vêm antes de subir
+// porta, baú, bancada e rede vêm antes; ao pé do fogo, assar e ferver vêm antes do menu da fogueira
+const movel = () => { const u = obras.usa(player, gameCam.yaw, abreMovel); return u && u.texto.includes('fogueira') && vida.acao() ? null : u; };
+const temComQuem = () => !!minerioPerto() || Math.hypot(capy.x - player.x, capy.y - player.y) < 85 || (!player.subsolo && !!world.nearestFruitBush(player.x, player.y, 80)) || !!obras.usa(player, gameCam.yaw, abreMovel) || !!coleta.usa(player, gameCam.yaw);
+// aviso de que dá para subir: olha à frente do corpo quatro vezes por segundo
+let beira = null, beiraOnde = null, _beiraT = 0;
+function procuraBeira(dt) {
+  if ((_beiraT -= dt) > 0) return;
+  _beiraT = 0.25;
+  const c = Math.cos(player.angle), s = Math.sin(player.angle), livre = !player.salta && !player.swimming && player.grounded !== false && !player.attack && !view.fly;
+  const b = livre && beiraDeSubir(world, player, c, s, 48), t = b && sonda(world, player, c, s, 48);
+  beira = b ? (t ? 'Espaço — passar por cima · E — subir' : 'Espaço ou E — subir') : null;
+  if (b) beiraOnde = { x: player.x + c * (b.perto + 6), y: player.y + s * (b.perto + 6), z: player.z + b.topo + 12 };
+}
+
+// o que o E faz aqui: viver (cortar, assar, beber) ou colher; o que está solto no chão vem antes de beber
+function aoAlcance() {
+  const a = vida.acao(); if (a && !a.fraco) return a;
+  const c = coleta.usa(player, gameCam.yaw); return a && !c?.solto ? a : c;
+}
+
 function interact() {
+  if (vida.ocupado) return;
+  const m = minerioPerto();
+  if (m) {
+    if (cave.minerios.recolhe(m) > 0) { player.angle = Math.atan2(m.pos.z - player.y, m.pos.x - player.x); playerMesh.faz('coletar'); }
+    else aviso('Mochila cheia', true);
+    return;
+  }
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
   const at = toScreen(capy.x, capy.y, capy.z + 55);
   if (dCapy < 85) {
@@ -363,15 +488,35 @@ function interact() {
     else if (res === 'sem-fruta') { const s = toScreen(player.x, player.y, player.z + 95); popups.add(s[0], s[1], 'Sem frutas — colha camu-camu', { color: '#f29a4b' }); }
     return;
   }
-  const bush = world.nearestFruitBush(player.x, player.y, 80);
+  const uso = movel();
+  if (uso) { uso.faz(); return; }
+  const bush = !player.subsolo && world.nearestFruitBush(player.x, player.y, 80); // de dentro da caverna não se colhe a moita lá de cima
   if (bush) {
+    if (!mochila.cabe('camucamu')) { aviso('Mochila cheia', true); return; }
     world.pick(bush);
     player.fruits++;
     playerMesh.faz('coletar');
-    const s = toScreen(player.x, player.y, player.z + 95);
-    popups.add(s[0], s[1], '+1 camu-camu', { color: '#f29a4b' });
+    return;
   }
+  aoAlcance()?.faz(inv.vazia ? null : inv.id);
 }
+// o corpo de um bicho abatido não esconde o aviso de um vivo
+function vivoPerto(r) {
+  let m = null;
+  for (const d of dinos.list) { if (d.dead || Math.abs((d.z || 0) - player.z) > 300) continue; const l = Math.hypot(d.x - player.x, d.y - player.y); if (l < r) { r = l; m = d; } }
+  return m;
+}
+// tronco ao alcance do machado: o aviso fica na casca, do lado de quem joga
+function arvoreAFrente() {
+  const c = Math.cos(gameCam.yaw), s = Math.sin(gameCam.yaw); let melhor = null, d = 48;
+  for (const q of world.streamer.propsNear(player.x, player.y, 130)) {
+    if (q.kind !== 'tree' || world.cut.has(q.id) || !(q.collider > 5)) continue;
+    const dx = q.x - player.x, dy = q.y - player.y, l = Math.hypot(dx, dy) || 1, r = l - q.collider;
+    if (r < d && (dx * c + dy * s) / l > 0.5) { d = r; melhor = { x: q.x - (dx / l) * q.collider, y: q.y - (dy / l) * q.collider, z: (player.z || 0) + 58 }; }
+  }
+  return melhor;
+}
+const abreMovel = (tipo, movel) => bolsa.abre(tipo === 'bau' ? 'mochila' : 'fabrica', tipo === 'bau' ? movel : null);
 
 // árvore ao alcance da mão livre: a palma encosta no tronco e fica no mesmo ponto enquanto o braço alcança
 let _apT = 0;
@@ -396,14 +541,15 @@ function apoiaMao(dt) {
   if (Math.hypot(t.ponto.x - ox, t.ponto.z - oy) < 30) player.apoio = { ponto: t.ponto.multiplyScalar(1 / 48), normal: t.normal, id: melhor.id };
 }
 
+const avisos = new Avisos(); // avisos de ação no lugar de cada coisa (avisos.js)
 let hint = '', fps = 60, fpsAcc = 0, fpsN = 0, last = performance.now(), last0 = 0, reported = false;
 
 // O que o jogador pediu neste quadro. As teclas ficam em controles.js e as contas em andar.js; o Player só recebe a ordem.
 let quer = [0, 0];
 const ordens = {
   // o clique só vira golpe com arma de mão; com o arco ele atira (veja update)
-  get clicked() { return controles.aperta('golpe') && inv.atual.melee && !player.semArma && !player.swimming && !player.salta; },
-  ordem: () => ({ dir: quer, corre: controles.segura('corre'), pula: controles.aperta('pula') }),
+  get clicked() { return controles.aperta('golpe') && !obras.modo && inv.atual.melee && !vida.ocupado && !player.semArma && !player.swimming && !player.salta; },
+  ordem: () => ({ dir: quer, corre: controles.segura('corre') && vida.corre(), pula: controles.aperta('pula') && !vida.ato }),
 };
 let avisoLimite = 0;
 
@@ -419,23 +565,38 @@ function troncoNaFrente(alvo, dir, d) {
     const bate = t - Math.sqrt(raio * raio - lado * lado) - 14;
     if (bate > 0) livre = Math.min(livre, bate);
   }
-  return Math.max(110, livre / h);
+  livre = Math.max(110, livre / h);
+  const parede = world.obras.length ? obras.raio(alvo, dir, Math.min(d, livre), (p) => p.tipo !== 'toco') : null; // dentro de casa a câmera encosta na parede
+  return parede ? Math.max(38, parede.d - 12) : livre;
 }
 
 function update(dt) {
   controles.le();
   gameCam.gira(controles.olha[0] * Math.abs(controles.olha[0]) * 3.2 * dt, controles.olha[1] * Math.abs(controles.olha[1]) * 2 * dt);
-  quer = paraOMundo(controles.eixo(), gameCam.basis());
+  vida.pilha = 0;
+  quer = vida.antes(dt, controles, paraOMundo(controles.eixo(), gameCam.basis()));
   if (controles.aperta('mapa')) gameMap.toggle();
+  if (controles.aperta('imagem')) {
+    qualidade.escolhe((qualidade.modo + 1) % 3);
+    try { localStorage.setItem(STORE + '-imagem', qualidade.modo); } catch { /* sem armazenamento */ }
+    popups.add(sw / 2, sh * 0.3, `Imagem ${MODOS[qualidade.modo]}`, { color: '#d8e4e6', life: 2 });
+  }
+  if (controles.aperta('mochila')) bolsa.abre('mochila');
+  if (controles.aperta('fabrica')) bolsa.abre('fabrica');
+  if (controles.aperta('construir')) bolsa.abre('constroi');
   player.noclip = view.fly;
   // na água o passo pesa: teto de velocidade pela profundidade (medido em piscina: com água no peito, metade do passo em terra)
   const agua = view.fly || (player.z || 0) > 0 ? 0 : -player.z, solta = controles.segura('corre') && !player.attack ? 230 : 115;
   const teto = player.swimming ? (solta > 200 ? 77 : 46) : agua > 4 ? THREE.MathUtils.lerp(230, solta > 200 ? 52 : 36, THREE.MathUtils.smoothstep(agua, 4, 50)) : 1e9;
-  player.speedMul = view.fly ? 4 : Math.min(1, teto / solta);
+  player.speedMul = view.fly ? 4 : Math.min(vida.v.ritmo, teto / solta);
   world.update(dt, player.x, player.y);
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
   // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
-  if (!player.salta && !view.fly) tenta(world, player, dt, quer, controles.aperta('pula'));
+  const pediuPulo = controles.aperta('pula');
+  if (!player.salta && !view.fly && !vida.ocupado) tenta(world, player, dt, quer, pediuPulo);
+  // alto ou largo demais para passar por cima: agarra a beirada e sobe (E sobe também no que é baixo)
+  if (!player.salta && !view.fly && !vida.ocupado && (pediuPulo || (controles.aperta('interage') && !temComQuem() && !vida.acao()))) escala(world, player, quer);
+  procuraBeira(dt);
   if (player.salta) {
     player.time += dt; if (player.running) player.lastRun = player.time;
     const fez = avanca(player, dt);
@@ -443,6 +604,7 @@ function update(dt) {
     if (fez === 'pousa') { som.toca('baque', 0.42, 1.05); gameCam.tranco(0.3); }
   } else player.update(dt, ordens, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
   capy.update(dt, world, player);
+  noite.update(dt);
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);
   // por último, depois de tudo que move o jogador (passo, salto, empurrão de bicho)
@@ -461,55 +623,70 @@ function update(dt) {
     player.dor = { x: kx / kl, y: ky / kl, forca: Math.min(1.3, 0.6 + d.sp.bite / 40) };
     som.toca('carne', 0.7, 0.8); gameCam.tranco(0.9);
     popups.add(s[0], s[1], `-${d.sp.bite} ${d.sp.nome}!`, { color: '#e2553d' });
+    noite.mordeu(d);
     if (player.hp <= 0) {
-      [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]);
-      player.z = world.groundZ(player.x, player.y);
-      player.hp = player.maxHp;
-      player.vx = player.vy = 0; player.dor = null; // acorda parado: o empurrão da mordida ainda o arrastava
+      for (const o of noite.rondas) noite.vaiEmbora(o);
       d.angry = 0; d.medo = 25; d.target = d.home; d.setState('walk', 20); // e o bicho larga a caça, senão atacava quem acabou de acordar
-      desmaio();
-      const t = toScreen(player.x, player.y, player.z + 95);
-      popups.add(t[0], t[1], 'Você desmaiou e acordou no acampamento', { color: '#f29a4b', life: 3 });
+      desmaia('Você desmaiou');
     }
   }
-  // vida volta devagar
-  player.hp = Math.min(player.maxHp, player.hp + dt * 1.5);
+  vida.update(dt, world.time); // gestos, fogo, peixes e o estado do corpo; a vida só volta com ele alimentado
   if (controles.aperta('interage')) interact();
-  // itens: 1–4 trocam; com o arco, o clique atira; C faz 5 flechas com 1 madeira
+  const construindo = !!obras.modo; // vale o quadro inteiro: o clique que sai do modo não arremessa a lança
+  if (construindo) {
+    if (controles.aperta('golpe')) obras.coloca();
+    if (controles.aperta('gira')) obras.gira(1);
+    if (input.clicked2 || player.swimming || player.subsolo) obras.escolhe(null);
+  }
+  const desmonta = controles.segura('desmonta') && !vida.ocupado ? obras.desmonta(dt, camera, player, (id, n) => { const sobra = recebe(id, n); if (sobra) coleta.larga(id, sobra); }) : ((obras.tDesmonta = 0), null);
+  bolsa.modo(obras.modo, obras.alvo.motivo, desmonta);
+  bolsa.update(dt); coleta.update(dt);
+  if (aberto && !chegada && !player.salta && !view.fly && (player.swimming || player.grounded !== false)) { firme.x = player.x; firme.y = player.y; firme.z = player.z; firme.gruta = !!player.subsolo; }
+  // itens: 1–6 trocam; com o arco, o clique atira
   inv.update(controles);
   player.weapon = inv.id;
-  if (controles.aperta('golpe') && !inv.atual.melee && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
+  if (controles.aperta('golpe') && !construindo && !inv.atual.melee && !inv.vazia && !vida.ocupado && !player.swimming && combat.shoot(player, camera)) playerMesh.faz('tiro');
   // lança: botão direito (com o mouse preso) ou F arremessa; quem fica sem ela faz outra com madeira ou vai buscar
-  player.semArma = inv.id === 'lanca' && inv.lancas <= 0 && !(player.attack && player.attack.golpe === ARREMESSO && !player.attack.hit);
-  if (inv.id === 'lanca' && inv.lancas > 0 && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
+  player.semArma = inv.vazia && !(player.attack && player.attack.golpe === ARREMESSO && !player.attack.hit);
+  if (inv.id === 'lanca' && inv.lancas > 0 && !construindo && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
   const at = player.attack;
   if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
-  if (controles.aperta('fabrica') && inv.id === 'lanca') {
-    const s = toScreen(player.x, player.y, player.z + 100);
-    if (inv.madeira > 0) { inv.madeira--; inv.lancas++; popups.add(s[0], s[1], '+1 lança', { color: '#d8c9a0' }); }
-    else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
-  } else if (controles.aperta('fabrica')) {
-    const s = toScreen(player.x, player.y, player.z + 100);
-    if (inv.madeira > 0) { inv.madeira--; inv.flechas += 5; popups.add(s[0], s[1], '+5 flechas', { color: '#d8c9a0' }); }
-    else popups.add(s[0], s[1], 'Precisa de madeira (corte árvores com o machado)', { color: '#f29a4b' });
-  }
   apoiaMao(dt);
+  combat.impactos.gruta = player.subsolo;
   combat.update(dt, player);
   for (const ev of combat.events) { const s = toScreen(ev.x, ev.y, ev.z); popups.add(s[0], s[1], ev.texto, { color: ev.cor }); }
   combat.events.length = 0;
   popups.update(dt);
 
+  // o que se faz com a tecla aparece no próprio lugar da coisa; o pé da tela fica para os recados
+  let uso;
+  avisos.limpa();
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
-  hint = player.semArma ? 'Recolha a lança (chegue perto) ou C — fazer outra com 1 madeira' : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : '';
-  if (dCapy < 85 && capy.state !== 'flee') hint = capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)';
-  else if (world.nearestFruitBush(player.x, player.y, 80)) hint = 'E — colher camu-camu';
-  else if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
+  hint = player.semArma ? (inv.id === 'lanca' ? 'Recolha a lança (chegue perto) ou faça outra (C)' : 'Mãos vazias') : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : '';
+  if (dCapy < 85 && capy.state !== 'flee') avisos.poe(capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)', { x: capy.x, y: capy.y, z: (capy.z || 0) + 34, anda: true });
+  else if (!vida.ocupado && (uso = minerioPerto())) avisos.poe(`E — recolher ${ITENS[uso.tipo].nome.toLowerCase()}`, { x: uso.pos.x, y: uso.pos.z, z: uso.pos.y + 16 });
+  else if (!vida.ocupado && (uso = movel())) avisos.poe(uso.texto, uso.onde);
+  else if (!player.subsolo && (uso = world.nearestFruitBush(player.x, player.y, 80))) avisos.poe('E — colher camu-camu', { x: uso.x, y: uso.y, z: (uso.z || 0) + 44 });
+  else if (dCapy >= 85 && !vida.ocupado && (uso = aoAlcance())) avisos.poe(uso.texto, uso.onde);
+  const veio = player.subsolo && cave.ready && !player.attack && !vida.ocupado && cave.minerios.naFrente(player.x, player.y, player.z, player.angle, 104);
+  if (veio) { const nome = ITENS[veio.tipo].nome; avisos.poe(inv.id === 'picareta' && !inv.vazia ? `Clique — quebrar ${nome.toLowerCase()}` : nome + ': precisa de uma picareta', { x: veio.pos.x + veio.n[0] * veio.r, y: veio.pos.z + veio.n[1] * veio.r, z: veio.pos.y + veio.r + 8 }); }
+  if (inv.id === 'machado' && !inv.vazia && !player.attack && !player.swimming && !player.subsolo) { const q = arvoreAFrente(); if (q) avisos.poe('Clique — cortar', q); }
+  // com algo para pegar ao lado, o E é dele e só o Espaço sobe
+  if (beira && !player.salta && !vida.ocupado) avisos.poe(uso || dCapy < 85 ? beira.replace(' ou E', '').replace(' · E — subir', '') : beira, beiraOnde);
+  if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
-    const d = dinos.nearest(player.x, player.y, 700, player.z);
-    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
+    const d = vivoPerto(700);
+    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'ronda' ? noite.recado(d, Math.hypot(d.x - player.x, d.y - player.y)) : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca, ouve longe quem corre. Chegue andando.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
   }
 
-  if (avisoLimite > 0) hint = 'Fim do mapa: daqui para a frente a mata não tem passagem';
+  // pescar, descansar e comer: o que tem lugar aparece nele; o recado sem lugar cede a vez ao predador
+  const extra = vida.dica();
+  if (extra?.onde) avisos.poe(extra.texto, extra.onde);
+  else if (extra && !vivoPerto(700)?.sp.aggressive) hint = extra.texto;
+  if (extra?.fisga) hint = '';
+  avisos.poe(hint);
+  if (obras.modo || bolsa.aberta) avisos.limpa();
+  if (avisoLimite > 0) avisos.poe('Fim do mapa: daqui para a frente a mata não tem passagem');
 
   // câmera 3/4 a 45° (sudeste olhando para noroeste), segue suave
   gameCam.corpo(dt, { fase: (playerMesh.fase || 0) + 0.15, veloc: player.swimming ? 0 : Math.hypot(player.vx || 0, player.vy || 0), vz: player.vz || 0, chao: player.grounded !== false });
@@ -522,14 +699,18 @@ function update(dt) {
   const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
   gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : troncoNaFrente;
   gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
+  vida.camera(dt, gameCam);
+  { const [a, b] = vida.tontura(); gameCam.yaw += a - (vida.gx || 0); gameCam.pitch += b - (vida.gy || 0); vida.gx = a; vida.gy = b; }
   gameCam.update(dt, player.x, player.y, player.z, inCave ? () => -1e9 : (x, y) => Math.max(0, world.groundZ(x, y))); // por cima do rio, a câmera fica fora d'água
+  camera.updateMatrixWorld(); obras.yaw = gameCam.yaw; obras.update(dt, player, camera);
   molha(CLIMA.molhado * (1 - caveLight));
   tempo.update(dt, player, camera, caveLight);
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
-  sky.mesh.visible = caveLight < 0.5;
+  const mostra = caveLight < 0.5 || world.pool.ensaio > 0; // quem abre o jogo salvo lá dentro também prepara céu e água, senão a primeira saída travava
+  sky.mesh.visible = mostra;
   scene.environmentIntensity = (1 - 0.9 * caveLight) * tempo.brilho;
-  water.mesh.visible = caveLight < 0.5;
+  water.mesh.visible = mostra;
   if (pocasMesh) pocasMesh.visible = CLIMA.molhado > 0.03 && caveLight < 0.5;
   // na gruta o fundo é escuro
   scene.background = caveLight < 0.5 ? SKY.horizon : FUNDO_GRUTA;
@@ -566,6 +747,14 @@ function update(dt) {
   // bichos também abrem a mata por onde passam
   if (Math.hypot(capy.x - player.x, capy.y - player.y) < 300) encosta(capy, capy.x, capy.y, capy.z, 16);
   for (const d of dinos.list) if (d.pelvis && Math.hypot(d.x - player.x, d.y - player.y) < 340) encosta(d, d.pelvis[0], d.pelvis[1], d.z, Math.min(44, (d.bodyR || 40) * 0.7));
+  // na água, o corpo abre caminho entre as vitórias-régias
+  if (!player.subsolo && !view.fly && player.z < 8) {
+    const c = Math.cos(player.angle) * 30, n = Math.sin(player.angle) * 30, [vx, vy] = [player.vx || 0, player.vy || 0], nada = player.swimming && Math.hypot(vx, vy) > 25;
+    for (const k of nada ? [-1, 0, 1] : [0]) regias.corpo(player.x + c * k, player.y + n * k, nada ? 22 : player.swimming ? 30 : 20, vx, vy);
+  }
+  if (capy.z < 8 && Math.hypot(capy.x - player.x, capy.y - player.y) < 400) regias.corpo(capy.x, capy.y, 18);
+  for (const d of dinos.list) if (d.z < 8 && Math.hypot(d.x - player.x, d.y - player.y) < 400) regias.corpo(d.x, d.y, Math.min(50, d.bodyR || 25));
+  regias.update(dt, player.x, player.y);
   grass.update(player.x, player.y, player.z, player.swimming || player.subsolo ? null : playerMesh.passo);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
@@ -579,12 +768,14 @@ function update(dt) {
   chuva.update(dt, world.time, camera, sh, caveLight < 0.4, qualidade.detalhe);
   if (som.ac) {
     const w = waterfall.base || [1e6, 1e6], dx = w[0] - player.x, dy = w[1] - player.y, dq = Math.hypot(dx, dy) || 1, { right } = gameCam.basis();
-    som.update(dt, { gruta: caveLight, queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming, correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
+    som.update(dt, { gruta: caveLight, susto: noite.perto, queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming, correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
       piso: world.nivelPoca(player.x, player.y) || world.field.H(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha' });
   }
 }
 
+let tAviso = 0;
 function drawOverlay() {
+  const agora = performance.now(), dtAviso = Math.min(0.1, (agora - tAviso) / 1000); tAviso = agora;
   const dpr = hud.width / sw;
   hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   hctx.clearRect(0, 0, sw, sh);
@@ -594,8 +785,18 @@ function drawOverlay() {
     if (ok) for (let i = 0; i < 3; i++) drawHeart(hctx, x - 16 + i * 16, y, 0.75, i < capy.trust);
   }
   popups.draw(hctx);
-  drawHud(hctx, sw, sh, { player, capy, hint, fps, showFps: true });
+  drawHud(hctx, sw, sh, { player, capy, hint: '', fps, showFps: true, teclas: 'E pegar e usar · Tab mochila · C fabricar · B construir' });
+  // o que a placa está desenhando de verdade: serve para saber por que a imagem borrou
+  const b = renderer.domElement, linha = (t, y, cor) => { hctx.font = '12px system-ui, sans-serif'; hctx.textAlign = 'right'; hctx.lineWidth = 3; hctx.lineJoin = 'round'; hctx.strokeStyle = 'rgba(12,10,6,0.75)'; hctx.strokeText(t, sw - 14, y); hctx.fillStyle = cor; hctx.fillText(t, sw - 14, y); };
+  let y = sw < 760 ? 128 : 42; // janela estreita: embaixo do quadro de vida
+  const semPlaca = qualidade.integrada ? ['Vídeo integrado, não a placa dedicada.', 'No Windows: Configurações, Sistema, Tela,', 'Elementos gráficos, este aplicativo,', 'Alto desempenho. Depois abra de novo.'] : [];
+  linha(`${b.width} × ${b.height} · imagem ${MODOS[qualidade.modo]} (G muda)`, y, 'rgba(244,234,210,0.85)');
+  for (const t of [qualidade.nome, salvo.onde && `progresso salvo ${salvo.onde}`, ...semPlaca]) if (t) linha(t, (y += 16), qualidade.integrada ? '#f29a4b' : 'rgba(244,234,210,0.6)');
+  hctx.textAlign = 'left';
+  const pe = toScreen(player.x, player.y, player.z || 0), cabeca = toScreen(player.x, player.y, (player.z || 0) + 92), l = (pe[1] - cabeca[1]) * 0.24;
+  avisos.desenha(hctx, sw, sh, dtAviso, dpr, toScreen, pe[2] ? [pe[0] - l, pe[0] + l, cabeca[1], pe[1]] : null);
   inv.draw(hctx, sw, sh);
+  vida.desenha(hctx, sw, sh);
 }
 
 // desmaiou: tudo escurece e volta aos poucos, já no acampamento
@@ -605,6 +806,18 @@ document.body.append(breu);
 function desmaio() {
   breu.getAnimations().forEach((a) => a.cancel());
   breu.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 2200, easing: 'ease-out' });
+}
+
+function desmaia(motivo) {
+  const lar = obras.lar; // a rede marcada como lar; sem ela, o acampamento
+  if (lar) { const e = lar.m.elements; player.x = lar.x + (e[8] / 48) * 44; player.y = lar.y + (e[10] / 48) * 44; player.z = lar.z + 2; }
+  else acampa();
+  player.hp = player.maxHp; bolsa.fecha(); obras.escolhe(null);
+  player.vx = player.vy = 0; player.dor = null; player.attack = player.salta = null; // acorda parado: o empurrão da mordida ainda o arrastava
+  vida.aoDesmaiar();
+  for (const o of noite.rondas) noite.vaiEmbora(o);
+  desmaio();
+  vida.avisa(motivo + (lar ? ' e acordou na rede' : ' e acordou no acampamento'), '#f29a4b', 3);
 }
 
 let sombrasDoEnsaio = 0;
@@ -619,12 +832,14 @@ function frame(now) {
     fpsN++;
     last = now;
     if (aberto) qualidade.mede(now - (last0 || now)); // durante a abertura os quadros não valem
+    if (aberto) salvo.update((now - (last0 || now)) / 1000); // tempo do relógio: com o jogo lento, grava igual
     last0 = now;
     if (fpsAcc > 500) { fps = (fpsN * 1000) / fpsAcc; fpsAcc = 0; fpsN = 0; }
+    if (chegada) segura();
     update(dt);
     if (!pinta) { scene.updateMatrixWorld(); input.endFrame(); return; }
     qualidade.inicio();
-    pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n });
+    pos.render(scene, camera, { dt, t: world.time, chao: player.z, nevoa: scene.fog.color, vento: windUniforms.uWindDir.value, gruta: caveLight, nivel: qualidade.n - 1 }); // os reflexos caros saem antes de a imagem borrar
     qualidade.fim();
     drawOverlay();
     input.endFrame();
@@ -640,7 +855,11 @@ cargas.push(new Promise((r) => setTimeout(r, 0)).then(() => { som.inicia(); if (
 abertura({
   renderer, scene, camera, alvo: () => pos.ajusta(), cargas, passes: () => pos.passes(camera),
   ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
-}).then(() => { aberto = pinta = true; dinos.segura = false; });
+}).then(() => {
+  aberto = pinta = true; dinos.segura = false;
+  // em computador lento a abertura desiste de esperar antes de tudo carregar; quem tem lugar salvo fica nele até o chão existir
+  Promise.race([Promise.allSettled(cargas), new Promise((r) => setTimeout(r, 90000))]).then(() => { chega(); if (salvo.achou) aviso('Seu jogo continua de onde parou'); });
+});
 
-window.__game = { harpia, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { harpia, noite, vida, avisos, regias, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)

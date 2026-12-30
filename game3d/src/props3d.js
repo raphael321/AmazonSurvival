@@ -1,9 +1,11 @@
 import { kitPedras } from './pedras.js';
+import { ouricos } from './comidas.js';
 import * as THREE from 'three';
 import { deckHeight } from './physics3d.js';
 import { swaying } from './wind.js';
 import { planta, M, RIGIDOS, foto, ateOnde } from './flora.js';
 import { trocavel } from './vista.js';
+import { catados } from './catados.js';
 
 // Objetos do mundo. Um InstancedMesh por peça para o mundo inteiro (PropPool); a cada
 // movimento da câmera só as instâncias visíveis, na distância certa, vão para a GPU.
@@ -47,6 +49,7 @@ function hash2(i, j, s) {
 export function buildProps(world, ci, cj, lod = 0) {
   const field = world.field, p = field.p, list = [], soDossel = lod >= 2;
   planta(world, ci, cj, soDossel, list);
+  if (!soDossel) catados(world, ci, cj, list);
   const T = 64, B = 16, seed = p.seed | 0;
   // relevo: penhascos e falésias nas encostas de pedra. Grade larga com sorteio, para formar
   // maciços e não muros. Barranco de rio é terra (laterita): não leva pedra.
@@ -114,7 +117,7 @@ export class PropPool {
   }
 
   setModels(models) {
-    Object.assign(models, kitPedras()); // penhascos, falésias e blocos feitos por código no lugar do kit de desenho
+    Object.assign(models, kitPedras(), { ouricos_castanha: ouricos() }); // penhascos, falésias e blocos feitos por código no lugar do kit de desenho
     this.models = models;
     for (const [name, m] of Object.entries(models)) {
       if (name.startsWith('boca_')) continue; // boca da caverna (cave.js)
@@ -137,17 +140,19 @@ export class PropPool {
   compoe(p) {
     const out = [];
     p.falta = false;
+    if (p.kind === 'catar' || (p.picked && p.kind === 'deco')) { p.parts = p.picked ? out : [['o:' + p.sp, p.m], ['o:' + p.sp + '@lod', p.m]]; return; } // catado do chão: coleta.js
     const E = this.especies;
     if (p.kind === 'tree' || p.kind === 'planta') {
       const e = E && (E[p.forma] || E[p.sp] || E[p.sp.replace(/2$/, '')]);
       if (!e) { p.falta = true; p.parts = out; return; }
-      const m = compose(p.x, p.z, p.y, p.rot, M * p.s, M * (p.alto || p.s), p.inc);
+      const corte = p.picked ? 0.38 : 1; // colhida, fica a touceira baixa até rebrotar
+      const m = compose(p.x, p.z, p.y, p.rot, M * p.s * Math.sqrt(corte), M * (p.alto || p.s) * corte, p.inc);
       for (const n of e.pecas) out.push([n, m]);
       this.enfeita?.(p, m, out); // galho seco (galho-seco.js)
       const f = foto(p.sp);
       if (f) {
         const [w, h, t, n] = f, k = new THREE.Matrix4();
-        k.elements[0] = w * M * p.s; k.elements[1] = h * M * p.s; k.elements[2] = t + (n > 1 && p.rot * 10 % 2 > 1 ? 1 : 0);
+        k.elements[0] = w * M * p.s; k.elements[1] = h * M * p.s * corte; k.elements[2] = t + (n > 1 && p.rot * 10 % 2 > 1 ? 1 : 0);
         k.elements[4] = (p.luz ?? (p.kind === 'tree' ? 1 : 0.85)) * (p.sp.startsWith('taja') ? 0.7 : 1);
         k.elements[12] = p.x; k.elements[13] = p.z - (p.kind === 'tree' ? 0 : p.sp.startsWith('capim') ? 0.3 : 0.08) * h * M * p.s; k.elements[14] = p.y; // a foto tem o pé reto: ele fica debaixo da terra
         out.push(['longe', k, (h * M * p.s) / 2, Math.max(w, h) * M * p.s * 0.6, ateOnde(p.forma || p.sp), p.kind === 'tree']);

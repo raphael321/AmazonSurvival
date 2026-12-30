@@ -191,9 +191,9 @@ def glb(caminho, grupos, ossos=None, imagem=None):
         J['materials'].append(m)
         at = {'POSITION': poe(gira(p['V']).astype('float32'), 'VEC3', 34962, True),
               'NORMAL': poe(gira(normais(p['V'], p['F'])).astype('float32'), 'VEC3', 34962)}
-        if not mat.get('imagem'):
+        if not mat.get('imagem') or mat.get('cores'):  # com as duas, a cor do vértice escurece a pintura e guarda o pelo
             at['COLOR_0'] = poe(np.clip(p['C'], 0, 1).astype('float32'), 'VEC4', 34962)
-        else:
+        if mat.get('imagem'):
             at['TEXCOORD_0'] = poe(p['UV'].astype('float32'), 'VEC2', 34962)
         if ossos:
             o4 = np.argsort(-p['W'], 1)[:, :4]

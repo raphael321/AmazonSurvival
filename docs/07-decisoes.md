@@ -555,7 +555,137 @@ O raphael pediu três coisas: velocidade igual a 60 e 144 Hz com o tempo do quad
 
 - **Degrau que surgia rente à água** ao chegar a 7 m da parede, de dentro do rio: a versão rala pulava as camadas de baixo. Como as faces quase não pesam na placa, o detalhe inteiro agora vai até 13 m e a versão do meio (até 23 m) tem todas as camadas, com metade dos passos ao longo da margem. As distâncias da seção "Barranco leve" valiam até aqui. Conferido na nuvem, a 6 e a 13 m, com os dois detalhes no mesmo lugar.
 
-### 2026-12-29 · Harpia voando no jogo
+### 2026-12-29 · Plantas que dão passagem à vista sem deformar
+
+Raphael mostrou em vídeo: as folhas entre a câmera e o personagem viravam tiras verticais. A causa era nossa (`curvaVista`, de 2026-12-28): cada vértice subia ou descia conforme a posição dele, então a folha esticava.
+
+- **Regra nova: nenhuma folha muda de forma para abrir a vista.** Todo ponto de um talo e das folhas presas a ele recebe o mesmo giro em volta do pé (`deitaVista` em `src/vista.js`; pé e rumo do talo gravados em `aHaste` e `aRumo` por `src/rastro.js`). As normais giram junto.
+- **Árvores**: tronco e raiz ficam no lugar; cada folha sobe inteira, movida pelo centro (`aMeio`). Folha rente à lente se afasta inteira para fora da tela. Nada some.
+- **Lado da inclinação**: para fora da vista; no meio, para o lado da câmera. Com a passagem de um lado ao outro em 100 unidades, a ponta da planta anda por quadro 7,5% da altura (percentil 90, câmera girando 90 graus por segundo); com 30 unidades eram 43% e a planta chicoteava.
+
+### 2026-12-29 · Caverna refeita por dentro, com minérios
+
+Raphael pediu "cavernas bem modeladas com minérios". O túnel era um tubo e o salão uma bolha com cones e cristais que brilhavam sozinhos.
+
+- **Uma malha só** (`src/gruta.js`): a caverna é um campo de distância, e dele sai a malha do túnel, do salão e de três galerias com câmara no fundo, sem emenda. Montar custa 1,3 s no processador, dentro da abertura.
+- **Referência**: caverna em arenito da região de Presidente Figueiredo (Maroaga). Camadas deitadas que recuam e avançam, teto em degraus, pilares, lajes caídas e areia no piso. Sem estalactites grandes, que são de calcário. A forma é nossa, não é cópia de uma caverna.
+- **Luz**: os cristais luminosos saíram. A claridade desce por uma chaminé inclinada e acompanha a hora do dia. A tocha e a chaminé fazem sombra macia andando dentro de uma textura 3D com a distância até a parede, sem mapa de sombra. Eram três luzes de cristal; agora é uma, o que alivia todos os materiais do jogo.
+- **Minérios** (`src/minerio.js`): 15 veios, pintados na rocha e com pedaços encaixados num nicho. Hematita (túnel e salão), cassiterita, malaquita, ouro e ametista (galerias). Todos existem na Amazônia, mas não juntos numa caverna de arenito: isso é liberdade do jogo.
+- **Extração**: só com a picareta. O pedaço racha, cai, fica no chão e é recolhido com E. O que não cabe na mochila continua lá, e na parede sobra o toco. O inventário recebe tudo por `guardaMinerio`.
+- **Picareta** (`src/picareta.js`): pedra lascada, cabo e fibra, como a receita. O golpe é a mistura de uma pose alta e uma baixa conforme a altura do minério.
+- **Testes sem navegador**: `gruta.mjs` (anda da boca ao fundo de cada galeria e volta), `picareta.mjs` (altura do bico) e `minerio.mjs` (extrai os 15 veios com corpo e física: 90% das pancadas com o bico a até 1,3 cm do minério no corpo masculino e 5,1 cm no feminino).
+- **Lascas dentro da caverna** caíam na altura do morro lá em cima; agora usam o piso da caverna.
+- **Entrada vista de fora** (2026-12-30): o túnel desce abaixo do nível do rio, e da boca se via a superfície da água atravessada nele e, atrás, a névoa azul do dia. A água não é mais desenhada debaixo da terra perto da caverna (`uGruta` em `water.js`) e a névoa não entra no túnel (`rochagruta.js`, `pos.js`).
+- **Quem salva lá dentro**: céu e água também são preparados na abertura, para a primeira saída não travar.
+
+### 2026-12-29 · Subir em tronco, pedra e barranco
+
+Raphael: "n tem interação para subir/escalar coisas" (parado diante de um tronco alto). Só havia passar por cima, até 1,42 m.
+
+- **O que dá para subir**: de 0,7 a 2,35 m, com lugar plano em cima e altura livre para ficar em pé (`beiraDeSubir` em `src/transpor.js`). Vale tronco caído, pedra e barranco. Acima disso, não.
+- **Teclas**: Espaço passa por cima do que é baixo e sobe no que é alto; E sobe também no que é baixo. O aviso aparece ao encostar. Bicho e fruta ao alcance vêm antes no E.
+- **Movimento** (`'sobe'` em `src/salto.js`): mãos na beirada, um pé e depois o outro na parede, joelhos abertos, cotovelos viram para cima, corpo passa por cima dos braços, um pé pisa em cima e o outro chega por último. De 1,35 a 2 segundos, conforme a altura. O corpo vai até a mão quando o braço não alcança, porque o peso está nela.
+- **Prova**: `node tools/estudio/subida.mjs` (nove formas, dois corpos, cinco armas): mão a no máximo 13 cm da beirada, junta sem tranco acima de 40 graus por quadro, joelho a no máximo 9 cm para dentro da quina, contados com 5 cm de grossura, e pés embaixo do corpo no começo.
+- **Câmera**: quando um morro fica entre ela e o personagem, ela sobe por cima do morro em vez de só se aproximar.
+
+### 2026-12-29 · Imagem nítida dentro do aplicativo
+
+Raphael, jogando pelo app do Claude: "parece estar em 480p". Era quase isso: o ajuste automático contava em pontos da janela, sem a escala do Windows (125% no PC dele), e podia cair a 60% em cada lado. Numa janela de 900 x 600 pontos isso dá 540 x 360 pixels. No PC dele, a placa dedicada estava com 0% de uso, então o app pode estar rodando no vídeo integrado (não confirmado).
+
+- **A conta agora é em pixels da tela** (`proporcao` em `src/qualidade.js`). A imagem começa na resolução cheia, até 1920 x 1080. Sob carga, sai primeiro o detalhe de longe, depois os reflexos caros, e só então a resolução, nunca abaixo de 1,3 milhão de pixels ou da resolução cheia da janela, a que for menor.
+- **Tecla G**: imagem automática, nítida ou leve. Só a leve borra janela pequena, porque é escolha de quem joga. Fica guardada no navegador.
+- **No canto da tela**: resolução desenhada e nome da placa. No vídeo integrado, um aviso diz como escolher a placa dedicada no Windows, porque o pedido `powerPreference` do WebGL não garante a troca.
+
+### 2026-12-29 · Mochila, fabricação e casa peça por peça
+
+O raphael pediu o jogo mais interativo: construções, inventário e cavernas com minério. Esta parte é a mochila e a construção (as cavernas e a fome são de outras frentes).
+
+- **Itens num lugar só** (`src/itens.js`): 30 casas, pilhas, receitas e custos de obra. Quem dá um item chama `recebe(id, n)`, que devolve o que não coube. Nada se perde: a sobra fica no chão (`coleta.larga`).
+- **Catar do mundo** (`src/coleta.js`, `src/catados.js`): galhos e pedras saem da semente, sempre no mesmo lugar, e voltam em 10 minutos. Planta colhida fica rala até rebrotar, nunca some. Com o facão a colheita dobra.
+- **Árvore derrubada deixa toco e toras**, em vez de a madeira cair direto na barra. O toco fica salvo.
+- **Casa de palafita, em módulos de 3 x 3 m** (`src/casa.js` tem as regras, `src/obras.js` o jogo): assoalho sobre esteios, paxiúba amarrada com corda, telhado de palha. É a arquitetura ribeirinha, sem cópia de um povo específico. Os esteios resolvem terreno torto e beira de rio sem mexer no relevo.
+- **Clique coloca e gasta na hora**; desmontar devolve tudo. O castigo por errar atrapalharia quem está aprendendo a montar.
+- **Peça sem apoio cai** e devolve o material.
+- **Desenho pelo PropPool**, como a mata: um material só (`src/obra-material.js`, sete camadas de textura) e duas versões de cada peça. Nenhum shader ou luz nasce depois da abertura. A luz e a fumaça do fogo são uma só e vão para a fogueira mais perto.
+- **Corpos de colisão são caixas**, não a malha: ninguém engancha em nó de corda.
+- **Progresso salvo no navegador** (`src/salvo.js`), um por semente: mochila, casas, móveis, baús, tocos e o que está largado.
+- **Teclas**: Tab ou I mochila, C fabricar, B construir, X segurado desmonta; R ou roda gira a peça, só no modo de construir.
+- **Peças** são geradas por `tools/construcao/kit.mjs`; texturas, por `tools/construcao/texturas.py`. Testes: `tools/estudio/itens.mjs`, `casa.mjs` (regras) e `construir.mjs` (no jogo, com teclado e mouse).
+
+Ao juntar com a versão do navegador (mesmo dia):
+
+- **Subir e construir**: dá para subir no assoalho de até 2,35 m pela beira, mas não através de parede. `beiraDeSubir` passou a cruzar as malhas com duas linhas na altura do corpo (`Physics.barra`). Com a casa sem paredes, 33 de 44 pontos em volta deixam subir; com paredes, 2, os do vão da porta.
+- **Malha esticada numa foto da frente**: apareceu só com os bichos apagados à força pelo teste. Repetido o mesmo corte aqui, não voltou, e nenhuma pele nem peça repetida estava esticada. Foi fechada uma sobra encontrada na procura: a cópia de um bicho já retirado continuava no cálculo do borrão de movimento por até 40 quadros (`src/movimento.js`). Não está provado que era a causa.
+
+### 2026-12-29 · Fome, sede, cansaço e febre, com caça, pesca e fogueira
+
+Mesmo pedido do raphael (jogo mais interativo). Referência: Green Hell. Regra que guiou tudo: comer, beber, pescar e cozinhar são gestos que se veem no personagem, com a mão chegando na coisa.
+
+- **Contas** (`src/vitais.js`, só números, provadas por `tools/estudio/vitais.mjs`): fome acaba em 25 minutos, sede em 15, descanso em 31. São um primeiro chute para ajustar jogando. A vida só volta com o corpo alimentado. Fraqueza aparece na postura e no passo antes de virar perda de vida.
+- **Febre** vem de água barrenta e carne crua, com sorte no meio. Cura com descanso, água fervida e chá de casca de ipê.
+- **Gestos** (`src/gestos-vida.js`): a arma vai para a cintura ou as costas, o gesto acontece e a arma volta (`src/maos.js`). A pessoa anda sozinha até o lugar certo antes de começar; mexer cancela.
+- **Câmera**: num gesto parado ela desliza para um lado sem tronco na frente e depois volta. Quem mexe no mouse manda.
+- **Caça**: a carne sai em quatro cortes de facão, não na hora do abate. O corpo fica até o fim do corte.
+- **Pesca com lança**: parado na beira, os peixes chegam; andando na água, fogem. O golpe mira onde o peixe vai estar. Lança arremessada também pega.
+- **Fogueira**: espeto fincado onde a mão o deixou; 22 segundos no ponto, 48 começa a queimar. A cuia ferve a água em 24. Vale em qualquer fogueira.
+- **Teclas**: E faz o que o lugar oferece, Q come ou bebe o que mais falta, R senta, enche a cuia no rio e, à noite ao pé do fogo, dorme até amanhecer.
+- **Ouriços de castanha refeitos por código**: o modelo antigo era laranja e tinha meio metro.
+- **Ver sem abrir o jogo**: `tools/estudio/gestos.mjs` desenha um gesto quadro a quadro. No jogo, `tools/estudio/vida.mjs` joga cada parte com o teclado e fotografa.
+
+### 2026-12-29 · O jogo continua de onde parou
+
+O raphael aprovou o item "salvar o jogo: base e mochila continuam lá quando você volta". O PR 24 já guardava mochila, construções e o que está no chão, no navegador.
+
+- **Entram também** lugar, direção do olhar, vida, arma na mão, corpo escolhido, capivara (confiança e domada), hora e tempo. Lança arremessada e não recolhida volta para a mão. Bichos selvagens não são salvos.
+- **Dois lugares**: o navegador (a cada 3 segundos, se algo mudou, e ao sair) e o banco da própria página na conta do Claude (a cada 20 segundos e ao sair), na área privada de cada jogador. A documentação da página diz que o navegador guarda dados entre versões, mas que eles podem faltar e não servem para o que precisa durar. Vale o mais recente.
+- **Nunca apagar um jogo sem perguntar**: a conta só é escrita depois de lida. Se ela responder tarde, ou outra janela tiver gravado depois, nada é gravado até o jogador escolher.
+- **Cada parte cuida do seu estado**: `salvo.parte(nome, { guarda, volta })`, uma linha (explicado em `src/salvo.js`). Save antigo sem a parte vale como jogo novo só nela; parte desconhecida é mantida.
+- **Lugar salvo**: o jogador fica seguro ali até tudo carregar, porque antes o chão, a casa e a caverna ainda não existem. Se o mundo mudou e a gruta não está mais ali, acorda no acampamento. No painel há "Voltar ao acampamento".
+- **Provas**: `tools/estudio/salvo.mjs` (regras, sem navegador) e `salvo-jogo.mjs` (fecha o navegador, troca a versão, apaga o navegador). A conta, nas duas, é de mentira: a de verdade só existe na página publicada.
+
+### 2026-12-29 · Casa protege dos bichos
+
+O teste de salvar mostrou a onça mordendo quem estava dentro de casa. Bicho não conhecia o que o jogador constrói.
+
+- Chão com construção em cima conta como paredão: nenhum bicho entra, salta por cima ou nasce ali (`barrado` em `src/dinos.js`).
+- A mordida precisa de caminho livre até o corpo (`Obras.parede`) e de altura parecida: em cima de casa ou pedra a mais de 2 m a boca não chega. No assoalho sem parede, na beira, ainda morde.
+- Prova: `tools/estudio/casa-onca.mjs`, 0 mordidas dentro da casa e 13 do lado de fora, encostado na parede. `bote.mjs` continua com 100% de acerto em quem está parado.
+
+### 2026-12-29 · Avisos de ação no lugar de cada coisa
+
+Raphael: colher deveria aparecer no local da planta ou da árvore, em vez da caixa grande embaixo.
+
+- **`src/avisos.js` é o jeito único**: `avisos.poe('E — colher ubim', { x, y, z })` a cada quadro, com o lugar no mundo. Tecla pequena e texto, sem caixa. Sem lugar, o recado vai para o pé da tela. O que se move leva `anda: true`.
+- **Quem oferece uma ação devolve `{ texto, onde, faz }`** (`obras.usa`, `coleta.usa`). Dois avisos podem aparecer juntos, cada um no seu lugar.
+- **O aviso não cobre o personagem**: escorrega para o lado dele. Fora da vista, encosta na borda.
+- **Bicho perigoso continua no pé da tela**: o aviso em cima dele entregaria onde está escondido.
+- **Machado na mão**: "Clique — cortar" aparece no tronco ao alcance.
+- **Prova sem placa**: `tools/estudio/avisos.mjs`.
+
+## 2026-12-29 — Peixe inteiro na água e vitória-régia que abre caminho
+
+- O raphael viu peixes "bugados", como folhas rasgadas. O modelo estava certo: a refração em `src/water.js` usava as rugas curtas da onda e a fundura de cada ponto da tela, e isso picava o peixe em tiras. Agora usa só a onda larga e a fundura do leito, com a força de uma água de verdade.
+- O dorso do peixe ficou mais escuro (`src/fish.js`): visto de cima, um dorso claro parecia folha pálida.
+- A vitória-régia era atravessada pelo corpo. Agora flutua presa por um cabo (`src/regia.js`): quem anda ou nada a empurra para o lado, ela encosta nas vizinhas, afunda se não tem para onde ir e volta ao lugar em poucos segundos. Vale para o jogador, a capivara e os outros bichos. Prova: `tools/estudio/regia.mjs`.
+
+## 2026-12-30 — Noite perigosa
+
+Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldade está em `NOITE`, no alto de `src/noite.js`.
+
+- **Visitas**: das 19h às 5h uma onça vem rondar: a primeira 1 a 1,5 minuto depois de escurecer, depois a cada 1,5 a 3 minutos, mais seguido nas noites seguintes, e duas ao mesmo tempo só da quarta noite em diante. Fica no máximo 110 s e vai embora de manhã ou depois de 3 mordidas.
+- **Justo**: antes de atacar quem está desprotegido ela ronda de 9 a 18 s, com esturro, mata em silêncio, olhos que devolvem a luz e recado no pé da tela. É o tempo de correr até o fogo.
+- **O que protege**: fogo com lenha (raio de 7 m, menor na chuva), paliçada fechada e casa com paredes e porta fechada. Portão aberto não protege: ela dá a volta e entra. Onça trancada do lado de dentro ataca.
+- **Lenha**: a fogueira gasta só de noite, segura a onça por uns 4 minutos e vira brasa, que cozinha mas não protege. Duas madeiras enchem metade. Desmontar não devolve a lenha queimada.
+- **Dormir**: em cerca ou casa fechada, até amanhecer. Só com fogo, até ele virar brasa: acorda no escuro com a onça por perto. Em cerca ou casa não precisa de fogueira.
+- **Paliçada e portão** (`tools/construcao/kit.mjs`): peças de 3 m que se emendam pela ponta livre e fecham a volta sozinhas.
+- **Bicho no escuro**: de noite, longe do fogo, pele e pelo perdem cor (`noBreu` em `src/pele.js`). Antes a onça parecia acesa. De dia nada muda.
+- **Provas**: `tools/estudio/noite.mjs` (sem navegador; aceita `cerca`, `aberto`, `presa`, `fogo` ou `noite` para rodar uma parte).
+
+## 2026-12-30 — Sombra do fogo pronta na abertura
+
+- Assar pela primeira vez parava o jogo: a carne na mão entrava na luz da fogueira e a placa compilava a sombra dela na hora. O ensaio da abertura (`pares` em `src/fogueira.js`) só alternava peça instanciada com peça solta, e junto do fogo não há instanciada. Agora alterna também com ossos e sem ossos. Conferido: 126 programas depois da abertura e nenhum novo ao assar, na ronda da onça e na paliçada.
+
+## 2026-12-29 · Harpia voando no jogo
 
 - **Asas aprovadas pelo Raphael** (2026-12-29). A harpia passa a viver no jogo: pousa, observa, decola, circula acima da mata, plana e pousa em outra árvore (`src/harpia.js`).
 - **Duas malhas, uma escultura:** pousada (`bicho-harpia-pousada.glb`, asas fechadas) e de voo (`bicho-harpia-voo.glb`). A de voo faz a pose da pousada e recolhe as asas, e a troca acontece com as duas na mesma posição. As duas usam o mesmo material do corpo.

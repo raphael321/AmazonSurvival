@@ -17,13 +17,21 @@ export const JEITOS = {
   corre: { mao: 0.27, pousa: 0.8 },
   anda: { mao: 0.2, pousa: 0.8 },
   pula: { mao: null, pousa: 0.76 },
+  sobe: { mao: 0.2, pousa: 0.9 }, // as duas mãos na beira, pés na parede, corpo por cima dos braços e depois em pé
 };
 
 /** Monta os caminhos. o = { modo, livre (1 = pernas pela esquerda), perto, longe, topo, chao0, chao1, fim, coxa0 (altura do quadril em pé), pes: {Left,Right: {s, x, y}} } */
 export function planeja(o, tornozelo, corpo) {
   const { modo, perto: a, longe: b, topo: T, chao0: g0, chao1: g1, fim, livre: l } = o, m = (a + b) / 2, c = Math.min(T, g0 + 0.9), h = o.coxa0, P = {};
   const passa = l > 0 ? 'Left' : 'Right', fica = l > 0 ? 'Right' : 'Left', p0 = o.pes[passa], f0 = o.pes[fica], x = 0.1 * l, no = (g) => g + tornozelo;
-  if (modo === 'anda') {
+  if (modo === 'sobe') {
+    const H = T - g0, baixo = U.clamp((1.6 - H) / 0.7, 0, 1), mao = o.maos.Left.s, pula = Math.max(0, T - 1.97 * h), par = a - 0.2, y1 = Math.max(g0 + 0.22, T - 1.32), y2 = Math.max(g0 + 0.3, T - 1.1), sP = Math.min(fim - 0.04, mao + 0.12), tP = perfilEm(o.perfil, sP);
+    // um pé empurra a parede, o outro sobe mais alto, passa o joelho e pisa em cima; o primeiro vem por último
+    P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.13, f0.s, f0.x, f0.y, 0], [0.23, Math.min(f0.s + 0.05, par), -x, f0.y + 0.08 + pula, -30], [0.33, par, -x, y1, 28], [0.52, par, -x, y1, 22], [0.62, a - 0.27, -1.2 * x, T - 0.62, -30], [0.73, a - 0.29, -1.7 * x, T - 0.2, -48], [0.83, a + 0.02, -1.3 * x, T + 0.2, -34], [0.92, fim - 0.06, -x, no(T), 0], [1, fim - 0.02, -x, no(T), 0]]);
+    P[passa] = linha([[0, p0.s, p0.x, p0.y, 0], [0.15, p0.s, p0.x, p0.y, 0], [0.25, Math.min(p0.s + 0.05, par), x, p0.y + 0.1 + pula, -30], [0.31, par - 0.04, x, (y2 + g0 + pula) / 2 + 0.1, 0], [0.4, par, 1.2 * x, y2, 30], [0.5, par, 1.4 * x, y2, 18], [0.6, a - 0.26, 2.1 * x, T - 0.5, -20], [0.66, a - 0.2, 2.4 * x, T - 0.1, -16], [0.71, a - 0.08, 2.5 * x, T + 0.13, 0], [0.78, sP, 1.8 * x, tP + tornozelo, 0], [1, sP, 1.2 * x, tP + tornozelo, 0]]);
+    o.quadril = linha([[0, 0, h, 0], [0.13, 0, h - 0.1 - 0.12 * Math.min(1, pula * 3), -0.02], [0.24, 0, Math.max(h - 0.02 - 0.1 * baixo, T - 0.97 * h), -0.02], [0.36, 0.01 * l, Math.max(h - 0.04 - 0.08 * baixo, T - 0.84), -0.08 * (1 - baixo)], [0.5, 0.03 * l, Math.max(h, T - 0.4), -0.08 * (1 - baixo)], [0.6, 0.05 * l, Math.max(h, T + 0.1), -0.09], [0.7, 0.06 * l, T + 0.36, 0], [0.8, 0.04 * l, T + 0.62, 0], [1, 0, T + h - g0, 0]]);
+    o.tronco = linha([[0, 4, 0, 0, 2, 0, 0], [0.13, 16, 0, 0, 10, 0, 0], [0.24, -4 + 42 * baixo, 0, 0, 12 * baixo, 0, 0], [0.36, 4 + 40 * baixo, 4 * l, 2 * l, 2 + 14 * baixo, 0, 0], [0.5, 28 + 18 * baixo, 6 * l, 4 * l, 12, 2 * l, 2 * l], [0.6, 54, 4 * l, 6 * l, 26, 4 * l, 3 * l], [0.7, 58, -4 * l, 6 * l, 28, 0, 3 * l], [0.81, 38, -4 * l, 2 * l, 14, 0, 0], [0.92, 12, 0, 0, 4, 0, 0], [1, 3, 0, 0, 1, 0, 0]]);
+  } else if (modo === 'anda') {
     // pé de cima: sobe, pisa no tronco, segura o corpo e desce por último
     P[passa] = linha([[0, p0.s, p0.x, p0.y, 0], [0.17, a - 0.3, 1.6 * x, g0 + 0.4, 10], [0.26, a - 0.34, 2.2 * x, T * 0.62 + g0 * 0.38 + 0.08, 12], [0.31, a - 0.18, 2.3 * x, T + tornozelo + 0.05, 24], [0.36, (a + m) / 2 - 0.06, 2.3 * x, T + tornozelo + 0.1, 16], [0.42, m, 2 * x, T + tornozelo, 0], [0.6, m, 2 * x, T + tornozelo, -8], [0.69, m + 0.16, 2.2 * x, T + tornozelo + 0.08, -24], [0.77, b - 0.06, 2.4 * x, T + tornozelo, -34], [0.85, b + 0.14, 2.2 * x, T * 0.6 + g1 * 0.4 + 0.14, -34], [0.92, b + 0.32, 1.8 * x, T * 0.12 + g1 * 0.88 + 0.2, -26], [1, fim + 0.12, x, no(g1) + 0.12, -4]]);
     P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.12, Math.min(f0.s, a - 0.22), -x, no(g0), 0], [0.3, Math.min(f0.s, a - 0.22), -x, no(g0) + 0.07, -40], [0.44, a - 0.22, -0.6 * x, T * 0.62 + g0 * 0.38 + 0.06, -40], [0.56, m - 0.08, 0, T + 0.2, -12], [0.66, b + 0.2, 0, T + 0.02, 10], [0.81, fim - 0.08, -0.6 * x, no(g1), 4], [0.86, fim - 0.08, -0.6 * x, no(g1), 0], [1, fim - 0.08, -0.6 * x, no(g1) + 0.02, -12]]);
@@ -48,7 +56,7 @@ export function planeja(o, tornozelo, corpo) {
 /** Confere o caminho de um pé: a sola passa por fora da casca e a coxa não dobra além do peito. O que falta entra aos poucos. */
 function livra(o, f, corpo, l, tornozelo) {
   const N = 60, m = (o.perto + o.longe) / 2, meia = (o.longe - o.perto) / 2 + 0.03, g = Math.min(o.chao0, o.chao1), { coxa, canela, bola } = corpo;
-  const casca = (q) => { const u = Math.abs((q - m) / meia); return u >= 1 ? -9 : o.topo - (o.topo - g) * (1 - Math.sqrt(1 - u ** 2.4)) * 0.8; };
+  const casca = o.perfil ? (q) => perfilEm(o.perfil, q) : (q) => { const u = Math.abs((q - m) / meia); return u >= 1 ? -9 : o.topo - (o.topo - g) * (1 - Math.sqrt(1 - u ** 2.4)) * 0.8; };
   // pico largo e depois amaciado: a correção começa antes de precisar e nunca vira degrau
   const amacia = (v) => {
     const pico = v.map((_, i) => Math.max(...v.slice(Math.max(0, i - 4), i + 5))), media = (w) => w.map((_, i) => { let a = 0, n = 0; for (let k = -4; k <= 4; k++) if (w[i + k] !== undefined) { const p = 5 - Math.abs(k); a += w[i + k] * p; n += p; } return a / n; });
@@ -62,6 +70,8 @@ function livra(o, f, corpo, l, tornozelo) {
     for (const [q, folga] of [[-0.05, 0.03], [0, 0.03], [bola * 0.5, 0.03], [bola, 0.03], [bola + 0.07, 0.02]]) falta = Math.max(falta, casca(s + q * c + tornozelo * n) + folga - (y + q * n - tornozelo * c));
     // ainda subindo, com a ponta do pé quase na lateral do tronco: recolhe o pé em vez de levantar
     if (s < o.perto && falta > 0) { const ponta = s + (bola + 0.07) * c + tornozelo * n; volta = ponta - (o.perto - 0.05); if (volta < falta * 1.6 && volta < 0.3) falta = 0; else volta = 0; }
+    // subindo, abaixo da beira a matéria está na frente do pé, não embaixo (o tronco pode até estar no ar): ele só recua
+    if (o.modo === 'sobe' && y - tornozelo < o.topo - 0.12) { const ponta = s + (bola + 0.07) * c + tornozelo * n; falta = 0; volta = i / N < 0.2 ? 0 : U.clamp(ponta - (o.perto + 0.02), 0, 0.4); }
     sobe.push(falta); atras.push(volta);
   }
   const alto = em(amacia(sobe)), recua = em(amacia(atras));
@@ -76,8 +86,43 @@ function livra(o, f, corpo, l, tornozelo) {
   return (t) => { const [s, x, y, p] = f(t); return [s + vai(t) - recua(t), x, y + alto(t), p]; };
 }
 
+function perfilEm(p, s) { let i = 0; while (i < p.length - 2 && p[i + 1][0] < s) i++; const [a, h] = p[i], [b, k] = p[i + 1]; return U.lerp(h, k, U.clamp((s - a) / (b - a), 0, 1)); }
+
 export class Salto {
   constructor(e) { this.e = e; this.peso = 0; }
+
+  /** Subindo: as duas mãos agarram a beira, puxam, e com os cotovelos para cima empurram o corpo até o quadril passar. */
+  maosNaBeira(o, t, s, y, dt) {
+    const e = this.e, vira = U.smootherstep(t, 0.42, 0.6);
+    this.falta = 0;
+    // o braço não chega: o corpo vai até ele, porque o peso está na mão
+    const puxa = new V(); let quem = 0;
+    for (const L of LADOS) {
+      const m = o.maos[L], de = new V(m.x, m.y - y + U.lerp(0.045, 0.115, vira), m.s - s - 0.09).sub(e.P[L + 'Arm']), longe = de.length() - (e.desvio[L + 'ForeArm'].length() + e.desvio[L + 'Hand'].length()) * 0.95;
+      if (longe > quem) { quem = longe; puxa.copy(de).normalize(); }
+    }
+    e.posBacia.addScaledVector(puxa, Math.min(quem, 0.16) * U.smootherstep(t, 0.12, 0.24) * (1 - U.smootherstep(t, 0.58, 0.74))); e.anda();
+    for (const L of LADOS) {
+      const l = ladoDoOsso(L), m = o.maos[L], sai = l === o.livre ? 0.62 : 0.66, k = U.smootherstep(t, 0.02, 0.24) * (1 - U.smootherstep(t, sai, sai + 0.16));
+      const punho = new V(m.x, m.y - y + U.lerp(0.045, 0.115, vira), m.s - s - 0.09);
+      punho.y += 0.1 * Math.sin(Math.PI * U.clamp((t - 0.02) / 0.22, 0, 1));
+      e.poe(L + 'Shoulder', e.D.Spine2.clone().multiply(gira(0, 0, l * 14 * k * (1 - vira)))); e.limita(L + 'Shoulder');
+      const solto = e.P[L + 'Arm'].clone().add(new V(l * 0.16, -0.46, 0.12));
+      const alvo = solto.lerp(punho, k);
+      e.braco(L, alvo, new V(l * 0.55, U.lerp(-0.8, 0.35, vira), U.lerp(-0.2, -0.75, vira)).normalize(), 60 * k);
+      e.poe(L + 'Hand', e.D[L + 'ForeArm'].clone().slerp(gira(-80, l * 12, 0).multiply(gira(0, -l * 82, 0)), k)); e.limita(L + 'Hand');
+      // nenhuma junta do braço vira de estalo: no máximo 1500 graus por segundo
+      if (this.bracos?.de !== o) this.bracos = { de: o };
+      for (const n of ['Arm', 'ForeArm', 'Hand']) {
+        const q = e.local[L + n], a = this.bracos[L + n], g = a ? a.angleTo(q) : 0, max = 26 * dt;
+        if (g > max && max > 0) { q.copy(a.clone().slerp(q, max / g)); e.anda([L + n]); }
+        this.bracos[L + n] = q.clone();
+      }
+      e.anda(['Arm', 'ForeArm', 'Hand'].map((n) => L + n));
+      if (k > 0.99) this.falta = Math.max(this.falta, e.P[L + 'Hand'].distanceTo(punho));
+    }
+    this.k = U.smootherstep(t, 0.02, 0.24) * (1 - U.smootherstep(t, 0.62, 0.82)); this.apoia = 'Left'; this.solta = U.smootherstep(t, 0, 0.32) * (1 - U.smootherstep(t, 0.66, 0.95));
+  }
 
   /** o: plano; t: 0 a 1; s: onde o corpo está no caminho (m); y: altura da raiz no mundo (m); cima: braço da arma, solto. dt em segundos. */
   aplica(o, t, dt, s, y) {
@@ -91,10 +136,11 @@ export class Salto {
     e.anda();
     for (const [n, k] of [['Spine', 0.34], ['Spine1', 0.67], ['Spine2', 1]]) { e.poe(n, Dh.clone().slerp(Dt, k)); e.limita(n); }
     // olha primeiro para onde vai pôr a mão, depois para onde vai cair
-    const olha = gira(U.lerp(26, 10, U.smoothstep(t, 0.3, 0.7)), 0, tz * 0.3);
+    const olha = gira(o.modo === 'sobe' ? U.lerp(-24, 14, U.smoothstep(t, 0.3, 0.6)) : U.lerp(26, 10, U.smoothstep(t, 0.3, 0.7)), 0, tz * 0.3);
     e.poe('Neck', Dt.clone().slerp(olha, 0.55)); e.limita('Neck'); e.poe('Head', olha); e.limita('Head');
     const J = JEITOS[o.modo];
-    for (const L of LADOS) {
+    if (o.modo === 'sobe') this.maosNaBeira(o, t, s, y, dt);
+    else for (const L of LADOS) {
       const l = ladoDoOsso(L), apoia = J.mao && l !== o.livre;
       const solto = [l * (0.34 + 0.08 * Math.sin(t * 6)), -0.16, 0.16 - 0.24 * Math.sin(Math.PI * t)]; // braço livre aberto, equilibrando
       if (!apoia) {
@@ -134,7 +180,9 @@ export class Salto {
       const d = h.distanceTo(onde);
       if (d > max) onde.sub(h).multiplyScalar(max / d).add(h);
       // o eixo do joelho é sempre o lado do corpo, um pouco virado para a perna abrir: assim ele não troca de lado com o pé na altura do quadril
-      const eixo = new V(1, 0, 0).applyQuaternion(gira(0, l * (l === o.livre ? 26 : 10) * U.clamp(1.25 - (h.y - onde.y) / 0.7, 0, 1), 0)), frente = eixo.cross(new V().copy(h).sub(onde).normalize());
+      // (na parede os joelhos abrem para os lados, senão entram nela)
+      const abre = o.modo === 'sobe' ? 52 * U.smoothstep(t, 0.2, 0.32) * (1 - U.smoothstep(t, 0.7, 0.88)) : (l === o.livre ? 26 : 10) * U.clamp(1.25 - (h.y - onde.y) / 0.7, 0, 1);
+      const eixo = new V(1, 0, 0).applyQuaternion(gira(0, l * abre, 0)), frente = eixo.cross(new V().copy(h).sub(onde).normalize());
       e.perna(L, onde, frente, gira(-pi, l * 7, 0), Math.max(0, -pi) * (py - tornozeloNoChao(o, t, e) < 0.1 ? 1 : 0.3));
       for (const n of ['UpLeg', 'Leg', 'Foot', 'ToeBase']) { e.limita(L + n); if (sai < 1) { e.local[L + n].copy(this.saiu[L + n].clone().slerp(e.local[L + n], sai)); e.anda([L + n]); } }
       this.pes[L] = { inclina: pi };

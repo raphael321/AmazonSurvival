@@ -76,7 +76,7 @@ export class Movimento {
     let vistas = 0;
     for (const [o, g] of this.gemeas) {
       let v = true;
-      for (let p = o; p; p = p.parent) if (!p.visible) { v = false; break; }
+      for (let p = o; p !== scene; p = p.parent) if (!p || !p.visible) { v = false; break; } // fora da cena também não aparece
       const e = o.matrixWorld.elements, c = camera.position;
       if (v && Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z) > 3500) v = false;
       g.visible = v && g.pronta === true;

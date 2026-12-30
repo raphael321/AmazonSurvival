@@ -101,13 +101,20 @@ export class GameCamera {
 
   // ground(x, y) = altura do chão: a câmera nunca entra no terreno
   update(dt, px, py, pz, ground) {
-    const goal = new THREE.Vector3(px, pz + (this.mode === 'terceira' ? 72 : 40), py);
+    const goal = new THREE.Vector3(px, pz + (this.mode === 'terceira' ? 72 - (this.agacha || 0) : 40), py);
     this.target.lerp(goal, 1 - Math.exp(-dt * (this.mode === 'terceira' ? 10 : 6)));
     const cam = this.camera;
     let pos;
     if (this.mode === 'terceira') {
       const f = [Math.cos(this.yaw), Math.sin(this.yaw)];
-      const ch = Math.cos(this.pitch), sh = Math.sin(this.pitch);
+      // morro entre a câmera e o personagem: ela sobe por cima dele, até uns 57 graus; só depois disso se aproxima
+      let morro = this.pitch;
+      for (let k = 1; k <= 8; k++) {
+        const t = (k / 8) * this.dist * Math.cos(this.pitch), a = Math.atan2(ground(this.target.x - f[0] * t, this.target.z - f[1] * t) + 24 - (this.target.y - 14), t);
+        morro = Math.max(morro, Math.min(1, a));
+      }
+      this.ergue = (this.ergue || 0) + (morro - this.pitch - (this.ergue || 0)) * (1 - Math.exp(-dt * (morro - this.pitch > (this.ergue || 0) ? 7 : 2.5)));
+      const ch = Math.cos(this.pitch + this.ergue), sh = Math.sin(this.pitch + this.ergue);
       let d = this.dist;
       // se um morro fica entre a câmera e o personagem, aproxima a câmera
       for (let k = 1; k <= 6; k++) {

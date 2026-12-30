@@ -81,7 +81,8 @@ void main() {
   for (int i = 0; i < 6; i++) {
     float t0 = (float(i) + g) / 6.0, s = t0 * t0 * fim, ds = 2.0 * t0 * fim / 6.0; vec3 w = uCam + dir * s;
     float r = texture2D(tRuido, w.xz / 2600.0 + uVento * 0.004, 3.0).g * 2.6 + texture2D(tRuido, w.zx / 900.0 - uVento * 0.009, 3.0).g * 1.6;
-    m += ds * exp(-max(0.0, w.y - uChao) / 105.0) * smoothstep(0.32, 1.0, r) * smoothstep(160.0, 700.0, s);
+    vec2 bg = w.xz - uBoca.xy; float gruta = step(dot(bg, uBoca.zw), 120.0) * step(abs(bg.x * uBoca.w - bg.y * uBoca.z), 300.0) * step(length(bg), 1600.0) * step(w.y, uBocaAlto - 260.0); // a névoa baixa não desce para dentro da caverna
+    m += ds * exp(-max(0.0, w.y - uChao) / 105.0) * smoothstep(0.32, 1.0, r) * smoothstep(160.0, 700.0, s) * (1.0 - gruta);
   }
   // feixes: soma a luz do sol que passa entre as copas ao longo do raio (lê o mapa de sombra do jogo)
   float fx = 0.0, aberto = 0.0, visto = 0.001;

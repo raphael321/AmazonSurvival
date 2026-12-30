@@ -31,7 +31,7 @@ const aco = () => material('aco_usado', { color: '#8f9391', metalness: 0.55, rou
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.63) * (0.75 + 0.25 * golpe), fio);`,
 '  roughnessFactor = mix(mix(0.36 + 0.24 * risco, 0.85, ferrugem), 0.24, fio);\n',
 '  normal = gRelevo(normal, (risco * 0.00012 + ferrugem * area * 0.0005) * 48.0);\n');
-const madeira = (cor) => material('madeira_cabo' + cor, { color: cor, roughness: 0.7 }, /* glsl */ `
+export const madeira = (cor) => material('madeira_cabo' + cor, { color: cor, roughness: 0.7 }, /* glsl */ `
   float veio = gN(vec3(vG.x * 260.0, vG.y * 13.0, vG.z * 260.0)) * 0.6 + gN(vec3(vG.x * 700.0, vG.y * 34.0, vG.z * 700.0)) * 0.4, uso = gN(vG * 60.0);
   diffuseColor.rgb *= 0.38 + 0.95 * veio;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.50, 0.44, 0.38), vFio * (0.55 + 0.45 * uso)); // suor e barro da mão`,
@@ -39,7 +39,7 @@ const madeira = (cor) => material('madeira_cabo' + cor, { color: cor, roughness:
 '  normal = gRelevo(normal, veio * 0.0005 * 48.0);\n');
 
 /** Costura fatias (listas de [x, y, z, fio] do mesmo tamanho) numa malha; quinas: índices que não alisam. */
-function casca(fatias, fecha = true) {
+export function casca(fatias, fecha = true) {
   const p = [], fio = [], idx = [], n = fatias[0].length;
   const poe = (v) => { p.push(v[0], v[1], v[2]); fio.push(v[3] ?? 0); return p.length / 3 - 1; };
   for (const f of fatias) for (const v of f) poe(v);
@@ -56,12 +56,12 @@ function casca(fatias, fecha = true) {
   g.setIndex(idx);
   return g;
 }
-const facetada = (g) => { const o = g.toNonIndexed(); o.computeVertexNormals(); return o; };
+export const facetada = (g) => { const o = g.toNonIndexed(); o.computeVertexNormals(); return o; };
 const lisa = (g) => { g.computeVertexNormals(); return g; };
 const sm = THREE.MathUtils.smoothstep;
 
 /** Cabo: tubo oval ao longo de Y. forma(t) → [centro z, meia largura x, meia largura z, quanto a mão pega]. */
-function cabo(de, ate, forma, n = 40, lados = 18) {
+export function cabo(de, ate, forma, n = 40, lados = 18) {
   const F = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, [cz, rx, rz, mao] = forma(t), f = [];

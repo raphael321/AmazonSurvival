@@ -2,111 +2,73 @@ import * as THREE from 'three';
 import { ARREMESSO, GOLPES } from './golpes.js';
 import { ARVORES } from './flora.js';
 import { Impactos } from './impacto.js';
+import { golpeNaAltura } from './picareta.js';
+import { mochila } from './itens.js';
+import { icone } from './icones.js';
 
-// Inventário (barra 1–5), armas, corte de árvores e flechas.
+// Barra de armas (1–6), corte de árvores e flechas.
 // Armas: dano em animais, dano em árvores (o machado derruba rápido), alcance.
 export const WEAPONS = {
   facao: { nome: 'Facão', dano: 12, arvore: 1, alcance: 80, melee: true },
   machado: { nome: 'Machado', dano: 18, arvore: 4, alcance: 85, melee: true },
   espada: { nome: 'Espada', dano: 32, arvore: 0.5, alcance: 95, melee: true },
+  picareta: { nome: 'Picareta', dano: 15, arvore: 0.5, alcance: 84, melee: true },
   lanca: { nome: 'Lança', dano: 26, arvore: 0.25, alcance: 118, melee: true },
   arco: { nome: 'Arco', dano: 34, arvore: 0, alcance: 0, melee: false },
 };
 // vida das árvores (golpes de facão) e madeira que cada uma dá
 // vida e madeira de cada espécie: flora.js (ARVORES)
 
+const ORDEM = ['facao', 'machado', 'espada', 'arco', 'lanca', 'picareta'];
+
+/** A barra de armas. O que se tem de verdade está na mochila (itens.js); aqui fica só o que está na mão. */
 export class Inventory {
   constructor() {
-    this.slots = ['facao', 'machado', 'espada', 'arco', 'lanca'];
-    this.lancas = 1;
-    this.sel = 0;
-    this.madeira = 0;
-    this.carne = 0;
-    this.flechas = 20;
+    this.sel = 'facao';
+    for (const [id, n] of [['facao', 1], ['machado', 1], ['espada', 1], ['arco', 1], ['lanca', 1], ['flecha', 20], ['camucamu', 1]]) mochila.poe(id, n);
   }
-  get atual() {
-    return WEAPONS[this.slots[this.sel]];
-  }
-  get id() {
-    return this.slots[this.sel];
-  }
+  /** Armas da barra: as da mochila, mais a lança que acabou de sair da mão (dá para ir buscar). */
+  get slots() { return ORDEM.filter((id) => WEAPONS[id] && (mochila.conta(id) > 0 || (id === 'lanca' && this.sel === id))); }
+  get id() { return this.sel; }
+  get atual() { return WEAPONS[this.sel]; }
+  get vazia() { return mochila.conta(this.sel) <= 0; }
   update(controles) {
-    const n = this.slots.length;
-    for (let i = 0; i < n; i++) if (controles.aperta('item' + (i + 1))) this.sel = i;
-    if (controles.aperta('itemDepois')) this.sel = (this.sel + 1) % n;
-    if (controles.aperta('itemAntes')) this.sel = (this.sel + n - 1) % n;
+    const L = this.slots, n = L.length, i = L.indexOf(this.sel);
+    if (!n) return;
+    if (i < 0) this.sel = L[0];
+    for (let k = 0; k < n; k++) if (controles.aperta('item' + (k + 1))) this.sel = L[k];
+    if (controles.aperta('itemDepois')) this.sel = L[(i + 1) % n];
+    if (controles.aperta('itemAntes')) this.sel = L[(i + n - 1) % n];
   }
 
-  // barra de itens embaixo, recursos ao lado, mira no centro com o arco
   draw(ctx, sw, sh) {
-    const S = 54, gap = 8, n = this.slots.length, w = n * S + (n - 1) * gap;
-    const x0 = sw / 2 - w / 2, y0 = sh - S - 86;
+    const S = 50, gap = 6, L = this.slots, n = L.length, w = n * S + (n - 1) * gap, x0 = sw / 2 - w / 2, y0 = sh - S - 86;
     ctx.save();
     for (let i = 0; i < n; i++) {
-      const x = x0 + i * (S + gap);
-      ctx.fillStyle = 'rgba(29,26,18,0.78)';
-      ctx.strokeStyle = i === this.sel ? '#f2c14e' : 'rgba(244,234,210,0.35)';
-      ctx.lineWidth = i === this.sel ? 3 : 1.5;
-      ctx.beginPath();
-      ctx.roundRect(x, y0, S, S, 8);
-      ctx.fill();
-      ctx.stroke();
-      icon(ctx, this.slots[i], x + S / 2, y0 + S / 2);
-      ctx.fillStyle = 'rgba(244,234,210,0.8)';
-      ctx.font = 'bold 11px system-ui, sans-serif';
+      const x = x0 + i * (S + gap), eu = L[i] === this.sel, im = icone(L[i]);
+      ctx.fillStyle = eu ? 'rgba(74,80,64,0.85)' : 'rgba(44,49,40,0.66)';
+      ctx.fillRect(x, y0, S, S);
+      if (eu) { ctx.fillStyle = '#c9b27a'; ctx.fillRect(x, y0 + S - 2, S, 2); }
+      ctx.globalAlpha = eu ? 1 : 0.85;
+      if (im && im.width) ctx.drawImage(im, x + 5, y0 + 4, S - 10, S - 10);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(226,224,210,0.75)'; ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(String(i + 1), x + 5, y0 + 13);
-      const conta = { arco: this.flechas, lanca: this.lancas }[this.slots[i]];
-      if (conta !== undefined) { ctx.textAlign = 'right'; ctx.fillText(String(conta), x + S - 5, y0 + S - 6); ctx.textAlign = 'left'; }
+      const conta = { arco: this.flechas, lanca: this.lancas }[L[i]];
+      if (conta !== undefined) { ctx.textAlign = 'right'; ctx.fillText(String(conta), x + S - 5, y0 + S - 7); ctx.textAlign = 'left'; }
     }
-    // nome do item e recursos
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.fillStyle = '#f4ead2';
-    ctx.textAlign = 'center';
-    ctx.fillText(this.atual.nome, sw / 2, y0 - 8);
-    ctx.textAlign = 'left';
-    const rx = x0 + w + 18;
-    ctx.fillText(`Madeira ${this.madeira}`, rx, y0 + 20);
-    ctx.fillText(`Carne ${this.carne}`, rx, y0 + 40);
     if (this.id === 'arco') {
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(sw / 2, sh / 2, 9, 0, Math.PI * 2);
-      ctx.moveTo(sw / 2 - 16, sh / 2); ctx.lineTo(sw / 2 - 5, sh / 2);
-      ctx.moveTo(sw / 2 + 5, sh / 2); ctx.lineTo(sw / 2 + 16, sh / 2);
-      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sw / 2, sh / 2, 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(sw / 2 - 1, sh / 2 - 1, 2, 2);
     }
     ctx.restore();
   }
 }
-
-// ícones desenhados por código
-function icon(ctx, id, cx, cy) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-Math.PI / 4);
-  ctx.lineCap = 'round';
-  const wood = '#8a5a32', steel = '#c9d2c4';
-  if (id === 'facao') {
-    ctx.strokeStyle = wood; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(0, 6); ctx.stroke();
-    ctx.fillStyle = steel; ctx.beginPath(); ctx.moveTo(-3, 6); ctx.lineTo(4, 6); ctx.lineTo(5, -14); ctx.lineTo(-1, -18); ctx.closePath(); ctx.fill();
-  } else if (id === 'machado') {
-    ctx.strokeStyle = wood; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(0, -16); ctx.stroke();
-    ctx.fillStyle = steel; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(12, -18); ctx.lineTo(12, -4); ctx.lineTo(0, -7); ctx.closePath(); ctx.fill();
-  } else if (id === 'espada') {
-    ctx.fillStyle = steel; ctx.beginPath(); ctx.moveTo(-3, 4); ctx.lineTo(3, 4); ctx.lineTo(2, -18); ctx.lineTo(0, -22); ctx.lineTo(-2, -18); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#b8862e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-9, 5); ctx.lineTo(9, 5); ctx.stroke();
-    ctx.strokeStyle = wood; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 7); ctx.lineTo(0, 17); ctx.stroke();
-  } else if (id === 'lanca') {
-    ctx.strokeStyle = wood; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 24); ctx.lineTo(0, -12); ctx.stroke();
-    ctx.fillStyle = '#d8c79a'; ctx.beginPath(); ctx.moveTo(-3.5, -11); ctx.lineTo(0, -26); ctx.lineTo(3.5, -11); ctx.lineTo(0, -7); ctx.closePath(); ctx.fill();
-  } else if (id === 'arco') {
-    ctx.rotate(Math.PI / 4);
-    ctx.strokeStyle = wood; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(8, 0, 18, Math.PI * 0.62, Math.PI * 1.38); ctx.stroke();
-    ctx.strokeStyle = '#e8e2d0'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-6, -15); ctx.lineTo(-6, 15); ctx.stroke();
-    ctx.strokeStyle = '#d9c9a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
-  }
-  ctx.restore();
+for (const [campo, id] of [['madeira', 'madeira'], ['carne', 'carne_crua'], ['flechas', 'flecha'], ['lancas', 'lanca']]) {
+  Object.defineProperty(Inventory.prototype, campo, {
+    get() { return mochila.conta(id); },
+    set(v) { const d = v - mochila.conta(id); if (d > 0) { const sobra = mochila.poe(id, d); if (sobra) mochila.aoSobrar?.(id, sobra); } else if (d < 0) mochila.tira(id, -d); },
+  });
 }
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _t = new THREE.Matrix4();
@@ -124,6 +86,8 @@ export class Combat {
     this.impactos = new Impactos(scene, world);
     this.ultimo = { t: -9, i: 0, arma: '' }; this.relogio = 0;
     this.lancas = []; // arremessadas
+    this.minerios = null; // caverna: minerio.js
+    this.corpo = () => 'm'; // a altura do golpe da picareta depende do corpo
     this.aoBater = null; // (tipo) → som e tranco da câmera
     this.events = []; // { texto, x, y, z, cor } para os avisos na tela
     const shaft = new THREE.CylinderGeometry(0.9, 0.9, 52, 5);
@@ -151,7 +115,9 @@ export class Combat {
       const [ax, ay] = d.pelvis, [bx, by] = d.mouth, t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
       ve('bicho', d, ax + (bx - ax) * t, ay + (by - ay) * t, d.bodyR || 40);
     }
-    if (!melhor) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) if (q.kind === 'tree' && !this.world.cut.has(q.id)) ve('arvore', q, q.x, q.y, q.collider || 24);
+    const peca = !melhor && this.inv.id === 'picareta' && this.minerios?.naFrente(p.x, p.y, p.z, ang, 104);
+    if (peca) { const { ponto: t } = this.minerios.face(peca), dx = t.x - p.x, dy = t.z - p.y; return { tipo: 'minerio', quem: peca, sup: Math.hypot(dx, dy), ang: Math.atan2(dy, dx), alto: t.y - p.z }; }
+    if (!melhor && !p.subsolo) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) if (q.kind === 'tree' && !this.world.cut.has(q.id)) ve('arvore', q, q.x, q.y, q.collider || 24);
     return melhor;
   }
 
@@ -163,12 +129,19 @@ export class Combat {
     let i = seguido ? (this.ultimo.i + 1) % L.length : 0;
     if (id === 'machado') i = a && a.tipo === 'arvore' ? 1 : 0;
     if (id === 'lanca') i = a && a.tipo === 'bicho' && (a.quem.pelvis[2] - p.z < 48) ? 1 : 0;
-    const G = L[i];
+    let G = L[i];
+    if (id === 'picareta') { // o bico vai na altura do que se bate
+      // quem chega andando agacha menos: pede mais baixo na mesma medida
+      const alto = a && a.tipo === 'minerio' ? a.alto / 48 : 0, passo = alto ? Math.min(1, Math.abs(a.sup - 60) / 12) : 0;
+      i = 0; G = golpeNaAltura(L, alto ? alto - passo * Math.max(0, 1.4 - alto) * 0.33 : a && a.tipo === 'bicho' ? (a.quem.pelvis[2] - p.z) / 48 : 1.05, this.corpo());
+      if (a && a.tipo === 'minerio') a.ang -= Math.asin(Math.min(0.5, (G.lado * 48) / Math.max(30, a.sup)));
+    }
     this.ultimo = { t: this.relogio, i, arma: id };
     if (a) ataque.aim = a.ang; // vira para o alvo
     ataque.arma = id;
     ataque.alvo = a; // a pancada vai para quem a mira escolheu, não para o tronco fino ao lado
-    ataque.anda = a ? Math.max(-14, Math.min(G.avanca * 48 * 1.7, a.sup - G.longe * 48)) : G.avanca * 48;
+    const vai = a ? a.sup - G.longe * 48 : 0;
+    ataque.anda = !a ? G.avanca * 48 : a.tipo === 'minerio' ? Math.max(-34, Math.min(44, vai + Math.max(0, Math.min(4, vai * 0.35)))) : Math.max(-14, Math.min(G.avanca * 48 * 1.7, vai));
     return G;
   }
 
@@ -191,6 +164,7 @@ export class Combat {
 
   // golpe corpo a corpo: animal à frente (o mais perto) ou árvore à frente
   strike(p) {
+    if (this.inv.id === 'picareta' && this.pica(p)) return true;
     const w = this.inv.atual, fx = Math.cos(p.angle), fy = Math.sin(p.angle);
     let hitAnimal = false;
     for (const d of this.dinos.list) {
@@ -229,9 +203,27 @@ export class Combat {
     this.treeHp.set(best.id, hp);
     if (hp <= 0) {
       this.fell(best, p);
-      this.inv.madeira += T.madeira;
-      this.say(`${T.nome}: derrubada! +${T.madeira} madeira`, best.x, best.y, (best.z || 0) + 140, '#c9a46a');
+      if (!this.aoTombar) this.inv.madeira += T.madeira; // coleta.js deixa as toras no chão
+      this.say(`${T.nome}: derrubada!${this.aoTombar ? '' : ` +${T.madeira} madeira`}`, best.x, best.y, (best.z || 0) + 140, '#c9a46a');
     } else this.say(w.arvore >= 3 ? 'Tchac!' : 'Toc', best.x, best.y, (best.z || 0) + 100, '#d8c9a0');
+    return true;
+  }
+
+  /** Picareta no minério ou na parede da caverna. Devolve false se à frente há bicho ou árvore. */
+  pica(p) {
+    const alvo = p.attack && p.attack.alvo; if (!this.minerios || !p.subsolo || (alvo && alvo.tipo !== 'minerio')) return false;
+    const fx = Math.cos(p.angle), fy = Math.sin(p.angle); let c = null, peca = null;
+    if (alvo && alvo.quem.estado === 'rocha') { const f = this.minerios.face(alvo.quem), dx = f.ponto.x - p.x, dy = f.ponto.z - p.y, d = Math.hypot(dx, dy); if (d < 80 && (dx * fx + dy * fy) / (d || 1) > 0.8) { c = f; peca = alvo.quem; } }
+    if (!c) { // sem minério ao alcance: a rocha nua
+      const de = new THREE.Vector3(p.x, p.z + 50, p.y), h = this.world.cave.bvh.raycastFirst(new THREE.Ray(de, new THREE.Vector3(fx, 0, fy)), THREE.DoubleSide);
+      if (!h || h.distance > 70) return false;
+      c = { ponto: h.point, normal: h.face.normal.clone() }; if (c.normal.x * fx + c.normal.z * fy > 0) c.normal.negate();
+    }
+    const baixo = new THREE.Vector3(0, -0.6, 0);
+    this.impactos.solta('pedra', c.ponto, c.normal, baixo, peca ? 9 : 12, 0.8);
+    if (peca) { this.impactos.solta(peca.tipo, c.ponto, c.normal, baixo, 8, 0.8); if (this.minerios.bate(peca)) this.impactos.solta('pedra', c.ponto, c.normal, baixo, 12, 1); }
+    p.attack.bateu = 'duro'; p.attack.para = 0.06;
+    this.aoBater?.('pedra');
     return true;
   }
 
@@ -239,9 +231,10 @@ export class Combat {
     const wasCalm = !d.sp.aggressive && !(d.angry > 0);
     const morreu = d.damage(dano);
     if (morreu) {
+      // quem cuida da caça liga aoAbater e entrega a carne no corte; sem ninguém ligado, ela vem direto
       const carne = d.sp.carne || 4;
-      this.inv.carne += carne;
-      this.say(`${d.sp.nome} abatido! +${carne} carne`, x, y, z, '#9fd16b');
+      if (this.aoAbater) this.aoAbater(d); else this.inv.carne += carne;
+      this.say(`${d.sp.nome} abatido!${this.aoAbater ? '' : ` +${carne} carne`}`, x, y, z, '#9fd16b');
     } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : `-${dano}`, x, y, z, '#e2553d');
   }
 
@@ -266,7 +259,7 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
     }
     this.scene.add(group);
     const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
-    this.falling.push({ group, meshes, t: 0, pivot: new THREE.Vector3(q.x, q.z || 0, q.y), axis: new THREE.Vector3(dy / l, 0, -dx / l) });
+    this.falling.push({ quem: q, rumo: [dx / l, dy / l], group, meshes, t: 0, pivot: new THREE.Vector3(q.x, q.z || 0, q.y), axis: new THREE.Vector3(dy / l, 0, -dx / l) });
   }
 
   // flecha sai do peito na direção da câmera, com gravidade
@@ -365,6 +358,7 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
       f.t += dt;
       const k = Math.min(1, f.t / 1.7);
       const ang = (Math.PI / 2 - 0.12) * k * k * k;
+      if (f.t > 3.0 && !f.tombou) { f.tombou = true; this.aoTombar?.(f.quem, f.rumo); }
       const sink = f.t > 3.2 ? (f.t - 3.2) * 60 : 0;
       _q.setFromAxisAngle(f.axis, ang);
       _m.makeTranslation(f.pivot.x, f.pivot.y - sink, f.pivot.z).multiply(_t.makeRotationFromQuaternion(_q)).multiply(new THREE.Matrix4().makeTranslation(-f.pivot.x, -f.pivot.y, -f.pivot.z));

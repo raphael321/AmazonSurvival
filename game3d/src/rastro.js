@@ -44,29 +44,38 @@ vec3 cedePlanta(vec3 haste, float h, vec3 meio, float t) {
 }
 `;
 
+const peca = (g) => { // pedaços ligados da malha
+  const P = g.attributes.position, n = P.count, pai = new Int32Array(n).map((_, i) => i), I = g.index ? g.index.array : null, m = I ? I.length : n, mesmo = new Map();
+  const raiz = (a) => { while (pai[a] !== a) a = pai[a] = pai[pai[a]]; return a; };
+  for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 2e3)},${Math.round(P.getY(i) * 2e3)},${Math.round(P.getZ(i) * 2e3)}`; if (mesmo.has(k)) pai[raiz(i)] = raiz(mesmo.get(k)); else mesmo.set(k, i); }
+  for (let i = 0; i < m; i += 3) { const a = raiz(I ? I[i] : i); pai[raiz(I ? I[i + 1] : i + 1)] = a; pai[raiz(I ? I[i + 2] : i + 2)] = a; }
+  const out = new Map();
+  for (let i = 0; i < n; i++) { const r = raiz(i); let c = out.get(r); if (!c) out.set(r, c = { g, v: [], baixo: i }); c.v.push(i); if (P.getY(i) < P.getY(c.baixo)) c.baixo = i; }
+  for (const c of out.values()) c.y = P.getY(c.baixo);
+  return [...out.values()];
+};
+/** Folha de árvore: marca em cada vértice só o centro da folha, para ela se mover inteira. */
+export function centra(g) {
+  const P = g.attributes.position, A = new THREE.BufferAttribute(new Float32Array(P.count * 3), 3), m = new THREE.Vector3(), v = new THREE.Vector3();
+  for (const c of peca(g)) { m.set(0, 0, 0); for (const i of c.v) m.add(v.fromBufferAttribute(P, i)); m.divideScalar(c.v.length); for (const i of c.v) A.setXYZ(i, m.x, m.y, m.z); }
+  g.setAttribute('aMeio', A);
+}
+
 /** Marca em cada vértice a que talo e a que folha ele pertence. talos e folhas: geometrias da mesma planta (em metros). */
 export function prende(talos, folhas) {
-  const peca = (g) => { // pedaços ligados da malha
-    const P = g.attributes.position, n = P.count, pai = new Int32Array(n).map((_, i) => i), I = g.index ? g.index.array : null, m = I ? I.length : n, mesmo = new Map();
-    const raiz = (a) => { while (pai[a] !== a) a = pai[a] = pai[pai[a]]; return a; };
-    for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 2e3)},${Math.round(P.getY(i) * 2e3)},${Math.round(P.getZ(i) * 2e3)}`; if (mesmo.has(k)) pai[raiz(i)] = raiz(mesmo.get(k)); else mesmo.set(k, i); }
-    for (let i = 0; i < m; i += 3) { const a = raiz(I ? I[i] : i); pai[raiz(I ? I[i + 1] : i + 1)] = a; pai[raiz(I ? I[i + 2] : i + 2)] = a; }
-    const out = new Map();
-    for (let i = 0; i < n; i++) { const r = raiz(i); let c = out.get(r); if (!c) out.set(r, c = { g, v: [], baixo: i }); c.v.push(i); if (P.getY(i) < P.getY(c.baixo)) c.baixo = i; }
-    for (const c of out.values()) c.y = P.getY(c.baixo);
-    return [...out.values()];
-  };
   const p = (g, i) => { const P = g.attributes.position; return [P.getX(i), P.getY(i), P.getZ(i)]; }, presos = []; // [x, y, z, pé]
   const junto = (c) => { // vértice do pedaço mais perto de um talo já preso
     let d = 1e9, r = null;
     for (const i of c.v) { const [x, y, z] = p(c.g, i); for (const q of presos) { const e = (q[0] - x) ** 2 + (q[1] - y) ** 2 + (q[2] - z) ** 2; if (e < d) { d = e; r = [i, q[3]]; } } }
     return r;
   };
-  for (const g of [...talos, ...folhas]) { const n = g.attributes.position.count; g.setAttribute('aHaste', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aMeio', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aPega', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); }
+  for (const g of [...talos, ...folhas]) { const n = g.attributes.position.count; g.setAttribute('aHaste', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aMeio', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aPega', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('aRumo', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); }
+  const grupos = []; // um por talo que sai do chão: tudo o que se prende a ele se inclina junto (vista.js)
+  const grupo = (pe) => { pe.v = []; grupos.push(pe); return pe; };
   for (const c of talos.flatMap(peca).sort((a, b) => a.y - b.y)) {
-    const [x, y, z] = p(c.g, c.baixo), pe = y < 0.12 || !presos.length ? [x, Math.min(y, 0), z] : junto(c)[1], { aHaste, aPega } = c.g.attributes;
+    const [x, y, z] = p(c.g, c.baixo), pe = y < 0.12 || !presos.length ? grupo([x, Math.min(y, 0), z]) : junto(c)[1], { aHaste, aPega } = c.g.attributes;
     for (const i of c.v) { const q = p(c.g, i); aHaste.setXYZ(i, ...pe); aPega.setXY(i, 0, q[1]); }
-    for (const i of c.v) presos.push([...p(c.g, i), pe]);
+    for (const i of c.v) { presos.push([...p(c.g, i), pe]); pe.v.push([c.g, i]); }
   }
   for (const c of folhas.flatMap(peca)) {
     const { aHaste, aPega, aMeio } = c.g.attributes, m = [0, 0, 0];
@@ -74,12 +83,17 @@ export function prende(talos, folhas) {
     if (presos.length) [cabo, pe] = junto(c);
     else { // sem talo: a folha nasce no ponto mais perto do pé da planta
       let d = 1e9; for (const i of c.v) { const q = p(c.g, i), e = q[0] ** 2 + q[1] ** 2 + q[2] ** 2; if (e < d) { d = e; cabo = i; } }
-      const q = p(c.g, cabo); pe = [q[0], 0, q[2]];
+      const q = p(c.g, cabo); pe = grupo([q[0], 0, q[2]]);
     }
     const o = p(c.g, cabo); let L = 1e-3;
     for (const i of c.v) { const q = p(c.g, i); for (let k = 0; k < 3; k++) m[k] += q[k] / c.v.length; L = Math.max(L, Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2])); }
     const solta = Math.min(1, L / 0.6) / L; // folhinha e pétala só acompanham o talo: dobradas sozinhas, esticavam
-    for (const i of c.v) { const q = p(c.g, i); aHaste.setXYZ(i, ...pe); aMeio.setXYZ(i, ...m); aPega.setXY(i, Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) * solta, o[1]); }
+    for (const i of c.v) { const q = p(c.g, i); aHaste.setXYZ(i, ...pe); aMeio.setXYZ(i, ...m); aPega.setXY(i, Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) * solta, o[1]); pe.v.push([c.g, i]); }
+  }
+  // do pé ao alto do talo: para onde ele pende, em média, e a altura a que chega
+  for (const pe of grupos) {
+    let x = 0, z = 0, h = 0; for (const [g, i] of pe.v) { const q = p(g, i); x += q[0]; z += q[2]; h = Math.max(h, q[1]); }
+    for (const [g, i] of pe.v) g.attributes.aRumo.setXYZ(i, (x / pe.v.length - pe[0]) * 1.5, h - pe[1], (z / pe.v.length - pe[2]) * 1.5);
   }
 }
 
