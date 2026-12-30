@@ -104,7 +104,7 @@ export class Montado {
     return linha([[0, p.x - x0, p.y, p.z - this.z0, 0, 0, 1], [0.12, p.x - x0, p.y + 0.06, p.z - this.z0 - 0.1, 0, -0.1, 1], [0.28, l0 * 0.5, t + 0.42, -0.46, -0.05, -0.6, 0.8], [0.44, l0 * 0.4, H + 0.22, -0.6, -0.3, -0.85, 0.4], [0.56, l0 * 0.02, H + 0.27, -0.58, -0.5, -0.6, 0.55], [0.7, -l0 * 0.44, H + 0.14, -0.4, -0.55, 0.1, 0.8], [0.84, -l0 * 0.52, H - 0.28, -0.14, -0.6, 0.1, 0.8], [1, -l0 * 0.34, H - 0.5, 0, -0.6, 0, 0.8]]);
   }
 
-  pegaDe(L, m) { const l = ladoDoOsso(L), N = m.nuca[L]; return { ponto: N.p.clone().addScaledVector(N.n, 0.008).addScaledVector(m.assento.frente, -0.07 * (1 - U.smoothstep(m.u, 0.6, 1))), dir: new V(-l, 0.12, 0.28).normalize(), gume: new V(l * 0.75, -0.55, -0.5).normalize() }; }
+  pegaDe(L, m) { const l = ladoDoOsso(L), N = m.nuca[L]; return { ponto: N.p.clone().addScaledVector(N.n, 0.01).addScaledVector(m.assento.frente, -0.07 * (1 - U.smoothstep(m.u, 0.6, 1))), dir: new V(-l, 0.12, 0.28).normalize(), gume: new V(l * 0.75, -0.55, -0.5).normalize() }; }
   /** Quanto falta de braço, em metros, para a mão chegar ao pelo com o ombro onde está. */
   falta(L, m) {
     const e = this.e, r = e.pega[L]; if (!r) return 0;
