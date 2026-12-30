@@ -1,6 +1,8 @@
 import { RigBody } from './rigs.js';
 import { tempo, ouveTrovao } from './tempo-bicho.js';
 import { respingaAgua } from './toque-agua.js';
+import { naCaverna, bocaOcupa, rochaEntre } from './rocha-bicho.js';
+import { formaDoTronco } from './world3d.js';
 
 // Animais do mundo ("Ecos do Cretáceo" e a onça): espécies, comportamento por máquina de estados
 // simples e população em volta do jogador. O corpo é sempre um modelo com ossos (rigs.js); aranha e
@@ -59,8 +61,21 @@ let NEXT = 1;
 const ARMA = 0.55; // s de aviso antes do bote
 const SUBIDA = 62; // unidades de altura por segundo ao escalar barranco
 
-// onde bicho nenhum entra: o paredão da cachoeira e o que o jogador construiu
-const barrado = (w, x, y, corpo = 20) => (!!w.naRocha && w.naRocha(x, y)) || (!!w.ocupado && w.ocupado(x, y, corpo * 0.7));
+// onde bicho nenhum entra: o paredão da cachoeira, o que o jogador construiu e a boca da caverna
+const barrado = (w, x, y, corpo = 20) => (!!w.naRocha && w.naRocha(x, y)) || (!!w.ocupado && w.ocupado(x, y, corpo * 0.7)) || bocaOcupa(w, x, y, corpo * 0.7);
+
+// troncos (pela forma deles, com as sapopemas) e penhascos que chegam a r deste ponto: círculos [x, y, raio, ...]
+function solidos(w, x, y, z, r) {
+  const L = [];
+  for (const p of w.streamer.propsNear(x, y, r + 400)) {
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (p.kind === 'cliff') { if (d < p.foot * 0.8 + r) L.push(p.x, p.y, p.foot * 0.8); continue; }
+    if (!p.collider || (w.cut && w.cut.has(p.id)) || d > (p.sp === 'sumauma' ? 145 : 70) * (p.s || 1) + p.collider + r) continue;
+    const T = formaDoTronco(p, z);
+    for (let i = 0; i < T.length; i += 3) if (Math.hypot(T[i] - x, T[i + 1] - y) < T[i + 2] + r) L.push(T[i], T[i + 1], T[i + 2]);
+  }
+  return L;
+}
 
 export class Dino {
   constructor(kind, x, y, world) {
@@ -145,21 +160,22 @@ export class Dino {
   think(dt, world, player) {
     const sp = this.sp;
     if (this.dead) { this.want = 0; return; }
-    const dx = player.x - this.x, dy = player.y - this.y, dp = Math.hypot(dx, dy);
+    const dx = player.x - this.x, dy = player.y - this.y;
+    // um debaixo da terra e o outro em cima não se percebem: no mapa estão perto, mas há rocha no meio
+    const sameSpace = !sp.cave === !naCaverna(world, player), dp = sameSpace ? Math.hypot(dx, dy) : Infinity;
     this.timer -= dt;
     this.biteCd -= dt;
     this.angry = Math.max(0, (this.angry || 0) - Math.max(0, dt));
     this.medo = Math.max(0, (this.medo || 0) - Math.max(0, dt));
+    this.contorna = Math.max(0, (this.contorna || 0) - dt);
     if (sp.presa) { this.pensaPresa(dt, world, player); return; }
     const hostile = (sp.aggressive && !this.medo) || this.angry > 0.5;
     const hunting = ['roar', 'stalk', 'charge', 'arma', 'leap', 'retreat'].includes(this.state);
-    // bicho da caverna só percebe quem está lá dentro (e vice-versa)
-    const sameSpace = !sp.cave || (world.cave && world.cave.inside(player.x, player.y, player.z));
     // chuva forte abafa cheiro e som; de noite a onça enxerga melhor que você
     const sentido = (1 - 0.3 * tempo.chuva) * (sp.crouch && !sp.cave ? 1 + 0.35 * tempo.noite : 1);
     this.olha = sameSpace && !player.dead && dp < 520 && this.state !== 'rest' && this.state !== 'flee' ? angDiff(this.a, Math.atan2(dy, dx)) : null;
     if (this.olha !== null && Math.abs(this.olha) > 2) this.olha = null; // atrás do corpo não dá para olhar
-    const alert = hostile && !hunting && sameSpace && dp < sentido * (this.angry > 0 ? 900 : sp.habitat === 'rio' ? 650 : sp.cave ? 520 : sp.leap ? 700 : 560) && !player.dead;
+    const alert = hostile && !hunting && !this.contorna && sameSpace && dp < sentido * (this.angry > 0 ? 900 : sp.habitat === 'rio' ? 650 : sp.cave ? 520 : sp.leap ? 700 : 560) && !player.dead;
     // desiste da caça: jogador longe, morto, ou o bicho longe demais de casa
     if (hunting && (dp > 1500 || !sameSpace || player.dead || Math.hypot(this.x - this.home[0], this.y - this.home[1]) > 2600)) {
       this.target = this.home; this.setState('walk', 20);
@@ -270,7 +286,7 @@ export class Dino {
     const sp = this.sp, surdo = (1 - 0.35 * tempo.chuva) * (sp.gela || 1), h = world.field.H(this.x, this.y); // quem gela deixa chegar mais perto antes de correr
     let foge = null, ouviu = null;
     for (const p of [player, ...(this.perigos || [])]) {
-      if (p.dead) continue;
+      if (p.dead || (p === player && naCaverna(world, p))) continue;
       const dist = Math.hypot(p.x - this.x, p.y - this.y), ouve = (110 + 310 * clamp((p.ritmo || 0) / 190, 0, 1)) * surdo;
       if (dist < ouve) { if (!foge || dist < foge.dist) foge = { p, dist }; } else if (dist < ouve * 1.7 && (p.ritmo || 0) > 12) ouviu = p;
     }
@@ -410,11 +426,10 @@ export class Dino {
     for (let r = 20; r < dist + 20; r += 20) if (!this.okGround(world, this.x + fx * Math.min(r, dist), this.y + fy * Math.min(r, dist))) return false;
     if (this.sp.cave || !world.streamer) return true;
     const folga = (this.bodyR || 20) * 0.7;
-    for (const p of world.streamer.propsNear(this.x + fx * dist / 2, this.y + fy * dist / 2, dist / 2 + 200)) {
-      const cr = p.kind === 'cliff' ? p.foot * 0.8 : p.collider;
-      if (!cr) continue;
-      const dx = p.x - this.x, dy = p.y - this.y, s = dx * fx + dy * fy;
-      if (s > 0 && s < dist && Math.abs(dx * fy - dy * fx) < cr + folga) return false;
+    const T = solidos(world, this.x + fx * dist / 2, this.y + fy * dist / 2, this.z, dist / 2 + folga);
+    for (let i = 0; i < T.length; i += 3) {
+      const dx = T[i] - this.x, dy = T[i + 1] - this.y, s = dx * fx + dy * fy;
+      if (s > 0 && s < dist && Math.abs(dx * fy - dy * fx) < T[i + 2] + folga) return false;
     }
     return true;
   }
@@ -424,7 +439,7 @@ export class Dino {
     // e o lado do desvio fica escolhido por um tempo: trocando a cada quadro o bicho tremia parado na margem
     // a onça também desvia dos troncos antes de encostar: rondando devagar, ficava andando no lugar contra a árvore
     const folga = (this.bodyR || 20) * 0.75, T = [];
-    if (this.sp.temeFogo && world.streamer) for (const p of world.streamer.propsNear(this.x, this.y, 400)) { const cr = p.kind === 'cliff' ? p.foot * 0.8 : p.collider; if (cr) T.push([p.x - this.x, p.y - this.y, cr + folga]); }
+    if (this.sp.temeFogo && world.streamer) { const L = solidos(world, this.x, this.y, this.z, 140 * this.scale + folga); for (let i = 0; i < L.length; i += 3) T.push([L[i] - this.x, L[i + 1] - this.y, L[i + 2] + folga]); }
     const semTronco = (a, look) => { const c = Math.cos(a), s = Math.sin(a); return !T.some(([x, y, r]) => { const k = x * c + y * s; return k > 0 && k < look + r && Math.abs(x * s - y * c) < r && Math.hypot(x - c * Math.min(k, look), y - s * Math.min(k, look)) < r; }); };
     let arvores = T.length > 0;
     const livre = (a, look) => (!arvores || semTronco(a, look)) && (this.sp.temeFogo ? [0.06, 0.3, 0.65, 1] : [0.3, 0.65, 1]).every((k) => this.okGround(world, this.x + Math.cos(a) * look * k, this.y + Math.sin(a) * look * k));
@@ -526,7 +541,7 @@ export class Dino {
     const anda = this.state === 'walk' || this.state === 'stalk' || this.state === 'charge' || this.state === 'retreat' || (this.state === 'ronda' && !(this.ronda?.pausa > 0));
     this.travado = anda && this.speed < Math.max(8, 300 * dt) ? (this.travado || 0) + dt : Math.max(0, (this.travado || 0) - dt * 2);
     if (this.travado > 1.6) {
-      this.travado = 0; this.lado = -(this.lado || 1); this.fora = null;
+      this.travado = 0; this.lado = -(this.lado || 1); this.fora = null; this.contorna = 2.5; // sai do canto antes de encarar de novo: irritada, voltava a rosnar no mesmo lugar
       // sem saída por lado nenhum, ou duas vezes seguidas no mesmo lugar: está preso na faixa entre a água funda e o barranco. Sobe o barranco no braço
       const saida = [...Array(12)].some((_, k) => [30, 80, 140].every((m) => this.okGround(world, this.x + Math.cos(k * 0.524) * m, this.y + Math.sin(k * 0.524) * m)));
       if (!saida || (this.presoEm && Math.hypot(this.x - this.presoEm[0], this.y - this.presoEm[1]) < 40)) this.escala = 5;
@@ -552,13 +567,13 @@ export class Dino {
     const g = sp.cave ? world.floorAt(this.x, this.y, this.z) : Math.max(0, h) + this.leito(h);
     if (isFinite(g)) this.z += (g - this.z) * (1 - Math.exp(-dt * 30)); // rápido: na encosta, correndo, o corpo ficava meio metro no ar
     // mordida
-    if ((sp.aggressive || this.angry > 0) && (this.state === 'charge' || this.state === 'leap') && this.biteCd <= 0 && this.mouth) {
+    if ((sp.aggressive || this.angry > 0) && (this.state === 'charge' || this.state === 'leap') && this.biteCd <= 0 && this.mouth && !sp.cave === !naCaverna(world, player)) {
       // terópode morde (boca perto); saurópode pisoteia/empurra com o peito (cabeça fica no alto)
       const hit = sp.biped
         ? Math.hypot(player.x - this.mouth[0], player.y - this.mouth[1]) < 90 * this.scale && Math.abs((player.z || 0) + 40 - this.mouth[2]) < 200
         : this.chest && Math.hypot(player.x - this.chest[0], player.y - this.chest[1]) < (this.bodyR || 60) + (this.state === 'leap' ? 45 : 70); // no ar só pega quem está mesmo embaixo
-      // de pé no alto (casa, pedra, tronco) ou atrás de parede, a boca não chega
-      if (hit && ((player.z || 0) - this.z < 96 + (this.jz || 0)) && !(world.parede && world.parede(player, this))) {
+      // de pé no alto (casa, pedra, tronco) ou atrás de parede ou rocha, a boca não chega
+      if (hit && ((player.z || 0) - this.z < 96 + (this.jz || 0)) && !(world.parede && world.parede(player, this)) && !rochaEntre(world, [player.x, player.y, (player.z || 0) + 55], [this.x, this.y, this.z + (this.jz || 0) + 30])) {
         this.biteCd = 1.6;
         this.bit = true;
         if (this.state === 'charge') this.setState('retreat', 1.6);
@@ -676,7 +691,7 @@ export class Dinos {
       const s = this.spotFor(kind, player.x, player.y, ...(SPECIES[kind].presa ? [1950, 3100] : [2600, 4200])); // a pequena some no mato bem antes
       if (s) this.spawn(kind, s[0], s[1]);
     }
-    const naCaverna = !!this.world.cave && this.world.cave.inside(player.x, player.y, player.z);
+    const embaixo = naCaverna(this.world, player);
     // o que a caça ouve: o jogador e a onça, cada um no seu ritmo
     if (dt > 0) { const v = this.jx === undefined ? 0 : Math.hypot(player.x - this.jx, player.y - this.jy) / dt; player.ritmo = (player.ritmo || 0) + (Math.min(v, 400) - (player.ritmo || 0)) * (1 - Math.exp(-dt * 5)); this.jx = player.x; this.jy = player.y; }
     const perigos = this.list.filter((o) => o.kind === 'onca' && !o.dead); for (const o of perigos) o.ritmo = o.speed;
@@ -689,9 +704,9 @@ export class Dinos {
       // corpo: modelo com ossos (rigs.js); aranha e morcego têm movimento próprio (cavelife.js)
       const rig = this.rigs && this.rigs[d.sp.rig];
       if (rig && !d.body) d.body = d.sp.makeBody ? d.sp.makeBody(this.scene, rig, d) : new RigBody(this.scene, rig, d.sp);
-      if (d.body) d.body.update(d, this.world, dist < (d.sp.vista || 4200) && (naCaverna || !d.sp.cave), dt);
+      if (d.body) d.body.update(d, this.world, dist < (d.sp.vista || 4200) && (embaixo || !d.sp.cave), dt);
       // o corpo empurra o jogador (quadril e peito)
-      if (d.pelvis && dist < 600) for (const c of [d.pelvis, d.chest]) {
+      if (d.pelvis && dist < 600 && !d.sp.cave === !embaixo) for (const c of [d.pelvis, d.chest]) {
         const r = (d.bodyR || d.sp.bodyW * d.scale) + 26;
         const dx = player.x - c[0], dy = player.y - c[1], dd = Math.hypot(dx, dy);
         if (dd < r && dd > 0.01 && (player.z || 0) < c[2] + d.sp.bodyH * d.scale) { player.x = c[0] + (dx / dd) * r; player.y = c[1] + (dy / dd) * r; }
@@ -731,15 +746,19 @@ export class Dinos {
         continue;
       }
       const r0 = (d.bodyR || 30);
-      for (const p of w.streamer.propsNear(d.x, d.y, r0 + 400)) {
-        const cr = p.kind === 'cliff' ? p.foot * 0.8 : p.collider;
-        if (!cr) continue;
-        for (const [cx, cy, r] of pts(d)) {
-          const dx = cx - p.x, dy = cy - p.y, dd = Math.hypot(dx, dy), m = cr + r * 0.7;
-          if (dd >= m || dd < 0.01) continue;
-          d.x += (dx / dd) * (m - dd); d.y += (dy / dd) * (m - dd);
+      const P = pts(d), T = solidos(w, d.x, d.y, d.z, r0 + (P.length > 1 ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : 0));
+      let mx = 0, my = 0;
+      // o tronco são muitos círculos juntos: só o mais fundo empurra de cada vez, senão a soma jogava o bicho longe
+      if (T.length) for (const [cx, cy, r] of P) for (let volta = 0; volta < 3; volta++) {
+        let f = 0.01, ux = 0, uy = 0;
+        for (let i = 0; i < T.length; i += 3) {
+          const dx = cx + mx - T[i], dy = cy + my - T[i + 1], dd = Math.hypot(dx, dy), e = T[i + 2] + r * 0.7 - dd;
+          if (e > f && dd > 0.01) { f = e; ux = dx / dd; uy = dy / dd; }
         }
+        if (!ux && !uy) break;
+        mx += ux * f; my += uy * f;
       }
+      d.x += mx; d.y += my;
     }
     for (const d of L) if (d.antes && barrado(w, d.x, d.y, d.bodyR)) [d.x, d.y] = d.antes; // um empurrão não põe ninguém dentro do paredão
   }
