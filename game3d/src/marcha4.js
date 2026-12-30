@@ -37,7 +37,7 @@ export const MARCHAS = {
     ombro: 0.06, giro: 4, rola: 2, cabeca: 0.9, curva: 4,
   },
   // paca: passo curto e pesado, perto do chão; foge num galope baixo, de pouca suspensão, porque a perna é curta para o corpo
-  paca: { troca: 8, folga: 0.3,
+  paca: { troca: 8, folga: 0.3, recolhe: 0.36, nada: { frente: [0.16, 0.2, 0.17, 0.08], tras: [-0.12, 0.24, 0.15, 0.07] },
     ficha: [F(0.1, 0.8, 0.73, 0.21, 0.08, 0.03, 0.006), F(0.4, 1.45, 0.62, 0.24, 0.11, 0.045, 0.012), F(0.98, 2.15, 0.46, 0.48, 0.14, 0.055, 0.02), F(1.6, 3, 0.38, 0.5, 0.17, 0.06, 0.026)],
     galope: [F(1.4, 3, 0.33, 0, 0.15, 0.02, 0.03), F(4.2, 6, 0.2, 0, 0.17, 0.02, 0.05)],
     tras: { canela: [132, 118, 80, 48], limpa: 0.1, sai: 44, dobra: 64, dentro: 0.85, casa: 0.025 }, frente: { casa: 0.01, canela: [110, 100, 66, 30], sai: 40, dobra: 86, dentro: 0.82 },
@@ -235,7 +235,8 @@ export class Quadrupede {
       if (solto > 0.001) {
         // no ar: estica na subida, junta as patas à frente para receber na descida. Na água: rema
         const sobe = cl(vz / 300, -1, 1), rema = nado > 0.5 ? tau * (d.t * 1.5 + (P.l.front ? 0.25 : 0) + (P.l.left ? 0 : 0.5)) : 0;
-        const fr = nado > 0.5 ? cos(rema) * 0.26 : (P.l.front ? 0.38 : -0.42 * sobe + 0.06), ba = nado > 0.5 ? 0.3 + 0.12 * sin(rema) : 0.24 + (P.l.front ? 0.1 * sobe : -0.02);
+        const N = M.nada?.[P.l.front ? 'frente' : 'tras'] || [0, 0.26, 0.3, 0.12]; // remada: centro e curso para a frente, altura e curso da pata
+        const fr = nado > 0.5 ? N[0] + cos(rema) * N[1] : (P.l.front ? 0.38 : -0.42 * sobe + 0.06), ba = nado > 0.5 ? N[2] + N[3] * sin(rema) : 0.24 + (P.l.front ? 0.1 * sobe : -0.02);
         const X = P.casa.x * k + fr * h, Z = P.casa.z * k; P.q.getWorldPosition(a);
         const s = suave(solto); px = lerp(px, d.x + cx * X - sx * Z, s); py = lerp(py, d.y + sx * X + cx * Z, s); pz = lerp(pz, a.y - h * (1 - ba), s); pg = d.a; incl = lerp(incl, nado > 0.5 ? 20 + 30 * sin(rema) : (P.l.front ? 25 : 60), s); if (K) canela = lerp(canela, P.l.front ? 95 : 105, s);
         if (solto > 0.6) { pe.x = px; pe.y = py; pe.z = chao(px, py); pe.g = d.a; pe.ar = false; pe.u = 0.2; }
@@ -305,6 +306,8 @@ export class Quadrupede {
     const A = acos(cl((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1));
     const jo = P.jo || (P.jo = new THREE.Vector3()), he = P.he || (P.he = new THREE.Vector3());
     jo.copy(a).addScaledVector(b, cos(A) * l1).addScaledVector(c, sin(A) * l1); he.copy(a).addScaledVector(b, D);
+    // joelho que sobe demais recolhe para dentro do corpo, em vez de furar o flanco (paca, de perna curta e barril largo)
+    if (M.recolhe) { lado.set(-f1, 0, f0); jo.addScaledVector(lado, -P.lado * M.recolhe * l1 * suave(cl((jo.y - a.y) / l1 + 0.85, 0, 1))); }
     lado.set(-f1, 0, f0);
     this.aponta(P, P.q, c.copy(jo).sub(a));
     P.j.getWorldPosition(a); this.aponta(P, P.j, c.copy(he).sub(a));

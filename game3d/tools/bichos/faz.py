@@ -22,11 +22,11 @@ GT = os.environ.get('GLTF_TRANSFORM', 'gltf-transform')
 V3 = lambda *v: np.array(v, float)
 
 
-def fecha(nome, reduz=None, erro=0.002):
+def fecha(nome, reduz=None, erro=0.002, beira=False):
     cru, fim = f'{TMP}/{nome}.glb', f'{SAIDA}/{nome}.glb'
     passos = [['weld', cru, cru]]
     if reduz:
-        passos.append(['simplify', cru, cru, '--ratio', str(reduz), '--error', str(erro)])
+        passos.append(['simplify', cru, cru, '--ratio', str(reduz), '--error', str(erro)] + (['--lock-border', 'true'] if beira else []))  # beira: fitas soltas (bigode) ficam como estão
     passos += [['webp', cru, cru, '--quality', '84'], ['meshopt', cru, fim, '--level', 'medium']]
     for p in passos:
         subprocess.run([GT, *p], check=True, stdout=subprocess.DEVNULL, shell=os.name == 'nt')
@@ -321,7 +321,7 @@ def paca_pintura(w=2048, h=1024):
     poe([0.030, 0.016, 0.010], suave(0.300, 0.345, z) * suave(0.24, 0.12, x) * 0.7)
     barriga = suave(0.152, 0.124, z + 0.006 * nuvem) * suave(-0.215, -0.150, x) * suave(0.175, 0.125, x)
     poe([0.50, 0.37, 0.24], barriga * 0.9)
-    poe([0.56, 0.44, 0.31], suave(0.224, 0.204, z + 0.22 * np.maximum(0, 0.285 - x) + 0.006 * nuvem) * suave(0.185, 0.262, x) * suave(0.392, 0.360, x) * 0.80)
+    poe([0.56, 0.44, 0.31], suave(0.224, 0.204, z + 0.22 * np.maximum(0, 0.285 - x) + 0.006 * nuvem) * suave(0.185, 0.262, x) * suave(0.392, 0.360, x) * (0.80 - 0.35 * suave(0.315, 0.345, x)))
     creme = np.zeros((h, w))
     linha = lambda q, k: 0.292 - 0.034 * k - 0.16 * (q + 0.07) ** 2 * (1 + 0.5 * k) - 0.05 * np.maximum(0, q - 0.05)
     for k, (a, b, passo, larg, alt) in enumerate(((-0.235, 0.090, 0.030, 0.0068, 0.0052), (-0.268, 0.140, 0.027, 0.0092, 0.0058), (-0.262, 0.150, 0.025, 0.0112, 0.0060), (-0.170, 0.128, 0.026, 0.0104, 0.0050))):
@@ -369,38 +369,51 @@ def paca():
         d = une(d, capsula(P, (0.120, 0, 0.222), (0.236, 0, 0.256), 0.088, 0.069), 0.045)
         # cabeça: crânio largo, arco da bochecha saltado, cana alta, focinho quadrado
         d = une(d, elipse(P, (0.268, 0, 0.268), (0.066, 0.053, 0.058), -0.08), 0.025)
-        d = une(d, elipse(P, (0.292, 0.030, 0.240), (0.054, 0.034, 0.039), -0.12), 0.018)
+        d = une(d, elipse(P, (0.286, 0.036, 0.236), (0.055, 0.040, 0.043), -0.12), 0.016)
         d = une(d, elipse(P, (0.318, 0, 0.264), (0.058, 0.039, 0.045), -0.25), 0.020)
-        d = une(d, caixa(P, (0.356, 0, 0.243), (0.037, 0.0275, 0.0300), 0.0215, -0.14), 0.022)
+        d = une(d, caixa(P, (0.356, 0, 0.243), (0.037, 0.0250, 0.0285), 0.0205, -0.14), 0.018)
         d = une(d, elipse(P, (0.3785, 0.007, 0.234), (0.0180, 0.0190, 0.0230), -0.12), 0.013)
         d = une(d, elipse(P, (0.336, 0, 0.210), (0.044, 0.0240, 0.0150), -0.10), 0.013)
-        d = une(d, elipse(P, (P_OLHO[0] - 0.001, 0.0385, P_OLHO[2] + 0.002), (0.0170, 0.0100, 0.0125), -0.12), 0.009)
-        # coxa e ombro cheios
-        d = une(d, elipse(P, (-0.158, 0.068, 0.182), (0.090, 0.047, 0.090), -0.22), 0.030)
-        d = une(d, elipse(P, (0.112, 0.056, 0.180), (0.052, 0.034, 0.066), 0.30), 0.030)
-        for J, r, fim, n_ in ((P_TRAS, (0.050, 0.0370, 0.0210, 0.0145), 0.034, 3), (P_FRENTE, (0.036, 0.0240, 0.0150, 0.0125), 0.023, 4)):
-            perna = capsula(P, J[0], J[1], r[0], r[1])
+        # olho no fundo de uma órbita rasa, com a pálpebra em aro por toda a volta
+        d = une(d, elipse(P, (P_OLHO[0] - 0.001, 0.0375, P_OLHO[2] + 0.001), (0.0165, 0.0095, 0.0135), -0.12), 0.008)
+        q = P - (P_OLHO + (0, 0.0045, 0))
+        d = une(d, np.sqrt((np.sqrt((q[..., 0] / 1.12) ** 2 + q[..., 2] ** 2) - 0.0102) ** 2 + q[..., 1] ** 2) - 0.0026, 0.0035)
+        # o barril só leva uma sombra da coxa e do ombro: a perna é outro volume e corre por baixo da pele, sem esticá-la
+        d = une(d, elipse(P, (-0.158, 0.060, 0.204), (0.096, 0.042, 0.080), -0.22), 0.050)
+        d = une(d, elipse(P, (0.112, 0.050, 0.188), (0.056, 0.034, 0.066), 0.30), 0.035)
+        d = une(d, orelha(P), 0.006)
+        d = une(d, capsula(P, (-0.305, 0, 0.196), (-0.318, 0, 0.186), 0.008, 0.005), 0.010)
+        d = np.maximum(d, -elipse(P, P_NARIZ, (0.0070, 0.0036, 0.0028), 0.5))
+        d = d + 0.0034 * np.exp(-(P[..., 1] / 0.0021) ** 2) * suave(0.376, 0.386, P[..., 0]) * suave(0.248, 0.241, P[..., 2])
+        d = d + 0.0048 * np.exp(-((P[..., 2] - P_BOCA(P[..., 0])) / 0.0028) ** 2) * suave(0.318, 0.340, P[..., 0])
+        return d
+
+    def pernas(P):
+        P = P.copy()
+        P[..., 1] = np.abs(P[..., 1])
+        d = np.full(P.shape[:-1], 9.0)
+        for J, r, fim, n_, musculo in ((P_TRAS, (0.046, 0.0330, 0.0225, 0.0150), 0.034, 3, ((-0.146, 0.066, 0.190), (0.078, 0.042, 0.066), -0.50)),
+                                       (P_FRENTE, (0.034, 0.0215, 0.0165, 0.0130), 0.023, 4, ((0.108, 0.053, 0.172), (0.042, 0.032, 0.056), 0.45))):
+            perna = une(elipse(P, *musculo), capsula(P, J[0], J[1], r[0] * 0.86, r[1]), 0.030)
             perna = une(perna, capsula(P, J[1], J[2], r[1], r[2]), 0.018)
             perna = une(perna, capsula(P, J[2], J[3], r[2] * 0.94, r[3]), 0.009)
             if n_ == 3:  # calcanhar, e o dedinho de fora que mal toca o chão
                 perna = une(perna, np.linalg.norm(P - (J[2] + (-0.007, 0, 0.002)), axis=-1) - 0.0145, 0.010)
                 perna = une(perna, capsula(P, J[3] + (-0.016, 0.012, 0.012), J[3] + (0.004, 0.0165, 0.002), 0.0050, 0.0034), 0.003)
-            d = une(d, perna, 0.020)
             for k in range(n_):
                 s = k - (n_ - 1) / 2
                 a, c = s * (0.22 if n_ == 3 else 0.25), fim * (1 - 0.14 * abs(s) ** 1.5)
                 ini = J[3] + (0.002, s * (0.0100 if n_ == 3 else 0.0082), -0.0040)
-                d = une(d, capsula(P, ini, ini + (c * math.cos(a), c * math.sin(a), -0.0045), 0.0084, 0.0064), 0.0045)
+                perna = une(perna, capsula(P, ini, ini + (c * math.cos(a), c * math.sin(a), -0.0045), 0.0084, 0.0064), 0.0045)
                 ponta = ini + (c * math.cos(a), c * math.sin(a), -0.0035)
-                d = une(d, capsula(P, ponta, ponta + (0.0115, 0.0115 * math.tan(a), -0.0030), 0.0050, 0.0026), 0.0018)  # unha grossa, quase casco
-        d = une(d, orelha(P), 0.006)
-        d = une(d, capsula(P, (-0.305, 0, 0.196), (-0.318, 0, 0.186), 0.008, 0.005), 0.010)
-        d = np.maximum(d, -elipse(P, P_NARIZ, (0.0070, 0.0036, 0.0028), 0.5))
-        d = d + 0.0022 * np.exp(-(P[..., 1] / 0.0018) ** 2) * suave(0.380, 0.389, P[..., 0]) * suave(0.246, 0.238, P[..., 2])
-        d = d + 0.0030 * np.exp(-((P[..., 2] - P_BOCA(P[..., 0])) / 0.0026) ** 2) * suave(0.330, 0.348, P[..., 0])
+                perna = une(perna, capsula(P, ponta, ponta + (0.0115, 0.0115 * math.tan(a), -0.0030), 0.0050, 0.0026), 0.0018)  # unha grossa, quase casco
+            d = np.minimum(d, perna)
         return d
 
-    V, F = do_volume(volume, (-0.340, -0.135, -0.004), (0.412, 0.135, 0.368), 0.0024)
+    V, F = do_volume(volume, (-0.340, -0.135, 0.080), (0.412, 0.135, 0.368), 0.0024)
+    Vp, Fp = do_volume(pernas, (-0.340, -0.135, -0.004), (0.260, 0.135, 0.300), 0.0024)
+    eh_perna = np.arange(len(V) + len(Vp)) >= len(V)
+    V, F = np.concatenate((V, Vp)), np.concatenate((F, Fp + len(V)))
     V[:, 2] = np.maximum(V[:, 2], 0)
     N = normais(V, F)
     lado = np.where(V[:, 1] < 0, -1.0, 1.0)
@@ -415,17 +428,16 @@ def paca():
     mistura(C, [0.45, 0.42, 0.42], perto(P_NARIZ, 0.0060, 0.0032))
     mistura(C, [0.45, 0.42, 0.40], perto(P_OLHO, 0.0165, 0.0110) * 0.8)
     mistura(C, [0.42, 0.36, 0.32], np.exp(-((z - P_BOCA(x)) / 0.0024) ** 2) * suave(0.330, 0.348, x) * 0.8)
-    # patas escuras: a barriga clara fica na mesma altura delas, então quem escurece é a distância até a perna
-    pata = np.minimum(np.minimum(capsula(q, P_TRAS[1], P_TRAS[2], 0.028, 0.016), capsula(q, P_TRAS[2], P_TRAS[3] + (0.04, 0, 0), 0.016, 0.018)),
-                      np.minimum(np.minimum(capsula(q, P_TRAS[0], P_TRAS[1], 0.050, 0.040), capsula(q, P_FRENTE[0], P_FRENTE[1], 0.034, 0.024)), capsula(q, P_FRENTE[1], P_FRENTE[2], 0.022, 0.014)))
-    pata = np.minimum(pata, capsula(q, P_FRENTE[2], P_FRENTE[3] + (0.03, 0, 0), 0.014, 0.016))
-    clara = suave(-0.215, -0.150, x) * suave(0.175, 0.125, x) * suave(0.152, 0.124, z)
-    mistura(C, [0.115, 0.080, 0.060], np.maximum(suave(0.018, 0.004, pata), np.maximum(suave(0.034, 0.050, q[:, 1]) * np.maximum(suave(0.055, 0.080, x), suave(-0.060, -0.085, x)), suave(-0.62, -0.20, Nq[:, 2]) * suave(0.030, 0.052, q[:, 1]))) * (1 - (1 - clara) ** 5))
+    # as pernas escurecem para baixo; no alto têm a cor do flanco
+    mistura(C, [0.34, 0.31, 0.32], eh_perna * suave(0.165, 0.085, z))
+    unha = np.minimum(np.linalg.norm(q - (P_TRAS[3] + (0.044, 0, -0.010)), axis=1), np.linalg.norm(q - (P_FRENTE[3] + (0.034, 0, -0.010)), axis=1))
+    mistura(C, [1.0, 0.95, 0.9], eh_perna * suave(0.020, 0.010, unha) * 0.35)
     C[:, :3] *= (0.72 + 0.28 * suave(-0.9, 0.2, N[:, 2]))[:, None]
     # pelo curto e duro, sem lã por baixo; raso na cabeça e nas pernas
     C[:, 3] = (1 - 0.72 * suave(0.205, 0.290, x)) * (1 - 0.45 * suave(0.325, 0.365, x)) * (1 - 0.80 * suave(0.150, 0.085, z))
     C[:, 3] *= (1 - perto(P_OLHO, 0.026, 0.0130)) * (1 - eh_orelha) * suave(0.028, 0.055, z) * (1 - perto((0.396, 0.006, 0.243), 0.026, 0.014))
-    UV = np.stack(((x - P_LO[0]) / (P_HI[0] - P_LO[0]), 1 - (z - P_LO[2]) / (P_HI[2] - P_LO[2])), -1)
+    zt = np.where(eh_perna, 0.161, z)  # a perna é lisa: nem o creme da barriga nem as manchas, que são do flanco
+    UV = np.stack(((x - P_LO[0]) / (P_HI[0] - P_LO[0]), 1 - (zt - P_LO[2]) / (P_HI[2] - P_LO[2])), -1)
 
     ossos = []
 
@@ -444,31 +456,43 @@ def paca():
             Q = [j * [1, s, 1] for j in J] + [J[3] * [1, s, 1] + (ponta, 0, -0.007)]
             for k in range(4):
                 osso(f'{pre}_{nome}_Limb_{k}', Q[k], Q[k + 1], r[k], f'{pre}_{nome}_Limb_{k - 1}' if k else pai)
-    W = np.zeros((len(V), len(ossos)))
-    for nome, s in (('Left', 1), ('Right', -1)):
-        m = lado == s
-        W[m] = pesos(V[m], ossos, {o['nome'] for o in ossos if 'Limb' not in o['nome'] or nome in o['nome']}, forca=4)
-    T = pesos(V, ossos, {o['nome'] for o in ossos if 'Limb' not in o['nome']}, forca=4)
-    # barriga, virilha e garupa são do tronco: a pele só acompanha a perna perto dela, e a passagem é larga
-    perna = lambda J, r: np.minimum(capsula(q, J[0], J[1], r[0], r[1]), np.minimum(capsula(q, J[1], J[2], r[1], r[2]), capsula(q, J[2], J[3] + (0.05, 0, 0), r[2], r[2])))
-    longe = np.minimum(perna(P_TRAS, (0.050, 0.044, 0.024)), perna(P_FRENTE, (0.036, 0.027, 0.018)))
-    k = np.maximum(suave(0.125, 0.205, z), np.maximum(suave(0.004, 0.030, longe), suave(0.040, 0.014, q[:, 1])) * suave(0.080, 0.112, z))[:, None]  # abaixo da barriga só há perna
-    W = W * (1 - k) + T * k
-    k = suave(0.222, 0.252, x)[:, None]
+    # barril: só ossos do tronco. Perna: só os da perna dela, mais um resto de tronco no alto da coxa e do ombro, que fica enterrado
+    tronco = {o['nome'] for o in ossos if 'Limb' not in o['nome']}
+    W = pesos(V, ossos, tronco, forca=4)
+    k = suave(0.222, 0.252, x)[:, None] * ~eh_perna[:, None]
     W = W * (1 - k) + rigido(len(V), ossos, 'Head_2') * k
+    for pre in ('0', '1'):
+        for nome, s in (('Left', 1), ('Right', -1)):
+            m = eh_perna & (lado == s) & ((x < 0) if pre == '0' else (x >= 0))
+            Wp = pesos(V[m], ossos, {o['nome'] for o in ossos if o['nome'].startswith(f'{pre}_{nome}')}, forca=4)
+            Wt = rigido(m.sum(), ossos, 'Root' if pre == '0' else 'Spine_1')
+            k = (suave(0.150, 0.225, z[m]) if pre == '0' else suave(0.135, 0.195, z[m]))[:, None] * 0.95
+            W[m] = Wp * (1 - k) + Wt * k
     A = coo_matrix((np.ones(len(F) * 6), (F[:, [0, 1, 1, 2, 2, 0]].ravel(), F[:, [1, 0, 2, 1, 0, 2]].ravel())), shape=(len(V),) * 2).tocsr()
     A.data[:] = 1
     grau = np.asarray(A.sum(1)).ravel()[:, None]
-    forte = 0.6 * suave(0.085, 0.140, z)[:, None]  # muito no corpo e pouco nos pés, onde os ossos são curtos
-    for i in range(100):
+    forte = 0.6 * np.where(eh_perna, suave(0.085, 0.140, z), 1)[:, None]  # muito no corpo e pouco nos pés, onde os ossos são curtos
+    for i in range(40):
         f = 0.6 if i < 14 else forte
         W = (1 - f) * W + f * (A @ W) / np.maximum(grau, 1)
     olhos = []
     for s in (1, -1):
-        e, f = esfera(P_OLHO * [1, s, 1], 0.0108, 18, 12)
+        e, f = esfera((P_OLHO + (0, -0.0012, 0)) * [1, s, 1], 0.0104, 18, 12)
         olhos.append(peca(e, f, (0.012, 0.006, 0.004, 0), rigido(len(e), ossos, 'Head_2')))
+        # bigode: fitas finas para trás e para baixo, com frente e verso
+        for i in range(12):
+            u, v_ = (i % 4) / 3, (i // 4) / 2
+            a = V3(0.366 - 0.017 * u, 0.0235 + 0.003 * u, 0.246 - 0.013 * v_)
+            comp, sobe = 0.052 + 0.030 * u - 0.008 * v_, 0.42 - 0.62 * v_ + 0.10 * math.sin(i * 2.4)
+            t = np.linspace(0, 1, 6)[:, None]
+            m = a + t * comp * V3(-0.30 - 0.35 * u, 0.80, sobe) + t ** 2 * comp * V3(-0.34, -0.10, -0.26)
+            larg = 0.0009 * (1 - 0.8 * t) * V3(0, 0, 1)
+            for giro in (1, -1):
+                e = np.concatenate((m + larg, m - larg)) + V3(0.00006 * giro, 0, 0)
+                f = np.array([[k, k + 6, k + 1] if j else [k + 1, k + 6, k + 7] for k in range(5) for j in (0, 1)])
+                olhos.append(peca(e * [1, s, 1], f if giro > 0 else f[:, ::-1], (0.10, 0.085, 0.07, 0), rigido(len(e), ossos, 'Head_2')))
     glb(f'{TMP}/bicho-paca.glb', [('paca', {'imagem': True, 'cores': True}, peca(V, F, C, W, UV)), ('olho', {'aspero': 0.16}, junta(olhos))], ossos, paca_pintura())
-    fecha('bicho-paca', 0.075, 0.003)
+    fecha('bicho-paca', 0.066, 0.003, beira=True)
 
 
 # ---------------------------------------------------------------- aranha-caranguejeira (Avicularia, de pontas rosadas)
