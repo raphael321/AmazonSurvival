@@ -78,4 +78,7 @@ Modelo em `tools/bichos/faz.py` (`paca`), comportamento em `pensaPresa`, prova e
 - De dia ela some quando está a mais de 1950 unidades. Sem rio por perto não nasce: são 25 tentativas por vez, 1,3 ms em média.
 - Fotos em quadros seguidos: cena `filme`. Acampamento à noite, com e sem paliçada: cena `acampa`.
 
-Defeitos que restam: tranco curto da pata na arrancada (mediana de cerca de 300°, pior 380°) e no galope (cerca de 255° reto, 285° na curva); cauda fina demais; fileiras de manchas regulares demais; deitada, as pernas não ficam bem recolhidas.
+- Encurralada (língua de areia, degrau do barranco): na segunda parada no mesmo lugar vai reto até a terra firme mais perto (`terraPerto`). Vale também para a cutia. Prova: `node tools/estudio/fugas.mjs [semente] [quantas] [paca|cutia]`; 0 paradas em 5.600 fugas da paca e 11.200 da cutia.
+- `arranque: 600`: a paca acelera a cerca de 1,3 g; com 1100, como a cutia, o tranco da pata era maior.
+
+Defeitos que restam: tranco curto da pata na arrancada (`arrancada.mjs`, 48 fases: mediana 274°, pior 369°; antes 324° e 453°) e no galope (cerca de 255° reto, 285° na curva). Mudar passada, altura do pé, folga ou dobra não melhora, e amortecer o joelho piora muito. Deitada, as pernas não ficam bem recolhidas.

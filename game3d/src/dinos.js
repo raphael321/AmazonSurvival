@@ -48,7 +48,7 @@ export const SPECIES = {
   },
   // paca: sai de noite, perto da água. Come de cabeça baixa (não segura comida com as mãos), gela ao ouvir gente e foge para o rio. ~70 cm
   paca: {
-    nome: 'Paca', marcha: 'paca', biped: false, rig: 'paca', presa: true, noturna: true, swim: true, vau: 10, gela: 0.8, aggressive: false, habitat: 'mata', length: 36, walk: 24, run: 265, turn: 6, hp: 18, carne: 3,
+    nome: 'Paca', marcha: 'paca', biped: false, rig: 'paca', presa: true, noturna: true, swim: true, vau: 10, arranque: 600, gela: 0.8, aggressive: false, habitat: 'mata', length: 36, walk: 24, run: 265, turn: 6, hp: 18, carne: 3,
     bodyW: 7, bodyH: 13, corpo: 20, galopa: true, onda: 12, vista: 1900, deita: 0.3, pasta: 1.0, tomba: -0.3, cai: [-0.3, 0.25], reflexo: 0.3,
     pelo: { compr: 0.42, fio: 0.095, cai: 1.5, gris: 0.25, camadas: 0.6, alcance: 0.55 }, pele: { tam: 0.9, forca: 0.15, rugas: 0.15 },
   },
@@ -274,8 +274,9 @@ export class Dino {
       const dist = Math.hypot(p.x - this.x, p.y - this.y), ouve = (110 + 310 * clamp((p.ritmo || 0) / 190, 0, 1)) * surdo;
       if (dist < ouve) { if (!foge || dist < foge.dist) foge = { p, dist }; } else if (dist < ouve * 1.7 && (p.ritmo || 0) > 12) ouviu = p;
     }
+    if (this.state !== 'flee') this.seco = null;
     const calma = this.state !== 'flee' && this.state !== 'vigia';
-    if (foge && this.state !== 'flee') { this.setState('flee', 2.2 + Math.random() * 1.5); this.rumo = null; this.rio = undefined; this.zig = 0; this.lance = Math.random() < 0.5 ? 1 : -1; this.deQuem = foge.p; }
+    if (foge && this.state !== 'flee') { this.setState('flee', 2.2 + Math.random() * 1.5); this.rumo = null; this.seco = null; this.rio = undefined; this.zig = 0; this.lance = Math.random() < 0.5 ? 1 : -1; this.deQuem = foge.p; }
     else if (ouviu && calma) { this.deQuem = ouviu; this.empe = this.state === 'come' || Math.random() < 0.5; this.setState('vigia', 2.5 + Math.random() * 3); }
     this.olha = null;
     if (!this.saiDaPedra(dt, world)) switch (this.state) {
@@ -296,16 +297,21 @@ export class Dino {
           if (Math.cos(a - longe) < -0.35) this.rio = undefined; // o perigo ficou no caminho: procura outra saída
           else { this.escala = Math.max(this.escala, 0.3); this.preso = this.speed < 60 ? (this.preso || 0) + dt : 0; this.timer = Math.max(this.timer, 0.5); this.steer(dt, a + this.desvio * 0.35, sp.run, world); break; }
         }
+        if (this.seco) { // presa numa língua de areia ou num degrau do barranco: vai reto até a terra firme mais perto
+          const x = this.seco[0] - this.x, y = this.seco[1] - this.y, e = angDiff(this.a, Math.atan2(y, x)); this.preso = 0; this.timer = Math.max(this.timer, 0.5);
+          if (Math.hypot(x, y) < 14 || (this.seco[2] -= dt) <= 0) this.seco = null; else { this.a += clamp(e, -9 * dt, 9 * dt); this.want = Math.abs(e) < 0.6 ? sp.run * 0.45 : 0; break; }
+        }
         // encurralada no barranco ou na beira da água: escolhe a saída mais longe de quem persegue, e sem saída sobe o barranco
         this.preso = this.speed < 60 ? (this.preso || 0) + dt : 0;
         if (this.preso > 0.45) {
           this.preso = 0; if (this.rio) { this.semRio = 2.5; this.rio = null; } this.lado = -(this.lado || 1); this.desvio = 0; this.zig = 1.4;
           let melhor = null, nota = -1.2;
-          for (let k = 0; k < 16; k++) {
+          for (const ate of [170, 60]) if (melhor === null) for (let k = 0; k < 16; k++) { // sem saída comprida (ponta de terra na água), serve uma curta
             const a = longe + (k * Math.PI) / 8, n = Math.cos(a - longe) + Math.random() * 0.5;
-            if (n > nota && [3, 9, 25, 60, 110, 170].every((m) => this.okGround(world, this.x + Math.cos(a) * m, this.y + Math.sin(a) * m))) { nota = n; melhor = a; }
+            if (n > nota && [3, 9, 25, 60, 110, 170].every((m) => m > ate || this.okGround(world, this.x + Math.cos(a) * m, this.y + Math.sin(a) * m))) { nota = n; melhor = a; }
           }
           if (melhor === null || (this.presoEm && Math.hypot(this.x - this.presoEm[0], this.y - this.presoEm[1]) < 40)) this.escala = 3;
+          if (this.presoEm && Math.hypot(this.x - this.presoEm[0], this.y - this.presoEm[1]) < 40) this.seco = this.terraPerto(world, p); // segunda vez no mesmo lugar
           this.presoEm = [this.x, this.y];
           this.rumo = melhor ?? longe; this.timer = Math.max(this.timer, 1.4);
         }
@@ -353,6 +359,16 @@ export class Dino {
     vai('senta', sp.senta && parada && (this.state === 'come' || (this.state === 'vigia' && this.empe)) ? 1 : 0, this.state === 'flee' ? 14 : 4);
     vai('maos', this.state === 'come' && this.senta > 0.85 && this.timer > 0.7 ? 1 : 0, this.state === 'flee' ? 18 : 6);
     vai('fareja', this.state === 'fareja' || (this.state === 'come' && this.senta < 0.5) ? 1 : 0, 5);
+  }
+
+  // a terra firme mais perto, de preferência longe de quem persegue: [x, y, segundos para chegar]
+  terraPerto(world, p) {
+    for (let r = 20; r <= 400; r += 20) {
+      let m = null, nota = -1e9;
+      for (let k = 0; k < 16; k++) { const x = this.x + Math.cos(k * 0.3927) * r, y = this.y + Math.sin(k * 0.3927) * r, n = Math.hypot(x - p.x, y - p.y); if (n > nota && world.field.H(x, y) > 5 && this.okGround(world, x, y)) { nota = n; m = [x, y, 5]; } }
+      if (m) return m;
+    }
+    return null;
   }
 
   // a água funda mais perto que não fica do lado do perigo
@@ -491,7 +507,7 @@ export class Dino {
     const crouchT = this.sp.crouch && (this.state === 'stalk' || this.state === 'roar') ? 1 : this.state === 'ronda' ? (this.ronda?.junto ? 0.7 : 0) : this.state === 'arma' ? 1.5 : 0; // antes do bote, bem mais baixa
     this.crouch = (this.crouch || 0) + (crouchT - (this.crouch || 0)) * (1 - Math.exp(-dt * (this.state === 'arma' ? 9 : this.state === 'leap' ? 14 : 4)));
     const sp = this.sp;
-    const acc = this.sp.presa && this.state === 'flee' ? 1100 : this.state === 'leap' ? 2600 : this.state === 'arma' ? 700 : this.want > this.speed ? 260 : 380; // no bote o impulso das patas traseiras vem de uma vez
+    const acc = this.sp.presa && this.state === 'flee' ? this.sp.arranque || 1100 : this.state === 'leap' ? 2600 : this.state === 'arma' ? 700 : this.want > this.speed ? 260 : 380; // no bote o impulso das patas traseiras vem de uma vez
     this.speed += clamp(this.want - this.speed, -acc * dt, acc * dt);
     const fx = Math.cos(this.a), fy = Math.sin(this.a);
     const eraAgua = this.naAgua, noAr = this.jz > 4;
@@ -504,7 +520,7 @@ export class Dino {
     const nx = this.x + fx * passo, ny = this.y + fy * passo;
     // quem já está em lugar proibido (empurrado, barranco) pode sair dele
     const pedra = (x, y) => !sp.cave && barrado(world, x, y, this.bodyR);
-    if (this.speed > 1 && (this.okGround(world, nx, ny) || (this.fora && pedra(this.x, this.y)) || (!sp.cave && !pedra(nx, ny) && !this.okGround(world, this.x, this.y) && world.field.H(nx, ny) > world.field.H(this.x, this.y) - 4))) { this.x = nx; this.y = ny; }
+    if (this.speed > 1 && (this.okGround(world, nx, ny) || (this.fora && pedra(this.x, this.y)) || (this.seco && !pedra(nx, ny)) || (!sp.cave && !pedra(nx, ny) && !this.okGround(world, this.x, this.y) && (world.field.H(nx, ny) > world.field.H(this.x, this.y) - 4 || (sp.presa && world.field.H(nx, ny) > (sp.swim ? -1e3 : -6)))))) { this.x = nx; this.y = ny; }
     else if (this.speed > 1) this.speed *= 0.5;
     // quer andar e não sai do lugar: larga o que fazia (a caça do outro lado do rio, o passeio sem caminho)
     const anda = this.state === 'walk' || this.state === 'stalk' || this.state === 'charge' || this.state === 'retreat' || (this.state === 'ronda' && !(this.ronda?.pausa > 0));

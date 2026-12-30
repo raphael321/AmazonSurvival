@@ -327,12 +327,20 @@ def paca_pintura(w=2048, h=1024):
     for k, (a, b, passo, larg, alt) in enumerate(((-0.235, 0.090, 0.030, 0.0068, 0.0052), (-0.268, 0.140, 0.027, 0.0092, 0.0058), (-0.262, 0.150, 0.025, 0.0112, 0.0060), (-0.170, 0.128, 0.026, 0.0104, 0.0050))):
         q = a
         while q < b:
-            c, l, t, tomba = q + rng.uniform(-0.003, 0.003), larg * rng.uniform(0.55, 1.4), alt * rng.uniform(0.65, 1.25), rng.uniform(-0.45, 0.45)
-            dx, dz = x - c, z - linha(c, k) - rng.uniform(-0.0034, 0.0034)
+            # como no bicho de verdade: umas manchas viram traço, outras são pingos, há falhas, e a fileira ondula
+            tipo = rng.random()
+            f = 0.0 if tipo < 0.07 else 0.55 if tipo < 0.28 else 1.7 if tipo > 0.80 and q > -0.215 else 1.0
+            c, l, t, tomba = q + rng.uniform(-0.004, 0.004), larg * f * rng.uniform(0.75, 1.25) + 1e-5, alt * (0.72 if f == 0.55 else 1) * rng.uniform(0.7, 1.3), rng.uniform(-0.6, 0.6)
+            onda = 0.0040 * math.sin(c * (31 + 6 * k) + 1.9 * k) + 0.0019 * math.sin(c * (83 - 9 * k) + 4.1 * k)
+            dx, dz = x - c, z - linha(c, k) - onda - rng.uniform(-0.0036, 0.0036)
             dz = dz - dx * (linha(c + 0.002, k) - linha(c - 0.002, k)) / 0.004 - dx * tomba * 0.5
             r = np.sqrt((dx / l) ** 2 + (dz / t) ** 2) + 0.20 * nuvem + 0.10 * fina
-            creme = np.maximum(creme, suave(1.25, 0.62, r) * rng.uniform(0.75, 1))
-            q += passo * rng.uniform(0.68, 1.32)
+            creme = np.maximum(creme, suave(1.25, 0.62, r) * rng.uniform(0.62, 1) * (f > 0))
+            q += passo * rng.uniform(0.68, 1.32) * (1.25 if f > 1.5 else 1)
+    for _ in range(16):  # pingos soltos entre as fileiras
+        c, k = rng.uniform(-0.25, 0.13), rng.uniform(0.4, 2.7)
+        r = np.sqrt(((x - c) / rng.uniform(0.0028, 0.0050)) ** 2 + ((z - linha(c, k)) / rng.uniform(0.0024, 0.0036)) ** 2) + 0.20 * nuvem + 0.10 * fina
+        creme = np.maximum(creme, suave(1.25, 0.62, r) * rng.uniform(0.45, 0.85))
     poe([0.52, 0.41, 0.285], creme * 0.94)
     pe = suave(0.115, 0.070, z) * np.maximum(suave(-0.09, -0.12, x), suave(0.055, 0.075, x) * suave(0.20, 0.17, x))
     poe([0.040, 0.022, 0.014], pe * 0.85)
@@ -382,7 +390,7 @@ def paca():
         d = une(d, elipse(P, (-0.158, 0.060, 0.204), (0.096, 0.042, 0.080), -0.22), 0.050)
         d = une(d, elipse(P, (0.112, 0.050, 0.188), (0.056, 0.034, 0.066), 0.30), 0.035)
         d = une(d, orelha(P), 0.006)
-        d = une(d, capsula(P, (-0.305, 0, 0.196), (-0.318, 0, 0.186), 0.008, 0.005), 0.010)
+        d = une(d, capsula(P, (-0.298, 0, 0.198), (-0.317, 0, 0.183), 0.0150, 0.0095), 0.016)
         d = np.maximum(d, -elipse(P, P_NARIZ, (0.0070, 0.0036, 0.0028), 0.5))
         d = d + 0.0034 * np.exp(-(P[..., 1] / 0.0021) ** 2) * suave(0.376, 0.386, P[..., 0]) * suave(0.248, 0.241, P[..., 2])
         d = d + 0.0048 * np.exp(-((P[..., 2] - P_BOCA(P[..., 0])) / 0.0028) ** 2) * suave(0.318, 0.340, P[..., 0])
