@@ -296,7 +296,7 @@ export class Canoas {
       if (saiu) { respingaAgua(pa.x, pa.z, 0.03, 4); tocaAgua(pa.x, pa.z, 11, 0.5); }
     }
     // esteira: a proa abre a água, a popa a fecha
-    const v = Math.abs(c.u); if (v > 14 && c.toca < 0.6) { const e = c.u > 0 ? 1 : -1, f0 = suave(14, 175, v); for (const [s, l, r, q] of [[0.88 * e, 0, 9, 0.75], [0.3 * e, 17, 8, 0.4], [0.3 * e, -17, 8, 0.4], [-0.95 * e, 0, 9, 0.5]]) { const [x, y] = this.em(c, s * G, l); tocaAgua(x, y, r, q * f0); } }
+    const v = Math.abs(c.u); if (v > 14 && c.toca < 0.6) { const e = c.u > 0 ? 1 : -1, f0 = suave(6, 110, v); for (const [s, l, r, q] of [[0.88 * e, 0, 9, 0.75], [0.3 * e, 17, 8, 0.4], [0.3 * e, -17, 8, 0.4], [-0.95 * e, 0, 9, 0.5]]) { const [x, y] = this.em(c, s * G, l); tocaAgua(x, y, r, q * f0); } }
   }
 
   /** O jogador vai junto. Subindo e descendo, o caminho vai do chão (ou da água) ao banco. */
@@ -330,6 +330,7 @@ export class Canoas {
   // ---------- fazer uma ----------
   /** Modo de construir: a canoa cabe aqui? A é o alvo de obras.js; r a mira. */
   cabe(A, r, ang) {
+    ang += Math.PI / 3; // atravessada na vista: de proa, sumia atrás de quem constrói
     const x = r.ponto.x, y = r.ponto.z, F = this.world.field, W = this.world, nega = (m) => { A.pode = false; A.motivo = m; }, c = { x, y, z: 0, ang: Math.PI / 2 - ang, t: 0 };
     this.assenta(c, 0);
     A.m.makeRotationFromEuler(_e.set(-c.bico, ang, -c.rola, 'YXZ')).scale(_v.setScalar(M)).setPosition(x, c.z, y); A.pode = true; A.canoa = c;

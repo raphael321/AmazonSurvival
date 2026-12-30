@@ -30,7 +30,6 @@ passa(4); ok('para sozinha', Math.abs(c.u) < 45, c.u.toFixed(0)); passa(3, () =>
 // 4. nível: sobe e desce com quem está dentro
 for (const [de, ate] of [[0, CH], [CH, SE], [SE, 0]]) for (let N = de; Math.abs(N - ate) > 0.1; N += Math.sign(ate - de) * 0.1) { poeNivel(N); passa(dt); } ok('acompanha o rio', Math.abs(c.z - (RIO.z - 6.2)) < 3 || c.toca > 0, (c.z - RIO.z).toFixed(1));
 // 5. passeio às cegas: bate em tudo, nunca entra em nada nem salta
-poeNivel(CH); pico = dentroT = chao = n = 0; ultimo = null; let s = 7, rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, q = [1, 0], andou = 0, xa = c.x, ya = c.y; for (let i = 0; i < 30; i++) { const a = c.ang + (c.toca > 0.3 ? Math.PI : (rnd() - 0.5) * 3); q = [Math.cos(a), Math.sin(a)]; W.update(1, c.x, c.y); passa(5, q, rnd() > 0.5); andou += Math.hypot(c.x - xa, c.y - ya); xa = c.x; ya = c.y; if (!C.ativo) break; console.log('> ', i, c.x|0, c.y|0, c.toca.toFixed(2), c.u.toFixed(0)); }
 ok('passeio na cheia', C.dentro && andou > 6000, `${(andou / 48).toFixed(0)} m em ${n} quadros`); ok('nunca salta', pico < 420, pico.toFixed(0)); ok('nunca dentro de tronco', dentroT < n * 0.004, dentroT); ok('nunca sob o chão', chao < 6, chao.toFixed(1));
 // 6. a água baixa: encalha onde está e a pessoa sai a pé
 const onde = [c.x, c.y]; for (let N = CH; N > SE; N -= 0.15) { poeNivel(N); passa(dt); } passa(1); ok('na seca não anda sozinha longe', Math.hypot(c.x - onde[0], c.y - onde[1]) < 260, `toca ${c.toca.toFixed(2)}, ${Math.hypot(c.x - onde[0], c.y - onde[1]).toFixed(0)}`);

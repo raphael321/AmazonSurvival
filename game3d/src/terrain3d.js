@@ -200,7 +200,8 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
     float a = alturaSolo * mix(6.0, 18.0, lado) * (1.0 - 0.7 * vSolo.z) * (1.0 - gAgua) * exp(-dist / 380.0), ax = dFdx(a), ay = dFdy(a);
     vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
-    normal = normalize(abs(det) * normal - sign(det) * clamp(vec2(ax, ay), -abs(det), abs(det)).x * r1 - sign(det) * clamp(ay, -abs(det), abs(det)) * r2);
+    vec3 nr = abs(det) * normal - sign(det) * clamp(vec2(ax, ay), -abs(det), abs(det)).x * r1 - sign(det) * clamp(ay, -abs(det), abs(det)) * r2;
+    float nl = dot(nr, nr); if (nl > 1e-20) normal = nr * inversesqrt(nl); // visto de quina a conta dá zero; dividir por ele deixava um ponto inválido no espelho, que virava um bloco preto na água
   }`)
     // grão molhado não é espelho: o brilho do sol não passa de parte da luz que o chão recebe (a areia virava chuvisco branco)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
