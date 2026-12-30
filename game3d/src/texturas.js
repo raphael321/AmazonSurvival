@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MEGASCANS } from './megascans-meta.js';
 
 // Texturas fotográficas (Poly Haven / ambientCG, CC0; ver tools/blender/texturas.py).
 // Existem na hora com uma cor lisa e trocam pela imagem quando ela chega (sem tela preta).
@@ -9,6 +10,7 @@ const LISTA = {
   scan_anthurium_botany_01_S: ['#35502a', 1], scan_calathea_orbifolia_01_S: ['#35502a', 1], scan_fern_02_S: ['#35502a', 1], scan_potted_plant_02_S: ['#35502a', 1],
   scan_pachira_aquatica_01_B: ['#5a4c3e', 1], scan_pachira_aquatica_01_S: ['#35502a', 1], scan_rock_moss_set_02_R: ['#6d6a5c', 1],
   scan_dead_tree_trunk_R: ['#5a4c3e', 1], scan_dead_tree_trunk_02_R: ['#5a4c3e', 1], scan_boulder_01_R: ['#6d6a5c', 1],
+  ...Object.fromEntries(Object.entries(MEGASCANS).map(([n, cor]) => [n, [cor, 1]])),
 };
 // relevo e aspereza (nome_nr.webp) de tudo o que é visto de perto; o chão usa uma pilha (CHAO_NR)
 export const CAMADAS = ['chao_folhas', 'chao_musgo', 'chao_capim', 'chao_lama', 'chao_areia', 'chao_rocha'];

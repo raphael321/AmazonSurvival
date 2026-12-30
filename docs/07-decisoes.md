@@ -715,3 +715,5 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Fenda sem saída** (`src/destrava.js`): no paredão da cachoeira, quem caía numa fenda não saía mais. Depois de 1,2 s tentando, o jogo prova 16 rumos com um corpo de mentira; se nenhum sai, a tela pisca e a pessoa volta ao último lugar aberto, com aviso. Se dá para subir com Espaço, espera mais 4 s antes.
 - **Provas:** `tools/estudio/paredes.mjs` roda o mundo de verdade sem desenhar; `casa-solida.js` testa casa, porta, árvore cortada e toco.
 - **Falta:** a face do barranco do rio ainda cruza o corpo de quem sai da água (sólida, prenderia o nadador); torrões da margem e hastes finas da mamorana não seguram; os bichos ainda usam o círculo antigo das árvores.
+
+- **2026-12-30, Megascans:** o Raphael pediu para usar a biblioteca da Epic no jogo e escolheu deixar o repositório privado, condição da licença para guardar as peças. Caminho, licença e ordem das trocas em `docs/16-megascans.md`. Nenhuma peça da Epic entra no GitHub enquanto o repositório estiver público.

@@ -1,0 +1,7 @@
+{
+  "_": "especie do jogo -> peça da Fab. pasta = nome da pasta com o .gltf baixado; tri = triângulos no jogo; tex = lado da textura; gira = graus em Y depois de deitar no eixo mais longo; aspereza = média do padrão visual",
+  "tronco_a": { "pasta": "mossy-log", "titulo": "Mossy Log", "uid": "3c04459d-c231-4095-be6a-f5ad4e8e922d", "tri": 1800, "tex": 1024, "aspereza": 0.85 },
+  "tronco_b": { "pasta": "mossy-wooden-log", "titulo": "Mossy Wooden Log", "uid": "427b13b8-d9ae-43c6-a963-91cd05e13b1b", "tri": 1800, "tex": 1024, "aspereza": 0.85 },
+  "matacao": { "pasta": "mossy-forest-boulder", "titulo": "Mossy Forest Boulder", "uid": "c790fa59-8a05-4d40-b645-3bc28eaf5982", "tri": 1400, "tex": 1024, "aspereza": 0.78 },
+  "pedra_a": { "pasta": "mossy-boulder", "titulo": "Mossy Boulder", "uid": "993eb4c9-1c91-4194-970d-6a8fdfdbef0e", "tri": 900, "tex": 512, "aspereza": 0.8 }
+}
