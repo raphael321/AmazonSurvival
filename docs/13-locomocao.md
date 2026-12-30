@@ -124,3 +124,14 @@ Se `deslize` devolver zero apoios, a pata nunca encostou no chão. Isso é defei
 - Correndo, passa sozinho. Andando, precisa insistir um instante ou apertar espaço, para ninguém subir em tronco sem querer.
 - `golpes.js`: cada golpe é uma lista de poses com armação, corte, parada e volta. O peso passa para o pé da frente e o tronco gira antes do braço. A lâmina para no ponto da madeira em que encosta.
 - `contato.js`: joelho que amortece a queda, tronco que sente a mordida, mão que apoia na árvore. Antes de tocar o chão o pé já recolhe 8 cm, porque perna esticada não amortece.
+
+## Corda e cipó
+
+A pessoa sobe encostada na pedra: mãos na corda, uma acima da outra, pés na parede e quadril a 58 cm do prumo da corda.
+
+- **O movimento é contado pela fase, não pelo tempo.** Cada mão e cada pé tem pontos marcados na parede. A mão fechada nunca corre na corda, o pé apoiado nunca corre na pedra, e descer é a mesma conta ao contrário.
+- **Uma volta sobe 48 cm.** Mão direita, pé esquerdo, mão esquerda, pé direito. Mão no ar 34% da volta, pé no ar 37%. O corpo sobe em dois impulsos, com as mãos firmes. Ritmo: 0,9 volta por segundo (1,25 com Shift).
+- **O corpo cede.** Se um braço ou uma perna não alcança, a bacia vai até lá; o cotovelo e o ombro acertam o que o limite do punho tirou do lugar.
+- **A corda também cede:** com o peso, afasta da pedra até 17 cm.
+- **Prova:** `tools/estudio/escalada.mjs [m|f]`. Tetos: mão fora da corda 2 cm, mão ou pé que corre 1,5 cm, pé longe da pedra 3 cm, giro de 20 graus por quadro, nada dentro da parede. Medido em 2026-12-30: 0,2, 0,5, 0,0 e 17,3.
+- As proporções da volta são estimativa nossa a partir de vídeos e manuais de subida em corda; não há captura de movimento.

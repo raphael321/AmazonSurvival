@@ -728,3 +728,15 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Corpo da capivara contra a mata:** dois círculos, no meio e na cabeça, para o focinho não entrar no tronco. A pé, a pessoa não atravessa o bicho; a domada dá licença.
 - **Provas:** `tools/estudio/montar.mjs` (contato, alcance e trancos, sem navegador), `montado.mjs` (fotos) e `cavalga.mjs` (o jogo de verdade, quadro a quadro).
 - **Na caverna** ela entra com gente no lombo, na velocidade de fora, e dá para descer lá dentro (a profundidade da caverna contava como água).
+
+## 2026-12-30: subir com corda e cipó
+
+- **Para que serve.** O jogador vê cedo um lugar alto que não alcança e volta depois com a ferramenta. São três pedras altas (`src/mirante.js`): a **Pedra do Cipó**, 3,5 m, tem um cipó pendurado e ensina a subir; a **Pedra da Mata**, perto do começo e da cachoeira, cerca de 6 m, e a **Pedra Alta**, longe, cerca de 8 m, pedem a corda com gancho. O lugar de cada uma é procurado no relevo, longe da trilha o bastante para não fechar o caminho e fora da vista da queda; vale para qualquer semente.
+- **Corda com gancho.** Feita na mão com 4 cordas, 2 madeiras e 1 pedra. De frente para qualquer paredão de pedra de 2,4 a 9,7 m, E lança, inclusive fora das três pedras, se a beirada em cima servir. Ela fica no lugar, entra no jogo salvo e X recolhe.
+- **Subir.** W sobe, S desce, Shift vai mais depressa, Espaço solta. Subir gasta fôlego (3,2 por segundo; correr gasta 5,5); sem fôlego, ele para e descansa pendurado. Mordida derruba. Na corda não se usa arma.
+- **No alto.** Trouxas de material, uma vez só, e a vista: caverna, cachoeira e as outras pedras passam a aparecer no mapa (M). Chegar perto de uma pedra já a marca, para saber aonde voltar.
+- **Pose.** Mão sobre mão, pés na pedra e corpo para trás, como em descida e subida com corda em parede. Um modo só; o de enrolar o pé numa corda solta no ar ficou de fora. Detalhes em `docs/13-locomocao.md`.
+- **Gancho.** Três forquilhas de galho amarradas numa haste. Objeto genérico de sobrevivência, sem copiar artefato de nenhum povo.
+- **Peças.** `src/escalada.js` (regras e estados), `src/linha.js` (por onde a corda passa e o desenho dela), `src/pendura.js` (pose), `src/gancho.js`. A passagem pela beirada é a de subir em pedra (`transpor.js` e `salto.js`), e descer por ela é a mesma conta ao contrário.
+- **Provas:** `node tools/estudio/escalada.mjs` (contato, escorregão, limites e trancos nas duas pessoas, em quatro paredes).
+- **Falta:** subir em tronco de árvore; corda pendurada em galho; cair não machuca (o jogo ainda não tem dano de queda); sons da corda são provisórios.

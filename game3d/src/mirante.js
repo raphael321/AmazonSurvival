@@ -17,32 +17,39 @@ export const MIRANTES = [
 const TAU = Math.PI * 2, prensa = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** A forma: raio da parede e altura do topo. a = ângulo na planta (x, z do modelo). */
-function forma({ seed, R, H }) {
-  const S = sorteio(seed), planos = []; // planta de pedra quebrada: um polígono de faces largas, de quinas gastas
-  for (let i = 0; i < 7; i++) planos.push([(i / 7) * TAU + (S() - 0.5) * 0.55, 0.86 + 0.20 * S()]);
-  const ex = 1.12, planta = (a) => { let s = 0; for (const [b, d] of planos) { const c = Math.cos(a - b); if (c > 0.15) s += (c / d) ** 14; } return R * s ** (-1 / 14) * (1 + (ex - 1) * Math.cos(2 * (a - 0.4))); };
+function forma({ seed, R, H, frente = 0 }) {
+  const S = sorteio(seed), planos = [], dif = (a) => Math.abs(Math.atan2(Math.sin(a - frente), Math.cos(a - frente))); // planta de pedra quebrada: um polígono de faces largas, de quinas gastas
+  // cada face tem a sua inclinação; a de quem chega fica quase em pé, para a corda descer reta
+  for (let i = 0; i < 7; i++) { const b = (i / 7) * TAU + (S() - 0.5) * 0.55, d = 0.86 + 0.20 * S(), q = S(), livre = passo(0.5, 1.2, dif(b)); planos.push([b, d * (1 + 0.10 * livre), 0.04 + livre * (0.05 + 0.27 * q * q)]); }
+  const ex = 1.12, planta = (a, t = 0) => { let s = 0; for (const [b, d, k] of planos) { const c = Math.cos(a - b); if (c > 0.15) s += (c / (d * (1 - k * t))) ** 14; } return R * s ** (-1 / 14) * (1 + (ex - 1) * Math.cos(2 * (a - 0.4))); };
+  // um pedaço que se soltou do alto deixa um ombro, fundo demais para se alcançar do chão; nas pedras baixas não há
+  const oA = frente + (S() < 0.5 ? 1.75 : -1.75), oY = H - 158, ombro = (a, y) => (H < 330 ? 0 : 0.36 * R * passo(1.06, 0.62, Math.abs(Math.atan2(Math.sin(a - oA), Math.cos(a - oA)))) * passo(oY - 16, oY + 12, y));
+  const LB = Math.max(74, R * 0.66); // largura dos blocos: pedra maior, blocos maiores
   // parede: y do chão ao topo. Quase em pé; alarga no pé, onde a terra e os cacos se juntam
   const parede = (a, y) => {
-    const r = planta(a), c = Math.cos(a), n = Math.sin(a), x = c * r, z = n * r, t = y / H;
-    const [fenda, deg] = blocos(x / 74 + seed, y / 150 + seed * 0.3, z / 74), f = passo(0, 0.10, fenda); // blocos mais altos que largos: diáclases em pé
+    const t = y / H, r = planta(a, prensa(t, 0, 1)), c = Math.cos(a), n = Math.sin(a), x = c * r, z = n * r;
+    const [fenda, deg] = blocos(x / LB + seed, y / (LB * 1.75) + seed * 0.3, z / LB), f = passo(0, 0.10, fenda); // blocos mais altos que largos: diáclases em pé
     const laje = y / 58 + 0.55 * fbm(x / 190 + seed, 1, z / 190), q = laje - Math.floor(laje), beiral = passo(0.0, 0.16, q) * (1 - passo(0.55, 1, q) * 0.7);
-    const d = 0.075 * H * (1 - prensa(t, 0, 1)) + 26 * Math.exp(-Math.max(0, y) / 26) + 15 * (fbm(x / 95, y / 95 + seed, z / 95) - 0.45) + 9 * deg * f - 7 * (1 - f) + 3.4 * beiral;
-    return [r + d, 0.40 + 0.60 * f * (0.72 + 0.28 * beiral)];
+    const solto = passo(0.35, 0.9, dif(a)), d = 0.05 * H * (1 - prensa(t, 0, 1)) + 26 * Math.exp(-Math.max(0, y) / 26) + (15 + 16 * solto) * (fbm(x / 95, y / 95 + seed, z / 95) - 0.45) + (9 + 7 * solto) * deg * f - 7 * (1 - f) + 3.4 * beiral;
+    return [r + d - ombro(a, y), 0.40 + 0.60 * f * (0.72 + 0.28 * beiral)];
   };
   // topo: laje levemente abaulada, com uma ou duas depressões rasas de terra
-  const topo = (x, z) => H + 9 * (fbm(x / 80 + seed * 3, 2, z / 80) - 0.45) + 2.5 * fbm(x / 21, 5, z / 21) - 5 * Math.hypot(x, z) / R;
+  const lasca = (x, z) => { const h = Math.hypot(x, z) / R; return h < 0.5 ? 0 : 30 * passo(0.55, 1.0, h) * passo(0.42, 0.85, dif(Math.atan2(z, x))) * passo(0.38, 0.62, fbm(x / 46 + seed, 7, z / 46)); }; // a beirada, fora da frente, lascada
+  const topo = (x, z) => H - lasca(x, z) + 9 * (fbm(x / 80 + seed * 3, 2, z / 80) - 0.45) + 2.5 * fbm(x / 21, 5, z / 21) - 5 * Math.hypot(x, z) / R;
   return { planta, parede, topo };
 }
 
 /** Um ponto da superfície por ângulo e por u: 0 no pé, 1 na beira, 2 no centro do topo. */
 function pele(F, { H }, a, u) {
   const c = Math.cos(a), n = Math.sin(a), RIM = 15; // raio da beirada gasta
+  // a parede acaba onde o topo começa: na beirada lascada, mais baixo
+  const rb = F.parede(a, H - RIM)[0] - RIM, HB = Math.min(H + 6, F.topo(c * rb, n * rb)) - RIM;
   if (u <= 1) {
-    const y = -70 + (H - RIM + 70) * u, [r, s] = F.parede(a, y); return [V(c * r, y, n * r), s];
+    const y = -70 + (HB + 70) * u, [r, s] = F.parede(a, y); return [V(c * r, y, n * r), s];
   }
-  const [r0, s0] = F.parede(a, H - RIM), b = u - 1, CURVA = 0.16;
+  const [r0, s0] = F.parede(a, HB), b = u - 1, CURVA = 0.16;
   if (b < CURVA) { // quarto de volta da parede para o topo
-    const g = (b / CURVA) * Math.PI / 2, r = r0 - RIM * (1 - Math.cos(g)), T = F.topo(c * (r0 - RIM), n * (r0 - RIM)); return [V(c * r, H - RIM + (T - H + RIM) * Math.sin(g), n * r), s0 + (0.95 - s0) * Math.sin(g)];
+    const g = (b / CURVA) * Math.PI / 2, r = r0 - RIM * (1 - Math.cos(g)), T = F.topo(c * (r0 - RIM), n * (r0 - RIM)); return [V(c * r, HB + (T - HB) * Math.sin(g), n * r), s0 + (0.95 - s0) * Math.sin(g)];
   }
   const r = (r0 - RIM) * (1 - (b - CURVA) / (1 - CURVA)); return [V(c * r, F.topo(c * r, n * r), n * r), 0.95];
 }
@@ -59,7 +66,7 @@ function malha(F, M, NA, NP, NT) {
 
 /** Desenho, corpo de colisão e onde pôr as coisas. frente: ângulo da face livre (sem blocos nem raízes) onde se sobe. */
 export function fazMirante(M, frente) {
-  const F = forma(M), R = sorteio(M.seed * 7 + 1), dif = (a) => Math.abs(Math.atan2(Math.sin(a - frente), Math.cos(a - frente)));
+  const F = forma({ ...M, frente }), R = sorteio(M.seed * 7 + 1), dif = (a) => Math.abs(Math.atan2(Math.sin(a - frente), Math.cos(a - frente)));
   const partes = [malha(F, M, 150, Math.round(M.H / 5.5), 14)], longe = [malha(F, M, 40, 9, 3)];
   // cacos que caíram, meio enterrados no pé: baixos, para não virarem escada
   for (let i = 0; i < 9; i++) {
@@ -130,7 +137,7 @@ export function poeMirantes(world, o) {
     M.prop = { id: 'mirante-' + M.nome, kind: 'cliff', mirante: M, picked: false, eraColhido: false, x: M.x, y: M.y, z: M.z, foot: M.R / 0.8, parts: [[nome, m], [nome + '@lod', m]], phys: { name: nome, model: P.corpo, m, reach: P.raioMax } };
     props.push(M.prop);
     const [dx, dy] = [Math.cos(M.frente), Math.sin(M.frente)], R = sorteio(M.seed * 13 + 3);
-    world.clearZones.push({ x: M.x, y: M.y, r: M.R * 1.12 + 26 }, { x: M.x + dx * (M.R + 74), y: M.y + dy * (M.R + 74), r: 62 });
+    world.clearZones.push({ x: M.x, y: M.y, r: M.R * 1.12 + 26 }, { x: M.x + dx * (M.R + 74), y: M.y + dy * (M.R + 74), r: 62 }, { x: M.x + dx * (M.R + 150), y: M.y + dy * (M.R + 150), r: 105, rasteira: true }); // chão limpo de moita onde se lança a corda
     // da trilha (ou do começo) até a pedra não fica tronco na frente
     for (const [ax, ay, r] of [[...M.chega, 64], ...(M.nome === 'mata' ? [[...o.inicio, 84]] : [])]) for (let k = 0; k <= 8; k++) world.clearZones.push({ x: ax + (M.x - ax) * (k / 8), y: ay + (M.y - ay) * (k / 8), r, vista: true });
     // o que cresce no topo: uma árvore baixa e mato nas bordas; o lado de quem chega e o miolo ficam livres
@@ -138,7 +145,8 @@ export function poeMirantes(world, o) {
     poe('tree', M.cipo ? 'arvoreta3' : 'arvoreta2', M.frente + Math.PI, M.R * 0.34, M.cipo ? 0.62 : 0.86, { collider: 5 });
     if (M.R > 170) poe('tree', 'arvoreta', M.frente + 2.1, M.R * 0.55, 0.7, { collider: 5 });
     const mato = ['ubim', 'filodendro', 'feto', 'capim', 'filodendro2', 'anturio', 'capim', 'feto2'];
-    for (let i = 0; i < M.R / 7; i++) { const a = M.frente + 0.6 + R() * 5.08, r = M.R * (0.42 + 0.44 * Math.sqrt(R())); poe('planta', mato[(R() * mato.length) | 0], a, r, 0.55 + 0.45 * R()); }
+    // boa parte na beira, debruçada: quebra a linha do topo
+    for (let i = 0; i < M.R / 4.5; i++) { const beira = i % 3 > 0, a = M.frente + (beira ? 0.36 + R() * 5.56 : 0.6 + R() * 5.08), rb = P.F.parede(a, M.H - 15)[0] - 17, r = beira ? rb - 9 * R() : Math.min(rb, M.R * (0.42 + 0.44 * Math.sqrt(R()))); poe('planta', mato[(R() * mato.length) | 0], a, r, 0.55 + 0.45 * R()); }
   }
   world.pool.dirty = true;
   return L;

@@ -761,7 +761,7 @@ function update(dt) {
   const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
   gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : troncoNaFrente;
   gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
-  vida.camera(dt, gameCam);
+  vida.camera(dt, gameCam); escalada.camera(dt, gameCam);
   { const [a, b] = vida.tontura(); gameCam.yaw += a - (vida.gx || 0); gameCam.pitch += b - (vida.gy || 0); vida.gx = a; vida.gy = b; }
   gameCam.update(dt, player.x, player.y, player.z + montaria.alto, inCave ? () => -1e9 : (x, y) => Math.max(0, world.groundZ(x, y))); // por cima do rio, a câmera fica fora d'água
   camera.updateMatrixWorld(); obras.yaw = gameCam.yaw; obras.update(dt, player, camera);

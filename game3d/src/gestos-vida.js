@@ -23,7 +23,7 @@ export function gesto(nome, arma) {
   const desloca = (q) => ({ ...q, t: q.t + S });
   const volta = {}; for (const k of ['b', 'p', 'c', 'd', 'l', 'g', 'q', 'e', 'fe', 'fd', 'm', 'n', 'f', 'a']) volta[k] = base[k];
   const quadros = [{ t: GUARDA, ...C }, ...F.quadros.map(desloca), { t: fim, ...volta }, { t: fim + GUARDA, ...C }];
-  const g = { nome, livre: true, anima: true, passo: F.passo ?? 0, toca: 1e9, solta: 1e9, guardou: GUARDA, saca: fim + GUARDA, dura: fim + GUARDA + 0.3, comeco: S, quadros, boca: F.boca, separa: F.separa, baixo: F.baixo, alcanca: F.alcanca, solto: fim };
+  const g = { nome, livre: true, anima: true, passo: F.passo ?? 0, toca: 1e9, solta: 1e9, guardou: GUARDA, saca: fim + GUARDA, dura: fim + GUARDA + 0.3, comeco: S, quadros, boca: F.boca, vista: F.vista, separa: F.separa, baixo: F.baixo, alcanca: F.alcanca, solto: fim };
   feitos.set(chave, g);
   return g;
 }
@@ -33,7 +33,7 @@ const CONCHA = { l: [-0.95, 0.1, 0.25], g: [0.1, -0.25, 0.95], m: [0.95, 0.1, 0.
 
 export const GESTOS = {
   // corda com gancho: dois balanços ao lado do corpo, o lançamento por baixo e a mão que segue a corda; depois um puxão para firmar
-  lancarCorda: { dura: 3.3, marcos: { solta: [1.62] }, quadros: [
+  lancarCorda: { dura: 3.3, vista: [0.5, -0.1], marcos: { solta: [1.62] }, quadros: [
     { t: 0.4, d: [-0.26, -0.42, 0.06], l: [0.75, -0.35, 0.5], g: [0.3, -0.8, 0.5], f: [0.9, 0.7], e: [0.1, -0.3, 0.3], b: [0, -0.06, 0, 4, -10, 0], p: [8, -14, 0], c: [-6, 8], fe: [0.1, 0.2, 8], fd: [-0.13, -0.16, 20], q: [-0.5, -0.4, -0.7] },
     { t: 0.68, d: [-0.27, -0.42, -0.14], p: [12, -20, 0], b: [0, -0.09, -0.03, 6, -12, 0] },
     { t: 0.95, d: [-0.22, -0.32, 0.26], p: [4, -4, 0], b: [0, -0.05, 0.02, 2, -4, 0], c: [-14, 4] },

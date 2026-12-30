@@ -239,6 +239,11 @@ export class Escalada {
   }
 
   dica() { return this.estado === 'corda' && this.t < 9 && this.L && !this.sabe ? 'W — subir · S — descer · Espaço — soltar' : ''; }
+  /** Pendurado, a câmera olha para onde se vai: para cima subindo, para baixo descendo. Quem mexe no mouse manda. */
+  camera(dt, cam) {
+    if (!this.naCorda || cam.mode !== 'terceira' || cam.idle < 1 || cam.dragging || !this.vai) return;
+    cam.pitch += ((this.vai > 0 ? 0.06 : 0.62) - cam.pitch) * (1 - Math.exp(-dt * 0.9));
+  }
   /** Até onde a câmera vai sem entrar num mirante. */
   vista(alvo, dir, d) {
     let m = 1e9; for (const p of this.world.mirantes || []) if (Math.hypot(p.x - alvo.x, p.y - alvo.z) < p.raio + d) { const q = raio([(p.corpo ||= corpoDe(p.prop))], alvo.x, alvo.z, alvo.y, dir.x, dir.z, dir.y); if (q < d + 12) m = Math.min(m, Math.max(30, q - 12)); }
