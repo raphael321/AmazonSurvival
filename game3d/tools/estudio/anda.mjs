@@ -9,7 +9,7 @@ import path from 'node:path';
 import { deslize, tranco, emenda } from './verifica.mjs';
 
 const novo = existsSync(path.join(raiz, 'src/passo.js'));
-const M = await abre(`export { PersonMesh } from './pessoa3d.js'; ${existsSync(path.join(raiz, 'src/golpes.js')) ? "export { GOLPES } from './golpes.js';" : ''}${novo ? " export { Esqueleto, LIMITES, angulos, nomeDaJunta, ladoDoOsso, PAI } from './esqueleto.js'; export { ficha } from './marcha.js';" : ''}`);
+const M = await abre(`export { PersonMesh } from './pessoa3d.js'; ${existsSync(path.join(raiz, 'src/arco.js')) ? "export { Tiro } from './arco.js';" : ''}${existsSync(path.join(raiz, 'src/golpes.js')) ? "export { GOLPES } from './golpes.js';" : ''}${novo ? " export { Esqueleto, LIMITES, angulos, nomeDaJunta, ladoDoOsso, PAI } from './esqueleto.js'; export { ficha } from './marcha.js';" : ''}`);
 const { THREE, PersonMesh } = M, METRO = 48, tudo = process.argv.includes('--tudo'), so = process.argv.find((a) => a.startsWith('--so='))?.slice(5);
 const JUNTAS = ['Hips', 'Spine', 'Spine2', 'Neck', 'Head', ...['Left', 'Right'].flatMap((L) => ['UpLeg', 'Leg', 'Foot', 'ToeBase', 'Arm', 'ForeArm', 'Hand'].map((n) => L + n))];
 // combinado: centímetros por apoio, graus por quadro de 1/60 s
@@ -59,7 +59,7 @@ const cenas = {
   'vai e volta': { v: () => 4.8, giro: (t) => (Math.floor(t / 0.4) % 2 ? 3.1 : 0), solto: true, teto: { muda: 42, fundo: 10 } }, 'pulo parado': { v: () => 0, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } },
   // golpe: a mão para de repente quando a lâmina chega, por isso o tranco maior; o pé de trás gira na bola e a ponta anda junto
   'golpes parado': { v: () => 0, solto: true, faz: golpes, teto: { muda: 55, meio: 8 } }, 'golpes trotando': { v: () => 2.4, solto: true, faz: golpes, teto: { muda: 55 } },
-  'arco e coleta': { v: () => 0, solto: true, faz: (P, p, t) => { p.weapon = 'arco'; if (perto(t, 1)) P.faz('tiro'); if (perto(t, 2.5)) P.faz('coletar'); }, teto: { muda: 32 } },
+  'arco e coleta': { v: () => 0, solto: true, faz: (P, p, t) => { p.weapon = 'arco'; p.tiro ||= new M.Tiro(); p.mira = new THREE.Vector3(1, 0, 0); if (p.t0 === undefined || t < p.t0) p.tiro = new M.Tiro(); p.t0 = t; p.tiro.passo(1 / 60, { segura: t < 2, aperta: perto(t, 0.8), pode: true }); if (perto(t, 3)) P.faz('coletar'); }, teto: { muda: 32 } },
   'pulo correndo': { v: () => 4.8, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } }, // o pulo do jogo cai a 7 m/s: as pernas dobram depressa
   'nada': { v: () => 1.3, solto: true, faz: (P, p, t) => { p.swimming = t > 1 && t < 4.5; p.grounded = !p.swimming; }, teto: { muda: 25 }, semPe: true },
 };

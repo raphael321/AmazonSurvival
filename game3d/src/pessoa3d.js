@@ -17,13 +17,16 @@ import { Maos } from './maos.js';
 // Quem manda no movimento continua sendo o Player; aqui só se desenha.
 // Coordenadas do jogo (x, y sul, z cima) → three (x, z, y). 1 m = 48 unidades.
 
+import { CorpoDoArco, ERGUE, SEGUE, Tiro } from './arco.js';
+import { malhaDaFlecha } from './projetil.js';
+
+const SEM_TIRO = new Tiro();
 const METRO = 48;
 export const CORPOS = { m: 'assets/pessoa-m.glb', f: 'assets/pessoa-f.glb' };
 const FERRAMENTAS = 'assets/ferramentas.glb';
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const suave = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b);
 
-const TIRO = { clipe: 'arco', dura: 0.5, em: [0.72, 0.9] }; // corda puxada → solta
 
 const _X = new THREE.Vector3(1, 0, 0), _dobra = new THREE.Quaternion();
 
@@ -104,6 +107,7 @@ export class PersonMesh {
     this.passo = new Passo(esq, METRO, this.sola(raiz, esq));
     this.empunha = new Empunha(raiz);
     this.maos = new Maos(this, raiz);
+    this.corpoArco = new CorpoDoArco(raiz, this.armas.arco, malhaDaFlecha());
     this.dedos = null;
     this.pronto = true;
   }
@@ -160,7 +164,7 @@ export class PersonMesh {
     for (const { o, base, ang } of m.ossos) o.quaternion.copy(base).multiply(_dobra.setFromAxisAngle(_X, (ang * k * Math.PI) / 180));
   }
 
-  // gesto avulso: 'coletar' ou 'tiro'
+  // gesto avulso: 'coletar'
   faz(nome) { this.gesto = { nome, t: 0 }; }
 
   // põe o clipe num ponto (0 a 1) com um peso por metade do corpo
@@ -194,25 +198,27 @@ export class PersonMesh {
     else if (this.gesto) {
       const s = this.gesto;
       s.t += dt;
-      if (s.nome === 'tiro') {
-        gesto = TIRO.clipe; onde = lerp(TIRO.em[0], TIRO.em[1], s.t / TIRO.dura);
-        forca = suave(0, 0.05, s.t) * (1 - suave(0.3, TIRO.dura, s.t));
-        if (s.t > TIRO.dura) this.gesto = null;
-      } else {
-        const dura = a[s.nome].dura / 1.5;
-        gesto = s.nome; onde = s.t / dura;
-        forca = suave(0, 0.15, s.t) * (1 - suave(dura - 0.25, dura, s.t));
-        if (s.t > dura || (v > 1.2 && s.t > 0.3)) this.gesto = null;
-      }
+      const dura = a[s.nome].dura / 1.5;
+      gesto = s.nome; onde = s.t / dura;
+      forca = suave(0, 0.15, s.t) * (1 - suave(dura - 0.25, dura, s.t));
+      if (s.t > dura || (v > 1.2 && s.t > 0.3)) this.gesto = null;
+    }
+    // arco: o clipe vai até onde a corda foi puxada e espera ali; ao soltar, fica na pose e só então relaxa
+    const T = p.tiro, atira = T && (T.mirando || (T.fase === 'solta' && T.t < 0.2)) && p.weapon === 'arco' && !p.attack;
+    this.pArco = clamp((this.pArco || 0) + (atira ? dt / 0.3 : -dt / 0.45), 0, 1);
+    const wArco = suave(0, 1, this.pArco);
+    if (wArco > 0 && T) {
+      const quer = T.mirando ? 0.13 + 0.05 * suave(0, ERGUE, T.t) + 0.22 * T.puxa : T.fase === 'solta' ? lerp(0.4, 0.5, T.t / SEGUE) : this.ondeArco;
+      this.ondeArco = quer; gesto = 'arco'; onde = quer; forca = wArco;
     }
     const fc = forca * (1 - nada), fb = fc * (1 - anda) * (1 - ar);
     const w = (x) => [x * (1 - fc), x * (1 - fb)];
     this.poe('parado', (this.t / a.parado.dura) % 1, ...w(chao)); // andando, passo.js põe a marcha por cima
     this.poe('pular', lerp(0.42, 0.72, clamp(0.5 - (p.vz || 0) / 720, 0, 1)), ...w(ar));
     for (const n of ['arco', 'coletar']) this.poe(n, onde, n === gesto ? fc : 0, n === gesto ? fb : 0);
-    this.passo.devolve();
+    this.corpoArco.devolve(); this.passo.devolve();
     this.mixer.update(0);
-    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, salta: p.salta, vz: p.vz, seco: p.subsolo, apoio: p.apoio, dor: p.dor, abatido: p.abatido, ataque: p.attack, armaNome: p.attack?.golpe?.livre ? 'maos' : p.weapon || 'facao', semGesto: !!this.gesto || (p.weapon === 'arco' && !p.attack?.golpe?.livre), arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' && !p.attack?.golpe?.livre ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
+    this.passo.atualiza({ x: p.x, y: p.y, z: p.z, angulo: this.giro, dt, chao: this.chao, solo: p.swimming ? false : p.grounded !== false || chao > 0.62, agua: nada > 0.2, nada, pressa: !!p.running, salta: p.salta, vz: p.vz, seco: p.subsolo, apoio: p.apoio, dor: p.dor, abatido: p.abatido, ataque: p.attack, armaNome: p.attack?.golpe?.livre ? 'maos' : p.weapon || 'facao', semGesto: !!this.gesto || wArco > 0 || (p.weapon === 'arco' && !p.attack?.golpe?.livre), arma: nada < 0.5 && !(this.gesto && this.gesto.nome === 'coletar') ? (p.weapon === 'arco' && !p.attack?.golpe?.livre ? 1 : -1) : 0, peso: { chao, cima: 1 - fc, baixo: 1 - fb } });
     this.fase = this.passo.fase; // 0 = pé esquerdo toca o chão, 0,5 = o direito
     // o rio molha até onde a água chegou; fora dela a roupa seca de cima para baixo em uns dois minutos
     const agua = p.subsolo ? 0 : p.swimming ? 1.62 : Math.max(0, -p.z / METRO), R = this.rio;
@@ -225,7 +231,8 @@ export class PersonMesh {
     const cabo = arma ? this.passo.gesto.cabo : 0;
     if (cabo > 0.01) this.passo.seguraCabo(...this.empunha.cabo(this.armas[arma]));
     this.passo.amacia(dt, arma);
+    this.corpoArco.atualiza(arma === 'arco' ? wArco * (1 - nada) : 0, p.mira, T || SEM_TIRO, dt);
     const livre = p.attack?.golpe?.livre && this.passo.gesto; // mãos livres: quem fecha os dedos é o gesto
-    this.fecha('Right', arma && arma !== 'arco' ? 1 : livre ? livre.pega('f') : 0, dt); this.fecha('Left', arma === 'arco' ? 1 : livre ? livre.pega('f', 1) : cabo, dt);
+    this.fecha('Right', arma === 'arco' ? 0.55 * (this.corpoArco.segura || 0) * wArco : arma ? 1 : livre ? livre.pega('f') : 0, dt); this.fecha('Left', arma === 'arco' ? 1 : livre ? livre.pega('f', 1) : cabo, dt);
   }
 }
