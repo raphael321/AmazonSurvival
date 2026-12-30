@@ -135,6 +135,13 @@ export function ouricos() {
   const m = pinta('ourico', 'float f = nc(p * 95.0) * 0.6 + nc(p * 300.0) * 0.4, v = nc(p * 24.0); c = vColor.g < 0.985 ? mix(vec3(0.12, 0.065, 0.034), vec3(0.27, 0.165, 0.095), f) : mix(vec3(0.050, 0.031, 0.020), vec3(0.185, 0.118, 0.074), f * 0.75 + v * 0.25); r = 0.93;', { vertexColors: true });
   return { geometry: g, material: m, size: new V(0.5, 26 / 48, 0.5) }; // props3d põe na altura 26: aqui isso dá a escala real
 }
+/** Acha de lenha, deitada na mão. */
+export function lenha() {
+  const g = new THREE.Group();
+  for (const [x, z, a, r] of [[0, 0, 0.05, 0.021], [0.034, 0.012, -0.06, 0.017]]) { const o = malha(deforma(new THREE.CylinderGeometry(r, r * 0.88, 0.52, 11, 14), (v) => { const k = 1 + 0.09 * n3(v.x * 60, v.y * 14, v.z * 60); v.x = v.x * k + 0.006 * Math.sin(v.y * 11 + a * 40); v.z *= k; }), materiais().madeira); o.position.set(x, 0, z); o.rotation.z = a; g.add(o); }
+  g.poe = () => {};
+  return g;
+}
 export function casca() {
   const g = new THREE.Group(), p = new THREE.PlaneGeometry(0.07, 0.2, 10, 26);
   deforma(p, (v) => { const a = v.x / 0.05, borda = 1 + 0.16 * n3(v.y * 40, 0, v.x > 0 ? 2 : 5); v.set(Math.sin(a) * 0.05 * borda, v.y + 0.012 * n3(v.x * 90, v.y > 0 ? 1 : 8, 0), Math.cos(a) * 0.05 - 0.045 + 0.004 * n3(v.x * 130, v.y * 50, 1)); });

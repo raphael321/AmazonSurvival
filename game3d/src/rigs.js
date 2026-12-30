@@ -96,9 +96,10 @@ export class RigBody {
       if (sp.pele) pele(o, { ...preparo(o, this.scale, this.fwd), len: this.len }, sp.pele);
     }
     // olhos de verdade, onde a escultura só tem o olho pintado
+    this.globos = [];
     for (const [x, y, z, lado] of sp.olhos?.em || []) {
       const fora = this.side.clone().multiplyScalar(lado).addScaledVector(this.fwd, sp.olhos.frente ?? 0.45), r = sp.olhos.raio * this.len;
-      globo(this.bones.Head_2 || this.bones.Head_1 || this.bones.Head_0, new THREE.Vector3(x, y, z).multiplyScalar(this.len).addScaledVector(fora, -r * (sp.olhos.fundo ?? 0.45)), fora, r, sp.olhos);
+      this.globos.push(globo(this.bones.Head_2 || this.bones.Head_1 || this.bones.Head_0, new THREE.Vector3(x, y, z).multiplyScalar(this.len).addScaledVector(fora, -r * (sp.olhos.fundo ?? 0.45)), fora, r, sp.olhos));
     }
     // cada osso: eixo do "lado" e do "cima" no espaço local do osso (para girar no plano certo)
     const rootInv = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
@@ -268,7 +269,7 @@ export class RigBody {
     // pescoço e cabeça: rugido ergue, pastar abaixa, olha em volta parado
     const roar = d.state === 'roar' && !sp.crouch ? 1 : 0, eat = d.state === 'eat' ? 1 : 0;
     // rodeando: cabeça baixa e fixa no alvo
-    const stalkHead = d.state === 'stalk' ? -0.15 : 0;
+    const stalkHead = d.state === 'stalk' || d.state === 'ronda' ? -0.15 : 0;
     const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead - senta * (sp.senta?.gira || 0) * (1 - 0.2 * (1 - (d.maos || 0))) * (0.86 + 0.62 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
     this.look += (pitchT - this.look) * (1 - Math.exp(-dt * 5));
     // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta

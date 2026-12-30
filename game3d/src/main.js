@@ -56,6 +56,7 @@ import { Coleta } from './coleta.js';
 import { Bolsa } from './bolsa.js';
 import { Avisos } from './avisos.js';
 import { Regias } from './regia.js';
+import { Noite } from './noite.js';
 import { Salvo, perguntaNaTela } from './salvo.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
@@ -292,6 +293,10 @@ cargas.push(loadRigs(window.__ASSET_BASE || '', GUARDADOS).then((r) => { dinos.r
 const vida = new Sobrevive({ scene, world, player, playerMesh, inv, combat, fish, campfire, som, tempo, dinos, obras, mira: () => { const [x, y] = gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(); return Math.atan2(y - player.y, x - player.x); }, desmaia: (de) => desmaia('Você desmaiou ' + de), fecha: () => bolsa.fecha(), livre: () => !obras.modo && !bolsa.aberta,
   avisa: (texto, color, life) => { const [x, y] = toScreen(player.x, player.y, player.z + 100); popups.add(x, y - vida.pilha++ * 20, texto, { color, life }); } });
 vida.pilha = 0;
+// noite perigosa: ronda das onças, lenha das fogueiras e onde é seguro (noite.js)
+const noite = new Noite({ scene, world, player, dinos, obras, campfire, som, camera, avisa: (...x) => vida.avisa(...x) });
+vida.noite = noite;
+salvo.parte('noite', { passivo: true, guarda: () => noite.guarda(), volta: (d) => noite.volta(d) });
 salvo.parte('vida', { passivo: true, guarda: () => vida.guarda(), volta: (d) => vida.volta(d) });
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
 
@@ -580,6 +585,7 @@ function update(dt) {
     if (fez === 'pousa') { som.toca('baque', 0.42, 1.05); gameCam.tranco(0.3); }
   } else player.update(dt, ordens, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
   capy.update(dt, world, player);
+  noite.update(dt);
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);
   // por último, depois de tudo que move o jogador (passo, salto, empurrão de bicho)
@@ -598,7 +604,9 @@ function update(dt) {
     player.dor = { x: kx / kl, y: ky / kl, forca: Math.min(1.3, 0.6 + d.sp.bite / 40) };
     som.toca('carne', 0.7, 0.8); gameCam.tranco(0.9);
     popups.add(s[0], s[1], `-${d.sp.bite} ${d.sp.nome}!`, { color: '#e2553d' });
+    noite.mordeu(d);
     if (player.hp <= 0) {
+      for (const o of noite.rondas) noite.vaiEmbora(o);
       d.angry = 0; d.medo = 25; d.target = d.home; d.setState('walk', 20); // e o bicho larga a caça, senão atacava quem acabou de acordar
       desmaia('Você desmaiou');
     }
@@ -645,7 +653,7 @@ function update(dt) {
   if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = vivoPerto(700);
-    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca, ouve longe quem corre. Chegue andando.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
+    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'ronda' ? noite.recado(d, Math.hypot(d.x - player.x, d.y - player.y)) : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca, ouve longe quem corre. Chegue andando.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
   }
 
   // pescar, descansar e comer: o que tem lugar aparece nele; o recado sem lugar cede a vez ao predador
@@ -734,7 +742,7 @@ function update(dt) {
   chuva.update(dt, world.time, camera, sh, caveLight < 0.4, qualidade.detalhe);
   if (som.ac) {
     const w = waterfall.base || [1e6, 1e6], dx = w[0] - player.x, dy = w[1] - player.y, dq = Math.hypot(dx, dy) || 1, { right } = gameCam.basis();
-    som.update(dt, { gruta: caveLight, queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming, correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
+    som.update(dt, { gruta: caveLight, susto: noite.perto, queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming, correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
       piso: world.nivelPoca(player.x, player.y) || world.field.H(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha' });
   }
 }
@@ -781,6 +789,7 @@ function desmaia(motivo) {
   player.hp = player.maxHp; bolsa.fecha(); obras.escolhe(null);
   player.vx = player.vy = 0; player.dor = null; player.attack = player.salta = null; // acorda parado: o empurrão da mordida ainda o arrastava
   vida.aoDesmaiar();
+  for (const o of noite.rondas) noite.vaiEmbora(o);
   desmaio();
   vida.avisa(motivo + (lar ? ' e acordou na rede' : ' e acordou no acampamento'), '#f29a4b', 3);
 }
@@ -826,5 +835,5 @@ abertura({
   Promise.race([Promise.allSettled(cargas), new Promise((r) => setTimeout(r, 90000))]).then(() => { chega(); if (salvo.achou) aviso('Seu jogo continua de onde parou'); });
 });
 
-window.__game = { vida, avisos, regias, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { noite, vida, avisos, regias, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { uMolhadoBicho } from './tempo-bicho.js';
 import { recorta, VISTA } from './vista.js';
-import { luzPropria } from './pele.js';
+import { luzPropria, noBreu } from './pele.js';
 
 // Pele dos bichos: pelo em camadas, e escamas em relevo. O molhado da pele vem de
 // afinaMaterial (real.js); aqui só os fios encharcam.
@@ -252,7 +252,7 @@ vec2 fioEm(vec3 p, float h, float px) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.52, uMolhado);')
       // a raiz fica na sombra dos outros fios
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  { float c = mix(0.42, 1.12, vAlt); reflectedLight.indirectDiffuse *= c; reflectedLight.indirectSpecular *= c; }');
-    luzPropria(sh, 'pelo');
+    luzPropria(sh, 'pelo'); noBreu(sh);
   };
   m.customProgramCacheKey = () => 'pelo';
   recorta(m);

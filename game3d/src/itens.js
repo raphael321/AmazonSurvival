@@ -61,10 +61,14 @@ obra('empena', 'Empena', 'Fecha o triângulo entre a parede e o telhado.', { mad
 obra('escada', 'Escada', 'Desce da beira da fundação até o chão.', { madeira: 4, corda: 1 });
 obra('cerca', 'Guarda-corpo', 'Para a varanda.', { madeira: 2, corda: 1 });
 obra('piso', 'Piso de cima', 'O segundo andar, apoiado nas paredes.', { madeira: 7, corda: 1 });
-obra('fogueira', 'Fogueira', 'Para cozinhar, fazer carvão e fundir minério.', { madeira: 4, pedra: 8 }, { movel: true });
+obra('fogueira', 'Fogueira', 'Para cozinhar, fazer carvão e fundir minério. À noite, com lenha, a onça não chega perto.', { madeira: 4, pedra: 8 }, { movel: true });
 obra('bancada', 'Bancada', 'Para fazer ferramentas de ferro.', { madeira: 8, pedra: 4, corda: 2 }, { movel: true });
 obra('bau', 'Baú', 'Guarda o que não cabe na mochila.', { madeira: 6, corda: 1 }, { movel: true });
 obra('rede', 'Rede', 'Você acorda aqui se desmaiar.', { madeira: 4, fibra: 12, corda: 2 }, { movel: true });
+
+// linha: comprimento em metros; fica direto no chão e uma peça continua da ponta da outra
+obra('palicada', 'Paliçada', 'Estacas fincadas no chão. Feche a volta inteira e nenhuma onça entra.', { madeira: 6, corda: 1 }, { movel: true, linha: 3 });
+obra('portao', 'Portão', 'A passagem da paliçada. Aberto, deixa passar qualquer um.', { madeira: 8, corda: 2 }, { movel: true, linha: 3 });
 
 /** Receitas da mochila. onde: maos, bancada ou fogueira (tem de haver uma por perto). */
 export const RECEITAS = [];

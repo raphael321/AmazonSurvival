@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { climaUniforms } from './clima.js';
 
 // Materiais físicos dos bichos: relevo fino, aspereza por região, olho com córnea e a luz própria
 // de pelo e de membrana fina. Tudo entra no MeshStandardMaterial do three: luz do ambiente, sombra
@@ -56,6 +57,15 @@ const LUZES = {
   RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   reflectedLight.directDiffuse += directLight.color * saturate(-dot(geometryNormal, directLight.direction)) * vec3(0.13, 0.052, 0.03) * (0.25 + 5.0 * material.diffuseColor) * RECIPROCAL_PI;`,
 };
+/** Bicho no escuro (pele e pelo; chamar por último no onBeforeCompile): a copa tapa o céu da noite, sem isto ele parecia aceso; e o olho
+ *  perde a cor, que só volta perto do fogo. */
+export function noBreu(sh) {
+  sh.uniforms.uBreu = climaUniforms.uNoite;
+  sh.fragmentShader = 'uniform float uBreu;\n' + sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= 1.0 - 0.42 * uBreu;')
+    .replace('#include <opaque_fragment>', `{ float lz = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)); outgoingLight = mix(outgoingLight, lz * vec3(0.86, 0.98, 1.08), 0.6 * uBreu * (1.0 - smoothstep(0.03, 0.22, lz))); }
+#include <opaque_fragment>`);
+}
+
 /** Troca a conta da luz direta no shader (para usar dentro de onBeforeCompile). */
 export function luzPropria(sh, tipo) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
@@ -114,6 +124,7 @@ export function pele(mesh, { D, k, len }, { tam = 6, forca = 0.5, rugas = 0.25, 
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
   reflectedLight.indirectDiffuse *= mix(1.0, 0.55 + 0.45 * couroRA.y, 1.0 - liso);
   reflectedLight.indirectSpecular *= mix(0.4 + 0.6 * couroRA.y, 3.0, liso);`);
+    noBreu(sh);
     if (luz) luzPropria(sh, luz);
   };
   m.customProgramCacheKey = () => chave() + '|pele' + [n, tam, forca, rugas, luz];
