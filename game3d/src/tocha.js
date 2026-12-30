@@ -93,7 +93,7 @@ export class Tocha {
     }
     const alvo = this.acesa && g?.visible ? (1 - 0.6 * this.agua) * Math.min(1, 0.45 + this.resta / 30) : 0;
     this.k += (alvo - this.k) * Math.min(1, dt * (alvo > this.k ? 3 : 7));
-    if (g) { const b = g.children[0]?.userData.brasa; if (b) b.emissiveIntensity = 1.6 * this.k; if (g.visible) { g.updateWorldMatrix(true, false); g.localToWorld(this.onde.set(0, TOCHA.ponta - 0.03, 0)); } }
+    if (g) { const b = g.children[0]?.userData.brasa; if (b) b.emissiveIntensity = 0.9 * this.k; if (g.visible) { g.updateWorldMatrix(true, false); g.localToWorld(this.onde.set(0, TOCHA.ponta - 0.03, 0)); } }
     this.incendio.tocha = this.k > 0.02 && g?.visible ? { x: this.onde.x, y: this.onde.z, z: this.onde.y, k: this.k } : null;
   }
 

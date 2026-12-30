@@ -34,14 +34,14 @@ export function soloDoMundo(world) {
 // Labaredas em cartões que giram só em torno do eixo de pé e se dobram com o vento. O desenho sobe acelerando, a borda
 // arde mais que o miolo e as pontas se soltam, como na fogueira, mas numa conta leve: são centenas.
 const CHAMA_V = /* glsl */ `
-attribute vec4 aF, aG; // pé (x, y, z), sorte · altura, largura, força, 1 = tocha
+attribute vec4 aF, aG; // pé (x, y, z), sorte · altura, largura, força, tipo (1 tocha, 0,6 folhiço)
 uniform vec2 uWindDir; uniform float uWindStr, uTime;
 varying vec2 vQ; varying vec4 vG; varying float vD;
 void main() {
   float y = position.y, h = aG.x, t = uTime * (0.9 + 0.35 * fract(aF.w * 7.1));
   float pulo = 0.80 + 0.20 * sin(t * 5.3 + aF.w * 40.0) + 0.14 * sin(t * 11.7 + aF.w * 71.0); h *= pulo;
   vec3 p = aF.xyz, olha = cameraPosition - p; olha.y = 0.0; olha = normalize(olha + 1e-3); vec3 r = vec3(olha.z, 0.0, -olha.x);
-  float dobra = pow(y, 1.4) * h;
+  float dobra = pow(y, 1.4) * h * (aG.w > 0.1 && aG.w < 0.9 ? 0.45 : 1.0); // rente ao chão da mata quase não venta
   p.xz += uWindDir * dobra * (0.55 * uWindStr + 0.16 * sin(t * 3.1 + aF.w * 23.0) * uWindStr);
   p.xz += vec2(sin(t * 2.7 + aF.w * 51.0), cos(t * 2.3 + aF.w * 37.0)) * dobra * 0.10;
   p += r * position.x * aG.y; p.y += y * h * (1.0 - 0.13 * uWindStr);
@@ -70,7 +70,7 @@ void main() {
   vec3 c = mix(vec3(0.55, 0.030, 0.001), vec3(1.0, 0.125, 0.004), smoothstep(0.05, 0.45, q));
   c = mix(c, vec3(1.0, 0.27, 0.014), smoothstep(0.50, 0.92, q));
   c = mix(c, vec3(1.0, 0.42, 0.055), smoothstep(0.86, 1.0, q) * smoothstep(0.4, 0.05, y));
-  float a = corpo * casca * vG.z * (0.55 + 0.45 * smoothstep(0.0, 0.22, y)) * smoothstep(mix(30.0, 8.0, vG.y), mix(95.0, 26.0, vG.y), vD);
+  float a = corpo * casca * vG.z * (vG.y > 0.1 && vG.y < 0.9 ? 0.72 : 1.0) * (0.55 + 0.45 * smoothstep(0.0, 0.22, y)) * smoothstep(mix(30.0, 8.0, vG.y), mix(95.0, 26.0, vG.y), vD);
   gl_FragColor = vec4(c * a * (0.26 + 1.5 * q * q * q) * mix(0.74, 0.28, uNoite), a * (0.25 + 0.75 * q) * mix(0.62, 0.66, uNoite));
 }`;
 
@@ -251,13 +251,13 @@ export class Incendio {
     for (const c of L) c.d2 = (c.x - c0.x) ** 2 + (c.y - c0.z) ** 2;
     L.sort((a, b) => a.d2 - b.d2); // com fogo demais, quem perde labaredas é o que está longe
     for (const c of L) {
-      const alto = mist(20, 74, c.capim) * (0.55 + 0.45 * c.carga), m = c.d2 < 9e5 ? 3 : 2;
+      const alto = mist(44, 74, c.capim) * (0.55 + 0.45 * c.carga), m = c.d2 > 9e5 ? 2 : c.capim < 0.35 ? 6 : 3; // no folhiço, muitas línguas baixas e finas
       for (let q = 0; q < m && n < CHAMAS; q++) {
         const a = fixo(c.i, c.j, q), b = fixo(c.i, c.j, q + 9), s = fixo(c.i, c.j, q + 19), x = c.x + (a - 0.5) * 40, y = c.y + (b - 0.5) * 40;
         // cada labareda acende e morre na sua hora dentro da célula
         const f = lim(c.f * 1.35 - 0.38 * s) * (0.6 + 0.6 * s); if (f < 0.03) continue;
-        F.set([x, this.world.field.H(x, y) - 3, y, a * 0.9 + s * 0.1], n * 4);
-        G.set([alto * (0.35 + 0.85 * f) * (0.7 + 0.6 * b), (15 + 19 * a) * mist(0.75, 1, c.capim) * (m === 2 ? 1.4 : 1), Math.min(1, f * 2.2), 0], n * 4); n++;
+        F.set([x, this.world.field.H(x, y) - (c.capim < 0.35 ? 1 : 3), y, a * 0.9 + s * 0.1], n * 4);
+        G.set([alto * (0.35 + 0.85 * f) * (0.7 + 0.6 * b), (15 + 19 * a) * mist(0.32, 1, c.capim) * (m === 2 ? 1.4 : 1), Math.min(1, f * 2.2), c.capim < 0.35 ? 0.6 : 0], n * 4); n++;
       }
     }
     if (n === TOCHAS && !this.tocha) n = 0;

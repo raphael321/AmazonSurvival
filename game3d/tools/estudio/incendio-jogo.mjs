@@ -19,7 +19,7 @@ if (dono) {
   srv = createServer(async (q, s) => { const u = q.url.split('?')[0] === '/' ? '/index.html' : q.url.split('?')[0]; try { let c = await readFile(path.join(site, path.normalize(u))); if (u === '/main.js') c = String(c).replaceAll('45e3', '6e5'); s.setHeader('content-type', MIME[path.extname(u)] || 'application/octet-stream'); s.setHeader('cache-control', 'no-store'); s.end(c); } catch { s.statusCode = 404; s.end(); } }).listen(0, '127.0.0.1');
   await new Promise((r) => srv.once('listening', r));
 }
-const b = dono ? await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(PORTA ? ['--remote-debugging-port=' + PORTA] : [])] }) : await chromium.connectOverCDP('http://127.0.0.1:' + PORTA);
+const b = dono ? await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(PORTA ? ['--remote-debugging-port=' + PORTA] : [])] }) : await chromium.connectOverCDP('http://127.0.0.1:' + PORTA, { timeout: 3e5 });
 const ctx = dono ? await b.newContext({ viewport: { width: LARG, height: ALT } }) : b.contexts().find((c) => c.pages().some((q) => q.url().includes('127.0.0.1'))), p = dono ? await ctx.newPage() : ctx.pages().find((q) => q.url().includes('127.0.0.1'));
 p.on('pageerror', (e) => { erros++; console.log('erro:', e.stack.slice(0, 500)); }); p.on('console', (m) => m.type() === 'error' && console.log('página:', m.text().slice(0, 900)));
 // o relógio: depois de aberto, um quadro só anda quando a prova manda, e só desenha quando ela quer foto
@@ -31,13 +31,13 @@ const abre = async () => {
   const t = Date.now(); await p.goto(`http://127.0.0.1:${srv.address().port}/`, { waitUntil: 'commit', timeout: 180000 });
   await p.waitForFunction(() => window.__game?.salvo.pronto && !__game.chegando && __game.capyMesh.body && !document.body.innerText.includes('Preparando a mata'), null, { timeout: 900000 });
   await G(() => { const g = __game; window.__mao = true; g.dinos.enabled = false; for (const d of g.dinos.todos || []) d.body?.dispose(); g.dinos.todos = []; g.dinos.list = []; const s = document.getElementById('start'); if (s) s.hidden = true; g.qualidade.auto = false; g.tempoSettings.automatico = false; g.tempoSettings.relogio = false; g.tempo.pula('sol', 9.5); });
-  await p.waitForTimeout(600); await passa(0.3); console.log('  abriu em', Math.round((Date.now() - t) / 1000), 's ·', await G(() => __game.renderer.info.programs.length), 'programas');
+  await p.waitForTimeout(600); await passa(0.3); await G(() => { __game.incendio.progs = __game.renderer.info.programs.length; }); console.log('  abriu em', Math.round((Date.now() - t) / 1000), 's ·', await G(() => __game.renderer.info.programs.length), 'programas');
 };
 /** Foto com a câmera posta à mão: em volta de (x, y); painel: a vista de quem joga. */
 const foto = async (nome, c = {}) => {
   const u = await G((c) => {
     const g = __game, A = () => [...__arg]; g.view.semRecorte = !c.painel;
-    if (c.painel) __passa(3, true); else { __passa(1); const C = g.camera, d = c.dist ?? 300, a = c.lado ?? 0, z = g.world.groundZ(c.x, c.y) + (c.mira ?? 40), q = [c.x - Math.cos(a) * d, z + (c.alto ?? 0.25) * d, c.y - Math.sin(a) * d], F = C.fov; q[1] = Math.max(q[1], g.world.groundZ(q[0], q[2]) + 14); C.position.set(...q); C.lookAt(c.x, z, c.y); C.fov = c.fov ?? 45; C.updateProjectionMatrix(); C.updateMatrixWorld(); for (let k = 0; k < 4; k++) g.__r(...A()); C.fov = F; C.updateProjectionMatrix(); }
+    if (c.painel) __passa(3, true); else { __passa(1); const C = g.camera, d = c.dist ?? 300, a = c.lado ?? 0, z = g.world.groundZ(c.x, c.y) + (c.mira ?? 40), q = [c.x - Math.cos(a) * d, z + (c.alto ?? 0.25) * d, c.y - Math.sin(a) * d], F = C.fov; q[1] = Math.max(q[1], g.world.groundZ(q[0], q[2]) + 14); C.position.set(...q); C.lookAt(c.x, z, c.y); C.fov = c.fov ?? 45; C.updateProjectionMatrix(); C.updateMatrixWorld(); for (let k = 0; k < 3; k++) g.__r(...A()); C.fov = F; C.updateProjectionMatrix(); }
     const a = g.renderer.domElement, o = document.createElement('canvas'); o.width = innerWidth; o.height = innerHeight; const x = o.getContext('2d'); for (const q of c.painel ? [a, ...[...document.querySelectorAll('canvas')].filter((q) => q !== a && q.width >= innerWidth)] : [a]) x.drawImage(q, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', 0.92);
   }, c);
   await writeFile(`${saida}/${nome}.jpg`, Buffer.from(u.split(',')[1], 'base64'));
@@ -81,16 +81,16 @@ const cenas = {
     const n = await G(([x, y]) => { const g = __game, O = g.obras, z = g.world.groundZ(x, y); g.mochila.poe('madeira', 60); g.mochila.poe('corda', 9); O.escolhe('fundacao'); const A = O.alvo; A.casa = null; A.pode = true; A.ang = 0; A.m.makeScale(48, 48, 48).setPosition(x, z + 40, y); O.coloca(); O.escolhe(null); return O.casas.length; }, [x, y]); ok(n > 0, 'fundação no meio do capim');
     await vai(x - 620, y - 300, 0.4); await G(([x, y]) => { for (let i = -4; i <= 4; i++) __game.incendio.acende(x - 300, y + i * 32); __game.incendio.avisouBase = false; }, [x, y]);
     let perto = 1e9, max = 0; for (let i = 0; i < 45; i++) { await passa(2); const [d, m] = await G(([x, y]) => { const g = __game, O = g.obras; let d = 1e9; for (const c of g.incendio.sim.acesas.values()) if (O.ocupa(c.x, c.y, 0)) d = 0; else d = Math.min(d, Math.hypot(c.x - x, c.y - y)); return [d, g.incendio.sim.acesas.size]; }, [x, y]); perto = Math.min(perto, d); max = Math.max(max, m); if (!m) break; }
-    const e = await G(([x, y]) => { const g = __game, S = g.incendio.sim; let n = 0; for (const [k, q] of S.queimadas) if (g.obras.ocupa(...(([i, j]) => [(i + 0.5) * 32, (j + 0.5) * 32])(S.celDe?.(k) ?? [1e6, 1e6]))) n++; return { pecas: g.obras.casas.at(-1).casa.pecas.length, queimadas: S.queimadas.size, embaixo: n, aviso: g.incendio.avisouBase, vida: g.player.hp }; }, [x, y]);
+    const e = await G(() => { const g = __game, S = g.incendio.sim; return { pecas: g.obras.casas.at(-1).casa.pecas.length, queimadas: S.queimadas.size, aviso: g.incendio.avisouBase, vida: g.player.hp }; });
     ok(e.pecas === 1 && perto > 0, `fogo de até ${max} células passou a ${(perto / 48).toFixed(1)} m do meio da fundação, que segue inteira (${e.queimadas} células queimadas)`);
-    const v = await G(() => { const g = __game, d = JSON.parse(JSON.stringify(g.incendio.guarda())), n = g.incendio.sim.queimadas.size, tam = JSON.stringify(d).length; g.incendio.volta(d); return [n, g.incendio.sim.queimadas.size, g.incendio.sim.acesas.size, tam]; }); ok(Math.abs(v[0] - v[1]) <= 2 && !v[2], `salvar e voltar: ${v[0]} → ${v[1]} células queimadas, nada aceso (${v[3]} letras)`);
+    const v = await G(() => { const g = __game, d = JSON.parse(JSON.stringify(g.incendio.guarda())), S = g.incendio.sim, n = new Set([...S.queimadas.keys(), ...S.acesas.keys()]).size, tam = JSON.stringify(d).length; g.incendio.volta(d); return [n, g.incendio.sim.queimadas.size, g.incendio.sim.acesas.size, tam]; }); ok(Math.abs(v[0] - v[1]) <= 2 && !v[2], `salvar e voltar: ${v[0]} → ${v[1]} células queimadas, nada aceso (${v[3]} letras)`);
   },
   // o fogo queima quem entra nele e a chuva o apaga
   async chuva() {
     await limpa(0.9); const [x, y] = await clareira(); await vai(x, y, 0); await G(([x, y]) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) __game.incendio.acende(x + i * 32, y + j * 32); }, [x, y]);
     await passa(4); const h = await G(() => [__game.player.hp, __game.player.maxHp]); ok(h[0] < h[1] && h[0] > h[1] * 0.4, `parado no fogo por 4 s: vida ${h[0]} de ${h[1]}`);
     await vai(x - 500, y, 0); const a = await G(() => __game.incendio.sim.acesas.size); await G(() => __game.tempo.pula('chuva', 10)); let s = 0; for (; s < 60 && await G(() => __game.incendio.aceso); s++) await passa(1); ok(a > 5 && s < 30, `a chuva apagou ${a} células em ${s} s`);
-    ok(await G(() => __game.renderer.info.programs.length) === 136, 'nenhum material novo depois da abertura');
+    ok(await G(() => __game.renderer.info.programs.length === __game.incendio.progs), 'nenhum material novo depois da abertura');
   },
 };
 if (process.env.EXTRA) Object.assign(cenas, (await import(process.env.EXTRA)).default({ G, passa, foto, vai, limpa, clareira, ok, p }));
