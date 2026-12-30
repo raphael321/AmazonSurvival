@@ -187,7 +187,7 @@ export class Quadrupede {
     const vx = this.v > 0.02 * h ? this.vx : 0, vy = this.v > 0.02 * h ? this.vy : 0, tApoio = f.apoio * this.ciclo;
     B.group.updateMatrixWorld(true);
     // ponto do corpo (frente, lado) no mundo daqui a t segundos
-    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 + arma * 0.13 * this.h : deita * P.l.alt * 0.16 + senta * P.l3 * 2.1 + arma * 0.16 * this.h)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
+    const casa = (P, t) => { const g = d.a + cl(this.giroV * t, -0.6, 0.6), X = (P.casa.x + (P.l.front ? deita * P.l.alt * 0.42 + arma * 0.26 * this.h : deita * P.l.alt * 0.16 + senta * P.l3 * 2.1 + arma * 0.16 * this.h)) * k, Z = P.casa.z * k; return [d.x + vx * t + cos(g) * X - sin(g) * Z, d.y + vy * t + sin(g) * X + cos(g) * Z, g]; };
     for (const P of this.pernas) {
       const at = lerp((P.l.front ? f.par : 0) + (P.l.left ? 0 : 0.5), GALOPE[P.nome], M.galope ? this.galope : 0), ph = mod1(this.fase - at), C = P.C;
       if (!P.pe) {
@@ -241,9 +241,9 @@ export class Quadrupede {
         const N = M.nada?.[P.l.front ? 'frente' : 'tras'] || [0, 0.26, 0.3, 0.12]; // remada: centro e curso para a frente, altura e curso da pata
         const fr = nado > 0.5 ? N[0] + cos(rema) * N[1] : (P.l.front ? 0.38 : -0.42 * sobe + 0.06), ba = nado > 0.5 ? N[2] + N[3] * sin(rema) : 0.24 + (P.l.front ? 0.1 * sobe : -0.02);
         const emp = P.l.front ? 0 : cl(vz / 260 + 0.75, -1, 1), fr1 = bote ? lerp(fr, P.l.front ? 0.58 + 0.12 * sobe : emp > 0 ? -0.95 * emp : -0.12 * emp, bote) : fr, ba1 = bote ? lerp(ba, P.l.front ? 0.42 + 0.16 * sobe : 0.2 + 0.12 * max(0, emp), bote) : ba; // bote: corpo esticado, mãos à frente e patas de trás empurrando
-        const X = P.casa.x * k + fr1 * h, Z = P.casa.z * k; P.q.getWorldPosition(a);
-        const s = suave(solto); px = lerp(px, d.x + cx * X - sx * Z, s); py = lerp(py, d.y + sx * X + cx * Z, s); pz = lerp(pz, a.y - h * (1 - ba1), s); pg = d.a; incl = lerp(incl, nado > 0.5 ? 20 + 30 * sin(rema) : (P.l.front ? 25 : 60 + 50 * bote * max(0, emp)), s); if (K) canela = lerp(canela, P.l.front ? 95 : bote ? lerp(105, emp > 0 ? 38 : 120, abs(emp) * bote) : 105, s);
-        if (solto > 0.6) { pe.x = px; pe.y = py; pe.z = chao(px, py); pe.g = d.a; pe.ar = false; pe.u = 0.2; }
+        const X = P.casa.x * k + fr1 * h, Z = P.casa.z * k + (bote && P.l.front ? P.lado * 0.05 * h : 0); P.q.getWorldPosition(a);
+        const s = suave(bote && !P.l.front && vz > 0 ? (solto - 0.55) / 0.4 : solto); px = lerp(px, d.x + cx * X - sx * Z, s); py = lerp(py, d.y + sx * X + cx * Z, s); pz = lerp(pz, a.y - h * (1 - ba1), s); pg = d.a; incl = lerp(incl, nado > 0.5 ? 20 + 30 * sin(rema) : (P.l.front ? 25 : 60 + 50 * bote * max(0, emp)), s); if (K) canela = lerp(canela, P.l.front ? 95 : bote ? lerp(105, emp > 0 ? 38 : 120, abs(emp) * bote) : 105, s);
+        if (solto > (bote && !P.l.front ? 0.95 : 0.6)) { pe.x = px; pe.y = py; pe.z = chao(px, py); pe.g = d.a; pe.ar = false; pe.u = 0.2; }
       }
       // troca brusca (parou no meio do passo, pata que teve de sair antes da hora): a diferença some em um décimo de segundo
       const u = P.ult, nx = px - d.x, ny = py - d.y;

@@ -27,7 +27,7 @@ export const SPECIES = {
     nome: 'Onça-pintada', marcha: 'onca', biped: false, rig: 'onca', ring: 260, leap: true, crouch: true, temeFogo: true, brilho: true, turn: 3.5, hp: 90, carne: 4, length: 120, walk: 85, run: 420, aggressive: true, habitat: 'mata', bite: 15, aviso: 0.85, folego: 1.5,
     orelhas: [[0.357, 0.384, 0.087, 0.362, 0.426, 0.104], [0.376, 0.384, -0.076, 0.389, 0.431, -0.081]],
     bodyW: 16, bodyH: 20, galopa: true, onda: 25,
-    deita: 0.4, virilha: [-0.15, 0.2, 0.19], olhos: { raio: 0.0125, fundo: 0.38, frente: 1.5, cor: '#8a7426', em: [[-0.049, 0.35, 0.441, 1], [0.044, 0.348, 0.441, -1]] },
+    deita: 0.4, virilha: [-0.15, 0.2, 0.19], olhos: { raio: 0.0125, fundo: 0.38, frente: 1.5, cor: '#8a7426', em: [[-0.049, 0.35, 0.441, 1], [0.03, 0.348, 0.451, -1, 0.64]] },
     tinta: [0.66, 0.74, 0.88], pelo: { compr: 0.85, fio: 0.2, cai: 1.1, nu: NU_ONCA }, pele: { tam: 3.5, forca: 0.25, rugas: 0.3, liso: LISO_ONCA },
   },
   pycno: {
@@ -60,6 +60,7 @@ export const SPECIES = {
 // ---------- um dinossauro ----------
 let NEXT = 1;
 const ARMA = 0.55; // s de aviso antes do bote (sp.aviso muda por espécie)
+const TRAVA = 0.13; // s antes do salto em que a mira de quem avisa já não muda
 export const ABERTA = 1.5; // quanto o golpe vale a mais em quem errou o bote e ainda não se refez
 const suave = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const SUBIDA = 62; // unidades de altura por segundo ao escalar barranco
@@ -260,9 +261,10 @@ export class Dino {
         // corre de lado enquanto ela está no ar escapa; quem fica parado ou só anda, não
         const rumo = Math.atan2(dy, dx);
         this.want = 0;
-        this.a += clamp(angDiff(this.a, rumo), -2.6 * dt, 2.6 * dt);
+        // quem avisa para de se mexer um instante antes e salta para onde o jogador estava ali: já correndo de lado, mesmo na diagonal, dá para escapar
+        if (sp.aviso && this.timer < TRAVA) this.ate ??= dp; else { this.ate = null; this.a += clamp(angDiff(this.a, rumo), -2.6 * dt, 2.6 * dt); }
         if (this.timer > 0) break;
-        if (dp < 300 * this.scale && Math.abs(angDiff(this.a, rumo)) < 0.6 && ((sp.aviso && dp < 110) || this.caminhoLivre(world, this.a, dp))) this.salta(dp - 0.35 * (sp.length || 40) * this.scale); // cai com as patas no jogador, não o corpo por dentro dele
+        if (dp < 300 * this.scale && Math.abs(angDiff(this.a, rumo)) < 0.6 && ((sp.aviso && dp < 110) || this.caminhoLivre(world, this.a, dp))) this.salta((this.ate ?? dp) - 0.35 * (sp.length || 40) * this.scale); // cai com as patas no jogador, não o corpo por dentro dele
         else this.setState('retreat', 1.2);
         break;
       }
@@ -536,13 +538,13 @@ export class Dino {
     // corpo do aviso: 'prepara' junta a pose, 'treme' é o sapateado das patas de trás, que para um instante antes do salto
     const armando = this.state === 'arma' && this.sp.aviso ? 1 - this.timer / this.sp.aviso : -1, vai = (n, alvo, r) => { this[n] = (this[n] || 0) + (alvo - (this[n] || 0)) * (1 - Math.exp(-dt * r)); };
     if (this.sp.aviso) {
-      vai('prepara', armando >= 0 ? 1 + 0.25 * suave(0.78, 0.95, armando) : 0, armando >= 0 ? 10 : 16);
+      vai('prepara', armando >= 0.08 ? 1 + 0.25 * suave(0.78, 0.95, armando) : 0, armando >= 0 ? 10 : 16);
       vai('treme', armando >= 0 ? suave(0.12, 0.3, armando) * (1 - suave(0.7, 0.82, armando)) : 0, 24);
       vai('arfa', this.state === 'cansa' ? 1 : 0, this.state === 'cansa' ? 7 : 4);
       this.passinho = (this.passinho || 0) + dt * 3.4; this.baque = (this.baque || 0) * Math.exp(-dt * 6);
     }
     this.fisgada = (this.fisgada || 0) * Math.exp(-dt * 9);
-    const crouchT = this.state === 'cansa' ? 0.45 : this.sp.crouch && (this.state === 'stalk' || this.state === 'roar') ? 1 : this.state === 'ronda' ? (this.ronda?.junto ? 0.7 : 0) : this.state === 'arma' ? 1.5 : 0; // antes do bote, bem mais baixa
+    const crouchT = this.state === 'cansa' ? 0.85 : this.sp.crouch && (this.state === 'stalk' || this.state === 'roar') ? 1 : this.state === 'ronda' ? (this.ronda?.junto ? 0.7 : 0) : this.state === 'arma' ? 1.5 : 0; // antes do bote, bem mais baixa
     this.crouch = (this.crouch || 0) + (crouchT - (this.crouch || 0)) * (1 - Math.exp(-dt * (this.state === 'arma' ? 9 : this.state === 'leap' ? 14 : 4)));
     const sp = this.sp;
     const acc = this.sp.presa && this.state === 'flee' ? this.sp.arranque || 1100 : this.state === 'leap' ? 2600 : this.state === 'arma' || this.state === 'cansa' ? 800 : this.want > this.speed ? 260 : 380; // no bote o impulso das patas traseiras vem de uma vez

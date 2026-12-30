@@ -101,9 +101,9 @@ export class RigBody {
     }
     // olhos de verdade, onde a escultura só tem o olho pintado
     this.globos = [];
-    for (const [x, y, z, lado] of sp.olhos?.em || []) {
+    for (const [x, y, z, lado, fundo] of sp.olhos?.em || []) {
       const fora = this.side.clone().multiplyScalar(lado).addScaledVector(this.fwd, sp.olhos.frente ?? 0.45), r = sp.olhos.raio * this.len;
-      this.globos.push(globo(this.bones.Head_2 || this.bones.Head_1 || this.bones.Head_0, new THREE.Vector3(x, y, z).multiplyScalar(this.len).addScaledVector(fora, -r * (sp.olhos.fundo ?? 0.45)), fora, r, sp.olhos));
+      this.globos.push(globo(this.bones.Head_2 || this.bones.Head_1 || this.bones.Head_0, new THREE.Vector3(x, y, z).multiplyScalar(this.len).addScaledVector(fora, -r * (fundo ?? sp.olhos.fundo ?? 0.45)), fora, r, sp.olhos));
     }
     // cada osso: eixo do "lado" e do "cima" no espaço local do osso (para girar no plano certo)
     const rootInv = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
@@ -233,7 +233,7 @@ export class RigBody {
     // aviso do bote: peito no chão e anca alta; sem fôlego: a frente cede. O ofegar sobe e desce o corpo
     const arma = d.dead ? 0 : d.prepara || 0, arfa = d.dead ? 0 : d.arfa || 0, treme = d.dead ? 0 : d.treme || 0, sapateia = Math.sin((d.passinho || 0) * Math.PI * 2) * treme, sopro = Math.sin(d.t * 17) * arfa;
     leapPitch += -0.2 * arma - 0.05 * arfa;
-    this.group.position.y += (sopro * 0.008 - 0.09 * (d.baque || 0)) * this.height * k;
+    this.group.position.y += (sopro * 0.016 - 0.09 * (d.baque || 0)) * this.height * k;
     // sentada nas ancas (cutia): o tronco gira para trás e vai para a frente, de modo que a bacia desce no lugar
     const senta = sp.senta ? (d.senta || 0) * (d.dead ? Math.exp(-d.deadT * 6) : 1) : 0;
     if (senta) { this.group.position.x += fx * sp.senta.avanca * L * senta; this.group.position.z += fy * sp.senta.avanca * L * senta; this.group.position.y += (G(d.x + fx * sp.senta.avanca * L * senta, d.y + fy * sp.senta.avanca * L * senta) - G(d.x, d.y)) - sp.senta.desce * L * senta; }
@@ -257,8 +257,8 @@ export class RigBody {
       Q.tronco(vivo * (1 - d.rest) * (1 - 0.6 * d.swim) * (1 - senta));
       if (sp.aviso) {
         // lombo: recolhido antes do salto, esticado na subida, recolhido outra vez no baque
-        const dobra = 1.1 * arma + 0.8 * (d.baque || 0) - 1.5 * (this.estica = (this.estica || 0) + ((d.jz > 0 ? clamp((d.vz || 0) / 160 + 0.4, 0, 1) : 0) - (this.estica || 0)) * (1 - Math.exp(-dt * 18)));
-        this.costas.forEach((b, i) => { this.rot(b, 'sideAxis', (i < 2 ? 1 : -1) * dobra * 0.1 + (i === 3 ? sopro * 0.03 : 0)); this.rot(b, 'frenteAxis', (d.fisgada || 0) * 0.07); });
+        const dobra = 1.1 * arma + 0.8 * (d.baque || 0) - 2.2 * (this.estica = (this.estica || 0) + ((d.jz > 0 ? clamp((d.vz || 0) / 160 + 0.4, 0, 1) : 0) - (this.estica || 0)) * (1 - Math.exp(-dt * 18)));
+        this.costas.forEach((b, i) => { this.rot(b, 'sideAxis', (i < 2 ? 1 : -1) * dobra * 0.1 + (i === 3 ? sopro * 0.03 : 0)); this.rot(b, 'frenteAxis', (d.fisgada || 0) * 0.07); if (i) this.rot(b, 'upAxis', this.vira * 0.3 * arfa / 3); });
         this.rot(this.costas[0], 'upAxis', sapateia * 0.1); this.rot(this.costas[0], 'frenteAxis', sapateia * 0.07); this.rot(this.costas[2], 'upAxis', -sapateia * 0.12); this.rot(this.costas[2], 'frenteAxis', -sapateia * 0.07);
       }
       if (senta) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', [0.34, -0.3, -0.3][i] * senta - [0, 0.13, 0.13][i] * (d.fareja || 0))); // lombo arredondado: a bacia tomba para trás, o peito volta para a frente
@@ -280,19 +280,19 @@ export class RigBody {
     if (!this.spine) this.tail.forEach((b, i) => {
       const w = Math.sin((this.abana || 0) - i * 0.9) * (0.1 + 0.06 * i);
       this.rot(b, 'upAxis', w + this.turn * (0.4 + i * 0.3));
-      this.rot(b, 'sideAxis', -d.rest * 0.15 - arma * [0.75, 0.1, -0.3][i] + arfa * 0.12);
+      this.rot(b, 'sideAxis', -d.rest * 0.15 - arma * [0.75, 0.1, -0.3][i] + arfa * [0.3, 0.12, 0][i]);
       if (arma > 0.01) this.rot(b, 'upAxis', Math.sin(d.t * 15 - i * 1.1) * [0.04, 0.16, 0.42][i] * arma); // a cauda chicoteia da metade para a ponta
     });
     this.orelha = (this.orelha || 0) + (clamp(arma + 0.45 * arfa + (d.jz > 0 ? 1 : 0), 0, 1) - (this.orelha || 0)) * (1 - Math.exp(-dt * 14));
-    this.orelhas.forEach((b, i) => { const v = this.orelha; this.rot(b, 'sideAxis', v * 1.35); this.rot(b, 'frenteAxis', (i ? 1 : -1) * v * 0.6); });
+    this.orelhas.forEach((b, i) => { const v = this.orelha; this.rot(b, 'sideAxis', v * 1.7); this.rot(b, 'frenteAxis', (i ? 1 : -1) * v * 0.75); });
     // pescoço e cabeça: rugido ergue, pastar abaixa, olha em volta parado
     const roar = d.state === 'roar' && !sp.crouch ? 1 : 0, eat = d.state === 'eat' ? 1 : 0;
     // rodeando: cabeça baixa e fixa no alvo
     const stalkHead = d.state === 'stalk' || d.state === 'ronda' ? -0.15 : 0;
-    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead + 0.16 * arma - 0.5 * arfa - senta * (sp.senta?.gira || 0) * (1 - 0.2 * (1 - (d.maos || 0))) * (0.86 + 0.62 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
+    const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead + 0.16 * arma - 0.36 * arfa - 0.22 * (this.estica || 0) - senta * (sp.senta?.gira || 0) * (1 - 0.2 * (1 - (d.maos || 0))) * (0.86 + 0.62 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
     this.look += (pitchT - this.look) * (1 - Math.exp(-dt * 5));
     // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta
-    const yawT = d.olha != null && !d.dead ? clamp(-d.olha, -1.1, 1.1) * (1 - 0.6 * run) : Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);
+    const yawT = d.olha != null && !d.dead ? clamp(-d.olha, -1.1 + 0.55 * arfa, 1.1 - 0.55 * arfa) * (1 - 0.6 * run) : Math.sin(d.t * 0.4 + d.id) * 0.25 * (1 - moving);
     this.vira = (this.vira || 0) + (yawT - (this.vira || 0)) * (1 - Math.exp(-dt * (arma ? 10 : 3.5)));
     const shake = roar && d.timer < 1.3 && d.timer > 0.2 ? Math.sin(d.t * 34) * 0.06 : 0;
     this.neck.forEach((b) => {
