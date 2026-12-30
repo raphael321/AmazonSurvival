@@ -12,6 +12,7 @@ const COLDRE = {
   espada: ['Hips', [0.19, 1.03, 0.07], [0.05, -0.86, -0.5], [0, 0.5, -0.86]],
   machado: ['Spine2', [-0.12, 1.43, -0.165], [0.3, -0.95, 0], [0.95, 0.3, 0]],
   lanca: ['Spine2', [0.07, 0.98, -0.165], [-0.28, 0.96, 0], [-0.96, -0.28, 0]],
+  picareta: ['Spine2', [-0.12, 1.40, -0.165], [0.3, -0.95, 0], [0.95, 0.3, 0]],
   arco: ['Spine2', [0.02, 1.28, -0.185], [-0.4, 0.92, 0], [0, 0, 1]],
 };
 
@@ -42,7 +43,7 @@ export class Maos {
   atualiza(p) {
     const a = p.attack, G = a && a.golpe, livre = !!(G && G.livre), arma = p.weapon || 'facao';
     const fora = livre && a.t > G.guardou && a.t < G.saca; // entre guardar e sacar
-    for (const n in this.coldre) this.coldre[n].visible = (fora || !!p.monta?.pose) && n === arma && !p.semArma;
+    for (const n in this.coldre) this.coldre[n].visible = (fora || !!p.monta?.pose || !!p.escalada || !!p.salta?.corda) && n === arma && !p.semArma;
     const c = this.coldre[arma]; if (c?.userData.sela) c.quaternion.slerpQuaternions(c.userData.pe, c.userData.sela, p.monta?.pose ? THREE.MathUtils.smoothstep(p.monta.pose.u, 0.3, 0.8) : 0);
     for (const n in this.coisas) {
       const o = this.coisas[n], s = G && (a.segura || G.segura)?.find((q) => q.o === n && a.t >= q.de && a.t < q.ate);

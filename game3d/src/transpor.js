@@ -54,9 +54,9 @@ export function tenta(world, p, dt, quer, pediu) {
 }
 
 /** Onde dá para subir à frente: beira, lugar das mãos e lugar de ficar em pé. null se não dá. Vale tronco, pedra e barranco. */
-export function beiraDeSubir(world, p, dx, dy, alcance) {
+export function beiraDeSubir(world, p, dx, dy, alcance, dados = null) { // dados: corpos já escolhidos, para medir longe do jogador
   if (p.subsolo) return null;
-  const F = world.physics, corpos = F.bodiesNear(p.x + dx * 60, p.y + dy * 60, 200).filter((b) => !b.ponte), teto = p.z + SOBE[1] + 1.9 * M;
+  const F = world.physics, corpos = dados || F.bodiesNear(p.x + dx * 60, p.y + dy * 60, 200).filter((b) => !b.ponte), teto = p.z + SOBE[1] + 1.9 * M;
   // de cima para baixo: galho ou pedra sobre a beirada conta como altura, então só passa quem cabe em pé
   const alt = (s, l = 0) => { const x = p.x + dx * s - dy * l, y = p.y + dy * s + dx * l; let h = world.field.H(x, y); for (const b of corpos) h = Math.max(h, F.alturaEm(b, x, y, teto)); return h - p.z; };
   let perto = null, sobe = null;
@@ -101,18 +101,26 @@ export function escala(world, p, quer) {
     const g = Math.max(-0.7, Math.min(0.7, -Math.atan2(e - d, 20))), cx = Math.cos(g), sx = Math.sin(g), nx = dx * cx - dy * sx, ny = dx * sx + dy * cx, c2 = beiraDeSubir(world, p, nx, ny, 60);
     if (c2) { dx = nx; dy = ny; c = c2; }
   }
-  const lado = 0.21 * M, perfil = []; for (let s = -30; s <= c.fim + 40; s += 3) perfil.push([s / M, (c.alt(s) + p.z) / M]);
-  const T = c.topo / M, dura = 1.35 + Math.max(0, T - 0.9) * 0.42;
-  const S = (p.salta = { id: {}, modo: 'sobe', t: 0, dura, livre: p.weapon === 'arco' ? 1 : -1, x0: p.x, y0: p.y, z0: p.z, z1: p.z + c.topo, dx, dy, D: c.fim, v0: 0, v1: 0, s: 0,
-    perto: c.perto / M, longe: c.fim / M + 1, topo: (p.z + c.topo) / M, chao0: p.z / M, chao1: (p.z + c.topo) / M, fim: c.fim / M, perfil,
-    maos: { Left: { x: lado / M, y: (p.z + c.alt(c.mao, -lado)) / M, s: c.mao / M }, Right: { x: -lado / M, y: (p.z + c.alt(c.mao, lado)) / M, s: c.mao / M } } });
-  // encosta, sobe rente à beira e só depois avança
-  const rente = c.perto - (0.34 - 0.06 * Math.max(0, Math.min(1, (1.6 - T) / 0.7))) * M;
-  S.anda = curva([[0, [0]], [0.2, [rente]], [0.5, [rente + 0.04 * M]], [0.61, [rente + 0.12 * M]], [0.73, [c.perto + (c.fim - c.perto) * 0.4]], [0.88, [c.fim - 1]], [1, [c.fim]]]);
-  S.corpoEm = (t) => caminho(S, t) / M;
+  p.salta = planoDeSubir(p, c, dx, dy);
   p.empurra = 0;
   return true;
 }
+
+/** Plano da subida: quem está em p sobe na beira c (de beiraDeSubir). corda = vem pendurado, com o corpo já na altura e à distância certas. */
+export function planoDeSubir(p, c, dx, dy, corda = false) {
+  const lado = 0.21 * M, perfil = []; for (let s = -30; s <= c.fim + 40; s += 3) perfil.push([s / M, (c.alt(s) + p.z) / M]);
+  const T = c.topo / M, dura = 1.35 + Math.max(0, T - 0.9) * 0.42;
+  const S = { id: {}, modo: 'sobe', t: 0, dura, livre: p.weapon === 'arco' ? 1 : -1, x0: p.x, y0: p.y, z0: p.z, z1: p.z + c.topo, dx, dy, D: c.fim, v0: 0, v1: 0, s: 0,
+    corda, perto: c.perto / M, longe: c.fim / M + 1, topo: (p.z + c.topo) / M, chao0: p.z / M, chao1: (p.z + c.topo) / M, fim: c.fim / M, perfil,
+    maos: { Left: { x: lado / M, y: (p.z + c.alt(c.mao, -lado)) / M, s: c.mao / M }, Right: { x: -lado / M, y: (p.z + c.alt(c.mao, lado)) / M, s: c.mao / M } } };
+  // encosta, sobe rente à beira e só depois avança
+  const rente = c.perto - (0.34 - 0.06 * Math.max(0, Math.min(1, (1.6 - T) / 0.7))) * M;
+  S.anda = curva(corda ? [[0, [0]], [NA_CORDA, [0]], [0.5, [Math.max(0, rente + 0.04 * M)]], [0.61, [Math.max(2, rente + 0.12 * M)]], [0.73, [c.perto + (c.fim - c.perto) * 0.4]], [0.88, [c.fim - 1]], [1, [c.fim]]] : [[0, [0]], [0.2, [rente]], [0.5, [rente + 0.04 * M]], [0.61, [rente + 0.12 * M]], [0.73, [c.perto + (c.fim - c.perto) * 0.4]], [0.88, [c.fim - 1]], [1, [c.fim]]]);
+  S.corpoEm = (t) => caminho(S, t) / M;
+  return S;
+}
+/** Fração da subida em que as mãos já estão na beira e os pés na parede: é por aqui que se entra vindo da corda. */
+export const NA_CORDA = 0.25;
 
 export function comeca(p, c) {
   const livre = p.weapon === 'arco' ? 1 : -1, lado = -livre * 0.23 * M; // a mão da arma fica livre; a outra apoia
@@ -141,7 +149,7 @@ export function avanca(p, dt) {
   const t = S.t, s = caminho(S, t), v = (s - S.s * M) / Math.max(dt, 1e-4);
   S.s = s / M;
   p.x = S.x0 + S.dx * s; p.y = S.y0 + S.dy * s;
-  const k = Math.max(0, Math.min(1, S.modo === 'sobe' ? (t - 0.2) / 0.62 : (t - 0.3) / 0.5)); p.z = S.z0 + (S.z1 - S.z0) * k * k * (3 - 2 * k);
+  const k = Math.max(0, Math.min(1, S.modo === 'sobe' ? (S.corda ? (t - NA_CORDA) / (0.82 - NA_CORDA) : (t - 0.2) / 0.62) : (t - 0.3) / 0.5)); p.z = S.z0 + (S.z1 - S.z0) * k * k * (3 - 2 * k);
   p.vx = S.dx * v; p.vy = S.dy * v; p.vz = 0; p.grounded = true;
   p.angle = Math.atan2(S.dy, S.dx);
   p.running = S.modo !== 'anda' && S.modo !== 'sobe';
