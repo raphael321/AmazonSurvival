@@ -27,13 +27,16 @@ function degraus(v, de, passo, quanto) {
   return lerp(v, de + passo * (i + sm(0, 0.34, t - i)), quanto);
 }
 
+// [x, y, piso] no mapa do jogo; em outro mapa caem fora da caverna e não fazem nada
+const NICHOS = [[1724, -1160, -490], [1722, -1215, -508], [1280, -619, -280]];
+
 export class Gruta {
   /** caminho: [{x, y, floor, dir}] do túnel; salao: {x, y, floor, r, h}; raio do túnel; H(x, y): altura do terreno por cima */
   constructor(caminho, salao, raio, H) {
     this.caminho = caminho; this.salao = salao; this.raio = raio; this.H = H;
     this.s = [0]; for (let i = 1; i < caminho.length; i++) this.s.push(this.s[i - 1] + Math.hypot(caminho[i].x - caminho[i - 1].x, caminho[i].y - caminho[i - 1].y));
     this.semente = Math.round(Math.abs(caminho[0].x * 7 + caminho[0].y * 13)) % 997;
-    this.blocos = []; this.bolsos = []; this.camaras = []; this.galerias = [];
+    this.blocos = []; this.calcos = []; this.bolsos = []; this.camaras = []; this.galerias = [];
     const fim = caminho[caminho.length - 3], S = this.semente, { x, y, floor, r } = salao;
     this.entra = Math.atan2(fim.y - y, fim.x - x);
     // o salão é a soma de um vão grande com três baias mais baixas: nenhum lado é igual ao outro
@@ -134,11 +137,22 @@ export class Gruta {
       const q = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(0, Math.max(qx, qy, qz)) - 0.14 * C + 4 * (ruido(x / 17, y / 17, z / 17) - 0.5);
       d = corta(d, -q, 5);
     }
+    for (const c of this.calcos) {
+      const l = Math.hypot(x - c.x, y - c.y); if (l > 90 || z > c.z + 8 || z < c.z - 170) continue;
+      d = corta(d, this.semCalco(x, y, c.z) - 3 - 110 * sm(26, 70, l), 5);
+    }
     for (const b of this.bolsos) { // onde cada pedaço de minério está encaixado
       const X = x - b.x, Y = y - b.y, Z = z - b.z, q = X * X + Y * Y + Z * Z; if (q < b.r * b.r * 5) d = junta(d, Math.sqrt(q) - b.r, 4);
     }
     return d;
   }
+
+  semCalco(x, y, z) { const c = this.calcos; this.calcos = []; const d = this.d(x, y, z); this.calcos = c; return d; }
+
+  /** Recuos da parede até o peito com rocha na altura da cabeça, onde o corpo entrava e não saía andando: ali a parede desce reta
+   *  desde a altura da cabeça. Só os que prendem (tools/estudio/nichos.mjs acha). Vem depois da escolha dos veios e longe deles:
+   *  minério que muda de lugar estraga o jogo salvo. */
+  calca() { for (const [x, y, z] of NICHOS) { const chao = this.d(x, y, z + 45) < 0 ? this.chao(x, y, z + 45) : null; if (chao !== null) this.calcos.push({ x, y, z: chao + 94 }); } }
 
   /** Para que lado a rocha se abre (normal para dentro do ar). */
   normal(x, y, z, e = 5) {
