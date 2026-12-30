@@ -28,7 +28,7 @@ compara('altura do pulo', TAXAS.map((h) => roda(plano, h, 1, (t, p, ini) => ({ d
 // ladeiras: em muitos pontos do mapa, até onde se sobe em 1,5 s
 {
   const casos = []; for (let k = 0; casos.length < 60 && k < 40000; k++) { const x = (k * 137.7) % 6000 - 3000, y = (k * 91.3) % 6000 - 3000, h = f.H(x, y), s = f.slope(x, y); if (h > 5 && s > 0.8 && s < 3) { const gx = f.H(x + 8, y) - f.H(x - 8, y), gy = f.H(x, y + 8) - f.H(x, y - 8), l = Math.hypot(gx, gy); casos.push([x, y, h, gx / l, gy / l]); } }
-  const M = { field: f, params: W.params, resolve: (e, rad, px, py) => W.resolve.call({ field: f, params: W.params, physics: { bodiesNear: () => [] }, colliders: () => [] }, e, rad, px, py), stepZ: (e) => Math.max(0, f.H(e.x, e.y)) };
+  const M = { field: f, params: W.params, resolve: (e, rad, px, py) => W.resolve.call({ field: f, params: W.params, physics: { bodiesNear: () => [] }, empurraDoTronco: () => false }, e, rad, px, py), stepZ: (e) => Math.max(0, f.H(e.x, e.y)) };
   const sobe = [30, 60, 144].map((hz) => casos.map(([x, y, h, gx, gy]) => roda(M, hz, 1.5, () => ({ dir: [gx, gy] }), x, y, h)).map((r) => Math.hypot(r.x, r.y)));
   const dif = casos.map((_, i) => Math.abs(sobe[1][i] - sobe[2][i])), n = dif.filter((d) => d > 12).length;
   diz(n <= casos.length * 0.05, `ladeiras: ${n} de ${casos.length} terminam a mais de 12 unidades entre 60 e 144 quadros (média andada ${sobe.map((l) => (l.reduce((a, b) => a + b, 0) / l.length).toFixed(1)).join(' | ')} a 30 | 60 | 144)`);

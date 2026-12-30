@@ -3,9 +3,25 @@ import { TerrainStreamer } from './terrain3d.js';
 import { PropPool } from './props3d.js';
 import { Bridges } from './bridges3d.js';
 import { Physics } from './physics3d.js';
+import { TRONCOS, FAIXAS } from './troncos.js';
 
 // ajustes que não mexem no relevo: a trilha continua valendo quando só eles mudam
 const SEM_RELEVO = new Set(['forestTrees', 'bush', 'deco', 'camu', 'rock', 'bridges', 'bridgeSpan', 'cliffs', 'build', 'blackWater', 'forestAmount', 'forestScale', 'corpo', 'aguaReal']);
+
+const FOLGA_TRONCO = 180; // a sapopema mais comprida da samaúma, com o corpo encostado
+const _tc = [];
+/** Círculos do tronco na altura do corpo de quem está em z (joelho ao peito): [x, y, raio, ...] no mundo. A lista é reaproveitada. */
+function formaDoTronco(p, z) {
+  _tc.length = 0;
+  const F = TRONCOS[p.sp];
+  if (!F) { _tc.push(p.x, p.y, p.collider); return _tc; }
+  const k = 48 * p.s, h0 = (z + 24 - p.z) / k, h1 = (z + 76 - p.z) / k, c = Math.cos(p.rot), s = Math.sin(p.rot), n = FAIXAS.length;
+  for (let i = 0; i < n; i++) {
+    if ((i > 0 && FAIXAS[i - 1] > h1) || (i < n - 1 && FAIXAS[i] < h0)) continue;
+    for (let q = 0, l = F[i]; q < l.length; q += 3) _tc.push(p.x + (l[q] * c + l[q + 1] * s) * p.s, p.y + (l[q + 1] * c - l[q] * s) * p.s, l[q + 2] * p.s);
+  }
+  return _tc;
+}
 
 // Mundo 3D com a MESMA interface que o Player e a Capybara do 2D usam
 // (resolve, isFree, groundZ, findSpawn): a lógica deles roda aqui sem mudanças.
@@ -74,14 +90,44 @@ export class World3D {
     return this.field.slope(x, y) <= this.params.maxSlope;
   }
 
-  colliders(x, y) {
-    const near = this.streamer.propsNear(x, y, 160);
-    for (const p of this.extras) if (Math.abs(p.x - x) < 200 && Math.abs(p.y - y) < 200) near.push(p);
-    return near.filter((p) => p.collider && !this.cut.has(p.id));
+  /** Há tronco a menos de rad deste ponto, para um corpo em pé na altura z? */
+  noTronco(x, y, z, rad) {
+    if (this.cave && this.cave.inside(x, y, z)) return false; // as árvores estão lá em cima
+    for (const p of this.streamer.propsNear(x, y, FOLGA_TRONCO)) {
+      if (!p.collider || this.cut.has(p.id)) continue;
+      const T = formaDoTronco(p, z);
+      for (let i = 0; i < T.length; i += 3) if (Math.hypot(x - T[i], y - T[i + 1]) < T[i + 2] + rad) return true;
+    }
+    return false;
+  }
+
+  // Tronco pela forma dele, não por um círculo só: entre as sapopemas da samaúma se entra, e nelas se bate
+  empurraDoTronco(e, rad, px, py) {
+    const z = e.z || 0, perto = this.streamer.propsNear(e.x, e.y, FOLGA_TRONCO).filter((p) => p.collider && !this.cut.has(p.id) && Math.hypot(p.x - e.x, p.y - e.y) < (p.sp === 'sumauma' ? 145 : 70) * p.s + rad + 34);
+    if (!perto.length) return false;
+    const T = []; for (const p of perto) for (const v of formaDoTronco(p, z)) T.push(v);
+    // passo comprido (empurrão de bicho) vai em pedaços: senão pulava uma raiz fina
+    const X = e.x, Y = e.y, n = Math.min(12, Math.ceil(Math.hypot(X - px, Y - py) / 8)) || 1;
+    let x = px, y = py, tocou = false;
+    for (let k = 0; k < n; k++) {
+      x += (X - px) / n; y += (Y - py) / n;
+      for (let volta = 0; volta < 3; volta++) {
+        let mexeu = false;
+        for (let i = 0; i < T.length; i += 3) {
+          const dx = x - T[i], dy = y - T[i + 1], m = T[i + 2] + rad, d = Math.hypot(dx, dy);
+          if (d >= m - 0.01 || d < 0.001) continue;
+          x = T[i] + (dx / d) * m; y = T[i + 1] + (dy / d) * m; mexeu = tocou = true;
+        }
+        if (!mexeu) break;
+      }
+    }
+    if (tocou) { e.x = x; e.y = y; }
+    return tocou;
   }
 
   resolve(e, rad, px, py) {
     if (e.noclip) return;
+    const pedido = Math.hypot(e.x - px, e.y - py);
     const bodies = this.physics.bodiesNear(e.x, e.y);
     const z = e.z || 0;
     // pisável: terreno bom OU uma malha embaixo do pé (tabuleiro da ponte sobre o rio)
@@ -90,7 +136,9 @@ export class World3D {
     // água é atravessável a nado; a altura que conta é a da superfície (0) sobre a água
     const surf = (x, y) => Math.max(0, this.field.H(x, y));
     const hHere = surf(px, py);
+    const naGruta = !!this.cave && this.cave.inside(px, py, z);
     const climbOk = (x, y) => {
+      if (naGruta) return true;
       if (bodies.length > 0 && this.physics.hasFooting(x, y, z, bodies)) return true; // ponte, pedra, etc.
       const step = Math.hypot(x - px, y - py);
       // nadando dá para escalar a margem para sair do rio
@@ -108,22 +156,30 @@ export class World3D {
       else if (ok(px, e.y)) e.x = px;
       else { e.x = px; e.y = py; }
     }
-    for (const c of this.colliders(e.x, e.y)) {
-      const dx = e.x - c.x, dy = e.y - c.y;
-      const d = Math.hypot(dx, dy), m = c.collider + rad;
-      if (d < m && d > 0.001) {
-        const nx = c.x + (dx / d) * m, ny = c.y + (dy / d) * m;
-        if (ok(nx, ny)) { e.x = nx; e.y = ny; } else { e.x = px; e.y = py; }
-      }
-    }
+    // na caverna o terreno é o teto e as árvores estão em cima dele: ali só a rocha segura
+    if (!naGruta && this.empurraDoTronco(e, rad, px, py) && !ok(e.x, e.y)) { e.x = px; e.y = py; }
     // paredes, estacas, bancada, pedras: a cápsula é empurrada pela forma real
-    if (bodies.length) this.physics.pushOut(e, rad, e.height || 80, bodies);
+    if (bodies.length) this.batePedra(e, rad, px, py, pedido, bodies, ok);
+  }
+
+  batePedra(e, rad, px, py, pedido, bodies, ok) {
+    const z = e.z || 0, F = this.physics, empurrou = F.pushOut(e, rad, e.height || 80, bodies);
+    // Pedra em ladeira: o corpo sobe mais devagar que o chão, e quem corria encosta acima entrava por baixo da casca e
+    // caía dentro dela. Com a pedra entre o joelho e o peito, espera o corpo subir antes de avançar
+    const dentro = (x, y) => F.pedraNoCorpo(x, y, z, bodies);
+    if (dentro(e.x, e.y) && !dentro(px, py)) {
+      if (!dentro(e.x, py) && ok(e.x, py)) e.y = py; else if (!dentro(px, e.y) && ok(px, e.y)) e.x = px; else { e.x = px; e.y = py; }
+    }
+    // empurrão maior que o passo é a pedra jogando o corpo para o outro lado dela
+    if (empurrou && Math.hypot(e.x - px, e.y - py) > pedido + 6 && F.aperto(px, py, z, rad, e.height || 80, bodies) < 3) { e.x = px; e.y = py; }
+    // fenda mais estreita que o corpo: não entra (as duas paredes o seguravam e nenhum rumo o soltava)
+    if (empurrou && F.aperto(e.x, e.y, z, rad, e.height || 80, bodies) > Math.max(1.5, F.aperto(px, py, z, rad, e.height || 80, bodies) + 0.2)) { e.x = px; e.y = py; }
   }
 
   isFree(x, y, rad) {
     for (const [dx, dy] of [[-rad, 0], [rad, 0], [0, -rad], [0, rad], [0, 0]]) if (!this.walkable(x + dx, y + dy)) return false;
     if (this.field.H(x, y) < 2) return false;
-    return this.colliders(x, y).every((c) => Math.hypot(x - c.x, y - c.y) > c.collider + rad);
+    return !this.noTronco(x, y, this.groundZ(x, y), rad);
   }
 
   findSpawn(x, y) {
