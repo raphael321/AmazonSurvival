@@ -150,6 +150,7 @@ export class Montaria {
     const x0 = c.x, y0 = c.y, z0 = c.z;
     c.height = anda ? 108 : this.altura || c.height;
     c.x += c.vx * dt; c.y += c.vy * dt;
+    const G = anda && this.golpe; if (G) { c.x += G.x * dt; c.y += G.y * dt; const k = Math.exp(-dt * 9); G.x *= k; G.y *= k; if (Math.hypot(G.x, G.y) < 4) this.golpe = null; }
     if (anda) {
       W.resolve(c, 16, x0, y0);
       this.peito(dt);
@@ -188,8 +189,8 @@ export class Montaria {
     const p = this.player, c = this.capy, dx = p.x - this.eu[0], dy = p.y - this.eu[1]; if (!dx && !dy) return;
     const x = c.x, y = c.y; c.x += dx; c.y += dy; this.world.resolve(c, 16, x, y); p.x += c.x - x - dx; p.y += c.y - y - dy; this.eu = [p.x, p.y]; this.v *= 0.9;
   }
-  /** Mordida: o golpe empurra os dois e ninguém cai. */
-  apanha(kx, ky) { if (!this.ativo) return; const c = this.capy, x = c.x, y = c.y; c.x += kx * 14; c.y += ky * 14; this.world.resolve(c, 16, x, y); this.v *= 0.55; }
+  /** Mordida: o golpe empurra os dois por um instante e ninguém cai. */
+  apanha(kx, ky) { if (!this.ativo) return; this.golpe = { x: kx * 130, y: ky * 130 }; this.v *= 0.55; }
 
   /** Depois do corpo do bicho se mexer: entrega a pose à pessoa. Subindo e descendo a mão tem o lombo de verdade para segurar. */
   pose() {
