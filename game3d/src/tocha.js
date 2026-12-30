@@ -68,7 +68,7 @@ export class Tocha {
       if (!q) { this.som.toca('vento', 0.45, 0.5); return; }
       if (porque === 'nada') porque = q;
     }
-    this.avisa({ nada: 'Aqui não há mato para queimar', limpo: 'Terreiro limpo: o fogo não pega perto das construções', queimado: 'Aqui já queimou', molhado: CLIMA.molhado > 0.2 ? 'O mato está molhado: não pega' : 'O mato ainda está verde: não pega sem uns dias de sol' }[porque], '#d8c9a0', 2.8);
+    this.avisa({ nada: 'Aqui não há mato para queimar', limpo: 'Terreiro limpo: o fogo não pega perto das construções', queimado: 'Aqui já queimou', molhado: CLIMA.molhado > 0.2 ? 'O mato está molhado: não pega' : 'O mato ainda está verde: só pega depois de umas horas de sol' }[porque], '#d8c9a0', 2.8);
   }
 
   get dica() {
@@ -83,7 +83,8 @@ export class Tocha {
   update(dt) {
     const p = this.player, g = this.playerMesh.armas?.tocha;
     if (this.acesa) {
-      if (this.inv.id !== 'tocha' || this.inv.vazia) this.apaga();
+      this.fora = this.naMao ? 0 : (this.fora || 0) + dt; // trocar de arma não apaga na hora
+      if (this.fora > 25) this.apaga('A tocha guardada apagou');
       else if (p.swimming || p.z < -40 && !p.subsolo) this.apaga('A água apagou a tocha');
       else {
         this.agua = Math.max(0, this.agua + dt * (p.subsolo ? -0.2 : CLIMA.chuva > 0.25 ? 0.16 * CLIMA.chuva : -0.1));

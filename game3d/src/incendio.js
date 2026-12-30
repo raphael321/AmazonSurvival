@@ -63,10 +63,10 @@ void main() {
   float pe = min(abs(u), min(abs(u - 0.55 + 0.2 * m.y), abs(u + 0.52 + 0.2 * g.y)) + 0.10 + 0.5 * y);
   float larg = 0.46 * pow(max(1.0 - y, 0.0), 0.62) * smoothstep(-0.10, 0.10, y) * mix(1.0, smoothstep(-0.02, 0.24, y), vG.y); // a da tocha abraça o chumaço
   float z = 1.0 - pe / max(larg, 0.004) + (m.z * 2.1 + g.z * 1.3 + fi * 1.2) * (0.25 + 1.5 * y);
-  float corpo = smoothstep(0.0, 0.28, z) * smoothstep(1.0, 0.86, abs(vQ.x)) * smoothstep(1.0, 0.72, y - 0.25 * g.z);
+  float corpo = smoothstep(0.0, 0.42, z) * smoothstep(1.0, 0.86, abs(vQ.x)) * smoothstep(1.0, 0.72, y - 0.25 * g.z);
   if (corpo < 0.004) discard;
   float casca = 1.0 - 0.60 * smoothstep(0.10, 0.75, z) * smoothstep(0.10, 0.45, y);
-  float q = clamp(1.04 - 0.98 * y + 0.34 * min(z, 1.2) + 0.55 * m.y, 0.0, 1.0);
+  float q = clamp(1.04 - 0.98 * y + 0.34 * min(z, 1.2) + 0.75 * m.y + 0.42 * fi, 0.0, 1.0);
   vec3 c = mix(vec3(0.55, 0.030, 0.001), vec3(1.0, 0.125, 0.004), smoothstep(0.05, 0.45, q));
   c = mix(c, vec3(1.0, 0.27, 0.014), smoothstep(0.50, 0.92, q));
   c = mix(c, vec3(1.0, 0.42, 0.055), smoothstep(0.86, 1.0, q) * smoothstep(0.4, 0.05, y));
@@ -147,7 +147,12 @@ export class Incendio {
     // raio em tempestade que chega antes da chuva: o mato seco pega
     ouveClima('raio', (r) => { if (r.forca > 0.4 && Math.random() < 0.6) this.acende(r.x, r.y, 'raio'); });
     const w = this.world, antes = w.fogoAfasta; // o bicho que teme fogo não entra na chama do mato (a da fogueira é da noite.js)
-    w.fogoAfasta = (x, y, d) => (antes ? antes(x, y, d) : false) || this.emChamas(x, y);
+    w.fogoAfasta = (x, y, d) => {
+      if (antes && antes(x, y, d)) return true;
+      const T = this.tocha; if (T && T.k > 0.4) { const l = Math.hypot(x - T.x, y - T.y); if (l < 165 && l < Math.hypot(d.x - T.x, d.y - T.y)) return true; } // tocha erguida: ela ronda, mas não chega andando; o bote continua valendo
+      return this.emChamas(x, y) && !this.emChamas(d.x, d.y); // quem foi alcançado pode sair
+    };
+    w.queimado = (x, y) => { const S = this.sim, k = chave(cel(x), cel(y)); return S.acesas.has(k) || S.preto(S.queimadas.get(k)) > 0.35; };
     w.emChamas = (x, y) => this.emChamas(x, y);
   }
 
@@ -251,13 +256,13 @@ export class Incendio {
     for (const c of L) c.d2 = (c.x - c0.x) ** 2 + (c.y - c0.z) ** 2;
     L.sort((a, b) => a.d2 - b.d2); // com fogo demais, quem perde labaredas é o que está longe
     for (const c of L) {
-      const alto = mist(44, 74, c.capim) * (0.55 + 0.45 * c.carga), m = c.d2 > 9e5 ? 2 : c.capim < 0.35 ? 6 : 3; // no folhiço, muitas línguas baixas e finas
+      const alto = mist(44, 74, c.capim) * (0.55 + 0.45 * c.carga), folhas = c.capim < 0.35, junto = folhas ? 0 : 1 - sm(1.6e5, 4e5, c.d2), longe = sm(7e5, 1e6, c.d2), m = longe >= 1 ? 2 : folhas ? 6 : junto > 0 ? 5 : 3, H = c.alturas ||= []; // no folhiço, muitas línguas baixas e finas
       for (let q = 0; q < m && n < CHAMAS; q++) {
         const a = fixo(c.i, c.j, q), b = fixo(c.i, c.j, q + 9), s = fixo(c.i, c.j, q + 19), x = c.x + (a - 0.5) * 40, y = c.y + (b - 0.5) * 40;
         // cada labareda acende e morre na sua hora dentro da célula
-        const f = lim(c.f * 1.35 - 0.38 * s) * (0.6 + 0.6 * s); if (f < 0.03) continue;
-        F.set([x, this.world.field.H(x, y) - (c.capim < 0.35 ? 1 : 3), y, a * 0.9 + s * 0.1], n * 4);
-        G.set([alto * (0.35 + 0.85 * f) * (0.7 + 0.6 * b), (15 + 19 * a) * mist(0.32, 1, c.capim) * (m === 2 ? 1.4 : 1), Math.min(1, f * 2.2), c.capim < 0.35 ? 0.6 : 0], n * 4); n++;
+        const f = lim(c.f * 1.35 - 0.38 * s) * (0.6 + 0.6 * s) * (q > 1 ? 1 - longe : 1) * (q > 2 && !folhas ? junto : 1); if (f < 0.03) continue; // de longe entram menos labaredas, mais largas, sem salto
+        F.set([x, (H[q] ??= this.world.field.H(x, y)) - (c.capim < 0.35 ? 1 : 3), y, a * 0.9 + s * 0.1], n * 4);
+        G.set([alto * (0.35 + 0.85 * f) * (0.7 + 0.6 * b), (15 + 19 * a) * mist(0.32, 1, c.capim) * mist(1, 1.4, longe) * mist(1, 0.72, junto), Math.min(1, f * 2.2), c.capim < 0.35 ? 0.6 : 0], n * 4); n++;
       }
     }
     if (n === TOCHAS && !this.tocha) n = 0;
@@ -311,7 +316,7 @@ export class Incendio {
   jogador(dt, F, gruta) {
     const p = this.player, S = this.sim;
     this.tAviso -= dt; this.dor = Math.max(0, this.dor - dt);
-    if (!F || gruta > 0.5 || p.hp <= 0) { this.sentiu = false; if (!F) this.avisado = false; return; }
+    if (!F || gruta > 0.5 || p.hp <= 0) { this.sentiu = false; if (!F) this.avisado = this.avisouBase = false; return; }
     // aviso quando o fogo aparece perto sem ter sido visto, e outro quando chega na base
     if (this.tAviso <= 0) {
       const lado = ['leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste', 'norte', 'nordeste'][((Math.round(Math.atan2(F.my - p.y, F.mx - p.x) / (Math.PI / 4)) % 8) + 8) % 8];
@@ -356,7 +361,7 @@ export class Incendio {
 
   // ---------- salvo ----------
   guarda() { return this.sim.guarda(); }
-  volta(d) { this.sim.volta(d); this.tudo = true; this.tChama = 0; this.puffs.length = 0; if (this.quentes) this.quentes.length = 0; }
+  volta(d) { this.sim.volta(d); this.horaAntes = null; /* a hora do salvo não é tempo passado */ this.avisado = this.avisouBase = false; this.tudo = true; this.tChama = 0; this.puffs.length = 0; if (this.quentes) this.quentes.length = 0; }
 }
 const _v = new THREE.Vector3();
 export { FOGO };

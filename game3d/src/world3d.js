@@ -245,7 +245,7 @@ if (this.isFree(cx, cy, 40) && this.field.slope(cx, cy) < 0.4 && (r > 60 || !thi
   nearestFruitBush(x, y, maxD) {
     let best = null, bd = maxD;
     for (const p of this.streamer.propsNear(x, y, maxD)) {
-      if (p.kind !== 'bush' || !p.fruit || this.picked.has(p.id)) continue;
+      if (p.kind !== 'bush' || !p.fruit || this.picked.has(p.id) || this.queimado?.(p.x, p.y)) continue;
       const d = Math.hypot(p.x - x, p.y - y);
       if (d < bd) { bd = d; best = p; }
     }

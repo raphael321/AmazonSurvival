@@ -418,7 +418,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   float mr = sin(vPW.x * 0.083 + 2.0 * sin(vPW.y * 0.031)) * sin(vPW.z * 0.091 + 1.7 * sin(vPW.y * 0.047)), ml = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   gMusgo = smoothstep(0.35, 0.75, 0.95 - vPe / 330.0 + 0.42 * mr - 0.25 * vNW.z) * smoothstep(0.02, 0.10, ml + 0.05);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.47, 0.13) * (0.10 + ml * 1.35), gMusgo * 0.72);` : ''}
-  float kQ = vQm.x <= 0.0 ? 0.0 : vQm.x * smoothstep(vQm.z * 1.15, vQm.z * 0.55, vPe + vQm.z * 0.28 * sin(vPW.x * 0.09 + 2.0 * sin(vPW.z * 0.07 + vPe * 0.03)));
+  float kQ = vQm.x <= 0.0 ? 0.0 : vQm.x * smoothstep(vQm.z * 1.15, vQm.z * 0.55, vPe + vQm.z * (0.28 * sin(vPW.x * 0.09 + 2.0 * sin(vPW.z * 0.07 + vPe * 0.03)) + 0.16 * sin(vPW.x * 0.37 + 1.9 * sin(vPW.y * 0.29 + vPW.z * 0.23))));
   if (kQ > 0.0) {
     diffuseColor.rgb = carvao(diffuseColor.rgb, ${rigido ? 'kQ * 0.86' : 'kQ'}, 0.5 + 0.5 * sin(vPW.x * 0.9 + vPW.y * 0.5));
     ${folha ? `// a beirada e uns buracos foram comidos pelo fogo; o resto da folha fica, preto
@@ -429,7 +429,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   ${fade ? NEAR_FADE : ''}`);
     fs = fs.replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
   totalEmissiveRadiance += diffuseColor.rgb * uQLuz.rgb * vQm.w${folha ? '' : ` + vec3(1.0, 0.18, 0.02) * uQLuz.w * smoothstep(0.35, 0.9, kQ) * vQm.y * smoothstep(70.0, 5.0, vPe) * smoothstep(0.2, 0.9, sin(vPW.x * 0.31 + 2.0 * sin(vPW.y * 0.22)) * sin(vPW.z * 0.29 + 1.6 * sin(vPW.y * 0.17)))`};`);
-    if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0;');
+    if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0 * (1.0 - 0.88 * kQ);');
     if (folha) {
       // normal da copa (não vira nas costas do cartão) + luz que atravessa a folha contra o sol
       fs = fs.replace('#include <normal_fragment_begin>', NORMAL_MACIA)

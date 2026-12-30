@@ -100,9 +100,10 @@ export class FogoMato {
     this.chuva = clima.chuva; this.relogio += clima.horas * (1 + 1.2 * clima.molhado);
     // o capim seca em poucas horas de sol; até onde seca depende da época do ano. O sereno da noite devolve um pouco
     const teto = 0.62 + 0.38 * clima.estiagem, alvo = clima.chuva > 0.03 ? 0 : Math.max(0, teto * (0.72 + 0.28 * clima.sol) - 0.5 * clima.molhado);
-    const v = clima.chuva > 0.03 ? 0.006 + 0.03 * clima.chuva : alvo > this.seca ? 0.0022 + 0.0022 * clima.estiagem : 0.0012;
+    const v = clima.chuva > 0.03 ? 0.006 + 0.03 * clima.chuva : alvo > this.seca ? 0.0010 + 0.0014 * clima.estiagem : 0.0012;
     this.seca += Math.max(-v * dt, Math.min(v * dt, alvo - this.seca));
     for (const [k, t] of this.brasas) t + dt > 70 ? this.brasas.delete(k) : this.brasas.set(k, t + dt * (1 + 6 * clima.chuva));
+    if (this.relogio > (this.varre ?? 0)) { this.varre = this.relogio + 2; for (const [k, q] of this.queimadas) if (this.relogio - q.h > FOGO.some[1]) this.queimadas.delete(k); } // o que a mata já cobriu sai da conta
     if (!this.acesas.size) { if (this.calor.size) this.calor.clear(); return; }
     for (this.resto = Math.min(this.resto + dt, 0.5); this.resto >= FOGO.passo; this.resto -= FOGO.passo) this.passo(FOGO.passo, clima);
   }
@@ -178,7 +179,7 @@ export class FogoMato {
 
   volta(d) {
     const { relogio, seca, queimadas } = d || {};
-    this.limpa();
+    this.limpa(); this.varre = 0;
     if (Number.isFinite(relogio)) this.relogio = relogio;
     if (Number.isFinite(seca)) this.seca = Math.max(0, Math.min(1, seca));
     for (const r of Array.isArray(queimadas) ? queimadas : []) for (let n = 2; n + 2 < r.length; n += 3) for (let a = 0; a < Math.min(r[n + 2], LADO); a++) this.queimadas.set(chave(r[n + 1] + a, r[n]), { q: r[0] / 4, h: r[1] });
