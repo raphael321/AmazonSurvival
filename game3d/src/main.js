@@ -61,6 +61,8 @@ import { Bolsa } from './bolsa.js';
 import { Avisos } from './avisos.js';
 import { Regias } from './regia.js';
 import { Noite } from './noite.js';
+import { Incendio } from './incendio.js';
+import { Tocha } from './tocha.js';
 import { Salvo, perguntaNaTela } from './salvo.js';
 import { Destrava } from './destrava.js';
 
@@ -314,6 +316,18 @@ const montaria = new Montaria({ world, player, capy, mesh: capyMesh, vida, avisa
 // noite perigosa: ronda das onças, lenha das fogueiras e onde é seguro (noite.js)
 const noite = new Noite({ scene, world, player, dinos, obras, campfire, som, camera, avisa: (...x) => vida.avisa(...x) });
 vida.noite = noite;
+// fogo no mato: o que pega, o que apaga, quem foge (incendio.js)
+const incendio = new Incendio({ scene, world, player, dinos, capy, harpia, campfire, som, camera, luz: cave.torch, avisa: (...x) => vida.avisa(...x),
+  base: () => (obras.lar ? { x: obras.lar.x, y: obras.lar.y } : obras.moveis[0] || obras.casas?.[0] || null),
+  feriu: (n, F) => {
+    const s = toScreen(player.x, player.y, player.z + 95), dx = player.x - F.mx, dy = player.y - F.my, l = Math.hypot(dx, dy) || 1;
+    popups.add(s[0], s[1], `-${n} queimadura`, { color: '#e2703d' }); som.toca('carne', 0.35, 1.3); gameCam.tranco(0.35); player.dor = { x: dx / l, y: dy / l, forca: 0.5 };
+    if (player.hp <= 0) desmaia('Você desmaiou na fumaça');
+  } });
+const tocha = new Tocha({ player, inv, playerMesh, incendio, fogos: () => obras.fogos, som, avisa: (...x) => vida.avisa(...x) });
+vida.tocha = tocha;
+salvo.parte('tocha', { passivo: true, guarda: () => tocha.guarda(), volta: (d) => tocha.volta(d) });
+salvo.parte('incendio', { passivo: true, guarda: () => incendio.guarda(), volta: (d) => incendio.volta(d) });
 salvo.parte('noite', { passivo: true, guarda: () => noite.guarda(), volta: (d) => noite.volta(d) });
 salvo.parte('vida', { passivo: true, guarda: () => vida.guarda(), volta: (d) => vida.volta(d) });
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
@@ -440,7 +454,7 @@ function onStrike(p) {
   // golpe com a arma da mão: animal à frente ou árvore (o machado derruba rápido)
   if (p.attack && p.attack.fisga) { vida.pesca.bate(p.attack); return; }
   if (p.attack && p.attack.golpe === ARREMESSO) { combat.arremessa(p, camera, playerMesh.armas.lanca); return; }
-  combat.strike(p);
+  if (!combat.strike(p) && inv.id === 'tocha') { tocha.encosta(p); return; }
   const dx = capy.x - p.x, dy = capy.y - p.y, d = Math.hypot(dx, dy);
   if (d < 75 && (dx * fx + dy * fy) / (d || 1) > 0.2) {
     capy.hitBy(p);
@@ -705,7 +719,7 @@ function update(dt) {
   let uso;
   avisos.limpa();
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
-  hint = montaria.ativo ? montaria.dica() : player.semArma ? (inv.id === 'lanca' ? 'Recolha a lança (chegue perto) ou faça outra (C)' : 'Mãos vazias') : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : inv.id === 'arco' && inv.flechas > 0 && !tiro.ativo ? 'Segure o clique para puxar o arco, solte para lançar' : '';
+  hint = montaria.ativo ? montaria.dica() : player.semArma ? (inv.id === 'lanca' ? 'Recolha a lança (chegue perto) ou faça outra (C)' : 'Mãos vazias') : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : inv.id === 'tocha' ? tocha.dica : inv.id === 'arco' && inv.flechas > 0 && !tiro.ativo ? 'Segure o clique para puxar o arco, solte para lançar' : '';
   if (montaria.ativo) uso = null;
   else if (dCapy < 85 && !capy.tamed && capy.state !== 'flee') { if (!vida.ocupado) avisos.poe(player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)', { x: capy.x, y: capy.y, z: (capy.z || 0) + 44, anda: true }); }
   else if (!vida.ocupado && (uso = minerioPerto())) avisos.poe(`E — recolher ${ITENS[uso.tipo].nome.toLowerCase()}`, { x: uso.pos.x, y: uso.pos.z, z: uso.pos.y + 16 });
@@ -808,6 +822,8 @@ function update(dt) {
   if (!dinos.segura) harpia.update(dt, player, caveLight < 0.5, gameCam.yaw);
   for (const ev of harpia.eventos) if (ev.som && som.ac) som.toca(ev.som, 0.6 * Math.max(0, 1 - harpia.P.distanceTo(camera.position) / 4300), 0.96 + Math.random() * 0.08);
   campfire.update(dt, world.time, camera, sh);
+  tocha.update(dt);
+  incendio.update(dt, world.time, camera, sh, caveLight);
   capyMesh.update(capy, world, dt); // antes da pessoa: montada, ela se apoia no lombo deste quadro
   montaria.pose();
   playerMesh.update(player, dt);
@@ -924,5 +940,5 @@ abertura({
   Promise.race([Promise.allSettled(cargas), new Promise((r) => setTimeout(r, 90000))]).then(() => { chega(); if (salvo.achou) aviso('Seu jogo continua de onde parou'); });
 });
 
-window.__game = { destrava, montaria, harpia, noite, vida, avisos, regias, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { tocha, incendio, destrava, montaria, harpia, noite, vida, avisos, regias, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)

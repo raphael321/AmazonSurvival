@@ -67,6 +67,18 @@ export class Som {
       for (let i = 0; i < d.length; i++) { c += 0.11 * (d[i] - c); d[i] = c * 1.5; } // a mata come os agudos
       for (const [atraso, k] of [[0.21, 0.28], [0.47, 0.16]]) for (let i = d.length - 1, n = atraso * sr | 0; i >= n; i--) d[i] += d[i - n] * k;
     });
+    // fogo no mato: sopro grave que ronca, chiado e estalos secos do capim
+    const estalos = this.faz(7, 1, (d, sr) => {
+      let a = 0, n = 0;
+      while (n < d.length - sr * 0.05) { // estalam em rajadas, com respiros
+        n += sr * (0.004 + 0.075 * Math.random() ** 2) * (1 + 1.6 * Math.max(0, S(n / sr * 2.7) * S(n / sr * 6.283 / 7)));
+        const v = 0.06 + 0.85 * Math.random() ** 5, q = 260 + 900 * Math.random(), c = 0.25 + 0.6 * Math.random(); a = 0;
+        for (let i = 0; i < sr * 0.022 && (n | 0) + i < d.length; i++) { a += c * (r() - a); d[(n | 0) + i] += a * E(-(i / sr) * q) * v * 1.7; }
+      }
+    });
+    this.estalos = this.laco(estalos, [['highpass', 500]], 1, true);
+    this.ronco = this.laco(ruido, [['lowpass', 260, 0.6]], 0.55, true);
+    this.sopro = this.laco(ruido, [['bandpass', 1300, 0.4]], 0.9, true);
     for (const n of NOMES) this.busca(n);
     this.aoIniciar?.(ac, this.geral);
   }
@@ -110,6 +122,13 @@ export class Som {
     s.buffer = b; s.playbackRate.value = tom; g.gain.value = vol;
     s.connect(g).connect(this.geral);
     s.start();
+  }
+
+  /** Fogo no mato: k = quanto se ouve (0 a 1), lado -1..1. */
+  fogo(k, lado) {
+    if (!this.ac || this.ac.state !== 'running') return;
+    const t = this.ac.currentTime, r = Math.sqrt(k), bufa = 1 + 0.25 * Math.sin(t * 2.3) * Math.sin(t * 0.9 + 1);
+    for (const [g, v] of [[this.estalos, 0.62 * r], [this.ronco, 0.85 * k * bufa], [this.sopro, 0.22 * k * bufa]]) { g.gain.setTargetAtTime(v, t, 0.25); g.pan.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, lado)), t, 0.2); }
   }
 
   /** o: { gruta 0..1, queda: [distância, lado -1..1], fase do passo, andando, correndo, piso } */

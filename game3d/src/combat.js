@@ -16,12 +16,13 @@ export const WEAPONS = {
   espada: { nome: 'Espada', dano: 32, arvore: 0.5, alcance: 95, melee: true },
   picareta: { nome: 'Picareta', dano: 15, arvore: 0.5, alcance: 84, melee: true },
   lanca: { nome: 'Lança', dano: 26, arvore: 0.25, alcance: 118, melee: true },
+  tocha: { nome: 'Tocha', dano: 9, arvore: 0, alcance: 62, melee: true },
   arco: { nome: 'Arco', dano: 34, arvore: 0, alcance: 0, melee: false },
 };
 // vida das árvores (golpes de facão) e madeira que cada uma dá
 // vida e madeira de cada espécie: flora.js (ARVORES)
 
-const ORDEM = ['facao', 'machado', 'espada', 'arco', 'lanca', 'picareta'];
+const ORDEM = ['facao', 'machado', 'espada', 'arco', 'lanca', 'picareta', 'tocha'];
 
 /** A barra de armas. O que se tem de verdade está na mochila (itens.js); aqui fica só o que está na mão. */
 export class Inventory {
@@ -112,7 +113,7 @@ export class Combat {
     }
     const peca = !melhor && this.inv.id === 'picareta' && this.minerios?.naFrente(p.x, p.y, p.z, ang, 104);
     if (peca) { const { ponto: t } = this.minerios.face(peca), dx = t.x - p.x, dy = t.z - p.y; return { tipo: 'minerio', quem: peca, sup: Math.hypot(dx, dy), ang: Math.atan2(dy, dx), alto: t.y - p.z }; }
-    if (!melhor && !p.subsolo) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) if (q.kind === 'tree' && !this.world.cut.has(q.id)) ve('arvore', q, q.x, q.y, q.collider || 24);
+    if (!melhor && !p.subsolo) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) if (this.inv.id !== 'tocha' && q.kind === 'tree' && !this.world.cut.has(q.id)) ve('arvore', q, q.x, q.y, q.collider || 24);
     return melhor;
   }
 

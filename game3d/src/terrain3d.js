@@ -10,6 +10,7 @@ import { buildProps } from './props3d.js';
 import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { windUniforms } from './wind.js';
 import { CEU_REFLETIDO } from './materia.js';
+import { queimaUniforms, QUEIMA_GLSL } from './queima.js';
 import { BEIRA_GLSL } from './beira.js';
 
 // Terreno 3D em chunks (um chunk = um bloco do gerador = 16×16 tiles = 1024 unidades).
@@ -36,7 +37,7 @@ export const terrainHoleB = { value: new THREE.Vector2(0, 0) };
  *  que está mesmo por cima do túnel. O corredor de largura fixa de antes abria um vazio dos dois lados do tubo. */
 export const corte = { em: null };
 terrainMat.onBeforeCompile = (sh) => {
-  Object.assign(sh.uniforms, uniformesReflexo, pegadasUniforms, {
+  Object.assign(sh.uniforms, uniformesReflexo, pegadasUniforms, queimaUniforms, {
     uTime: windUniforms.uTime,
     tFolhas: { value: TEX.chao_folhas }, tMusgo: { value: TEX.chao_musgo }, tLama: { value: TEX.chao_lama }, tAreia: { value: TEX.chao_areia },
     tRocha: { value: TEX.chao_rocha }, tCapim: { value: TEX.chao_capim }, tNR: { value: CHAO_NR },
@@ -50,7 +51,9 @@ ${REFLEXO_GLSL}
 uniform float uTime;
 ${BEIRA_GLSL}
 ${PEGADAS_GLSL}
+${QUEIMA_GLSL}
 vec4 gMarca;
+vec3 gQ; // queimado, brasa, clarão
 float gAgua, gCorte;
 vec2 gDx, gDy;
 // relevo (xy) e aspereza (z) de uma camada; as derivadas vão junto para poder pular as camadas sem peso
@@ -156,7 +159,18 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   solo *= mix(vec3(1.0), encharca, uMolhado * (1.0 - 0.7 * molhado));
   // sob o dossel, além do alcance da sombra em tempo real
   solo *= mix(1.0, 0.32, vSombra * smoothstep(650.0, 1150.0, dist));
-  diffuseColor.rgb *= solo;`).replace('#include <roughnessmap_fragment>', `
+  // onde o fogo passou: terra preta, com a cinza clara juntada nas manchas que a textura já tem
+  vec4 qm = queima(P);
+  gQ = vec3(0.0, 0.0, qm.w);
+  if (qm.x > 0.004) {
+    float rq = clamp((grao - 0.10) * 2.6, 0.0, 1.0), lq = clamp((lodo - 0.08) * 4.0, 0.0, 1.0), kq = smoothstep(0.22, 0.70, qm.x + (rq - 0.5) * 0.35 + (lq - 0.5) * 0.25);
+    float cz = smoothstep(0.42, 0.95, 0.55 * lq + 0.7 * rq) * (1.0 - 0.75 * uMolhado);
+    gQ.xy = vec2(kq, qm.y * smoothstep(0.35, 0.9, 1.0 - rq + 0.35 * lq));
+    vec3 preto = mix(vec3(0.021, 0.0185, 0.017) * (0.6 + 0.9 * rq) + solo * 0.10, vec3(0.25, 0.243, 0.23) * (0.55 + 0.7 * rq), cz * 0.62);
+    solo = mix(solo, preto, kq * (1.0 - 0.72 * qm.z));
+  }
+  diffuseColor.rgb *= solo;`).replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * uQLuz.rgb * gQ.z + vec3(1.0, 0.20, 0.022) * uQLuz.w * gQ.x * gQ.y;`).replace('#include <roughnessmap_fragment>', `
   // relevo e aspereza de cada camada, com o mesmo peso da cor
   vec3 rel = vec3(0.0), wn = normalize(vWN), dx3 = dFdx(vW), dy3 = dFdy(vW);
   float asp = 0.88, somaW = max(1e-4, f0 + w.x + w.y + w.z + w.w), pertoN = 1.0 - smoothstep(1100.0, 1900.0, dist);
