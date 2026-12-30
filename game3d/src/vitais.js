@@ -39,12 +39,12 @@ export class Vitais {
 
   /** a: { corre, nada, parado, molhado (0 a 1), noite (0 a 1), chuva (0 a 1), fogo (perto do fogo), senta }. Devolve quanto a vida muda. */
   passa(dt, a = {}) {
-    const esforco = a.corre || a.nada ? 1.8 : a.senta ? 0.6 : 1, quente = 1 + this.febre / 100;
+    const esforco = a.corre || a.nada || a.sobe ? 1.8 : a.senta ? 0.6 : 1, quente = 1 + this.febre / 100;
     this.fome = preso(this.fome - FOME * esforco * dt);
     this.sede = preso(this.sede - SEDE * esforco * quente * (a.noite > 0.5 ? 0.7 : 1.1) * dt);
     this.descanso = preso(this.descanso + (a.senta ? (a.fogo ? 1.5 : 0.7) : -CANSA * esforco * (a.noite > 0.5 ? 1.5 : 1)) * dt);
     const seco = this.fome > 0 && this.sede > 0 ? 1 : 0.5;
-    this.folego = Math.min(this.teto, preso(this.folego + (a.corre ? -5.5 : a.nada ? -1.6 : (a.parado ? 15 : 9) * seco) * dt));
+    this.folego = Math.min(this.teto, preso(this.folego + (a.corre ? -5.5 : a.sobe ? -3.2 : a.nada ? -1.6 : (a.parado ? 15 : 9) * seco) * dt));
     if (this.folego <= 0.5) this.exausto = true; else if (this.folego > Math.min(28, this.teto * 0.8)) this.exausto = false;
     this.adoece(dt, a);
     let vida = 0;

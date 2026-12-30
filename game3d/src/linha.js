@@ -108,11 +108,33 @@ export class Fio {
     for (const e of E) P[n++].copy(e);
     for (let z = L.topo; z > z1 && n < P.length - 1; z -= PC) L.ponto(z, L.agora(z), P[n++]);
     L.ponto(z1, L.agora(z1), P[n]); if (n > 0 && P[n].distanceTo(P[n - 1]) < 0.6) n--; n++;
-    const pts = P.slice(0, n), g = L.g;
+    const pts = P.slice(0, n), g = L.g; this.n = n;
     if (L.tipo !== 'cipo') { this.tubos[0].passa(pts, () => g); return; }
     // cipó velho: um caule que engrossa e afina e outros dois, mais finos, torcidos em volta dele
     this.tubos[0].passa(pts, (i) => g * (1 + 0.14 * Math.sin(i * 0.83) + 0.10 * Math.sin(i * 0.31 + 1)) * 0.92);
     for (const [k, r, d, v, f] of [[1, 0.52, 1.18, 0.21, 0], [2, 0.36, 1.12, -0.13, 2]]) { const Q = (this['q' + k] ||= P.map(() => new THREE.Vector3())); for (let i = 0; i < n; i++) { const a = i * v + f; Q[i].copy(pts[i]); Q[i].x += Math.cos(a) * g * d; Q[i].z += Math.sin(a) * g * d; } this.tubos[k].passa(Q.slice(0, n), () => g * r); }
   }
   tira() { this.scene.remove(this.grupo); for (const t of this.tubos) t.g.dispose(); }
+}
+
+/** Corda na mão: um caminho qualquer, refeito a cada quadro com os anéis a distâncias iguais, para a trama não esticar. */
+export class CordaSolta {
+  constructor(scene, metros = 14, g = 0.75) {
+    this.max = Math.ceil((metros * M) / PC); this.g = g; this.scene = scene; this.pts = Array.from({ length: this.max }, () => new THREE.Vector3()); this.cru = Array.from({ length: 260 }, () => new THREE.Vector3()); this.c = 0;
+    this.tubo = new Tubo(this.max, 7, materialDaCorda(), (q, a, b) => { const u = new Float32Array(a * b * 2); for (let i = 0; i < a; i++) for (let k = 0; k < b; k++) { u[(i * b + k) * 2] = k / (b - 1); u[(i * b + k) * 2 + 1] = i * 1.02; } q.setAttribute('uv', new THREE.BufferAttribute(u, 2)); });
+    scene.add(this.tubo.malha); this.mostra(false);
+  }
+  mostra(v) { this.tubo.malha.visible = v; }
+  zera() { this.c = 0; return this; }
+  por(x, y, z) { if (this.c < this.cru.length) this.cru[this.c++].set(x, y, z); return this; }
+  /** De a até b com barriga (unidades). */
+  arco(a, b, barriga, n = 20, onda = 0) { for (let i = 0; i <= n; i++) { const t = i / n, q = 4 * t * (1 - t); this.por(a.x + (b.x - a.x) * t + Math.sin(t * 8 + onda) * 1.6 * q * (onda ? 1 : 0), a.y + (b.y - a.y) * t - barriga * q, a.z + (b.z - a.z) * t); } return this; }
+  /** Rolo no chão em volta de (x, y, z), voltas de raio r. */
+  rolo(x, y, z, r, voltas, a0 = 0) { const n = Math.ceil(voltas * 14); for (let i = 0; i <= n; i++) { const a = a0 + (i / 14) * 6.2832, v = i / 14, q = r * (0.82 + 0.16 * Math.sin(v * 2.4)); this.por(x + Math.cos(a) * q + Math.sin(v * 1.9) * 1.5, y + this.g + Math.min(v, 5) * 0.75 + 0.3 * Math.sin(a * 3), z + Math.sin(a) * q); } return this; }
+  desenha(corta = 1e9) {
+    const R = this.cru, P = this.pts; let n = 0, falta = 0; P[n++].copy(R[0]);
+    for (let i = 1; i < this.c && n < this.max; i++) { const d = R[i].distanceTo(R[i - 1]); let s = falta; while (s <= d && d > 1e-6 && n < this.max) { if (s > 0) P[n++].lerpVectors(R[i - 1], R[i], s / d); s += PC; } falta = s - d; }
+    this.n = Math.min(n, corta); this.tubo.passa(this.n === this.max ? P : P.slice(0, this.n), () => this.g); this.mostra(true);
+  }
+  tira() { this.scene.remove(this.tubo.malha); this.tubo.g.dispose(); }
 }

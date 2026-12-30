@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beiraDeSubir, planoDeSubir, avanca, NA_CORDA } from './transpor.js';
 import { altura, CICLO, CORPO, DESCANSO } from './pendura.js';
-import { Fio, Linha, corpoDe, raio, rochas } from './linha.js';
+import { CordaSolta, Fio, Linha, corpoDe, raio, rochas } from './linha.js';
 import { fazGancho, noGancho } from './gancho.js';
 import { mochila, recebe } from './itens.js';
 
@@ -95,7 +95,7 @@ export class Escalada {
     }
     return m;
   }
-  pode() { const p = this.player; return !this.estado && !this.voo && !p.salta && !p.swimming && !p.attack && p.grounded !== false && !p.subsolo && !this.vida.ocupado && p.hp > 0; }
+  pode() { const p = this.player; return !this.estado && !this.voo && !this.firma && !p.salta && !p.swimming && !p.attack && p.grounded !== false && !p.subsolo && !this.vida.ocupado && p.hp > 0; }
 
   /** Aviso e ação da tecla E aqui: { texto, onde, faz } ou null. Medir a parede custa; a resposta vale um quinto de segundo. */
   oferta(angulo) {
@@ -118,14 +118,13 @@ export class Escalada {
     const [nx, ny] = L.n, s = Math.max(L.em(L.h, L.zG + 40) + 78, 78), x = L.x + nx * s, y = L.y + ny * s;
     this.vida.chega(x, y, { x: L.x, y: L.y }, (aim) => {
       if (!mochila.conta(ITEM)) return;
-      const g = this.solto || (this.solto = fazGancho()); this.scene.add(g); g.visible = true; this.gira = { t: 0, L };
+      const g = this.solto || (this.solto = fazGancho()); this.scene.add(g); g.visible = true; this.corda ||= new CordaSolta(this.scene); this.gira = { L, voltas: Math.max(1.5, (L.topo - L.zG) / 82) };
       this.vida.faz('lancarCorda', { aim, ponto: { x: L.x, y: L.y, z: L.topo }, marcos: [[1.62, () => this.larga(L)]] });
     });
   }
   larga(L) {
     if (!mochila.tira(ITEM, 1)) return;
-    const de = this.solto.position.clone(), para = L.ponto(L.topo, -38); para.y = L.laje + 3; this.voo = { t: 0, L, de, para }; this.gira = null;
-    this.som('vento', 0.4, 0.8); this.linhaNoAr ||= new Fio(this.scene, { tipo: 'corda', g: 0.75, topo: 0, chao: -M * 14, ponto: (z, s, v) => v.set(0, z, 0), agora: () => 0 }); this.linhaNoAr.grupo.visible = true;
+    const para = L.ponto(L.topo, -38); para.y = L.laje + 3; this.voo = { t: 0, L, de: this.solto.position.clone(), para, voltas: this.gira?.voltas ?? 3 }; this.gira = null; this.som('vento', 0.4, 0.8);
   }
   recolhe(L) { if (!this.pode()) return; const sobra = recebe(ITEM, 1); if (sobra) { this.avisa('Mochila cheia', '#f29a4b'); return; } this.tira(L); this.som('coleta', 0.4, 0.9); this.vida.playerMesh.faz('coletar'); }
 
@@ -155,7 +154,7 @@ export class Escalada {
     if (this.estado === 'vira') { // de costas para o vazio, no lugar certo
       const k = suave(this.t / 0.35), c = L.cima; p.x = this.de[0] + (c[0] - this.de[0]) * k; p.y = this.de[1] + (c[1] - this.de[1]) * k; p.z += (L.virtual.z + L.beira.topo - p.z) * Math.min(1, dt * 12); p.grounded = true;
       if (Math.hypot(...quer) > 0.4) { this.estado = null; this.L = null; return true; }
-      if (vira(6) < 0.03 && this.t > 0.35) { const S = (p.salta = planoDeSubir(L.virtual, L.beira, -L.n[0], -L.n[1], true)); S.t = 1; S.s = S.fim; S.volta = true; this.estado = 'desceBeira'; this.som('baque', 0.18, 1.4); }
+      if (vira(6) < 0.03 && this.t > 0.35) { const S = (p.salta = planoDeSubir(L.virtual, L.beira, -L.n[0], -L.n[1], true)); S.t = 1; S.s = S.fim; S.volta = this.pose(L, L.fT, L.raiz(L.zT)); this.estado = 'desceBeira'; this.som('baque', 0.18, 1.4); }
       return true;
     }
     if (this.estado === 'desceBeira') {
@@ -191,8 +190,10 @@ export class Escalada {
     const L = this.L, p = this.player, z = L.base + altura(this.fase, L.L), s = L.raiz(z), k = this.estado === 'entra' ? suave(this.k * 1.6) : 1, x = L.x + L.n[0] * s, y = L.y + L.n[1] * s;
     if (k < 1) { p.x = this.de[0] + (x - this.de[0]) * k; p.y = this.de[1] + (y - this.de[1]) * k; p.z = this.de[2] + (z - this.de[2]) * k; } else { p.x = x; p.y = y; p.z = z; }
     p.grounded = this.k < 1; this.mira(this.fase); L.peso = suave(this.k * 1.5 - 0.2); L.solta = false;
-    p.escalada = { fase: this.fase, L: L.L / M, base: L.base / M, topo: L.topo / M, chao: L.zG / M, s0: ((p.x - L.x) * L.n[0] + (p.y - L.y) * L.n[1]) / M, k: this.k, vai: this.estado === 'corda' ? this.vai || 0 : 0, olha: this.olha || 0, corda: (q) => L.esticada(q * M) / M, parede: (q, l) => L.parede(q * M, l * M) / M };
+    p.escalada = this.pose(L, this.fase, (p.x - L.x) * L.n[0] + (p.y - L.y) * L.n[1], this.k, this.estado === 'corda' ? this.vai || 0 : 0);
   }
+  /** O que a pessoa precisa saber para se pendurar (metros). s0: raiz do corpo fora do prumo. */
+  pose(L, fase, s0, k = 1, vai = 0) { return { fase, L: L.L / M, base: L.base / M, topo: L.topo / M, chao: L.zG / M, s0: s0 / M, k, vai, olha: this.olha || 0, corda: (q) => L.esticada(q * M) / M, parede: (q, l) => L.parede(q * M, l * M) / M }; }
   /** Depois de tudo: ninguém empurra quem está na corda. */
   acerta() { if (this.naCorda) this.corpo(); }
 
@@ -202,15 +203,37 @@ export class Escalada {
       const usa = this.L === L && this.ativo; if (!usa) L.peso = Math.max(0, L.peso - dt / 0.7);
       L.tb = (L.tb || 0) + dt; L.balanco = usa ? 2.2 * Math.sin(L.tb * 2.1) + 1.4 * Math.sin(L.tb * 5.3 + 1) * Math.abs(this.v) : L.peso > 0 ? 3 * Math.sin(L.tb * 5) * L.peso : 0; L.fio.refaz();
     }
-    for (const L of this.linhas) if (L.caindo !== undefined) { L.caindo += dt; L.fio.ate = Math.min(1, (L.caindo / CAI) ** 1.6 + 0.02); L.fio.refaz(); if (L.fio.ate >= 1) { delete L.caindo; this.som(FOLHA(), 0.3, 0.8); } }
-    const G = this.gira; if (G) { // o gancho balança na mão antes de ir
-      if (!this.vida.ato) { this.gira = null; this.solto.visible = false; } else { G.t += dt; const m = this.mao(), t = this.vida.ato.at.t - this.vida.ato.at.golpe.comeco, a = t < 0.45 ? 0 : t < 1.25 ? Math.sin((t - 0.45) / 0.8 * 2 * Math.PI) * -0.95 : -0.2 + 2.6 * suave((t - 1.25) / 0.37), c = Math.sin(a) * 22, q = -Math.cos(a) * 22; this.solto.position.set(m.x - G.L.n[0] * c, m.y + q, m.z - G.L.n[1] * c); noGancho(this.solto, _v.copy(m).sub(this.solto.position).normalize()); this.solto.visible = t > 0; }
+    this.lancando(dt);
+  }
+  /** Tempo do gesto de lançar, ou null se ele já acabou. */
+  get tGesto() { const A = this.vida.ato; return A?.nome === 'lancarCorda' ? A.at.t - A.at.golpe.comeco : null; }
+  /** A corda inteira na mão: rolo no chão, mão esquerda, mão direita e gancho; depois a beira da pedra no lugar do gancho. */
+  naMao(S, de, barriga, voltas, onda = 0) {
+    const m = this.mao(), e = this.mao('e'), p = this.player, c = Math.cos(p.angle), s = Math.sin(p.angle), rx = p.x + s * 17 + c * 6, ry = p.y - c * 17 + s * 6, z = Math.max(this.world.field.H(rx, ry), p.z - 12);
+    S.arco(de, m, barriga, 24, onda).arco(m, e, 5, 8); const pe = _c.set(rx + 13, z + 1, ry); for (let i = 1; i <= 12; i++) { const t = i / 12, q = 1 - (1 - t) ** 2; S.por(e.x + (pe.x - e.x) * q ** 1.6, e.y + (pe.y - e.y) * Math.min(1, t * 1.04), e.z + (pe.z - e.z) * q ** 1.6); }
+    if (voltas > 0.2) S.rolo(rx, z, ry, 13, voltas);
+  }
+  lancando(dt) {
+    const S = this.corda, t = this.tGesto, G = this.gira, V = this.voo, R = this.firma, g = this.solto;
+    if (G) { // o gancho balança na mão antes de ir
+      if (t === null) { this.gira = null; g.visible = false; S.mostra(false); return; }
+      g.visible = t > 0.02; S.mostra(false); if (!g.visible) return;
+      const m = this.mao(), a = t < 0.45 ? 0 : t < 1.25 ? -0.95 * Math.sin(((t - 0.45) / 0.8) * 2 * Math.PI) : -0.2 + 2.6 * suave((t - 1.25) / 0.37), r = 24, c = Math.sin(a) * r, q = -Math.cos(a) * r;
+      g.position.set(m.x - G.L.n[0] * c, m.y + q, m.z - G.L.n[1] * c); noGancho(g, _v.copy(m).sub(g.position).normalize());
+      this.naMao(S.zera(), olhal(g, _w), 0.6, G.voltas); S.desenha();
+    } else if (V) {
+      V.t += dt; const u = Math.min(1, V.t / VOO), sobe = Math.max(26, (V.para.y - V.de.y) * 0.16); g.position.lerpVectors(V.de, V.para, u); g.position.y += (V.para.y - V.de.y) * 0.88 * u * (1 - u) + 4 * sobe * u * (1 - u);
+      const m = this.mao(); noGancho(g, _v.copy(m).sub(g.position).addScaledVector(_y, -20 * (1 - u)).normalize());
+      this.naMao(S.zera(), olhal(g, _w), 10 + 26 * u, V.voltas * (1 - 0.92 * u), V.t * 11 + 0.01); S.desenha();
+      if (u >= 1) { this.voo = null; g.visible = false; const L = this.poe(V.L); L.fio.grupo.visible = false; this.firma = { L, t: 0, voltas: V.voltas * 0.08 }; this.som('madeira', 0.55, 1.6); this.som('pedra', 0.3, 1.3); this.tranco(0.08); }
+    } else if (R) { // presa: ele puxa até ela esticar, solta, e ela assenta na pedra
+      R.t += dt; const L = R.L; S.zera(); for (const e of L.fio.extra) S.por(e.x, e.y, e.z);
+      if (!R.cai && (t === null || t > 3.0)) { R.cai = 1e-6; R.de = S.pts.slice(0, S.n).map((q) => q.clone()); }
+      if (!R.cai) { const k = suave((R.t - 0.05) / 0.32); if (k >= 0.9 && !R.puxou) { R.puxou = true; this.som(FOLHA(), 0.3, 0.7); } L.ponto(L.topo, L.agora(L.topo), _w); this.naMao(S, _w, 30 * (1 - k) + 0.4, R.voltas); S.desenha(); return; }
+      R.cai += dt; const k = R.cai / CAI, F = L.fio.pts, n = R.de.length, N = L.fio.n;
+      if (k >= 1) { S.mostra(false); L.fio.grupo.visible = true; L.peso = 0; L.balanco = 0; this.firma = null; this.som(FOLHA(), 0.3, 0.8); return; }
+      S.zera(); const q = suave(k), bate = Math.sin(k * Math.PI) * 5; for (let i = 0; i < 200; i++) { const a = R.de[Math.min(n - 1, Math.round((i / 199) * (n - 1)))], b = F[Math.min(N - 1, Math.round((i / 199) * (N - 1)))], w = (i / 199) * bate * Math.sin(i * 0.08 + k * 9); S.por(a.x + (b.x - a.x) * q + L.n[0] * w, a.y + (b.y - a.y) * q, a.z + (b.z - a.z) * q + L.n[1] * w); } S.desenha();
     }
-    const V = this.voo; if (!V) return;
-    V.t += dt; const u = Math.min(1, V.t / VOO), g = this.solto, sobe = Math.max(26, (V.para.y - V.de.y) * 0.16); g.position.lerpVectors(V.de, V.para, u); g.position.y += (V.para.y - V.de.y) * 0.55 * u * (1 - u) * 1.6 + 4 * sobe * u * (1 - u);
-    const m = this.mao(), F = this.linhaNoAr, P = F.pts, n = 46; for (let i = 0; i < n; i++) { const t = i / (n - 1); P[i].lerpVectors(g.position, m, t); P[i].y -= 4 * t * (1 - t) * (12 + 26 * u); P[i].x += Math.sin(t * 9 + V.t * 11) * 2.2 * t * (1 - t) * 4; } F.tubos[0].passa(P.slice(0, n), () => 0.75);
-    noGancho(g, _v.copy(P[1]).sub(P[0]).normalize());
-    if (u >= 1) { this.voo = null; g.visible = false; F.grupo.visible = false; const L = this.poe(V.L); L.caindo = 0; L.fio.ate = 0.02; L.fio.refaz(); this.som('madeira', 0.55, 1.6); this.som('pedra', 0.3, 1.3); this.vida.playerMesh && this.tranco(0.08); }
   }
 
   dica() { return this.estado === 'corda' && this.t < 9 && this.L && !this.sabe ? 'W — subir · S — descer · Espaço — soltar' : ''; }
@@ -233,4 +256,5 @@ export class Escalada {
     });
   }
 }
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _c = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
+const olhal = (g, v) => v.copy(_y).applyQuaternion(g.quaternion).multiplyScalar(5.6).add(g.position); // onde a corda se amarra na haste

@@ -317,7 +317,7 @@ export class Sobrevive {
     if (A && p.attack === A.at) for (const m of A.marcos) if (!m.foi && A.at.t >= m[0]) { m.foi = true; m[1](); }
     this.caiLenha(dt); this.apagados(); this.cozinha.update(dt, tempo); this.pesca.update(dt);
     const rio = this.playerMesh.rio, noite = CLIMA.hora >= 18.5 || CLIMA.hora < 5.5 ? 1 : 0;
-    const vida = this.v.passa(dt, { corre: p.running && v > 130, nada: p.swimming, parado: v < 10, senta: this.sentado, fogo: this.pertoDoFogo(), molhado: Math.max(rio?.y || 0, p.subsolo ? 0 : CLIMA.chuva), chuva: p.subsolo ? 0 : CLIMA.chuva, noite });
+    const vida = this.v.passa(dt, { corre: p.running && v > 130, sobe: !!p.escalada && p.esforco, nada: p.swimming, parado: v < 10, senta: this.sentado, fogo: this.pertoDoFogo(), molhado: Math.max(rio?.y || 0, p.subsolo ? 0 : CLIMA.chuva), chuva: p.subsolo ? 0 : CLIMA.chuva, noite });
     p.hp = U.clamp(p.hp + vida, 0, p.maxHp);
     if (p.hp <= 0 && vida < 0) this.desmaia(this.v.sede <= 0 ? 'de sede' : this.v.fome <= 0 ? 'de fome' : 'de febre');
     if (this.v.avisos.length) this.avisa(this.v.avisos.shift(), '#f2c14e', 3.2);
