@@ -9,7 +9,7 @@ const FOLGA = 0.035; // ar entre a lâmina e a roupa (m)
 // cápsulas do corpo: osso, osso seguinte (ou altura acima dele) e raio medido na malha vestida
 const CORPO = [['Hips', 'Spine1', 0.155], ['Spine1', 'Neck', 0.17], ['Neck', 'Head', 0.075], ['Head', 0.16, 0.105], ['LeftUpLeg', 'LeftLeg', 0.107], ['RightUpLeg', 'RightLeg', 0.107], ['LeftLeg', 'LeftFoot', 0.076], ['RightLeg', 'RightFoot', 0.076]];
 const OUTRO = [['Arm', 'ForeArm', 0.068], ['ForeArm', 'Hand', 0.045], ['Hand', 0, 0.045]];
-const LAMINA = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], espada: [-0.13, 0.82], arco: [-0.75, 0.75], lanca: [-0.62, 1.38] }; // trecho no eixo do cabo, a partir da mão (m)
+const LAMINA = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], picareta: [-0.12, 0.6], espada: [-0.13, 0.82], arco: [-0.75, 0.75], lanca: [-0.62, 1.38] }; // trecho no eixo do cabo, a partir da mão (m)
 const TORCE = 65 * G, PUNHO = 22 * G, RITMO = 7; // quanto antebraço e punho cedem e a pressa deles (1/s)
 
 const pondo = new V(), ea = new V(), eb = new V(), dir = new V(), quer = new V(), t1 = new V(), t2 = new V(), n1 = new V(), n2 = new V();
@@ -48,7 +48,7 @@ export class Empunha {
     this.raiz.updateWorldMatrix(true, true);
     inv.copy(this.raiz.matrixWorld).invert();
     // machado carregado: a mão segura mais perto da ponta do cabo, para ele não bater na coxa
-    const sobra = nome === 'machado' ? 0.08 * guarda : 0, y0 = LAMINA[nome][0] + sobra, y1 = LAMINA[nome][1] + sobra;
+    const sobra = nome === 'machado' || nome === 'picareta' ? 0.08 * guarda : 0, y0 = LAMINA[nome][0] + sobra, y1 = LAMINA[nome][1] + sobra;
     grupo.position.y = sobra;
     if (guarda > 0.001) this.gira(o[lado + 'Arm'], q1.setFromAxisAngle(t1.set(0, 0, 1), fora * lerp(7, this.abre, corre) * G * guarda).clone()); // cotovelo um pouco aberto
     // guarda: ponta à frente e aberta para fora, subindo e descendo com o balanço do antebraço; parada no ar, a arma parece colada

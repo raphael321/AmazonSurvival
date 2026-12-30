@@ -39,6 +39,8 @@ export class Som {
     this.buf.madeira = this.faz(0.42, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.35 * (r() - a); d[i] = a * E(-t * 70) * 1.3 + S(6.283 * 188 * t) * E(-t * 26) * 0.55 + S(6.283 * 431 * t + 1) * E(-t * 44) * 0.35 + S(6.283 * 905 * t) * E(-t * 80) * 0.22 + (t > 0.05 && Math.random() < 0.012 * E(-t * 9) ? r() * 0.4 : 0); } });
     this.buf.carne = this.faz(0.3, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.12 * (r() - a); d[i] = a * E(-t * 22) * 1.9 + S(6.283 * (92 - 90 * t) * t) * E(-t * 20) * 0.7; } });
     this.buf.baque = this.faz(0.35, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.05 * (r() - a); d[i] = a * E(-t * 18) * 2.2 + S(6.283 * (70 - 60 * t) * t) * E(-t * 16) * 0.6; } });
+    // bico na pedra: estalo seco, um tinido curto e a rocha respondendo
+    this.buf.pedra = this.faz(0.4, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.5 * (r() - a); d[i] = a * E(-t * 120) * 1.5 + S(6.283 * 1730 * t) * E(-t * 62) * 0.2 + S(6.283 * 2890 * t + 0.7) * E(-t * 95) * 0.13 + S(6.283 * 240 * t) * E(-t * 40) * 0.4 + (t > 0.06 && Math.random() < 0.02 * E(-t * 11) ? r() * 0.32 : 0); } });
     // rosnado: pulsos graves e irregulares da garganta, com sopro por cima
     this.buf.rosnado = this.faz(0.85, 1, (d, sr) => {
       let fase = 0, a = 0, b = 0, forca = 1;

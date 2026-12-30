@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ARREMESSO, GOLPES } from './golpes.js';
 import { ARVORES } from './flora.js';
 import { Impactos } from './impacto.js';
+import { golpeNaAltura } from './picareta.js';
 import { mochila } from './itens.js';
 import { icone } from './icones.js';
 
@@ -11,6 +12,7 @@ export const WEAPONS = {
   facao: { nome: 'Facão', dano: 12, arvore: 1, alcance: 80, melee: true },
   machado: { nome: 'Machado', dano: 18, arvore: 4, alcance: 85, melee: true },
   espada: { nome: 'Espada', dano: 32, arvore: 0.5, alcance: 95, melee: true },
+  picareta: { nome: 'Picareta', dano: 15, arvore: 0.5, alcance: 84, melee: true },
   lanca: { nome: 'Lança', dano: 26, arvore: 0.25, alcance: 118, melee: true },
   arco: { nome: 'Arco', dano: 34, arvore: 0, alcance: 0, melee: false },
 };
@@ -84,6 +86,8 @@ export class Combat {
     this.impactos = new Impactos(scene, world);
     this.ultimo = { t: -9, i: 0, arma: '' }; this.relogio = 0;
     this.lancas = []; // arremessadas
+    this.minerios = null; // caverna: minerio.js
+    this.corpo = () => 'm'; // a altura do golpe da picareta depende do corpo
     this.aoBater = null; // (tipo) → som e tranco da câmera
     this.events = []; // { texto, x, y, z, cor } para os avisos na tela
     const shaft = new THREE.CylinderGeometry(0.9, 0.9, 52, 5);
@@ -111,7 +115,9 @@ export class Combat {
       const [ax, ay] = d.pelvis, [bx, by] = d.mouth, t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
       ve('bicho', d, ax + (bx - ax) * t, ay + (by - ay) * t, d.bodyR || 40);
     }
-    if (!melhor) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) if (q.kind === 'tree' && !this.world.cut.has(q.id)) ve('arvore', q, q.x, q.y, q.collider || 24);
+    const peca = !melhor && this.inv.id === 'picareta' && this.minerios?.naFrente(p.x, p.y, p.z, ang, 104);
+    if (peca) { const { ponto: t } = this.minerios.face(peca), dx = t.x - p.x, dy = t.z - p.y; return { tipo: 'minerio', quem: peca, sup: Math.hypot(dx, dy), ang: Math.atan2(dy, dx), alto: t.y - p.z }; }
+    if (!melhor && !p.subsolo) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) if (q.kind === 'tree' && !this.world.cut.has(q.id)) ve('arvore', q, q.x, q.y, q.collider || 24);
     return melhor;
   }
 
@@ -123,12 +129,19 @@ export class Combat {
     let i = seguido ? (this.ultimo.i + 1) % L.length : 0;
     if (id === 'machado') i = a && a.tipo === 'arvore' ? 1 : 0;
     if (id === 'lanca') i = a && a.tipo === 'bicho' && (a.quem.pelvis[2] - p.z < 48) ? 1 : 0;
-    const G = L[i];
+    let G = L[i];
+    if (id === 'picareta') { // o bico vai na altura do que se bate
+      // quem chega andando agacha menos: pede mais baixo na mesma medida
+      const alto = a && a.tipo === 'minerio' ? a.alto / 48 : 0, passo = alto ? Math.min(1, Math.abs(a.sup - 60) / 12) : 0;
+      i = 0; G = golpeNaAltura(L, alto ? alto - passo * Math.max(0, 1.4 - alto) * 0.33 : a && a.tipo === 'bicho' ? (a.quem.pelvis[2] - p.z) / 48 : 1.05, this.corpo());
+      if (a && a.tipo === 'minerio') a.ang -= Math.asin(Math.min(0.5, (G.lado * 48) / Math.max(30, a.sup)));
+    }
     this.ultimo = { t: this.relogio, i, arma: id };
     if (a) ataque.aim = a.ang; // vira para o alvo
     ataque.arma = id;
     ataque.alvo = a; // a pancada vai para quem a mira escolheu, não para o tronco fino ao lado
-    ataque.anda = a ? Math.max(-14, Math.min(G.avanca * 48 * 1.7, a.sup - G.longe * 48)) : G.avanca * 48;
+    const vai = a ? a.sup - G.longe * 48 : 0;
+    ataque.anda = !a ? G.avanca * 48 : a.tipo === 'minerio' ? Math.max(-34, Math.min(44, vai + Math.max(0, Math.min(4, vai * 0.35)))) : Math.max(-14, Math.min(G.avanca * 48 * 1.7, vai));
     return G;
   }
 
@@ -151,6 +164,7 @@ export class Combat {
 
   // golpe corpo a corpo: animal à frente (o mais perto) ou árvore à frente
   strike(p) {
+    if (this.inv.id === 'picareta' && this.pica(p)) return true;
     const w = this.inv.atual, fx = Math.cos(p.angle), fy = Math.sin(p.angle);
     let hitAnimal = false;
     for (const d of this.dinos.list) {
@@ -192,6 +206,24 @@ export class Combat {
       if (!this.aoTombar) this.inv.madeira += T.madeira; // coleta.js deixa as toras no chão
       this.say(`${T.nome}: derrubada!${this.aoTombar ? '' : ` +${T.madeira} madeira`}`, best.x, best.y, (best.z || 0) + 140, '#c9a46a');
     } else this.say(w.arvore >= 3 ? 'Tchac!' : 'Toc', best.x, best.y, (best.z || 0) + 100, '#d8c9a0');
+    return true;
+  }
+
+  /** Picareta no minério ou na parede da caverna. Devolve false se à frente há bicho ou árvore. */
+  pica(p) {
+    const alvo = p.attack && p.attack.alvo; if (!this.minerios || !p.subsolo || (alvo && alvo.tipo !== 'minerio')) return false;
+    const fx = Math.cos(p.angle), fy = Math.sin(p.angle); let c = null, peca = null;
+    if (alvo && alvo.quem.estado === 'rocha') { const f = this.minerios.face(alvo.quem), dx = f.ponto.x - p.x, dy = f.ponto.z - p.y, d = Math.hypot(dx, dy); if (d < 80 && (dx * fx + dy * fy) / (d || 1) > 0.8) { c = f; peca = alvo.quem; } }
+    if (!c) { // sem minério ao alcance: a rocha nua
+      const de = new THREE.Vector3(p.x, p.z + 50, p.y), h = this.world.cave.bvh.raycastFirst(new THREE.Ray(de, new THREE.Vector3(fx, 0, fy)), THREE.DoubleSide);
+      if (!h || h.distance > 70) return false;
+      c = { ponto: h.point, normal: h.face.normal.clone() }; if (c.normal.x * fx + c.normal.z * fy > 0) c.normal.negate();
+    }
+    const baixo = new THREE.Vector3(0, -0.6, 0);
+    this.impactos.solta('pedra', c.ponto, c.normal, baixo, peca ? 9 : 12, 0.8);
+    if (peca) { this.impactos.solta(peca.tipo, c.ponto, c.normal, baixo, 8, 0.8); if (this.minerios.bate(peca)) this.impactos.solta('pedra', c.ponto, c.normal, baixo, 12, 1); }
+    p.attack.bateu = 'duro'; p.attack.para = 0.06;
+    this.aoBater?.('pedra');
     return true;
   }
 

@@ -217,10 +217,15 @@ if (cave.ready) populateCave(dinos, cave);
 // inventário (1–4: facão, machado, espada, arco) e combate
 const inv = new Inventory();
 const combat = new Combat(scene, world, dinos, inv);
+combat.corpo = () => params.corpo;
+if (cave.ready) { // minério: a picareta solta, E recolhe
+  combat.minerios = cave.minerios;
+  cave.minerios.aoCair = (p) => som.toca('pedra', 0.35 * Math.max(0.1, 1 - Math.hypot(p.pos.x - player.x, p.pos.z - player.y) / 700), 0.6);
+}
 player.escolheGolpe = (p, a) => vida.pesca.escolhe(a) || combat.escolhe(p, a);
 combat.aoBater = (tipo, longe) => {
   const v = longe ? Math.max(0.1, 1 - longe.distanceTo(camera.position) / 1800) : 1;
-  som.toca(tipo === 'carne' ? 'carne' : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
+  som.toca(tipo === 'carne' || tipo === 'pedra' ? tipo : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
   if (!longe) gameCam.tranco(tipo === 'carne' ? 0.45 : 0.7);
 };
 // mochila, coleta e construção (itens.js, coleta.js, obras.js, bolsa.js)
@@ -246,6 +251,7 @@ const salvo = new Salvo(params.seed, { vale: () => params.seed === salvo.semente
 salvo.parte('mochila', mochila);
 salvo.parte('obras', obras);
 salvo.parte('coleta', coleta);
+if (cave.minerios) salvo.parte('minerios', cave.minerios);
 // onde o jogador esteve firme pela última vez: no meio de um salto, de uma escalada ou do modo voo vale o lugar de antes
 const firme = { x: player.x, y: player.y, z: player.z, gruta: false };
 let chegada = null; // lugar salvo, seguro até tudo carregar: antes disso o chão e a caverna ainda não existem
@@ -435,10 +441,12 @@ function inCaveHint() {
   return cave.inside(player.x, player.y, player.z);
 }
 
+/** Pedaço de minério solto ao alcance da mão. */
+const minerioPerto = () => (player.subsolo && cave.ready ? cave.minerios.solto(player.x, player.y, player.z) : null);
 // há bicho ou fruta ao alcance do E? Eles vêm antes de subir
 // porta, baú, bancada e rede vêm antes; ao pé do fogo, assar e ferver vêm antes do menu da fogueira
 const movel = () => { const u = obras.usa(player, gameCam.yaw, abreMovel); return u && u.texto.includes('fogueira') && vida.acao() ? null : u; };
-const temComQuem = () => Math.hypot(capy.x - player.x, capy.y - player.y) < 85 || !!world.nearestFruitBush(player.x, player.y, 80) || !!obras.usa(player, gameCam.yaw, abreMovel) || !!coleta.usa(player, gameCam.yaw);
+const temComQuem = () => !!minerioPerto() || Math.hypot(capy.x - player.x, capy.y - player.y) < 85 || (!player.subsolo && !!world.nearestFruitBush(player.x, player.y, 80)) || !!obras.usa(player, gameCam.yaw, abreMovel) || !!coleta.usa(player, gameCam.yaw);
 // aviso de que dá para subir: olha à frente do corpo quatro vezes por segundo
 let beira = null, beiraOnde = null, _beiraT = 0;
 function procuraBeira(dt) {
@@ -458,6 +466,12 @@ function aoAlcance() {
 
 function interact() {
   if (vida.ocupado) return;
+  const m = minerioPerto();
+  if (m) {
+    if (cave.minerios.recolhe(m) > 0) { player.angle = Math.atan2(m.pos.z - player.y, m.pos.x - player.x); playerMesh.faz('coletar'); }
+    else aviso('Mochila cheia', true);
+    return;
+  }
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
   const at = toScreen(capy.x, capy.y, capy.z + 55);
   if (dCapy < 85) {
@@ -471,7 +485,7 @@ function interact() {
   }
   const uso = movel();
   if (uso) { uso.faz(); return; }
-  const bush = world.nearestFruitBush(player.x, player.y, 80);
+  const bush = !player.subsolo && world.nearestFruitBush(player.x, player.y, 80); // de dentro da caverna não se colhe a moita lá de cima
   if (bush) {
     if (!mochila.cabe('camucamu')) { aviso('Mochila cheia', true); return; }
     world.pick(bush);
@@ -633,6 +647,7 @@ function update(dt) {
   const at = player.attack;
   if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
   apoiaMao(dt);
+  combat.impactos.gruta = player.subsolo;
   combat.update(dt, player);
   for (const ev of combat.events) { const s = toScreen(ev.x, ev.y, ev.z); popups.add(s[0], s[1], ev.texto, { color: ev.cor }); }
   combat.events.length = 0;
@@ -644,9 +659,12 @@ function update(dt) {
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
   hint = player.semArma ? (inv.id === 'lanca' ? 'Recolha a lança (chegue perto) ou faça outra (C)' : 'Mãos vazias') : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : '';
   if (dCapy < 85 && capy.state !== 'flee') avisos.poe(capy.tamed ? 'E — fazer carinho' : player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)', { x: capy.x, y: capy.y, z: (capy.z || 0) + 34, anda: true });
+  else if (!vida.ocupado && (uso = minerioPerto())) avisos.poe(`E — recolher ${ITENS[uso.tipo].nome.toLowerCase()}`, { x: uso.pos.x, y: uso.pos.z, z: uso.pos.y + 16 });
   else if (!vida.ocupado && (uso = movel())) avisos.poe(uso.texto, uso.onde);
-  else if ((uso = world.nearestFruitBush(player.x, player.y, 80))) avisos.poe('E — colher camu-camu', { x: uso.x, y: uso.y, z: (uso.z || 0) + 44 });
+  else if (!player.subsolo && (uso = world.nearestFruitBush(player.x, player.y, 80))) avisos.poe('E — colher camu-camu', { x: uso.x, y: uso.y, z: (uso.z || 0) + 44 });
   else if (dCapy >= 85 && !vida.ocupado && (uso = aoAlcance())) avisos.poe(uso.texto, uso.onde);
+  const veio = player.subsolo && cave.ready && !player.attack && !vida.ocupado && cave.minerios.naFrente(player.x, player.y, player.z, player.angle, 104);
+  if (veio) { const nome = ITENS[veio.tipo].nome; avisos.poe(inv.id === 'picareta' && !inv.vazia ? `Clique — quebrar ${nome.toLowerCase()}` : nome + ': precisa de uma picareta', { x: veio.pos.x + veio.n[0] * veio.r, y: veio.pos.z + veio.n[1] * veio.r, z: veio.pos.y + veio.r + 8 }); }
   if (inv.id === 'machado' && !inv.vazia && !player.attack && !player.swimming && !player.subsolo) { const q = arvoreAFrente(); if (q) avisos.poe('Clique — cortar', q); }
   // com algo para pegar ao lado, o E é dele e só o Espaço sobe
   if (beira && !player.salta && !vida.ocupado) avisos.poe(uso || dCapy < 85 ? beira.replace(' ou E', '').replace(' · E — subir', '') : beira, beiraOnde);
