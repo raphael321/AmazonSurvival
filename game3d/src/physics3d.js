@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { RIO } from './nivel.js';
 
 // Física de personagem contra a forma REAL dos modelos (three-mesh-bvh):
 // - corpo = cápsula, empurrada para fora dos triângulos (paredes, estacas, bancada...)
@@ -8,13 +9,14 @@ import { MeshBVH } from 'three-mesh-bvh';
 // Coordenadas three: (x, altura, y do jogo). Os modelos estão instanciados com uma matriz
 // (posição + giro + escala uniforme); a colisão é feita no espaço local de cada um.
 
+const PASSA = -20; // tabuleiro da ponte coberto por um palmo d'água na cheia ainda serve de piso
 export const STEP = 24; // degrau que o personagem sobe sem pular
 const PONTA = 16; // a cabeceira mais alta da ponte passa do degrau comum: ali o passo é maior (só nos últimos 45 de cada ponta)
 // e só no meio do tabuleiro: rente ao corrimão, o passo maior fazia subir na corda e cair na água
 const naPonta = (b, x, y) => b && Math.abs((x - b.x) * b.dx + (y - b.y) * b.dy) > b.length / 2 - 45 && Math.abs((y - b.y) * b.dx - (x - b.x) * b.dy) < 15 ? PONTA : 0;
 const BEIRA_PONTE = 13; // sobre o vão, quem anda no tabuleiro não passa daqui para o lado: o corrimão segura (pulando, passa)
 const FRESTA = 8; // meia largura do vão entre tábuas da ponte que o pé cobre
-export const DEEP = -6; // malha abaixo disso está dentro d'água: não serve de piso para quem chega nadando
+export const DEEP = -6; // malha mais funda que isso está dentro d'água: não serve de piso para quem chega nadando
 const DA_PE = 54; // com menos água que isto (1,12 m, no peito) a pessoa anda no fundo; cada bicho tem a sua medida em e.daPe
 const GRAVITY = 1500;
 const PULO = 350; // sobe 0,85 m
@@ -198,7 +200,7 @@ export class Physics {
     e.naEntrada = null;
     for (const { ponte: b } of bodies) {
       if (b && Math.abs(Math.abs((e.x - b.x) * b.dx + (e.y - b.y) * b.dy) - b.length / 2) < 60) { e.naEntrada = b; e.foraDaPonte = Math.abs((e.x - b.x) * b.dx + (e.y - b.y) * b.dy) - b.length / 2; }
-      if (!b || !e.grounded || e.swimming || e.z < DEEP) continue;
+      if (!b || !e.grounded || e.swimming || e.z < RIO.z + PASSA) continue;
       const u = (e.x - b.x) * b.dx + (e.y - b.y) * b.dy, v = (e.y - b.y) * b.dx - (e.x - b.x) * b.dy, sai = Math.abs(v) - BEIRA_PONTE;
       if (sai <= 0 || sai > 16 || Math.abs(u) > b.length / 2 || this.world.field.H(e.x, e.y) > e.z - STEP) continue;
       const k = Math.sign(v) * sai; e.x += b.dy * k; e.y -= b.dx * k;
@@ -210,16 +212,17 @@ export class Physics {
   // integra a altura: gravidade, pouso, sobe degraus suavemente, pulo
   // está em água funda sem nada para pisar (ponte, pedra)?
   inDeepWater(x, y, z, funda = DA_PE) {
-    if (this.world.field.H(x, y) >= -funda) return false;
+    if (this.world.field.A(x, y) >= -funda) return false;
     if (this.world.cave && this.world.cave.inside(x, y, z)) return false;
     const bodies = this.bodiesNear(x, y);
-    return !(bodies.length && this.meshGround(x, y, z + STEP, bodies) > DEEP);
+    if (!bodies.length) return true;
+    return !(this.meshGround(x, y, z + STEP, bodies) > RIO.z + (bodies.some((b) => b.ponte) ? PASSA : DEEP));
   }
 
   stepZ(e, dt) {
     if (e.vz === undefined) e.vz = 0;
     // nada só quando não dá mais pé; para voltar a andar, precisa de um pouco menos de água (senão fica trocando na divisa)
-    const daPe = e.daPe ?? DA_PE, boia = e.swimDepth ?? -56;
+    const daPe = e.daPe ?? DA_PE, boia = RIO.z + (e.swimDepth ?? -56);
     if (this.inDeepWater(e.x, e.y, e.z, e.swimming ? daPe - 5 : daPe)) {
       // quem vem de cima (barranco, ponte, pulo) cai até entrar na água; só então ela segura o corpo
       if (!e.swimming && e.z > boia + 8) {
@@ -242,7 +245,7 @@ export class Physics {
     e.swimming = false;
     // rede de segurança: ninguém cai para fora do mundo
     const cv = this.world.cave, fundo = (cv && cv.ready ? Math.min(-100, cv.hall.floor) : -100) - 250;
-    if (e.z < fundo) { e.z = Math.max(0, this.world.field.H(e.x, e.y)); e.vz = 0; e.grounded = true; return e.z; }
+    if (e.z < fundo) { e.z = this.world.groundZ(e.x, e.y); e.vz = 0; e.grounded = true; return e.z; }
     const g = this.groundAt(e.x, e.y, e.z);
     if (e.wantJump && e.grounded) e.vz = PULO;
     e.wantJump = false;

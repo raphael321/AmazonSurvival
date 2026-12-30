@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RIO } from './nivel.js';
 
 // O que voa e crava: flecha e lança perguntam aqui o que há no caminho. Uma resposta só para pedra, parede da caverna,
 // casa, tronco, bicho, chão e fundo do rio, sempre o que estiver mais perto. Coordenadas do three (x, altura, z).
@@ -133,11 +134,11 @@ export function voa(l, dt, ctx) {
       if (l.tipo === 'lanca' ? l.t > 1.6 || l.bicho.dead || !l.g.parent : false) { ctx.cena.attach(l.g); l.bicho = null; l.presa = false; l.solta = true; l.vel.set(0, 0, 0); }
       return;
     }
-    if (l.boia) { p.y = -0.8 + Math.sin(l.t * 1.7) * 0.7; return; }
+    if (l.boia) { p.y = RIO.z - 0.8 + Math.sin(l.t * 1.7) * 0.7; return; }
     if (l.treme > 0.0005) { l.treme *= Math.exp(-dt * 5); l.g.quaternion.copy(l.fixa).multiply(_q.setFromAxisAngle(X, Math.sin(l.t * 62) * l.treme)); }
     return;
   }
-  const fundo = l.gruta ? 1e9 : -w.field.H(p.x, p.z), molhada = !l.gruta && fundo > 0 && p.y < 0;
+  const fundo = l.gruta ? 1e9 : -w.field.A(p.x, p.z), molhada = !l.gruta && fundo > 0 && p.y < RIO.z;
   if (molhada) { // a madeira freia na água e volta à tona
     if (!l.molhou) { l.molhou = true; ctx.agua(p.x, p.z, l.tipo === 'lanca' ? 0.6 : 0.3, l.tipo === 'lanca' ? 12 : 6); }
     l.vel.multiplyScalar(Math.exp(-dt * 5)); l.vel.y += 260 * dt;

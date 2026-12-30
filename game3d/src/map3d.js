@@ -3,6 +3,7 @@
 // jogador anda (amostragem do campo de altura), e as pontes são buscadas aos poucos.
 
 import { LIMITE } from './andar.js';
+import { RIO } from './nivel.js';
 
 const MINI = { samples: 96, step: 64, px: 176 }; // 96 amostras × 64 u ≈ 6 km de lado
 const BIG = { samples: 220, step: 160, px: 560 }; // ≈ 35 km de lado
@@ -63,7 +64,7 @@ export class GameMap {
   // relevo em ImageData: cor por altitude/bioma + sombreamento pela inclinação (luz do noroeste)
   // gerador: uma fileira por passo, para o minimapa não parar o jogo ao ser refeito
   *terrainImage(cfg, cx, cy) {
-    const f = this.world.field, n = cfg.samples, step = cfg.step;
+    const N = RIO.z, f = this.world.field, n = cfg.samples, step = cfg.step;
     const img = new ImageData(n, n);
     const x0 = cx - (n / 2) * step, y0 = cy - (n / 2) * step;
     const H = new Float32Array((n + 1) * (n + 1));
@@ -75,7 +76,10 @@ export class GameMap {
         let c = COR[hab];
         // rio barrento ou azul, como na água de verdade
         if (hab === 'rio' || hab === 'igarape' || hab === 'lago') { const k = f.waterType(x, y); c = [150 - 98 * k, 118 - 8 * k, 78 + 48 * k]; }
-        if (h >= 0) {
+        const agua = h < N - 1;
+        if (agua && !(hab === 'rio' || hab === 'igarape' || hab === 'lago')) { const k = f.waterType(x, y); c = [128 - 72 * k, 116 - 6 * k, 72 + 40 * k]; } // mata alagada
+        else if (!agua && h < 0) c = [176, 152, 104]; // praia e leito que a seca descobriu
+        if (!agua) {
           const slope = h - H[(j - 1) * (n + 1) + (i - 1)];
           const k = 1 + Math.max(-0.35, Math.min(0.35, slope / (step * 0.6)));
           c = c.map((v) => v * k);
@@ -91,7 +95,7 @@ export class GameMap {
     layer.width = n;
     layer.height = n;
     layer.getContext('2d').putImageData(img, 0, 0);
-    return { layer, cx, cy, x0, y0, w: n * step };
+    return { layer, N, cx, cy, x0, y0, w: n * step };
   }
 
   draw(canvas, cfg, layerKey, player, budgetMs) {
@@ -99,7 +103,7 @@ export class GameMap {
     const g = canvas.getContext('2d');
     const S = canvas.width;
     // relevo: refeito quando o jogador se afasta de 1/6 do mapa do centro da última imagem
-    if (!L || Math.hypot(player.x - L.cx, player.y - L.cy) > L.w / 6) {
+    if (!L || Math.hypot(player.x - L.cx, player.y - L.cy) > L.w / 6 || Math.abs(L.N - RIO.z) > 3) {
       const o = (this.obras[layerKey] ||= this.terrainImage(cfg, player.x, player.y)), longe = !L || Math.hypot(player.x - L.cx, player.y - L.cy) > L.w / 3;
       const t0 = performance.now(); let p;
       do p = o.next(); while (!p.done && (longe || performance.now() - t0 < 1.5)); // sem imagem que sirva (abriu, saltou de lugar): inteira já

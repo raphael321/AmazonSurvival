@@ -1,6 +1,7 @@
 // Quem cai numa fenda de pedra sem saída não fica preso: o jogo percebe e devolve a pessoa ao último lugar aberto.
 // Só age depois de provar, andando com um corpo de mentira para 16 lados, que de fato não há saída.
 import { beiraDeSubir } from './transpor.js';
+import { RIO } from './nivel.js';
 
 const RAIO = 45, ESPERA = 1.2, LADOS = 16, PASSOS = 50, DT = 1 / 60, V = 230;
 
@@ -22,7 +23,7 @@ function abertos(world, p) {
   if (c && c.inside(p.x, p.y, p.z)) { for (const q of c.path) if (Math.hypot(q.x - p.x, q.y - p.y) > RAIO + 10) L.push({ x: q.x, y: q.y, z: q.floor + 4 }); return L.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 14); }
   for (let r = 60; r < 500 && L.length < 14; r += 40) for (let k = 0; k < 12 && L.length < 14; k++) {
     const x = p.x + Math.cos(k * 0.5236 + r) * r, y = p.y + Math.sin(k * 0.5236 + r) * r, z = world.field.H(x, y);
-    if (z < 2 || world.field.slope(x, y) > 0.8 || world.noTronco(x, y, z, 14)) continue;
+    if (z < RIO.z + 2 || world.field.slope(x, y) > 0.8 || world.noTronco(x, y, z, 14)) continue;
     if (world.physics.bodiesNear(x, y).some((b) => world.physics.alturaEm(b, x, y, z + 3000) > z + 6)) continue;
     L.push({ x, y, z });
   }

@@ -5,6 +5,7 @@ import { windUniforms } from './wind.js';
 import { climaUniforms } from './clima.js';
 import { BEIRA_GLSL } from './beira.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
+import { RIO, SECA } from './nivel.js';
 
 // Cachoeira: procura no relevo um barranco alto colado na água e ergue ali um paredão de arenito
 // em degraus (como as quedas de Presidente Figueiredo), de onde a água despenca num poço. O que
@@ -30,7 +31,7 @@ const V0 = 50, SALTO = 30, SAI = 42, CAI = 24; // velocidade na beirada; empurr�
 function caminhos(alto) {
   for (const f of FIOS) {
     let z = alto + f.h, t = 5, tau = 0, v = V0, vz = 0; f.trechos = []; f.pedras = [];
-    for (const zl of [...f.bate.map((b) => alto * b), -14]) {
+    for (const zl of [...f.bate.map((b) => alto * b), SECA - 17]) {
       const d = (-vz + Math.sqrt(vz * vz + 2 * G * (z - zl))) / G;
       f.trechos.push({ z, t, tau, v, vz, dura: d });
       t += v * d; tau += d; z = zl;
@@ -66,7 +67,7 @@ float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 const CORTINA_VERT = /* glsl */ `
 attribute float aLado, aTempo, aFio, aBate;
 varying float vLado, vTempo, vY, vFio, vBate;
-uniform float uTime, uCamada;
+uniform float uTime, uCamada, uNivel;
 uniform vec2 uFrente;
 #include <common>
 #include <fog_pars_vertex>
@@ -78,7 +79,7 @@ void main() {
   // cada feixe sai com um impulso um pouco diferente, que muda devagar
   float imp = n(vec2(aLado * 5.0 + uCamada * 9.0, (aTempo - uTime) * 1.3)) * 0.6 + n(vec2(aLado * 17.0, (aTempo - uTime) * 3.6)) * 0.5 - 0.50;
   p.xz += uFrente * (imp * 26.0 * cai + uCamada * 7.0 * step(0.001, cai));
-  vY = p.y;
+  vY = p.y - uNivel;
   vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -234,7 +235,7 @@ void main() {
 
 const JATO_VERT = /* glsl */ `
 attribute vec4 aSemente, aOnde;
-uniform float uTime;
+uniform float uTime, uNivel;
 uniform vec2 uFrente;
 varying vec2 vUv; varying float vA, vG, vH;
 #include <common>
@@ -249,7 +250,7 @@ void main() {
   vec4 mvPosition = viewMatrix * vec4(c, 1.0);
   float r = (6.0 + 10.0 * k) * cheio * (0.6 + 0.8 * aSemente.z), g = aSemente.x * 6.283;
   vec2 pq = mat2(cos(g), -sin(g), sin(g), cos(g)) * (position.xy * vec2(1.0, 0.86)) * r;
-  mvPosition.xy += pq; vH = c.y + pq.y;
+  mvPosition.xy += pq; vH = c.y + pq.y - uNivel;
   gl_Position = projectionMatrix * mvPosition;
   vUv = uv; vG = aSemente.z * 60.0 + t * 1.5;
   vA = smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.2) * smoothstep(40.0, 130.0, -mvPosition.z);
@@ -317,7 +318,7 @@ void main() {
 function materialPedra(u) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.22 });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tMusgo: { value: TEX.chao_musgo }, tTerra: { value: TEX.chao_lama }, uTime: windUniforms.uTime, uMolhado: climaUniforms.uMolhado, uVao: u.uVao, uAltura: u.uAltura, uSkyCol: LUZ.uSkyCol });
+    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tMusgo: { value: TEX.chao_musgo }, tTerra: { value: TEX.chao_lama }, uTime: windUniforms.uTime, uNivel: RIO.u, uMolhado: climaUniforms.uMolhado, uVao: u.uVao, uAltura: u.uAltura, uSkyCol: LUZ.uSkyCol });
     sh.vertexShader = 'attribute float aLado, aFenda;\nvarying float vLado, vFenda;\nvarying vec3 vW, vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vLado = aLado; vFenda = aFenda;');
     sh.fragmentShader = `uniform sampler2D tRocha, tMusgo, tTerra;
 uniform float uTime, uMolhado, uVao, uAltura;
@@ -517,7 +518,7 @@ export class Waterfall {
     this.scene.add(this.pedra);
 
     // cortina: riacho na laje e depois queda livre
-    const meio = beira(6, Math.round(((6 / L + 1) / 2) * C)), z0 = meio.z + 5, fim = Math.sqrt((2 * z0) / G) * 1.04;
+    const meio = beira(6, Math.round(((6 / L + 1) / 2) * C)), z0 = meio.z + 5, fim = Math.sqrt((2 * (z0 - SECA)) / G) * 1.04, fimPe = Math.sqrt((2 * z0) / G) * 1.04; // a cortina vai até a água da seca
     const frente = { value: new THREE.Vector2(fx, fy) }, fog = THREE.UniformsUtils.clone(THREE.UniformsLib.fog);
     const NR = 88, RI = 8, batidas = [], pes = [];
     this.cortinas = [0, 1].map((camada) => {
@@ -561,7 +562,7 @@ export class Waterfall {
       q.computeBoundingSphere();
       const m = new THREE.Mesh(q, new THREE.ShaderMaterial({
         vertexShader: CORTINA_VERT, fragmentShader: CORTINA_FRAG, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: true, // sem gravar profundidade: a borda translúcida virava contorno na névoa e na sombra de contato
-        uniforms: { uTime: windUniforms.uTime, uCamada: { value: camada }, uFim: { value: fim }, uFrente: frente, ...LUZ, ...fog },
+        uniforms: { uNivel: RIO.u, uTime: windUniforms.uTime, uCamada: { value: camada }, uFim: { value: fim }, uFrente: frente, ...LUZ, ...fog },
       }));
       m.renderOrder = 1 + camada * 0.1;
       this.scene.add(m);
@@ -573,11 +574,11 @@ export class Waterfall {
     this.miolo = new THREE.Mesh(this.cortinas[0].geometry, miolo); this.miolo.renderOrder = 3; this.scene.add(this.miolo);
     this.grao = new THREE.Mesh(this.cortinas[0].geometry, new THREE.ShaderMaterial({
       vertexShader: CORTINA_VERT, fragmentShader: GRAO_FRAG, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
-      uniforms: { uTime: windUniforms.uTime, uCamada: { value: 0 }, uFim: { value: fim }, uFrente: frente, ...LUZ, ...fog },
+      uniforms: { uNivel: RIO.u, uTime: windUniforms.uTime, uCamada: { value: 0 }, uFim: { value: fim }, uFrente: frente, ...LUZ, ...fog },
     }));
     this.grao.renderOrder = 1.5; this.grao.layers.set(2);
     this.scene.add(this.grao);
-    const tPe = meio.T + 5 + V0 * fim, pe = P(0, tPe);
+    const tPe = meio.T + 5 + V0 * fimPe, pe = P(0, tPe);
     // um terço da névoa e das gotas nasce nas pedras em que os fios batem
     const onde = (n, cada, tam) => { const a = new Float32Array(n * 4); for (let i = 0; i < n; i += cada) { const [s, z, t, w] = batidas[(i / cada) % batidas.length]; a.set([s, z, t - tPe, tam * w], i * 4); } return a; };
     this.base = pe; this.tPe = tPe;
@@ -602,7 +603,7 @@ export class Waterfall {
     rg.index = placa.index; rg.setAttribute('position', placa.attributes.position); rg.setAttribute('uv', placa.attributes.uv);
     rg.setAttribute('aSemente', new THREE.InstancedBufferAttribute(sementes(NJ), 4)); rg.setAttribute('aOnde', new THREE.InstancedBufferAttribute(jo, 4));
     rg.instanceCount = NJ;
-    this.jatos = new THREE.Mesh(rg, new THREE.ShaderMaterial({ vertexShader: JATO_VERT, fragmentShader: JATO_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { uTime: windUniforms.uTime, uFrente: frente, ...LUZ, ...fog } }));
+    this.jatos = new THREE.Mesh(rg, new THREE.ShaderMaterial({ vertexShader: JATO_VERT, fragmentShader: JATO_FRAG, transparent: true, depthWrite: false, fog: true, uniforms: { uNivel: RIO.u, uTime: windUniforms.uTime, uFrente: frente, ...LUZ, ...fog } }));
     this.gotas.onBeforeRender = (r) => { this.uAlt.value = r.domElement.height; };
     for (const [o, ordem] of [[this.jatos, 1.8], [this.gotas, 2], [this.nevoa, 2.5]]) {
       o.position.set(pe[0], 0, pe[1]);
@@ -622,7 +623,7 @@ export class Waterfall {
       const [x, y] = P(s, t);
       props.push({ id: 'cachoeira' + props.length, kind: 'planta', sp, x, y, z: z ?? Math.max(-26, f.H(x, y)) - (sp === 'matacao' ? 38 : 16) * k, s: k, rot: props.length * 2.3 + 0.4 });
     };
-    const tb = meio.T + 5 + V0 * fim;
+    const tb = meio.T + 5 + V0 * fimPe;
     rock(118, meio.T - 34, meio.z - 14, 0.62); rock(-122, meio.T - 40, meio.z - 16, 0.75);
     rock(6, meio.T - 14, meio.z - 14, 0.26, 'pedra_b'); rock(-46, meio.T - 4, meio.z - 13, 0.20, 'pedra_a'); rock(-82, meio.T - 10, meio.z - 12, 0.30, 'pedra_c'); rock(26, meio.T - 8, meio.z - 12, 0.26, 'pedra_a');
     // pedras soltas ao pé dos fios, onde a água termina de quebrar
@@ -665,6 +666,7 @@ export class Waterfall {
 
   // o turbilhão no pé é desenhado pela água
   update(dt, water) {
+    if (this.base) for (const o of [this.jatos, this.gotas, this.nevoa]) o.position.y = RIO.z;
     if (water && this.base && !this.ligada) { this.ligada = true; water.queda(this.base[0], this.base[1], 140, -this.site.dx, -this.site.dy); }
   }
 

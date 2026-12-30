@@ -5,6 +5,7 @@ import { bvhFor } from './physics3d.js';
 import { materialDeObra, carregaTexturasDeObra } from './obra-material.js';
 import { Casa, ALTO, camadaDe, deBorda } from './casa.js';
 import { ITENS, OBRAS, Mochila, mochila } from './itens.js';
+import { RIO } from './nivel.js';
 
 // Construções: a peça fantasma que encaixa, colocar, desmontar, abrir porta, baú, rede e fogueira.
 // As regras de encaixe ficam em casa.js. O desenho é do PropPool, como a mata: cada peça é um objeto de world.obras
@@ -94,7 +95,7 @@ export class Obras {
     });
     const miudo = new Set(['galho', 'pedrinha', 'trouxa']);
     for (const [n, geo] of Object.entries(this.geo)) {
-      if (n.endsWith('@lod')) continue;
+      if (n.endsWith('@lod') || n === 'canoa') continue; // a canoa se mexe: tem malha própria
       const m = miudo.has(n), corta = m ? 420 : PERTO, far = m ? 1500 : LONGE;
       this.world.pool.define('o:' + n, { geo, mat: this.mat, cast: true, far: corta });
       this.world.pool.define('o:' + n + '@lod', { geo: this.geo[n + '@lod'], mat: this.mat, cast: !m, near: corta, far });
@@ -193,7 +194,7 @@ export class Obras {
     return l > 1 && !!this.raio(o, v.divideScalar(l), l, (q) => !!q.casa || !!q.linha || !!q.dono);
   }
   raioChao(o, dir, max) {
-    const H = (t) => o.y + dir.y * t - Math.max(0, this.world.field.H(o.x + dir.x * t, o.z + dir.z * t));
+    const H = (t) => o.y + dir.y * t - Math.max(RIO.z, this.world.field.H(o.x + dir.x * t, o.z + dir.z * t));
     for (let t = 0; t < max; t += 14) if (H(t + 14) < 0) { let a = t, b = t + 14; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (H(m) < 0) b = m; else a = m; } return b; }
     return null;
   }
@@ -350,12 +351,13 @@ export class Obras {
   }
 
   solto(t, r, ang) {
+    if (t === 'canoa') return this.canoas.cabe(this.alvo, r, ang);
     const A = this.alvo, p = r.ponto, nega = (m) => { A.motivo = m; };
     A.m.copy(matriz(p.x, p.z, p.y, ang, t === 'fogueira' ? 1 : M));
     const h = this.world.field.H(p.x, p.z);
     if (!r.bateu) return nega('Aponte para o chão');
     if (r.n.y < 0.75 || (!r.prop && this.world.field.slope(p.x, p.z) > 0.5)) return nega('Precisa de um lugar plano');
-    if (!r.prop && h < 3) return nega('Aqui é água');
+    if (!r.prop && h < RIO.z + 3) return nega('Aqui é água');
     if (t === 'fogueira' && r.prop) return nega('Fogo em cima da madeira, não');
     const raio = t === 'rede' ? 74 : t === 'bancada' ? 48 : 34;
     if (r.prop && !r.prop.peca) return nega('Tem algo no caminho');
@@ -388,7 +390,7 @@ export class Obras {
     const z = F.H(x, y), ux = Math.cos(a), uy = -Math.sin(a), em = (s) => [x + ux * s * MEIA, y + uy * s * MEIA], h = [-1, 0, 1].map((s) => F.H(...em(s)));
     A.m.copy(matriz(x, y, z, a)); A.pode = true;
     if (!r.bateu) return nega('Aponte para o chão');
-    if (Math.min(...h) < -14) return nega('Aqui é água');
+    if (Math.min(...h) < RIO.z - 14) return nega('Aqui é água');
     if (Math.max(...h) - z > 0.8 * M || z - Math.min(...h) > 0.75 * M) return nega('Inclinado demais');
     const longe = (q) => { const u = q.x - x, v = q.y - y, k = Math.max(-MEIA, Math.min(MEIA, u * ux + v * uy)); return Math.hypot(u - k * ux, v - k * uy); };
     for (const q of W.streamer.propsNear(x, y, 420).concat(W.extras)) {
@@ -414,7 +416,8 @@ export class Obras {
     if (!A.pode) { if (A.motivo) this.aviso(A.motivo, true); return false; }
     if (!mochila.gasta(O.pede)) { this.aviso('Falta ' + this.falta(O.pede), true); return false; }
     let p;
-    if (O.movel) p = this.poeMovel(t, A.m.clone());
+    if (t === 'canoa') p = this.canoas.poe(A);
+    else if (O.movel) p = this.poeMovel(t, A.m.clone());
     else {
       let c = A.casa, v = A.vaga;
       if (!c) { const e = A.m.elements; c = { x: e[12], y: e[14], z: e[13], ang: A.ang, r: 4 * M, casa: new Casa() }; this.casas.push(c); v = [0, 0, 0, -1]; }
@@ -423,6 +426,7 @@ export class Obras {
     if (t === 'fundacao' || O.movel) this.limpa(p.x, p.y, 130);
     this.som('madeira', 0.55, 0.8); setTimeout(() => this.som('baque', 0.35, 1.2), 130);
     this.lascas(p, 7);
+    if (t === 'canoa') this.escolhe(null); // uma basta
     this.mudou = true;
     return true;
   }
@@ -447,7 +451,7 @@ export class Obras {
       for (const [i, q] of caiu.entries()) { soma(q.tipo); this.derruba(q.prop, 0.08 + i * 0.05); }
       if (caiu.length) this.aviso(caiu.length === 1 ? 'Uma peça caiu por falta de apoio' : `${caiu.length} peças caíram por falta de apoio`);
       if (!p.casa.casa.pecas.length) this.casas.splice(this.casas.indexOf(p.casa), 1);
-    } else this.moveis.splice(this.moveis.indexOf(p), 1);
+    } else if (p.canoa) this.canoas.tira(p.canoa); else this.moveis.splice(this.moveis.indexOf(p), 1);
     if (this.lar === p) this.lar = null;
     if (p.linha) this.linhas.splice(this.linhas.indexOf(p), 1);
     if (p.folha) this.derruba(p.folha, 0.06);

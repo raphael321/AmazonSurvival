@@ -194,8 +194,9 @@ export class Amazonia {
     // ---- leitos ----
     const ai = 40 + 130 * inner, bi2 = 34 + 135 * inner;
     if (e0 < bi2) { const k = smooth(-ai, bi2, e0); h = -62 + (h + 62) * k; }
+    if (e0 < -80) h -= 44 * smooth(-80, -200, e0); // canal: na seca o rio encolhe para ele e continua fundo
     if (d1 < 34) { const k = smooth(-w1 * 0.75 - 4, 34, d1); h = Math.min(h, -30 + (h + 30) * k); }
-    if (d2 < 60) { const k = smooth(-70, 60, d2); h = Math.min(h, -44 + (h + 44) * k); }
+    if (d2 < 60) { const k = smooth(-70, 60, d2); h = Math.min(h, -44 + (h + 44) * k - 22 * smooth(-55, -95, d2)); }
     // barranco solapado: na curva de fora a cheia corta a margem em degraus, com rampas onde a terra já desceu.
     // Só muda a altura acima da linha d'água, então o contorno do rio fica igual.
     if (h > 4 && e0 < 200 && inner < 0.3) {

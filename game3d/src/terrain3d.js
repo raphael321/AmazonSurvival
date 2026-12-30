@@ -11,6 +11,7 @@ import { REFLEXO_GLSL, uniformesReflexo } from './reflexo.js';
 import { windUniforms } from './wind.js';
 import { CEU_REFLETIDO } from './materia.js';
 import { BEIRA_GLSL } from './beira.js';
+import { RIO } from './nivel.js';
 
 // Terreno 3D em chunks (um chunk = um bloco do gerador = 16×16 tiles = 1024 unidades).
 // Coordenadas: jogo (x, y sul, z cima) -> three (x, z, y).
@@ -37,7 +38,7 @@ export const terrainHoleB = { value: new THREE.Vector2(0, 0) };
 export const corte = { em: null };
 terrainMat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, uniformesReflexo, pegadasUniforms, {
-    uTime: windUniforms.uTime,
+    uTime: windUniforms.uTime, uNivel: RIO.u,
     tFolhas: { value: TEX.chao_folhas }, tMusgo: { value: TEX.chao_musgo }, tLama: { value: TEX.chao_lama }, tAreia: { value: TEX.chao_areia },
     tRocha: { value: TEX.chao_rocha }, tCapim: { value: TEX.chao_capim }, tNR: { value: CHAO_NR },
   });

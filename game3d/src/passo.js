@@ -4,6 +4,7 @@ import { Gesto } from './gesto.js';
 import { Contato } from './contato.js';
 import { Nado } from './nado.js';
 import { Salto, planeja } from './salto.js';
+import { Remada } from './remada.js';
 import { Montado } from './montado.js';
 import { LADOS, LIMITES, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
 
@@ -28,7 +29,7 @@ export class Passo {
     this.u = new V(0, 0, 1); this.rumo = 0; // direção do passo, vista do corpo
     this.degrau = 0; // o que falta o corpo subir ou descer depois de um degrau (m)
     this.pes = LADOS.map((L) => ({ L, lado: ladoDoOsso(L), ancora: new V(), giro: 0, inclina: 0, cor: new V(), modo: 'novo', t: 0, rampa: 0, rampaDe: 0, de: new V(), giroDe: 0, onde: new V(), dedo: 0, noChao: false }));
-    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.montado = new Montado(esq); this.contato = new Contato(esq); this.gesto = new Gesto(esq);
+    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.montado = new Montado(esq); this.remada = new Remada(esq); this.contato = new Contato(esq); this.gesto = new Gesto(esq);
     this.solta = 0; this.ultima = {}; // no ar: quanto a perna já é a do clipe, e a última pose no chão
     for (const n of PERNAS) this.ultima[n] = new Q();
     this.passou = {}; // maior excesso de limite por junta, para o verificador
@@ -77,7 +78,9 @@ export class Passo {
     const b = bacia(f, this.fase), t = tronco(f, this.fase);
     if (est.abatido) { t.inclina += 11 * est.abatido; f.passada *= 1 - 0.12 * est.abatido; } // cansado ou com febre: ombros caídos e passo curto
     this.corpo(f, b, t, peso, est.arma);
-    if (est.monta) { this.emMonta(est, dt); return; }
+    if (est.monta) { (est.monta.canoa ? this.emCanoa : this.emMonta).call(this, est, dt); return; }
+    this.emp = clamp((this.emp || 0) + (est.empurra ? dt : -dt) / 0.35, 0, 1); const emp = est.empurra || this.empAntes ? U.smootherstep(this.emp, 0, 1) : 0; if (est.empurra) this.empAntes = est.empurra; else if (!this.emp) this.empAntes = null;
+    if (emp) this.remada.abaixa(emp);
     if (this.montou) { this.montou = null; this.sai = { t: 0, molhado: est.agua }; for (const p of this.pes) p.modo = 'novo'; }
     this.montou = null;
     if (est.salta) { this.emSalto(est, dt); return; }
@@ -104,6 +107,7 @@ export class Passo {
     if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
     const ap = est.apoio, livre = ap && wg < 0.05 && est.solo && !est.nada && !fundo;
     ct.mao(dt, est.arma === 1 ? 'Right' : 'Left', livre ? { ponto: this.paraCorpo(ap.ponto), normal: ap.normal.clone().applyAxisAngle(V_Y, -this.giro) } : null);
+    if (emp) this.remada.empurra(dt, emp, this.empAntes.maos.map((w) => this.paraCorpo(w.clone().multiplyScalar(1 / M))), this.empAntes.esforco);
     for (const n of CIMA) this.nota(n, e.limita(n));
     if (est.nada > 0.001) this.nado.mistura(est.nada, dt, sup, this.v, est.pressa);
     e.grava();
@@ -127,6 +131,26 @@ export class Passo {
     // sai com o primeiro pé já no chão e o outro passando
     const meio = ficha(this.v, this.corre, e.pernaToda), k = meio.pisa / meio.passada, apoio = S.modo === 'anda' ? this.plano.fica : this.plano.passa;
     this.fase = S.t < 0.5 ? this.faseSai : apoio === 'Right' ? 0.5 + k : k;
+    e.grava();
+  }
+
+  /** Na canoa: entrando, sentado ou saindo. est.monta vem de canoa.js; a pose é de remada.js. */
+  emCanoa(est, dt) {
+    const e = this.e, m = est.monta, _w = new V(), M = this.METRO;
+    this.gesto.avanca(dt, null, est.armaNome, 1); this.gesto.cabo = 0; this.baixa = lerp(this.baixa, 0, aprox(dt, 14)); this.alta = 0; this.degrau = 0;
+    if (!this.montou) {
+      this.montou = { t: 0, antes: Object.fromEntries(OSSOS.map((n) => [n, e.local[n].clone()])), bacia: e.posBacia.clone(), planta: m.u < 0.5 && !m.de?.nada ? this.pes.map((p) => (p.modo === 'novo' ? this.paraMundo(e.P[p.L + 'Foot']) : p.onde.clone())) : null };
+      this.remada.zera(); e.dobra = {};
+    }
+    const B = this.montou; B.t += dt; if (m.desce) B.planta = null;
+    const no = (v) => this.paraCorpo(v.applyMatrix4(m.matriz).multiplyScalar(1 / M)), vira = (d) => d.transformDirection(m.matriz).applyAxisAngle(V_Y, -this.giro);
+    const planta = {}; this.pes.forEach((p, i) => { const D = m.de; planta[p.L] = B.planta ? this.paraCorpo(B.planta[i].clone()) : D ? this.paraCorpo(_w.set(D.x, D.y, D.z).clone()).add(new V(p.lado * e.meia * 1.1, e.tornozelo, D.nada ? -0.12 : 0.02)) : no(new V(p.lado * 0.12, 0.2, 0)); });
+    this.remada.pose(dt, { ...m, no, vira, volta: (v) => this.paraMundo(v).multiplyScalar(M).applyMatrix4(new THREE.Matrix4().copy(m.matriz).invert()), planta, nada: m.de?.nada, h: (planta.Left.y + planta.Right.y) / 2 - e.tornozelo + e.pernaToda + e.tornozelo - 0.02 });
+    const w = B.t < 0.3 && m.u < 0.9 ? U.smootherstep(B.t, 0, 0.3) : 1;
+    if (w < 1) { const alvo = e.posBacia.clone(), pisa = LADOS.map((L) => e.P[L + 'Foot'].clone()); for (const n of OSSOS) e.local[n].copy(B.antes[n].clone().slerp(e.local[n], w)); e.posBacia.copy(B.bacia).lerp(alvo, w); e.anda();
+      if (B.planta) LADOS.forEach((L, i) => e.perna(L, pisa[i], new V(ladoDoOsso(L) * 0.12, 0, 1).normalize(), e.D[L + 'Foot'].clone(), 0)); }
+    for (const n of PERNAS) this.ultima[n].copy(e.local[n]);
+    this.guardaPes(); this.solta = 1; this.voa = 0;
     e.grava();
   }
 

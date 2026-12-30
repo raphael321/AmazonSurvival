@@ -4,6 +4,7 @@ import { afinaMaterial } from './real.js';
 import { respingaAgua, tocaAgua } from './toque-agua.js';
 import { windUniforms } from './wind.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
+import { RIO } from './nivel.js';
 
 // Peixes no rio: cardumes de tucunaré e, raramente, um pirarucu, que sobe de tempos em tempos
 // para respirar ar, como na vida real.
@@ -84,7 +85,7 @@ export class Fish {
   }
 
   spawn(f, px, py) {
-    const H = (x, y) => this.world.field.H(x, y);
+    const H = (x, y) => this.world.field.A(x, y);
     for (let k = 0; k < 14; k++) {
       const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 1100;
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
@@ -96,13 +97,15 @@ export class Fish {
 
   update(dt, t, px, py) {
     if (!this.small) return;
-    const H = (x, y) => this.world.field.H(x, y);
+    const H = (x, y) => this.world.field.A(x, y);
     let si = 0, li = 0, bi = 0;
     const cam = this.cam;
     if (cam) this.vista.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const f of this.fish) {
       if (!f.alive || Math.hypot(f.x - px, f.y - py) > 1500) this.spawn(f, px, py);
       if (!f.alive) continue;
+      // o rio baixou e o lugar secou: quem ficou no raso e fora da vista vai para outro ponto do rio
+      if (H(f.x, f.y) > (f.big ? -30 : -9) && Math.hypot(f.x - px, f.y - py) > 260 && !(cam && this.vista.containsPoint(this.p.set(f.x, RIO.z, f.y)))) { f.alive = false; continue; }
       // a favor da correnteza, com volteios; pirarucu nada devagar
       const [fx, fy] = this.flowAt(f.x, f.y);
       const G = this.guia?.(f), want = G ? G.ang : Math.atan2(fy, fx) + noise.noise(f.seed, t * 0.25) * 1.4;
@@ -140,12 +143,12 @@ export class Fish {
       // nunca encosta no fundo: no raso ele sobe um pouco
       if (!f.big) f.nado = (f.nado ?? f.depth) + (Math.min(f.depth, Math.max(5, -H(f.x, f.y) - 5)) - (f.nado ?? f.depth)) * Math.min(1, dt * 2);
       const fundo = f.big ? f.depth : f.nado;
-      let z = -fundo, pitch = 0;
+      let z = RIO.z - fundo, pitch = 0;
       if (!f.big && f.jump < 0 && Math.random() < dt * 0.006 && !(cam && Math.hypot(cam.position.x - f.x, cam.position.z - f.y) < 300)) { f.jump = 0; respingaAgua(f.x, f.y, 0.35, f.size); }
       if (f.jump >= 0) {
         f.jump += dt / 0.8;
         const s = Math.sin(Math.PI * f.jump);
-        z = -fundo + s * (fundo + 38);
+        z = RIO.z - fundo + s * (fundo + 38);
         pitch = Math.cos(Math.PI * f.jump) * 0.9;
         if (f.jump >= 1) { f.jump = -1; respingaAgua(f.x, f.y, 0.5, f.size); }
       }
@@ -153,7 +156,7 @@ export class Fish {
       if (f.big) {
         f.ar -= dt;
         const s = f.ar < 5 ? Math.sin((Math.PI * Math.max(0, f.ar)) / 5) : 0;
-        z = -f.depth + s * (f.depth - 1);
+        z = RIO.z - f.depth + s * (f.depth - 1);
         pitch = f.ar < 5 ? Math.cos((Math.PI * (5 - f.ar)) / 5) * 0.32 : 0;
         if (s > 0.9) tocaAgua(f.x, f.y, f.size * 0.6, 0.35);
         if (f.ar < 2.5 && !f.puxou) { f.puxou = true; respingaAgua(f.x + Math.cos(f.ang) * f.size, f.y + Math.sin(f.ang) * f.size, 0.45, f.size * 0.6); }
