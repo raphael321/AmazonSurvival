@@ -235,6 +235,18 @@ export class Combat {
     } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : aberta ? `-${dano} em cheio!` : `-${dano}`, x, y, z, aberta ? '#f2c14e' : '#e2553d');
   }
 
+  /** Abertura: a árvore que tomba é malha comum, não a instanciada da mata. Uma de cada material, invisível e com a forma mínima, para a sombra dela já nascer pronta. */
+  ensaia(n) {
+    if (n === 1 && !this.moldes) {
+      this.moldes = new THREE.Group(); const vistos = new Set(), E = this.world.pool.especies || {};
+      for (const [sp, { pecas }] of Object.entries(E)) for (const nome of ARVORES[sp] ? pecas : []) {
+        const e = this.world.pool.entries.get(nome); if (!e || nome.endsWith('@lod') || vistos.has(e.mat)) continue;
+        vistos.add(e.mat); const m = new THREE.Mesh(e.geo, e.mat); m.castShadow = true; m.visible = false; m.scale.setScalar(1e-5); this.moldes.add(m);
+      }
+      this.scene.add(this.moldes);
+    } else if (!n && this.moldes) { this.scene.remove(this.moldes); this.moldes = null; }
+  }
+
   // árvore cai na direção oposta ao jogador e some depois
   fell(q, p) {
     this.world.cut.add(q.id);

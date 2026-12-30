@@ -743,3 +743,4 @@ A onça já parava e rosnava por 0,55 s antes de saltar, mas quase na mesma pose
 - **Recado do pé da tela** diz de que lado ela vem e tira os outros avisos da frente.
 - **Orelhas** ganharam ossos próprios, criados ao carregar o modelo (`poeOrelhas` em `src/pesos.js`). O olho esquerdo estava fora do lugar, atrás do olho pintado: corrigido.
 - **Provas:** `tools/estudio/bote-aviso.mjs` (sem navegador, segundos), `bote.mjs` (muitos lugares do mapa) e `bote-jogo.mjs` (o jogo de verdade, com teclado).
+- **Árvore derrubada sem travar** (`Combat.ensaia`): a que tomba é malha comum, com outra sombra; a primeira derrubada compilava um programa depois da abertura. Agora a abertura já prepara: 134 programas, iguais depois de derrubar as 16 espécies perto do acampamento.
