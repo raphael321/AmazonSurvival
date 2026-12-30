@@ -15,7 +15,7 @@ export const TIPOS = {
   hematita: { nome: 'hematita', veio: [0.135, 0.046, 0.032], golpes: 3, rende: 2, tam: [9, 13] },
   cassiterita: { nome: 'cassiterita', veio: [0.075, 0.045, 0.028], golpes: 3, rende: 2, tam: [8, 11] },
   malaquita: { nome: 'malaquita', veio: [0.034, 0.135, 0.085], golpes: 2, rende: 2, tam: [8, 12] },
-  ouro: { nome: 'ouro', veio: [0.34, 0.30, 0.245], golpes: 3, rende: 1, tam: [7, 10] },
+  ouro: { nome: 'ouro', veio: [0.33, 0.235, 0.10], golpes: 3, rende: 1, tam: [7, 10] },
   ametista: { nome: 'ametista', veio: [0.115, 0.072, 0.165], golpes: 2, rende: 1, tam: [9, 13] },
 };
 // onde procurar cada um: túnel, salão ou galeria (número)

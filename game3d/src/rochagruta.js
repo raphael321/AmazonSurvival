@@ -117,10 +117,14 @@ vec3 mW; float triG(vec3 p) { return texture2D(tRocha, p.zy).g * mW.x + texture2
   } else if (uTipo < 1.5) { // malaquita: faixas em volta de centros
     vec3 q = vL - vec3(0.45, 0.5, -0.3); float b = 0.5 + 0.5 * sin((min(length(q), length(vL + vec3(0.5, -0.35, -0.35)) + 0.13) + (g3 - 0.4) * 0.35) * 27.0);
     mC = mix(vec3(0.010, 0.062, 0.036), vec3(0.060, 0.235, 0.135), b * b * 0.8 + 0.2 * g2) * (0.45 + 1.4 * g1); mR = 0.38 + 0.45 * g2;
-  } else if (uTipo < 2.5) { // quartzo leitoso, manchas de ferro e fios de ouro
-    float fio = 1.0 - smoothstep(0.03, 0.13, abs(sin(dot(vL, vec3(2.6, 1.1, 1.9)) + vS + (g3 - 0.145) * 26.0 + (g2 - 0.145) * 3.5))), ferro = smoothstep(0.15, 0.25, g3 * 0.5 + g1 * 0.6);
-    fio *= smoothstep(0.05, 0.12, g1); mC = mix(vec3(0.40, 0.355, 0.30), vec3(0.24, 0.105, 0.035), ferro * 0.75) * (0.4 + 1.3 * g2);
-    mC = mix(mC, vec3(0.80, 0.47, 0.11), fio); mM = 0.35 * fio; mR = mix(0.36 + 1.2 * g1, 0.30, fio);
+  } else if (uTipo < 2.5) { // quartzo cinza-escuro, para o ouro saltar: pedra clara virava arenito sob a tocha
+    vec3 mL = mP * 0.9 + 0.23; float gl = textureLod(tRocha, mL.zy, 5.0).g * mW.x + textureLod(tRocha, mL.xz, 5.0).g * mW.y + textureLod(tRocha, mL.xy, 5.0).g * mW.z; // nível fixo: liso, e o fio não muda de lugar com a distância
+    float onda = (gl - 0.145) * 34.0 + (g2 - 0.145) * 1.2, grosso = clamp(0.10 + 1.1 * gl, 0.12, 0.42);
+    float fio = 1.0 - smoothstep(grosso, grosso + 0.10, abs(sin(dot(vL, vec3(3.1, 1.3, 2.2)) + vS + onda))); // fio grosso, que se vê de longe
+    fio = max(fio, 1.0 - smoothstep(0.07, 0.15, abs(sin(dot(vL, vec3(-2.3, 3.4, 2.9)) + vS * 1.7 - onda * 0.8)))); // fio fino cruzando
+    fio *= 0.35 + 0.65 * smoothstep(0.03, 0.09, g1); // gasto nas falhas da pedra
+    mC = mix(vec3(0.105, 0.108, 0.115), vec3(0.060, 0.034, 0.022), smoothstep(0.13, 0.20, g1)) * (0.35 + 2.6 * g2);
+    mC = mix(mC, vec3(0.98, 0.62, 0.075) * (0.62 + 1.7 * g2), fio); mM = 0.30 * fio; mR = mix(0.45 + 1.2 * g1, 0.27, fio);
   } else if (vColor.r > 1.5) { mC = arenito * vColor.rgb * 0.25; mR = 0.9; // base dos cristais e toco
   } else { mC = vColor.rgb * (0.40 + 1.9 * g2); mR = 0.12 + 1.1 * g1; }
   float solta = uTipo > 2.5 ? 1.0 : smoothstep(0.0, 0.35, vL.y + (g1 - 0.2) * 1.1 + (g2 - 0.2) * 0.5); // perto da parede ainda é arenito
