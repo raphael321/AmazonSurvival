@@ -62,7 +62,7 @@ export class Physics {
     const cave = w.cave;
     if (cave && cave.ready) {
       if (cave.body && cave.near2D(x, y, 300)) out.push(cave.body);
-      if (cave.mouthBody && Math.hypot(x - cave.mouth.x, y - cave.mouth.y) < cave.size * 0.8) out.push(cave.mouthBody);
+      if (cave.mouthBody && Math.hypot(x - cave.mouth.x, y - cave.mouth.y) < cave.mouthBody.raio + 40) out.push(cave.mouthBody); // a pedra vai mais longe nos fundos: com raio fixo entrava-se nela por trás
     }
     const models = w.pool.models;
     if (!models) return out;
@@ -74,7 +74,7 @@ export class Physics {
         p.phys.inverse = new THREE.Matrix4().copy(p.phys.m).invert();
         p.phys.scale = new THREE.Vector3().setFromMatrixScale(p.phys.m).x;
       }
-      out.push({ model, bvh: bvhFor(model), m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale, ponte: p.bridge || null });
+      out.push({ model, bvh: bvhFor(model), m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale, ponte: p.bridge || null, madeira: !!(p.tipo || p.bridge || p.sp?.startsWith('tronco')) });
     };
     for (const p of this.solidos(x, y, r + 400)) take(p);
     for (const p of w.extras) take(p);
@@ -133,7 +133,27 @@ export class Physics {
     return this.meshGround(x, y, z + STEP, bodies) > z - STEP * 2;
   }
 
-  // empurra a cápsula para fora dos triângulos; só o deslocamento horizontal é aplicado
+  /** Há superfície de pedra atravessando o corpo, do joelho ao peito? */
+  pedraNoCorpo(x, y, z, bodies) {
+    for (const b of bodies) if (!b.ponte && this.alturaEm(b, x, y, z + 60) > z + STEP + 1) return true;
+    return false;
+  }
+
+  /** Quanto a cápsula entra na malha, no pior ponto. */
+  aperto(x, y, z, rad, height, bodies) {
+    let pior = 0;
+    for (const b of bodies) {
+      if (b.ponte) continue;
+      const r = rad / b.s;
+      _seg.start.set(x, z + STEP + rad, y).applyMatrix4(b.inv);
+      _seg.end.set(x, z + Math.max(STEP + rad, height - rad), y).applyMatrix4(b.inv);
+      _box.makeEmpty(); _box.expandByPoint(_seg.start); _box.expandByPoint(_seg.end); _box.min.addScalar(-r); _box.max.addScalar(r);
+      b.bvh.shapecast({ intersectsBounds: (box) => box.intersectsBox(_box), intersectsTriangle: (tri) => { pior = Math.max(pior, (r - tri.closestPointToSegment(_seg, _a, _b)) * b.s); } });
+    }
+    return pior;
+  }
+
+  // empurra a cápsula para fora dos triângulos (devolve se encostou em algo); só o deslocamento horizontal é aplicado
   pushOut(e, rad, height, bodies) {
     // entrada da ponte: quem vem andando rente ao corrimão é levado para o meio, onde o passo maior alcança a tábua.
     // Mede o avanço que a pessoa tentou dar, então quem está parado não desliza
@@ -144,6 +164,7 @@ export class Physics {
       const anda = e.naEntrada === b ? e.foraDaPonte - fora : 0;
       if (anda > 0.1) { const k = Math.sign(v) * Math.min(sai, anda, 4); e.x += b.dy * k; e.y -= b.dx * k; }
     }
+    let encostou = false;
     for (let pass = 0; pass < 2; pass++) {
       for (const b of bodies) {
         const r = rad / b.s, passo = STEP + naPonta(b.ponte, e.x, e.y);
@@ -171,6 +192,7 @@ export class Physics {
         const moved = _seg.start.clone().applyMatrix4(b.m).sub(start0.applyMatrix4(b.m));
         e.x += moved.x;
         e.y += moved.z;
+        if (moved.x !== 0 || moved.z !== 0) encostou = true;
       }
     }
     e.naEntrada = null;
@@ -182,6 +204,7 @@ export class Physics {
       const k = Math.sign(v) * sai; e.x += b.dy * k; e.y -= b.dx * k;
     }
     if (this.world.cave) this.world.cave.segura(e);
+    return encostou;
   }
 
   // integra a altura: gravidade, pouso, sobe degraus suavemente, pulo

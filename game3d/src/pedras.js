@@ -145,7 +145,9 @@ export function bocaPedra() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); marca(g, dado);
   const partes = [g];
   // blocos que rolaram: dos lados da passagem e no alto, nunca no caminho
-  [[-292, 14, 215, 74, 50, 60], [-172, 4, 262, 34, 26, 32], [270, 14, 200, 76, 50, 62], [182, 2, 268, 30, 24, 34], [338, 0, 250, 34, 26, 38], [-306, 10, 120, 54, 48, 60], [70, 300, 60, 66, 40, 56], [-104, 286, 20, 58, 44, 62]].forEach(([x, y, z, a, b, c], i) => partes.push(bloco(200 + i * 17, [x, y, z], [a, b, c], 9)));
+  [[-292, 14, 215, 74, 50, 60], [-172, 4, 262, 34, 26, 32], [270, 14, 200, 76, 50, 62], [182, 2, 268, 30, 24, 34], [338, 0, 250, 34, 26, 38], [-306, 10, 120, 54, 48, 60], [70, 300, 60, 66, 40, 56], [-104, 286, 20, 58, 44, 62]].forEach(([x, y, z, a, b, c], i) => {
+    if (y > 200) { y = -1e9; for (let q = 0; q < pos.length; q += 3) if (Math.hypot(pos[q] - x, pos[q + 2] - z) < a * 0.6) y = Math.max(y, pos[q + 1]); y -= b * 0.15; } // no alto: assentado na pedra que está ali embaixo
+    partes.push(bloco(200 + i * 17, [x, y, z], [a, b, c], 9)); });
   const R = sorteio(77);
   const frente = new Map(), cx = (v) => Math.round(v / 14); // a pedra mais saliente em cada quadradinho, vista de frente
   for (let q = 0; q < pos.length; q += 3) { const c = cx(pos[q]) + ',' + cx(pos[q + 1]); if (!(frente.get(c) > pos[q + 2])) frente.set(c, pos[q + 2]); }

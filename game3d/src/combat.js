@@ -5,6 +5,8 @@ import { Impactos } from './impacto.js';
 import { golpeNaAltura } from './picareta.js';
 import { mochila } from './itens.js';
 import { icone } from './icones.js';
+import { TIPOS, lanca, malhaDaFlecha, pontoDaMira, voa } from './projetil.js';
+import { respingaAgua } from './toque-agua.js';
 
 // Barra de armas (1–6), corte de árvores e flechas.
 // Armas: dano em animais, dano em árvores (o machado derruba rápido), alcance.
@@ -58,7 +60,8 @@ export class Inventory {
       if (conta !== undefined) { ctx.textAlign = 'right'; ctx.fillText(String(conta), x + S - 5, y0 + S - 7); ctx.textAlign = 'left'; }
     }
     if (this.id === 'arco') {
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sw / 2, sh / 2, 8, 0, Math.PI * 2); ctx.stroke();
+      const k = this.puxa || 0; // o círculo fecha enquanto a corda estica: fechado, sai com toda a força
+      ctx.strokeStyle = `rgba(255,255,255,${0.55 + 0.35 * k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sw / 2, sh / 2, 13 - 8 * k, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(sw / 2 - 1, sh / 2 - 1, 2, 2);
     }
     ctx.restore();
@@ -81,8 +84,7 @@ export class Combat {
     this.inv = inv;
     this.treeHp = new Map();
     this.falling = [];
-    this.arrows = [];
-    this.cooldown = 0;
+    this.arrows = []; // flechas no ar, cravadas e caídas
     this.impactos = new Impactos(scene, world);
     this.ultimo = { t: -9, i: 0, arma: '' }; this.relogio = 0;
     this.lancas = []; // arremessadas
@@ -90,13 +92,6 @@ export class Combat {
     this.corpo = () => 'm'; // a altura do golpe da picareta depende do corpo
     this.aoBater = null; // (tipo) → som e tranco da câmera
     this.events = []; // { texto, x, y, z, cor } para os avisos na tela
-    const shaft = new THREE.CylinderGeometry(0.9, 0.9, 52, 5);
-    shaft.rotateZ(Math.PI / 2);
-    const tip = new THREE.ConeGeometry(2.4, 8, 6);
-    tip.rotateZ(-Math.PI / 2);
-    tip.translate(30, 0, 0);
-    this.arrowGeo = { shaft, tip };
-    this.arrowMat = { shaft: new THREE.MeshStandardMaterial({ color: '#b8915a', roughness: 0.75 }), tip: new THREE.MeshStandardMaterial({ color: '#59605a', roughness: 0.45 }) };
   }
 
   say(texto, x, y, z, cor = '#f29a4b') {
@@ -262,97 +257,61 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
     this.falling.push({ quem: q, rumo: [dx / l, dy / l], group, meshes, t: 0, pivot: new THREE.Vector3(q.x, q.z || 0, q.y), axis: new THREE.Vector3(dy / l, 0, -dx / l) });
   }
 
-  // flecha sai do peito na direção da câmera, com gravidade
-  shoot(player, camera) {
-    if (this.cooldown > 0) return false;
-    if (this.inv.flechas <= 0) { this.say('Sem flechas', player.x, player.y, player.z + 100); this.cooldown = 0.5; return false; }
+  /** Solta a flecha que estava na corda. malha: ela, na pose do quadro; forca: 0 a 1, quanto o arco foi puxado. */
+  atira(player, camera, malha, forca) {
+    if (this.inv.flechas <= 0) return;
     this.inv.flechas--;
-    this.cooldown = 0.55;
-    const dir = camera.getWorldDirection(new THREE.Vector3());
-    dir.y += 0.04;
-    dir.normalize();
-    const g = new THREE.Group();
-    g.add(new THREE.Mesh(this.arrowGeo.shaft, this.arrowMat.shaft), new THREE.Mesh(this.arrowGeo.tip, this.arrowMat.tip));
-    const pos = new THREE.Vector3(player.x, player.z + 62, player.y).addScaledVector(dir, 30);
-    g.position.copy(pos);
-    this.scene.add(g);
-    this.arrows.push({ g, pos, vel: dir.multiplyScalar(1700), life: 6, stuck: false });
-    player.angle = Math.atan2(dir.z, dir.x);
-    return true;
+    const g = malhaDaFlecha();
+    this.larga(player, camera, g, malha, 'flecha', this.arrows, 0.42 + 0.58 * forca, WEAPONS.arco.dano * (0.35 + 0.65 * forca));
+    while (this.arrows.length > 40) this.some(this.arrows.shift());
   }
 
   /** Solta a lança da mão. malha: o objeto que estava na mão, na pose do quadro. */
   arremessa(player, camera, malha) {
     if (this.inv.lancas <= 0) return;
     this.inv.lancas--;
-    malha.updateWorldMatrix(true, false);
     const g = malha.clone(); g.visible = true;
-    malha.matrixWorld.decompose(g.position, g.quaternion, g.scale);
-    // mira: o ponto sob o centro da tela, a uma distância de arremesso
-    const d = camera.getWorldDirection(new THREE.Vector3()), longe = camera.position.clone().addScaledVector(d, 1100), v = longe.sub(g.position).normalize();
-    v.y += 0.09;
-    this.scene.add(g);
-    this.lancas.push({ g, vel: v.normalize().multiplyScalar(1050), presa: false, de: g.quaternion.clone(), t: 0 });
+    this.larga(player, camera, g, malha, 'lanca', this.lancas, 1, 55);
   }
 
-  /** Lanças no ar e cravadas; perto de uma cravada, o jogador a recolhe. */
-  moveLancas(dt, player) {
-    const PONTA = 1.36 * 48, Y = _v.set(0, 1, 0).clone();
-    for (const l of this.lancas) {
-      l.t += dt;
-      if (l.presa) {
-        if (l.bicho) { // presa no bicho: acompanha até ele andar um pouco, depois cai
-          if (!l.bicho.pelvis || l.t > 1.6 || l.bicho.dead) { l.bicho = null; l.presa = false; l.solta = true; l.vel.set(0, 0, 0); } else { l.g.position.x += l.bicho.pelvis[0] - l.b[0]; l.g.position.y += l.bicho.pelvis[2] - l.b[2]; l.g.position.z += l.bicho.pelvis[1] - l.b[1]; l.b = l.bicho.pelvis.slice(); }
-          continue;
-        }
-        l.treme = (l.treme || 0) * Math.exp(-dt * 5);
-        l.g.quaternion.copy(l.fixa).multiply(_q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.sin(l.t * 62) * l.treme));
-        if (l.t > 0.7 && Math.hypot(player.x - l.g.position.x, player.y - l.g.position.z) < 62 && Math.abs(player.z - l.g.position.y) < 160) { l.fim = true; this.scene.remove(l.g); this.inv.lancas++; this.say('+1 lança', player.x, player.y, player.z + 100, '#d8c9a0'); }
-        continue;
-      }
-      l.vel.y -= 560 * dt;
-      const dir = l.vel.clone().normalize(), passo = l.vel.length() * dt, ponta = l.g.position.clone().addScaledVector(dir, PONTA);
-      if (l.solta) { // caiu do bicho: deita no chão
-        l.g.position.addScaledVector(l.vel, dt);
-        const h = this.world.groundZ(l.g.position.x, l.g.position.z) + 1.5;
-        const chao = new THREE.Vector3(0, 1, 0).applyQuaternion(l.g.quaternion).setY(0).normalize();
-        l.g.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(Y, chao), 1 - Math.exp(-dt * 9));
-        if (l.g.position.y < h) { l.g.position.y = h; l.presa = true; l.t = 0; l.fixa = new THREE.Quaternion().setFromUnitVectors(Y, chao); }
-        continue;
-      }
-      l.g.quaternion.copy(l.de).slerp(_q.setFromUnitVectors(Y, dir), Math.min(1, l.t / 0.09));
-      const crava = (tipo, ponto, normal, fundo) => {
-        l.g.quaternion.setFromUnitVectors(Y, dir); l.g.position.copy(ponto).addScaledVector(dir, fundo - PONTA);
-        l.presa = true; l.t = 0; l.treme = 0.05; l.fixa = l.g.quaternion.clone();
-        this.impactos.solta(tipo, ponto, normal, dir, 10, 0.8); this.aoBater?.(tipo, ponto);
-      };
-      // bicho
-      let bateu = false;
-      const ate = ponta.clone().addScaledVector(dir, passo);
-      for (const d of this.dinos.list) if (!d.dead && d.pelvis && d.mouth && segDist(ponta, ate, d)) { crava('carne', ate, dir.clone().negate(), 12); l.bicho = d; l.b = d.pelvis.slice(); this.hitAnimal(d, 55, ate.x, ate.z, ate.y + 40); bateu = true; break; }
-      if (bateu) continue;
-      // árvore: cilindro primeiro, malha depois
-      for (const q of this.world.streamer.propsNear(ate.x, ate.z, 200)) {
-        if (q.kind !== 'tree' || this.world.cut.has(q.id)) continue;
-        const dx = q.x - ponta.x, dz = q.y - ponta.z, h = Math.hypot(dir.x, dir.z) || 1, t = (dx * dir.x + dz * dir.z) / h, lado = Math.abs(dx * dir.z - dz * dir.x) / h, r = (q.collider || 24) * 0.8;
-        if (lado > r || t < 0 || t - Math.sqrt(r * r - lado * lado) > passo * h) continue;
-        crava('madeira', ponta.clone().addScaledVector(dir, Math.max(0, t - Math.sqrt(r * r - lado * lado)) / h), dir.clone().negate(), 7); bateu = true; break;
-      }
-      if (bateu) continue;
-      const h = this.world.groundZ(ate.x, ate.z);
-      if (ate.y < h) { crava('terra', new THREE.Vector3(ate.x, h, ate.z), new THREE.Vector3(0, 1, 0), 16); continue; }
-      l.g.position.addScaledVector(l.vel, dt);
-      if (l.t > 8) { l.fim = true; this.scene.remove(l.g); this.inv.lancas++; }
+  // sai da pose que tinha na mão e cai no ponto que está sob a mira
+  larga(player, camera, g, malha, tipo, lista, forca, dano) {
+    const T = TIPOS[tipo], gruta = !!player.subsolo, bichos = this.dinos.enabled === false ? [] : this.dinos.list;
+    malha.updateWorldMatrix(true, false);
+    if (tipo === 'lanca') malha.matrixWorld.decompose(g.position, g.quaternion, g.scale); else malha.matrixWorld.decompose(g.position, g.quaternion, _v);
+    const peito = new THREE.Vector3(player.x, (player.z || 0) + 62, player.y), alvo = pontoDaMira(this.world, camera, peito, { gruta, bichos });
+    const vel = lanca(g.position, alvo, camera, T.veloc * forca, T.g, T.max);
+    this.scene.add(g);
+    lista.push({ g, vel, tipo, dano, gruta, presa: false, de: g.quaternion.clone(), t: 0, origem: peito });
+  }
+
+  some(l) { l.fim = true; l.g.removeFromParent(); }
+
+  /** Flechas e lanças: no ar, cravadas ou caídas; perto de uma parada, o jogador a recolhe. */
+  moveProjeteis(dt, player) {
+    const ctx = this.ctx ||= {
+      world: this.world, cena: this.scene, bichos: null, agua: respingaAgua,
+      acerta: (d, l, p) => this.hitAnimal(d, Math.round(l.dano), p.x, p.z, p.y + 40),
+      impacto: (tipo, ponto, normal, dir, l) => { this.impactos.solta(tipo, ponto, normal, dir, l.tipo === 'lanca' ? 10 : 6, l.tipo === 'lanca' ? 0.8 : 0.6); this.aoBater?.(tipo, ponto); },
+    };
+    ctx.bichos = this.dinos.enabled === false ? [] : this.dinos.list;
+    for (const lista of [this.arrows, this.lancas]) for (const l of lista) {
+      voa(l, dt, ctx);
+      const T = TIPOS[l.tipo], p = l.g.position;
+      if (l.bicho) { if (l.tipo === 'flecha' && !this.dinos.list.includes(l.bicho)) this.some(l); continue; } // o bicho saiu de cena com ela
+      if (l.presa && l.t > 0.7 && Math.hypot(player.x - p.x, player.y - p.z) < 62 && Math.abs((player.z || 0) + 30 - p.y) < 130) {
+        if (l.tipo === 'lanca') this.inv.lancas++; else if (mochila.cabe('flecha')) this.inv.flechas++; else continue;
+        this.some(l); this.say(`+1 ${T.nome}`, player.x, player.y, player.z + 100, '#d8c9a0');
+      } else if (l.fim || (T.some && l.presa && l.t > T.some)) { if (l.tipo === 'lanca') this.inv.lancas++; this.some(l); }
     }
-    this.lancas = this.lancas.filter((l) => !l.fim);
+    this.arrows = this.arrows.filter((l) => !l.fim); this.lancas = this.lancas.filter((l) => !l.fim);
   }
 
   update(dt, player) {
     if (player && player.attack && player.attack.arma && player.attack.arma !== this.inv.id) player.attack = null; // trocou de arma no meio do golpe: ele para ali
-    this.cooldown -= dt;
     this.relogio += dt;
     this.impactos.update(dt);
-    if (player) this.moveLancas(dt, player);
+    if (player) this.moveProjeteis(dt, player);
     // árvores caindo: acelera como de verdade, bate no chão, afunda e some
     for (const f of this.falling) {
       f.t += dt;
@@ -366,44 +325,5 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
       if (f.t > 5) { this.scene.remove(f.group); f.done = true; }
     }
     this.falling = this.falling.filter((f) => !f.done);
-    // flechas
-    for (const a of this.arrows) {
-      a.life -= dt;
-      if (a.life <= 0) { this.scene.remove(a.g); a.done = true; continue; }
-      if (a.stuck) continue;
-      a.vel.y -= 500 * dt;
-      const from = a.pos.clone();
-      a.pos.addScaledVector(a.vel, dt);
-      a.g.position.copy(a.pos);
-      a.g.quaternion.setFromUnitVectors(_v.set(1, 0, 0), a.vel.clone().normalize());
-      // acertou um animal? (segmento do quadril até a boca, em 3D aproximado)
-      for (const d of this.dinos.list) {
-        if (d.dead || !d.pelvis || !d.mouth) continue;
-        const hit = segDist(from, a.pos, d);
-        if (hit) {
-          this.hitAnimal(d, WEAPONS.arco.dano, a.pos.x, a.pos.z, a.pos.y + 40);
-          this.scene.remove(a.g);
-          a.done = true;
-          break;
-        }
-      }
-      if (a.done) continue;
-      // chão: a flecha crava e fica um tempo
-      if (a.pos.y < this.world.groundZ(a.pos.x, a.pos.z)) { a.stuck = true; a.life = Math.min(a.life, 8); }
-    }
-    this.arrows = this.arrows.filter((a) => !a.done);
   }
-}
-
-// a flecha (de "from" até "to", coordenadas three) passou perto do corpo do animal?
-function segDist(from, to, d) {
-  const r = (d.bodyR || 30) + 10;
-  for (let s = 0; s <= 4; s++) {
-    const x = from.x + (to.x - from.x) * (s / 4), y = from.z + (to.z - from.z) * (s / 4), z = from.y + (to.y - from.y) * (s / 4);
-    const ax = d.pelvis[0], ay = d.pelvis[1], bx = d.mouth[0], by = d.mouth[1];
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
-    const cx = ax + (bx - ax) * t, cy = ay + (by - ay) * t, cz = d.pelvis[2] + (d.mouth[2] - d.pelvis[2]) * t;
-    if (Math.hypot(x - cx, y - cy) < r && Math.abs(z - cz) < r * 1.6) return true;
-  }
-  return false;
 }

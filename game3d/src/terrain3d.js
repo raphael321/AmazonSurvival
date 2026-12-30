@@ -32,16 +32,18 @@ const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughnes
 // raio 0 = sem buraco. Só onde o túnel ainda está raso, embaixo da boca.
 export const terrainHole = { value: new THREE.Vector3(0, 0, 0) };
 export const terrainHoleB = { value: new THREE.Vector2(0, 0) };
+/** Quanto o chão em (x, y) entra no ar da caverna (cave.js liga); acima de zero ele não é desenhado. Vai por vértice: sobra só o
+ *  que está mesmo por cima do túnel. O corredor de largura fixa de antes abria um vazio dos dois lados do tubo. */
+export const corte = { em: null };
 terrainMat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, uniformesReflexo, pegadasUniforms, {
     uTime: windUniforms.uTime,
-    uHole: terrainHole, uHoleB: terrainHoleB, tFolhas: { value: TEX.chao_folhas }, tMusgo: { value: TEX.chao_musgo }, tLama: { value: TEX.chao_lama }, tAreia: { value: TEX.chao_areia },
+    tFolhas: { value: TEX.chao_folhas }, tMusgo: { value: TEX.chao_musgo }, tLama: { value: TEX.chao_lama }, tAreia: { value: TEX.chao_areia },
     tRocha: { value: TEX.chao_rocha }, tCapim: { value: TEX.chao_capim }, tNR: { value: CHAO_NR },
   });
-  sh.vertexShader = 'attribute vec4 aSolo;\nattribute float aSombra;\nvarying vec3 vW, vWN;\nvarying vec4 vSolo;\nvarying float vSombra;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-vW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vSolo = aSolo; vSombra = aSombra;`);
-  sh.fragmentShader = `uniform vec3 uHole;
-uniform vec2 uHoleB;
+  sh.vertexShader = 'attribute vec4 aSolo;\nattribute float aSombra, aCorte;\nvarying float vCorte;\nvarying vec3 vW, vWN;\nvarying vec4 vSolo;\nvarying float vSombra;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+vW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal; vSolo = aSolo; vSombra = aSombra; vCorte = aCorte;`);
+  sh.fragmentShader = `varying float vCorte;
 uniform sampler2D tFolhas, tMusgo, tLama, tAreia, tRocha, tCapim;
 uniform highp sampler2DArray tNR; // folhas 0, musgo 1, capim 2, lama 3, areia 4, rocha 5
 ${REFLEXO_GLSL}
@@ -67,12 +69,7 @@ vec3 deTudo(sampler2D t, float k, float m, float c) {
 }
 vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).rgb, texture2D(t, vW.zy / k).rgb, m); }
 ` + sh.fragmentShader.replace('void main() {', `void main() {
-  if (uHole.z > 0.0) {
-    vec2 ab = uHoleB - uHole.xy;
-    float t0 = dot(vW.xz - uHole.xy, ab) / max(dot(ab, ab), 1.0);
-    // começo reto (sem a "tampa" redonda antes do ponto A)
-    if (t0 > 0.0 && distance(vW.xz, uHole.xy + ab * min(t0, 1.0)) < uHole.z) discard;
-  }`).replace('#include <map_fragment>', `
+  if (vCorte > 0.001) discard; // a caverna passa por aqui`).replace('#include <map_fragment>', `
   vec2 P = vW.xz;
   gX = dFdx(vW); gY = dFdy(vW);
   float dist = length(vViewPosition), longe = smoothstep(350.0, 2400.0, dist);
@@ -285,6 +282,7 @@ function* geometriaChunk(field, cx, cy, SEG) {
   g.setAttribute('color', new THREE.BufferAttribute(ext(col, 3), 3));
   g.setAttribute('aSolo', new THREE.BufferAttribute(ext(solo, 4), 4));
   g.setAttribute('aSombra', new THREE.BufferAttribute(ext(som, 1), 1));
+  if (corte.em) { const c = new Float32Array(P.length / 3); let tem = false; for (let v = 0; v < base; v++) { c[v] = corte.em(P[v * 3], P[v * 3 + 2]); if (c[v] > -50) tem = true; } if (tem) { edge.forEach((v, q) => { c[base + q] = c[v]; if (c[v] > -59) P[(base + q) * 3 + 1] = P[v * 3 + 1]; }); /* a saia do pedaço pendurava uma tábua dentro do túnel */ g.setAttribute('aCorte', new THREE.BufferAttribute(c, 1)); } }
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   return g;
