@@ -141,7 +141,7 @@ export class Minerios {
   bate(p) {
     p.vida--; p.treme = 1; if (!this.vivos.includes(p)) this.vivos.push(p);
     if (p.vida > 0) { p.pos.addScaledVector(_n.set(p.n[0], p.n[2], p.n[1]), 1.1); p.rot.multiply(_g.setFromAxisAngle(_s.set(1, 0, 0), 0.09)); return false; } // já cedeu um pouco
-    p.estado = 'cai'; p.vel = new THREE.Vector3(p.n[0], 0, p.n[1]).multiplyScalar(62).setY(46); p.eixo = new THREE.Vector3(-p.n[1], 0, p.n[0]); p.w = 7; p.t = 0; p.preso = p.r * 2.4;
+    p.estado = 'cai'; p.vel = new THREE.Vector3(p.n[0], 0, p.n[1]).multiplyScalar(62).setY(46); p.eixo = new THREE.Vector3(-p.n[1], 0, p.n[0]); p.w = 2.5; /* um quarto de volta até o chão: a face do minério termina para cima */ p.t = 0; p.preso = p.r * 2.4;
     return true;
   }
 
