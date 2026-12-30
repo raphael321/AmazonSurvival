@@ -8,7 +8,7 @@ Tiers: **T1** início · **T2** meio · **T3** megafauna · **T4** ecos do Cret�
 
 | Criatura | Esq. | Tier | Papel | Como domar (ideia) |
 |---|---|---|---|---|
-| Capivara | Q | T1 | Companheira, carrega pouco, acalma outros bichos | Oferecer capim/frutas devagar, sem correr |
+| Capivara (porte do *Neochoerus*, parente extinto) | Q | T1 | Companheira e **montaria** (terra e rio, sem sela), carrega pouco, acalma outros bichos | Oferecer camu-camu na palma, devagar, sem correr (três vezes) |
 | Cutia | Q | T1 | Caça pequena (2 carnes): ouve quem corre, foge em zigue-zague. Depois: encontra sementes/castanhas | Deixar castanhas e esperar |
 | Paca | Q | T1 | Caça pequena da noite (3 carnes): dorme de dia, gela ao ouvir gente, corre para o rio, mergulha e volta à terra quando o perigo passa | Chegar devagar, pelo lado da água |
 | Anta | Q | T1 | Carga, abre trilhas na mata | Frutos de palmeira em sequência |

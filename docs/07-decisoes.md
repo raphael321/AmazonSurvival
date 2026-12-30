@@ -715,3 +715,15 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Fenda sem saída** (`src/destrava.js`): no paredão da cachoeira, quem caía numa fenda não saía mais. Depois de 1,2 s tentando, o jogo prova 16 rumos com um corpo de mentira; se nenhum sai, a tela pisca e a pessoa volta ao último lugar aberto, com aviso. Se dá para subir com Espaço, espera mais 4 s antes.
 - **Provas:** `tools/estudio/paredes.mjs` roda o mundo de verdade sem desenhar; `casa-solida.js` testa casa, porta, árvore cortada e toco.
 - **Falta:** a face do barranco do rio ainda cruza o corpo de quem sai da água (sólida, prenderia o nadador); torrões da margem e hastes finas da mamorana não seguram; os bichos ainda usam o círculo antigo das árvores.
+
+## 2026-12-30: domar e montar a capivara
+
+- **Tamanho.** A capivara de hoje (cerca de 50 a 60 cm no lombo) não leva um adulto. A do jogo passou a ter o porte de um parente extinto, o *Neochoerus*: 1,7 m de comprimento e lombo a 86 cm (`PORTE` em `src/capivara3d.js`). Medidas de base: redalyc 94366149003. Para voltar ao tamanho atual, basta esse número, mas aí não se monta.
+- **Sem sela.** As mãos seguram o pelo da nuca e as coxas abraçam o corpo. Sela pode entrar depois como item fabricado.
+- **Domar.** A fruta é oferecida na palma, com a pessoa agachada; ela só come quando a mão chega ao focinho. Três camu-camus, com calma.
+- **Montar.** `src/montaria.js` tem as regras (chegar ao lado, subir, cavalgar, descer) e `src/montado.js`, a pose. Assento, nuca e focinho são pontos da pele do bicho medidos a cada quadro, então o corpo acompanha o lombo de verdade. Os ângulos do corpo são estimativa nossa, sem captura de movimento.
+- **Tecla E.** Olhando para a capivara domada, E monta. Olhando para outra coisa ao alcance, vale a coisa. No lombo, E desce, Shift galopa e Espaço salta.
+- **Velocidades** (unidades por segundo, a pessoa corre a 230): trote 135, galope 290, nado 72 e 108. Na ladeira forte e na água rasa ela perde embalo.
+- **No lombo não se usa arma.** A da cintura fica por fora da anca. Mordida tira vida e freia, mas não derruba; desmaiar solta, e a capivara reaparece perto.
+- **Corpo da capivara contra a mata:** dois círculos, no meio e na cabeça, para o focinho não entrar no tronco. A pé, a pessoa não atravessa o bicho; a domada dá licença.
+- **Provas:** `tools/estudio/montar.mjs` (contato, alcance e trancos, sem navegador), `montado.mjs` (fotos) e `cavalga.mjs` (o jogo de verdade, quadro a quadro).
