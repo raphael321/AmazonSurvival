@@ -216,7 +216,7 @@ export class Incendio {
     const perto = vivo ? this.foco(p.x, p.y) : null, T = this.tocha; this.perto = perto;
     this.labaredaDaTocha(T);
     if (gruta < 0.02 && this.luz) { // a tocha da caverna está sem uso aqui fora: a luz dela serve ao fogo do mato
-      const F = perto && perto.d < (T ? 420 : 1500) ? perto : T ? { ...T, d: 0, soma: 2.6 * T.k, mao: true } : null, alvo = F ? (22 + 330 * breu) * Math.min(1.6, F.soma * 0.16) * sm(1500, 700, F.d) : 0;
+      const F = perto && perto.d < (T ? 420 : 1500) ? perto : T ? { ...T, d: 0, soma: 5 * T.k, mao: true } : null, alvo = F ? ((F.mao ? 6 : 22) + 330 * breu) * Math.min(1.6, F.soma * 0.16) * sm(1500, 700, F.d) : 0;
       this.brilho = (this.brilho || 0) + (alvo - (this.brilho || 0)) * Math.min(1, dt * 3);
       if (this.brilho > 0.02) { if (F) { (this.pL ||= new THREE.Vector3(F.x, F.z + 60, F.y)).lerp(_v.set(F.x, F.z + (F.mao ? 8 : 58), F.y), Math.min(1, dt * (this.brilho < 1 ? 60 : F.mao ? 14 : 2.5))); } this.luz.position.copy(this.pL); this.luz.intensity = this.brilho * treme; }
     }

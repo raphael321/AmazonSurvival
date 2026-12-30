@@ -53,7 +53,7 @@ const cenas = {
   async tocha() {
     const msg = () => G(() => (window.__avisos || []).splice(0)), clica = async () => { await G(() => { const g = __game; g.tocha.golpe(g.player.angle); }); await passa(1.3); };
     await G(() => { const v = __game.vida; if (!window.__avisos) { window.__avisos = []; const a = v.avisa.bind(v); v.avisa = (t, ...x) => { __avisos.push(t); return a(t, ...x); }; } });
-    await limpa(0.85); await G(() => { const g = __game; g.mochila.poe('tocha', 2); g.inv.sel = g.player.weapon = 'tocha'; });
+    await limpa(0.85); await G(() => { const g = __game; g.mochila.poe('tocha', 2); g.inv.sel = g.player.weapon = 'tocha'; g.tocha.acesa = false; g.tocha.resta = 240; g.player.attack = null; });
     const [x, y] = await clareira(); await vai(x, y, 0); await msg(); await clica(); ok((await msg()).some((t) => t.includes('apagada')) && !await G(() => __game.incendio.aceso), 'tocha apagada não põe fogo e avisa');
     const F = await G(() => { const f = __game.obras.fogos[0]; return [f.x, f.y]; }); await vai(F[0] - 88, F[1], 0); await passa(0.3); ok(await G(() => __game.tocha.acao()?.texto?.includes('acender')), 'perto da fogueira aparece "acender a tocha"');
     await G(() => __game.tocha.acao().faz()); await passa(0.6); const baixo = await G(() => __game.tocha.onde.y - __game.player.z); ok(baixo < 30, `a ponta da tocha desce até ${(baixo / 48).toFixed(2)} m do chão`); await passa(1); ok(await G(() => __game.tocha.acesa && !!__game.incendio.tocha), 'acendeu na fogueira');

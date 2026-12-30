@@ -422,7 +422,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   if (kQ > 0.0) {
     diffuseColor.rgb = carvao(diffuseColor.rgb, ${rigido ? 'kQ * 0.86' : 'kQ'}, 0.5 + 0.5 * sin(vPW.x * 0.9 + vPW.y * 0.5));
     ${folha ? `// a beirada e uns buracos foram comidos pelo fogo; o resto da folha fica, preto
-    diffuseColor.a *= 1.0 - smoothstep(0.55, 1.0, kQ) * step(0.42, sin(vMapUv.x * 171.0 + 2.0 * sin(vMapUv.y * 93.0)) * sin(vMapUv.y * 187.0 + 1.7 * sin(vMapUv.x * 71.0)));` : ''}
+    diffuseColor.a *= 1.0 - smoothstep(0.55, 1.0, kQ) * step(0.50, sin(vMapUv.x * 43.0 + 2.2 * sin(vMapUv.y * 57.0)) * sin(vMapUv.y * 47.0 + 1.9 * sin(vMapUv.x * 61.0)) + 0.10 * sin(vMapUv.x * 301.0) * sin(vMapUv.y * 277.0));` : ''}
   }
   diffuseColor.rgb *= mix(1.0, ${folha ? '0.52' : '0.46'}, gMolha);
   ${folha ? 'vec2 mm = fwidth(vMapUv * vec2(textureSize(map, 0))); diffuseColor.a *= 1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.19; // folhas não "somem" de longe' : ''}
@@ -439,7 +439,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
     float contra = max(0.0, -dot(normal, directionalLights[0].direction));
     float olho = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 4.0);
     float forte = smoothstep(1.2, 2.8, dot(directionalLights[0].color, vec3(0.333))); // sol a pino faz a folha faiscar; o luar não
-    reflectedLight.directSpecular *= mix(0.30, 1.5, forte); // folhas vizinhas tapam boa parte do sol rasante
+    reflectedLight.directSpecular *= mix(0.30, 1.5, forte) * (1.0 - 0.85 * kQ); // folhas vizinhas tapam boa parte do sol rasante
     // e o brilho não passa da luz que a folha recebe: rasante, a borda ficava branca (visível de noite, ao luar)
     float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
     reflectedLight.directSpecular *= min(1.0, mix(0.8, 4.0, forte) * dD / max(dS, 1e-5));
@@ -453,10 +453,10 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   }`);
     // aspereza e relevo do mapa; molhado alisa, mais ainda no que está virado para cima
     const liso = `mix(1.0, mix(${folha ? '0.55, 0.26' : '0.50, 0.28'}, smoothstep(0.1, 0.8, vNW.y)), gMolha)`;
-    fs = fs.replace('#include <roughnessmap_fragment>', NR_LE(liso) + (larga ? '\n  nrN.x += gVeia; roughnessFactor = mix(roughnessFactor, 0.92, gSeca);' : '') + (solta ? /* glsl */ `
+    fs = fs.replace('#include <roughnessmap_fragment>', NR_LE(liso) + (larga ? '\n  nrN.x += gVeia * (1.0 - 0.8 * kQ); roughnessFactor = mix(roughnessFactor, 0.92, gSeca);' : '') + (solta ? /* glsl */ `
   vec3 pN = pow(abs(normalize(vNW)), vec3(4.0)); pN /= pN.x + pN.y + pN.z;
   vec3 rX = texture(tNR, vec3(vPW.zy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rY = texture(tNR, vec3(vPW.xz / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rZ = texture(tNR, vec3(vPW.xy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz;
-  roughnessFactor = clamp(dot(vec3(rX.z, rY.z, rZ.z), pN) * (${liso}), 0.06, 1.0);` : '') + (musgo ? '\n  roughnessFactor = mix(roughnessFactor, 0.95, gMusgo * 0.8);' : ''))
+  roughnessFactor = clamp(dot(vec3(rX.z, rY.z, rZ.z), pN) * (${liso}), 0.06, 1.0);` : '') + (musgo ? '\n  roughnessFactor = mix(roughnessFactor, 0.95, gMusgo * 0.8);' : '') + '\n  roughnessFactor = mix(roughnessFactor, 1.0, kQ * (1.0 - 0.6 * gMolha)); // carvão é fosco')
       .replace('#include <normal_fragment_maps>', NR_USA + (solta ? /* glsl */ `
   rX = rX * 2.0 - 1.0; rY = rY * 2.0 - 1.0; rZ = rZ * 2.0 - 1.0;
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -rX.y, rX.x) * pN.x + vec3(rY.x, 0.0, -rY.y) * pN.y + vec3(rZ.x, -rZ.y, 0.0) * pN.z, 0.0)).xyz * 1.1);` : ''))
