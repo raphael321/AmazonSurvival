@@ -246,8 +246,8 @@ const coleta = new Coleta(world, { aviso, som: toca, impactos: combat.impactos, 
 coleta.quem = player; coleta.corpoDoToco = obras.corpos.toco;
 combat.aoTombar = (q, rumo, solto) => coleta.tombou(q, rumo, ARVORES[q.sp].madeira, solto);
 combat.quem = player;
-// o que cai e rola (fisica.js). ?fisica=0 deixa as quedas de antes, para comparar
-if (!/[?&]fisica=0/.test(location.search)) cargas.push(Fisica.abre(world, { scene, camera, som: toca, impactos: combat.impactos, tranco: (f) => gameCam.tranco(f) }, window.__ASSET_BASE || '').then((f) => { world.fisica = f; }));
+// o que cai e rola (fisica.js). ?fisica=0 deixa as quedas de antes; ?fisica=bichos liga também a dos bichos abatidos, em teste
+if (!/[?&]fisica=0/.test(location.search)) cargas.push(Fisica.abre(world, { scene, camera, som: toca, impactos: combat.impactos, tranco: (f) => gameCam.tranco(f) }, window.__ASSET_BASE || '').then((f) => { world.fisica = f; f.bichos = /[?&]fisica=bichos/.test(location.search); }));
 Object.defineProperty(player, 'fruits', { get: () => mochila.conta('camucamu'), set: (v) => { const d = v - mochila.conta('camucamu'); if (d > 0) recebe('camucamu', d); else if (d < 0) mochila.tira('camucamu', -d); } });
 const prende = () => { try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch { /* o navegador só deixa logo depois de um clique */ } };
 const TELA = new Set(['mochila', 'fabrica', 'construir']);

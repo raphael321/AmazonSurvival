@@ -731,11 +731,12 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 
 ## 2026-12-30: teste do Rapier (física só para o que cai)
 
-- **O que entra:** árvore derrubada, toras, coisas largadas da mochila, peças de casa que caem e bichos abatidos. A colisão do jogador continua a de sempre (`physics3d.js`); para o Rapier ele é só uma cápsula que empurra o que está solto.
+- **O que entra:** árvore derrubada, toras, coisas largadas da mochila, peças de casa que caem e, só em teste, bichos abatidos. A colisão do jogador continua a de sempre (`physics3d.js`); para o Rapier ele é só uma cápsula que empurra o que está solto.
 - **Versão 0.19.3**, em dois arquivos (`src/vendor/rapier.js` e `www/assets/rapier.wasm`, feitos por `tools/fisica/separa.mjs`): 1,57 MB, ou 0,61 MB comprimida. A 0.21 tem o dobro do tamanho por causa de corpos moles, que não usamos.
 - **Custo:** o mundo da física só existe em volta do que está caindo e é desfeito 5 s depois de tudo parar. Parado, custa zero.
 - **Árvore:** gira numa dobradiça na altura do corte e encosta no terreno por conta direta. Com o contato do motor, tronco comprido era cuspido de volta para o alto, e na mata fechada ficava preso nas vizinhas.
 - **Bicho abatido:** corpo de peças ligadas por juntas, tiradas da malha na pose da morte (`src/tombo.js`). Joelho dobra para um lado só; o resto volta por mola. O golpe empurra. Vale para onça, cutia e paca. O Amazonssauro foi testado e não convenceu (as pernas de coluna seguram o corpo de joelhos), então ele, morcego, sucuri, bicho da caverna e bicho nadando seguem com a queda antiga.
+- **Bichos ficam desligados por padrão:** comparando as tiras lado a lado, a queda de hoje termina melhor (patas esticadas); a nova termina com as patas encolhidas debaixo do corpo. E a paca abatida correndo às vezes dobra demais a coxa (106 graus numa de duas rodadas). Liga com `?fisica=bichos`.
 - **Pesos da malha:** depois do amaciado da virilha (`pesos.js`), os pesos em 8 bits não somam exatamente 1. A placa compensa; conta de vértice em JavaScript (`getVertexPosition`) precisa dividir pela soma, senão erra mais de um metro longe do centro do mapa.
 - **Salvar:** a tora guarda também o giro (nono campo em `soltos`, opcional; jogo salvo antigo abre). Salvar no meio da queda põe as toras no chão. Carcaça continua sem ser salva, como antes.
 - **Se o motor não abrir**, o jogo segue com as quedas antigas. `?fisica=0` no endereço desliga, para comparar.

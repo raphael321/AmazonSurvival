@@ -8,7 +8,7 @@ const pedidas = process.argv.slice(2), quer = (n) => !pedidas.length || pedidas.
 const diz = (ok, t) => { if (!ok) ruim++; console.log(ok ? 'ok  ' : 'NÃO ', t); };
 const cena = new THREE.Scene(), W = new World3D(cena, {}), H = (x, y) => W.field.H(x, y), f1 = (v) => v.toFixed(1), f2 = (v) => v.toFixed(2);
 const enche = (x, y) => { W.streamer.clear(); for (let i = 0; i < 400; i++) { W.streamer.update(x, y); if (!W.streamer.stats.queue) break; } };
-W.fisica = await Fisica.abre(W, { scene: cena, bytes: readFileSync(raiz + '/www/assets/rapier.wasm') });
+W.fisica = await Fisica.abre(W, { scene: cena, bytes: readFileSync(raiz + '/www/assets/rapier.wasm') }); W.fisica.bichos = true;
 const caixa = new THREE.BoxGeometry(1, 0.3, 0.3); for (const n of ['tora', 'pedrinha', 'trouxa']) W.pool.define('o:' + n, { geo: caixa, mat: new THREE.MeshStandardMaterial() });
 const longe = { x: 1e6, y: 1e6, z: 0 }, tempos = []; const anda = (s, cada, P = longe) => { let i = 0; for (; i < s / DT && W.fisica.coisas.length; i++) { W.fisica.update(DT, P); tempos.push(W.fisica.ms); if (cada?.(i * DT) === false) break; } return i * DT; };
 const novaColeta = () => { const c = new Coleta(W, { aviso() {}, som() {}, impactos: { solta() {} }, gesto() {} }); c.corpoDoToco = { geometry: new THREE.CylinderGeometry(0.5, 0.5, 0.5) }; c.quem = { x: 0, y: 0, z: 0, angle: 0 }; return c; };

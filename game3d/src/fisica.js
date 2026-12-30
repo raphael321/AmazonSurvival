@@ -166,9 +166,9 @@ export class Fisica {
     return C;
   }
 
-  /** Bicho abatido: devolve true se o corpo dele é da física (caindo ou já parado). */
+  /** Bicho abatido (só com `bichos` ligado; a queda de antes ainda deita melhor): devolve true se o corpo dele é da física (caindo ou já parado). */
   bicho(rig, d) {
-    if (d.tombo === undefined) d.tombo = d.sp.cave || !rig.quatro || d.swim > 0.25 || rig.len * rig.group.scale.x > 5 * M ? null : monta(this, rig, d);
+    if (d.tombo === undefined) d.tombo = !this.bichos || d.sp.cave || !rig.quatro || d.swim > 0.25 || rig.len * rig.group.scale.x > 5 * M ? null : monta(this, rig, d);
     return !!d.tombo;
   }
 

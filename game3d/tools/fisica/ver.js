@@ -15,7 +15,7 @@ const W = { field: { H, slope: () => 0.1, trilha: null }, cut: new Set(), obras:
 const chao = new THREE.PlaneGeometry(4000, 4000, 160, 160).rotateX(-Math.PI / 2), a = chao.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, H(a.getX(i), a.getZ(i))); chao.computeVertexNormals();
 const c = document.createElement('canvas'); c.width = c.height = 64; const x2 = c.getContext('2d'); x2.fillStyle = '#6f6248'; x2.fillRect(0, 0, 64, 64); x2.strokeStyle = '#5b503a'; x2.strokeRect(0, 0, 64, 64); const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = 1000; tx.repeat.set(4000 / 48, 4000 / 48);
 const ch = new THREE.Mesh(chao, new THREE.MeshStandardMaterial({ map: tx, roughness: 1 })); ch.receiveShadow = true; scene.add(ch, sol, sol.target);
-if (!sem) W.fisica = await Fisica.abre(W, { scene });
+if (!sem) W.fisica = Object.assign(await Fisica.abre(W, { scene }), { bichos: true });
 const cam = new THREE.PerspectiveCamera(32, 1, 1, 9000), longe = { x: 1e6, y: 1e6, z: 0 };
 const COL = 6, LIN = 2, w = innerWidth / COL, h = innerHeight / LIN; R.setScissorTest(true);
 function foto(i, alvo, dist, de = 0.6, alt = 0.35) {
