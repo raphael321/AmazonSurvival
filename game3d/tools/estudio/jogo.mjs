@@ -148,6 +148,55 @@ try {
       await p.evaluate(() => { window.__poe = {}; window.__cam = [70, 34]; Object.assign(__game.player, { x: 505 + 200, y: 236 }); Object.assign(__c, { x: 505, y: 236, a: 2.2, speed: 0, swim: 0, fundo: 0 }); __c.damage(50); }); await p.waitForTimeout(3500); await foto('paca-abatida');
       console.log('paca', JSON.stringify(await mede()));
     }
+    if (c === 'acampa') {
+      // de noite ao pé do fogo, com uma onça dando a volta; onde existe paliçada, mede sem ela, com ela e com ela só escondida
+      await p.evaluate(() => {
+        const g = __game, F = g.obras.fogos[0], P = g.player, W = g.world; g.ponto('noite'); g.ponto(); g.tempoSettings.relogio = g.tempoSettings.automatico = false; g.tempo.pula('sol', 22);
+        const J = (window.__J = { liga: false, q: [], g: [], p: {} }); g.qualidade.aoMedir = (v) => J.liga && J.g.push(v);
+        for (const k of ['noite', 'dinos', 'obras']) if (g[k]) { const f = g[k].update; g[k].update = function (...x) { const t = performance.now(), v = f.apply(this, x); if (J.liga) J.p[k] = (J.p[k] || 0) + performance.now() - t; return v; }; }
+        { const w = g.renderer.shadowMap, f = w.render; w.render = function (...x) { const t = performance.now(), v = f.apply(this, x); if (J.liga) J.p.sombras = (J.p.sombras || 0) + performance.now() - t; return v; }; }
+        Object.assign(P, { x: F.x + 62, y: F.y, z: W.groundZ(F.x + 62, F.y), vx: 0, vy: 0 });
+        g.capy.x = F.x + 9000; g.dinos.todos = g.dinos.todos.filter((d) => (d.body?.dispose(), false)); g.dinos.spotFor = () => null;
+        const d = window.__o = g.dinos.spawn('onca', F.x + 420, F.y); // a mesma volta em qualquer versão, para a placa desenhar o mesmo
+        d.think = (dt) => { const a = Math.atan2(d.y - F.y, d.x - F.x) + 0.5, r = 330; d.state = 'walk'; d.timer = 9; d.steer(dt, Math.atan2(F.y + Math.sin(a) * r - d.y, F.x + Math.cos(a) * r - d.x), 90, W); };
+        window.__cerca = []; window.__ergue = () => { const n = 7, M = 48, R = 1.5 / Math.tan(Math.PI / n) * M, T = Object.getPrototypeOf(g.scene.matrix).constructor;
+          for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n, x = F.x + Math.cos(a) * R, y = F.y + Math.sin(a) * R; __cerca.push(g.obras.poeMovel(i ? 'palicada' : 'portao', new T().makeRotationY(Math.PI / 2 - a).scale({ x: M, y: M, z: M }).setPosition(x, W.field.H(x, y), y), {}, true)); } };
+        const upd = g.gameCam.update.bind(g.gameCam); window.__fora = 0;
+        g.gameCam.update = (...x) => { P.hp = 100; if (F.lenha !== undefined) F.lenha = 1; if (!__fora) return upd(...x); g.camera.position.set(F.x - 430, F.z + 230, F.y + 330); g.camera.lookAt(F.x, F.z + 30, F.y); g.gameCam.target.set(P.x, P.z + 72, P.y); };
+      });
+      const r = {}, volta = async (nome) => { for (const fora of [0, 1]) {
+        await p.evaluate((f) => { window.__fora = f; }, fora); await p.waitForTimeout(2500);
+        const m = await p.evaluate(async (fora) => { const g = __game, y0 = g.gameCam.yaw, q = [], t0 = performance.now(), I = g.renderer.info; let a = t0; Object.assign(__J, { g: [], p: {}, liga: true });
+          while (a - t0 < 7000) { await new Promise(requestAnimationFrame); const n = performance.now(); q.push(n - a); a = n; if (!fora) g.gameCam.yaw = y0 + (n - t0) / 7000 * 6.283; } __J.liga = false; g.gameCam.yaw = y0;
+          I.autoReset = false; I.reset(); await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); const mil = Math.round(I.render.triangles / 2000), des = Math.round(I.render.calls / 2); I.autoReset = true;
+          const f = (v) => +v.toFixed(2), n = q.length, s = [...q].sort((x, y) => x - y); return { fps: Math.round(1000 * n / s.reduce((x, y) => x + y)), p99: f(s[Math.floor(n * 0.99)]), maior: f(s[n - 1]), placa: f(__J.g.reduce((x, y) => x + y, 0) / (__J.g.length || 1)), partes: Object.fromEntries(Object.entries(__J.p).map(([k, v]) => [k, f(v / n)])), mil_triangulos: mil, desenhos: des }; }, fora);
+        r[nome + (fora ? ' de fora' : ' de dentro')] = m; console.log('acampa', nome, fora ? 'de fora' : 'de dentro', JSON.stringify(m)); await foto(`acampa-${nome}-${fora ? 'fora' : 'dentro'}`); } };
+      await volta('sem cerca');
+      if (await p.evaluate(() => !!__game.noite)) { await p.evaluate(() => { __ergue(); }); await p.waitForTimeout(1500); await volta('com cerca'); await volta('com cerca de novo');
+        console.log('acampa abrigo', JSON.stringify(await p.evaluate(() => [__game.noite.abrigo?.tipo, __game.noite.cerco?.fechado]))); }
+    }
+    if (c === 'filme') {
+      // paca e cutia em quadros seguidos: andando de lado, nadando, e de noite paradas e andando
+      const { writeFile } = await import('node:fs/promises');
+      await p.evaluate(() => __game.ponto('onca')); await p.waitForTimeout(1500);
+      await p.evaluate(() => {
+        const g = __game, W = g.world, f = W.field; for (const d of g.dinos.list) if (!d.sp.cave) d.x = 1e5; g.capy.x += 1e4; g.dinos.spotFor = () => null; g.gameCam.corpo = () => {};
+        let m = null, agua = null; // corredor vazio e plano, com a câmera do lado direito
+        for (let r = 60; r < 1500; r += 60) for (let a = 0; a < 6.28; a += 0.5) for (let h = 0; h < 6.28; h += 0.4) { const x = 505 + Math.cos(a) * r, y = 236 + Math.sin(a) * r; let nota = 0, z0 = W.groundZ(x, y);
+          for (let t = 0; t <= 200 && nota > -3; t += 40) for (const l of [0, 40, 80]) { const X = x + Math.cos(h) * t - Math.sin(h) * l, Y = y + Math.sin(h) * t + Math.cos(h) * l, z = W.groundZ(X, Y); if (z < 6 || !W.isFree(X, Y, 26)) nota--; nota -= Math.abs(z - z0) / 200; } if (!m || nota > m.nota) m = { nota, x, y, h }; }
+        for (let r = 100; r < 2600 && !agua; r += 40) for (let a = 0; a < 6.28 && !agua; a += 0.2) { const x = 505 + Math.cos(a) * r, y = 236 + Math.sin(a) * r; if ([0, 1, 2, 3, 4, 5, 6, 7].every((k) => f.H(x + Math.cos(k * 0.785) * 130, y + Math.sin(k * 0.785) * 130) < -40)) agua = { x, y, h: a + 1.57 }; }
+        window.__L = { terra: m, agua }; let d = null;
+        window.__monta = (kind, onde, est, hora) => { if (d) d.x = 1e5; const q = __L[onde], k = kind === 'cutia' ? 80 : 0, o = { x: q.x + Math.cos(q.h) * k, y: q.y + Math.sin(q.h) * k, h: q.h }; g.tempo.pula('sol', hora); d = g.dinos.spawn(kind, o.x, o.y); d.scale = 1; d.a = o.h; d.think = () => { d.a = o.h; Object.assign(d, est, { timer: 9 }); }; Object.assign(g.player, { x: o.x - Math.cos(o.h) * 260, y: o.y - Math.sin(o.h) * 260 }); g.pos.novo = true;
+          const b = o.h + Math.PI / 2; g.gameCam.update = () => { g.camera.position.set(d.x + Math.cos(b) * 62, d.z + 18, d.y + Math.sin(b) * 62); g.camera.lookAt(d.x, d.z + (onde === 'agua' ? 1 : 8), d.y); g.gameCam.target.set(g.player.x, g.player.z + 72, g.player.y); }; };
+        window.__filma = async (ms, n) => { const B = [], cv = g.renderer.domElement, t0 = performance.now(); while (B.length < n) { await new Promise(requestAnimationFrame); if (performance.now() - t0 >= B.length * ms) B.push(await createImageBitmap(cv, { resizeWidth: 960, resizeHeight: 540, resizeQuality: 'high' })); }
+          const o = document.createElement('canvas'); o.width = 960; o.height = 540; const x = o.getContext('2d'); return B.map((i) => { x.drawImage(i, 0, 0); return o.toDataURL('image/jpeg', 0.92); }); };
+      });
+      for (const [nome, kind, onde, est, hora, ms, n] of [['anda', 'paca', 'terra', { state: 'walk', want: 24 }, 15, 75, 12], ['nada', 'paca', 'agua', { state: 'walk', want: 30 }, 15, 110, 9], ['noite', 'paca', 'terra', { state: 'walk', want: 24 }, 22, 90, 9], ['noite-cutia', 'cutia', 'terra', { state: 'idle', want: 0 }, 22, 200, 3], ['tarde-cutia', 'cutia', 'terra', { state: 'idle', want: 0 }, 18.2, 200, 3]]) {
+        await p.evaluate((x) => __monta(...x), [kind, onde, est, hora]); await p.waitForTimeout(2600);
+        for (const [i, u] of (await p.evaluate(([ms, n]) => __filma(ms, n), [ms, n])).entries()) await writeFile(`${saida}/${nome}-${String(i).padStart(2, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64'));
+      }
+      console.log('filme corredor', (await p.evaluate(() => __L.terra.nota)).toFixed(1));
+    }
     if (c === 'cutia-foge') {
       // a cutia disparando, de lado e de perto, num corredor livre de plantas: quadros seguidos da arrancada e do galope
       await p.evaluate(() => __game.ponto('onca')); await p.waitForTimeout(1500);

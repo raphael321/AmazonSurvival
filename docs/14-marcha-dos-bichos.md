@@ -73,4 +73,9 @@ Modelo em `tools/bichos/faz.py` (`paca`), comportamento em `pensaPresa`, prova e
 - Escolha de jogo, sem medida publicada: marcha, distâncias de fuga (2,9 m devagar, 4,3 m andando, 7,0 m correndo), 12 s de mergulho no máximo, dois bichos por vez e só com noite acima de 0,3.
 - `limpa` na ficha da marcha levanta o pé de trás no meio da passada. Paca e cutia usam; antes o pé raspava o chão.
 
-Defeitos que restam: na arrancada a pata de trás ainda dá um tranco curto (`arrancada.mjs`: mediana de cerca de 310°, pior 430°), e em 1 de 60 fugas ela passa mais de 90 s para sair da água.
+- Corpo em barril com perna curta: as pernas são volumes próprios que entram no tronco, e não uma pele só. Com pele única a virilha rasgava e o joelho saía pelo lombo. Na ficha da marcha, `recolhe` puxa para dentro o joelho que sobe demais e `nada` dá o centro e a amplitude da braçada.
+- Água: `vau: 10` faz nadar a partir de 10 unidades de fundo; antes disso as patas pisam o leito (`leito` em `dinos.js`). Abatida no mergulho, sobe e boia. `achaTerra` escolhe a margem baixa mais perto que não seja a de quem a espantou.
+- De dia ela some quando está a mais de 1950 unidades. Sem rio por perto não nasce: são 25 tentativas por vez, 1,3 ms em média.
+- Fotos em quadros seguidos: cena `filme`. Acampamento à noite, com e sem paliçada: cena `acampa`.
+
+Defeitos que restam: tranco curto da pata na arrancada (mediana de cerca de 300°, pior 380°) e no galope (cerca de 255° reto, 285° na curva); cauda fina demais; fileiras de manchas regulares demais; deitada, as pernas não ficam bem recolhidas.
