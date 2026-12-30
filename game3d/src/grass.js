@@ -56,8 +56,10 @@ float gh = aB.x * uHeight * borda * vive;
 // queimada: cada folha arde na sua hora e sobra um toco preto, que depois brota
 vec4 qm = queima(aA.xz);
 float qs = fract(aB.z * 41.3 + aB.w * 17.7), qk = smoothstep(qs * 0.5, qs * 0.5 + 0.42, qm.x), broto = smoothstep(qs * 0.6, qs * 0.6 + 0.4, qm.z);
-gh *= mix(1.0, mix(0.13 + 0.24 * qs * qs, 1.0, qm.z * (0.6 + 0.4 * broto)), qk);
-vQm = vec4(qk * (1.0 - broto), qm.y, qs, qm.w);
+// o toco vira broto verde-claro ainda baixo e só então cresce; x negativo = broto tenro
+float virou = smoothstep(0.0, 0.18, broto);
+gh *= mix(1.0, mix(0.13 + 0.24 * qs * qs, 1.0, smoothstep(0.05, 1.0, broto) * (0.30 + 0.70 * qm.z)), qk);
+vQm = vec4(qk * (1.0 - virou) - virou * smoothstep(0.02, 0.3, qm.x + 0.2 * step(0.01, qm.x)) * (1.0 - smoothstep(0.72, 1.0, qm.z)), qm.y, qs, qm.w);
 vec3 gp = vec3(position.x * gc, 0.0, position.x * gs) * aB.y * (1.0 + 0.9 * ralo) * step(0.01, gh);
 vec2 gw = windAt(aA.xz);
 float onda = wNoise(aA.xz * 0.0035 - ${ANDOU} * 0.6), trem = wNoise(aA.xz * 0.02 + vec2(uTime * 0.9, uTime * 0.7)) * 0.12;
@@ -77,12 +79,13 @@ verde = mix(verde, vec3(0.36, 0.31, 0.13), smoothstep(0.78, 1.0, vCap.x) * vCap.
 // estiagem: o capim doura da ponta para o pé, umas touceiras antes das outras
 float palha = smoothstep(0.45, 1.0, uQueima.w * 0.95 + 0.30 * (vCap.z - 0.5) + 0.22 * (vCap.y - 0.5) + 0.20 * (vCap.x - 0.6));
 verde = mix(verde, mix(vec3(0.40, 0.31, 0.12), vec3(0.50, 0.40, 0.19), vCap.y), palha * 0.86);
+verde = mix(verde, mix(vec3(0.085, 0.175, 0.022), vec3(0.200, 0.330, 0.050), vCap.x), 0.85 * max(0.0, -vQm.x)); // broto novo
 verde = carvao(verde, vQm.x, vQm.z);
 verde = mix(verde, vec3(0.24, 0.23, 0.215), smoothstep(0.75, 1.0, vQm.x) * step(0.72, fract(vQm.z * 7.7)) * smoothstep(0.55, 1.0, vCap.x) * 0.7); // ponta de cinza
 diffuseColor.rgb = verde * (0.10 + 0.92 * smoothstep(0.0, 0.95, vCap.x)) * mix(1.0, 0.72, uMolhado);`)
         .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
 totalEmissiveRadiance += diffuseColor.rgb * uQLuz.rgb * vQm.w * (0.35 + 0.65 * vCap.x)
-  + vec3(1.0, 0.20, 0.022) * uQLuz.w * vQm.x * smoothstep(0.10, 0.6, vQm.y) * smoothstep(0.35, 1.0, vCap.x) * step(0.45, fract(vQm.z * 5.3));`)
+  + vec3(1.0, 0.20, 0.022) * uQLuz.w * max(0.0, vQm.x) * smoothstep(0.10, 0.6, vQm.y) * smoothstep(0.35, 1.0, vCap.x) * step(0.45, fract(vQm.z * 5.3));`)
         .replace('#include <normal_fragment_begin>', NORMAL_MACIA)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.85, roughness, vCap.x) * mix(1.0, 0.55, uMolhado);')
         .replace('#include <lights_fragment_maps>', CEU_REFLETIDO('0.22 * vCap.x'))
@@ -90,7 +93,7 @@ totalEmissiveRadiance += diffuseColor.rgb * uQLuz.rgb * vQm.w * (0.35 + 0.65 * v
 #if NUM_DIR_LIGHTS > 0
   // sol atravessando a folha
   float olho = pow(max(0.0, dot(normalize(vViewPosition), -directLight.direction)), 3.0);
-  reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.2, 1.25, 0.5) * (1.0 - vQm.x) * (0.08 + 0.42 * olho) * vCap.x * RECIPROCAL_PI;
+  reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.2, 1.25, 0.5) * (1.0 - max(0.0, vQm.x)) * (0.08 + 0.42 * olho) * vCap.x * RECIPROCAL_PI;
 #endif`);
     };
     this.tapete = new Tapete(scene, { geo: lamina(), mat, cel: CELL, porCel: Math.round(TOUCEIRAS * FOLHAS * 1.0), raioMax: 1200, lado: 2, niveis: [[0, 0, 15], [120, 15, 9], [340, 24, 3]] });

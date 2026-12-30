@@ -114,10 +114,10 @@ export class FogoMato {
       const u = c.t / c.dur;
       // a chuva encharca o que arde; o que ficou molhado demais também se apaga
       c.agua += h * (Math.max(0, clima.chuva - 0.1) * 0.42 + (this.pega(c.i, c.j) < 0.03 && !this.queimadas.has(c.k) ? 0.12 : 0)) * (0.7 + 0.6 * c.s);
-      if (c.agua > 0.15 && this.sorte() < h * 0.35 * clima.chuva) this.vapor.push(c);
+      if (c.agua > 0.15 && this.sorte() < h * 0.9 * clima.chuva) this.vapor.push(c);
       c.f = Math.max(0, sm(0, 0.14, u) * (1 - sm(0.5, 1, u)) * (1 - c.agua)) * (0.45 + 0.55 * c.carga);
       c.q = Math.max(c.q, sm(0.04, 0.62, u));
-      if (u >= 1 || c.agua >= 1) { this.apaga(c); continue; }
+      if (u >= 1 || c.agua >= 1) { if (c.agua >= 1) this.vapor.push(c); this.apaga(c); continue; }
       if (c.f < 0.12) continue;
       const [vx, vy] = clima.vento(c.x, c.y), w = Math.hypot(vx, vy);
       for (const [a, b, d] of VIZ) {

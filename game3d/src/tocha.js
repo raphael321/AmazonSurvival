@@ -22,6 +22,13 @@ export function fazTocha() {
   for (let i = 0; i < p.count; i++) { const t = (p.getY(i) - 0.335) / 0.15, v = 0.5 + 0.5 * Math.abs(rui((p.getY(i) * 900) | 0, (p.getX(i) * 900) | 0)), preto = THREE.MathUtils.smoothstep(t, 0.15, 0.62); cor.set([0.17, 0.105, 0.05].map((c, j) => (c * (1 - preto) + [0.014, 0.012, 0.011][j] * preto) * v), i * 3); }
   geo.setAttribute('color', new THREE.BufferAttribute(cor, 3));
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: 'chumaco', vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, emissive: '#ff5a12', emissiveIntensity: 0 }));
+  // brasa em veios entre as voltas da fibra, mais viva em cima; o resto continua preto
+  m.material.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCh = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCh;').replace('#include <emissivemap_fragment>', `
+float chA = atan(vCh.z, vCh.x), chV = sin(vCh.y * 380.0 + chA + 1.3 * sin(chA * 3.0 + vCh.y * 60.0)), chM = sin(chA * 5.0 + vCh.y * 90.0) * sin(chA * 2.0 - vCh.y * 47.0);
+totalEmissiveRadiance *= 0.45 * pow(smoothstep(0.0, 1.5, chV * 0.8 + chM * 0.9), 2.0) * smoothstep(0.345, 0.44, vCh.y);`);
+  };
   g.add(m); g.userData.brasa = m.material; g.name = 'tocha';
   return g;
 }

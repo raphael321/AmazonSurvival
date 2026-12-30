@@ -34,7 +34,7 @@ export function soloDoMundo(world) {
 // Labaredas em cartões que giram só em torno do eixo de pé e se dobram com o vento. O desenho sobe acelerando, a borda
 // arde mais que o miolo e as pontas se soltam, como na fogueira, mas numa conta leve: são centenas.
 const CHAMA_V = /* glsl */ `
-attribute vec4 aF, aG; // pé (x, y, z), sorte · altura, largura, força, tempo
+attribute vec4 aF, aG; // pé (x, y, z), sorte · altura, largura, força, 1 = tocha
 uniform vec2 uWindDir; uniform float uWindStr, uTime;
 varying vec2 vQ; varying vec4 vG; varying float vD;
 void main() {
@@ -45,7 +45,7 @@ void main() {
   p.xz += uWindDir * dobra * (0.55 * uWindStr + 0.16 * sin(t * 3.1 + aF.w * 23.0) * uWindStr);
   p.xz += vec2(sin(t * 2.7 + aF.w * 51.0), cos(t * 2.3 + aF.w * 37.0)) * dobra * 0.10;
   p += r * position.x * aG.y; p.y += y * h * (1.0 - 0.13 * uWindStr);
-  vQ = vec2(position.x, y); vG = vec4(aF.w, pulo, aG.z, aG.x / max(aG.y, 1.0));
+  vQ = vec2(position.x, y); vG = vec4(aF.w, aG.w, aG.z, aG.x / max(aG.y, 1.0));
   vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv;
 }`;
 const CHAMA_F = /* glsl */ `
@@ -61,30 +61,30 @@ void main() {
   float fi = texture(uGrao, vec3(u * 0.8 + vG.x, v * 2.6 + 0.3, vG.x * 2.0)).a - 0.5;
   // três pés de labareda que se juntam no meio e se rasgam em pontas
   float pe = min(abs(u), min(abs(u - 0.55 + 0.2 * m.y), abs(u + 0.52 + 0.2 * g.y)) + 0.10 + 0.5 * y);
-  float larg = 0.46 * pow(max(1.0 - y, 0.0), 0.62) * smoothstep(-0.10, 0.10, y);
+  float larg = 0.46 * pow(max(1.0 - y, 0.0), 0.62) * smoothstep(-0.10, 0.10, y) * mix(1.0, smoothstep(-0.02, 0.24, y), vG.y); // a da tocha abraça o chumaço
   float z = 1.0 - pe / max(larg, 0.004) + (m.z * 2.1 + g.z * 1.3 + fi * 1.2) * (0.25 + 1.5 * y);
   float corpo = smoothstep(0.0, 0.28, z) * smoothstep(1.0, 0.86, abs(vQ.x)) * smoothstep(1.0, 0.72, y - 0.25 * g.z);
   if (corpo < 0.004) discard;
   float casca = 1.0 - 0.60 * smoothstep(0.10, 0.75, z) * smoothstep(0.10, 0.45, y);
   float q = clamp(1.04 - 0.98 * y + 0.34 * min(z, 1.2) + 0.55 * m.y, 0.0, 1.0);
-  vec3 c = mix(vec3(0.36, 0.018, 0.001), vec3(1.0, 0.135, 0.006), smoothstep(0.05, 0.45, q));
-  c = mix(c, vec3(1.0, 0.36, 0.036), smoothstep(0.50, 0.92, q));
-  c = mix(c, vec3(1.0, 0.56, 0.15), smoothstep(0.86, 1.0, q) * smoothstep(0.4, 0.05, y));
-  float a = corpo * casca * vG.z * smoothstep(30.0, 95.0, vD);
-  gl_FragColor = vec4(c * a * (0.30 + 1.7 * q * q) * mix(1.35, 0.62, uNoite), a * mix(0.34, 0.55, uNoite));
+  vec3 c = mix(vec3(0.55, 0.030, 0.001), vec3(1.0, 0.125, 0.004), smoothstep(0.05, 0.45, q));
+  c = mix(c, vec3(1.0, 0.27, 0.014), smoothstep(0.50, 0.92, q));
+  c = mix(c, vec3(1.0, 0.42, 0.055), smoothstep(0.86, 1.0, q) * smoothstep(0.4, 0.05, y));
+  float a = corpo * casca * vG.z * (0.55 + 0.45 * smoothstep(0.0, 0.22, y)) * smoothstep(mix(30.0, 8.0, vG.y), mix(95.0, 26.0, vG.y), vD);
+  gl_FragColor = vec4(c * a * (0.26 + 1.5 * q * q * q) * mix(0.74, 0.28, uNoite), a * (0.25 + 0.75 * q) * mix(0.62, 0.66, uNoite));
 }`;
 
 // ---------- fumaça ----------
-const FUMO_V = 'attribute vec4 aP, aV; varying vec2 vQ; varying vec4 vV; varying float vA; void main() { vQ = position.xy; vV = aV; vec4 mv = viewMatrix * vec4(aP.xyz, 1.0); mv.xy += position.xy * aP.w; vA = position.y; gl_Position = projectionMatrix * mv; }';
+const FUMO_V = 'attribute vec4 aP, aV; varying vec2 vQ; varying vec4 vV; varying float vA; void main() { vQ = position.xy; vV = aV; vA = step(1.0, aV.x); vV.x -= vA; vec4 mv = viewMatrix * vec4(aP.xyz, 1.0); mv.xy += position.xy * aP.w; gl_Position = projectionMatrix * mv; }';
 const FUMO_F = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uGrao; uniform vec3 uFogoCor; varying vec2 vQ; varying vec4 vV; ${LUZ_GLSL}
-// aV: idade 0..1, alfa, sorte, luz do fogo por baixo
+uniform sampler3D uGrao; uniform vec3 uFogoCor; varying vec2 vQ; varying vec4 vV; varying float vA; ${LUZ_GLSL}
+// vA: 1 = vapor; aV: idade 0..1, alfa, sorte, luz do fogo por baixo
 float denso(vec2 q, float r2) {
   float g = vV.z * 6.0 + vV.x * 0.8, c = cos(g), s = sin(g); q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
   vec3 a = texture(uGrao, vec3(q * 0.17 + vV.z, vV.z * 3.0 + vV.x * 0.35)).rgb - 0.5;
   float n = texture(uGrao, vec3(q * 0.36 + a.xy * 0.24 + vV.z * 1.7, vV.x * 0.45 + vV.z)).a;
-  return smoothstep(0.0, 1.0, (1.0 - r2) * 1.15 + (n - 0.5) * 3.4 - 0.30 - 0.25 * vV.x);
+  return smoothstep(0.0, 1.0, (1.0 - r2) * 1.15 + (n - 0.5) * 2.3 - 0.24 - 0.20 * vV.x);
 }
 void main() {
   float r2 = dot(vQ, vQ); if (r2 > 1.0) discard;
@@ -93,7 +93,7 @@ void main() {
   float sombra = exp(-1.5 * denso(q, dot(q, q))), mu = max(0.0, -S.z), frente = 0.6 + 0.9 * mu * mu * mu;
   vec3 luz = (mix(uGroundCol, uSkyCol, 0.5 + 0.35 * vQ.y) * 0.85 + uSunCol * sombra * frente * 0.72) * 0.318309886;
   float a = d * vV.y; // nova é parda, com fuligem; velha clareia
-  gl_FragColor = vec4((mix(vec3(0.30, 0.27, 0.24), vec3(0.56, 0.55, 0.53), smoothstep(0.0, 0.45, vV.x)) * luz + uFogoCor * vV.w * (0.65 - 0.35 * vQ.y)) * a, a);
+  gl_FragColor = vec4((mix(vec3(0.44, 0.40, 0.355), vec3(0.68, 0.67, 0.65), smoothstep(0.0, 0.4, vV.x)) * (1.0 + 0.45 * vA) * luz + uFogoCor * vV.w * (0.65 - 0.35 * vQ.y)) * a, a);
 }`;
 
 // ---------- fagulhas ----------
@@ -112,7 +112,7 @@ void main() {
   vec2 d = A.xy - B.xy; float l = length(d); d = l > 1e-3 ? d / l : vec2(0.0, 1.0);
   float gr = 0.22 + 0.24 * fract(aT.x * 3.7), w = max(gr, -A.z * uPx * 0.6);
   vec4 mv = mix(B, A, position.y * 0.5 + 0.5); mv.xy += vec2(-d.y, d.x) * position.x * w + d * position.y * w;
-  vK = k; vQ = position.xy; vB = vivo * smoothstep(0.0, 0.05, k) * (1.0 - k) * (gr / w) * (0.6 + 0.4 * sin(uTime * 21.0 + aT.x * 90.0));
+  vK = k; vQ = position.xy; vB = vivo * smoothstep(0.0, 0.05, k) * (1.0 - k) * (gr / w) * smoothstep(45.0, 130.0, -A.z) * (0.6 + 0.4 * sin(uTime * 21.0 + aT.x * 90.0));
   gl_Position = vivo > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const FAG_F = 'varying float vB, vK; varying vec2 vQ; uniform float uNoite; void main() { float m = max(0.0, 1.0 - vQ.x * vQ.x) * max(0.0, 1.0 - vQ.y * vQ.y * 0.8); gl_FragColor = vec4(mix(vec3(1.0, 0.42, 0.08), vec3(0.9, 0.09, 0.008), vK) * vB * m * mix(3.0, 1.2, uNoite), 0.0); }';
@@ -211,7 +211,7 @@ export class Incendio {
     else if ((this.tChama -= dt) <= 0) { this.tChama = 0.1; this.mapeia(p.x, p.y, this.tudo); this.tudo = false; if (vivo || this.chamas.geometry.instanceCount) this.poeChamas(camera); }
 
     // clarão: uma cor só para tudo o que está perto da chama, tremendo com ela
-    const treme = 1 + 0.13 * Math.sin(t * 9.1) * Math.sin(t * 3.7 + 1) + 0.09 * Math.sin(t * 17.3 + 2), breu = Math.max(CLIMA.noite, 0.45 * CLIMA.chuva), k = (0.75 + 7.5 * breu) * treme;
+    const treme = 1 + 0.13 * Math.sin(t * 9.1) * Math.sin(t * 3.7 + 1) + 0.09 * Math.sin(t * 17.3 + 2), breu = Math.max(CLIMA.noite, 0.45 * CLIMA.chuva), k = (0.75 + 1.9 * breu) * treme;
     U.uQLuz.value.set(1.0 * k, 0.40 * k, 0.11 * k, (0.85 + 0.35 * Math.sin(t * 1.9)) * mist(1.5, 0.8, CLIMA.noite));
     const perto = vivo ? this.foco(p.x, p.y) : null, T = this.tocha; this.perto = perto;
     this.labaredaDaTocha(T);
@@ -220,7 +220,7 @@ export class Incendio {
       this.brilho = (this.brilho || 0) + (alvo - (this.brilho || 0)) * Math.min(1, dt * 3);
       if (this.brilho > 0.02) { if (F) { (this.pL ||= new THREE.Vector3(F.x, F.z + 60, F.y)).lerp(_v.set(F.x, F.z + (F.mao ? 8 : 58), F.y), Math.min(1, dt * (this.brilho < 1 ? 60 : F.mao ? 14 : 2.5))); } this.luz.position.copy(this.pL); this.luz.intensity = this.brilho * treme; }
     }
-    this.fumaca.material.uniforms.uFogoCor.value.set(1.0, 0.30, 0.055).multiplyScalar((0.10 + 0.62 * breu) * treme);
+    this.fumaca.material.uniforms.uFogoCor.value.set(1.0, 0.30, 0.055).multiplyScalar((0.07 + 0.15 * breu) * treme);
     this.fagulhas.material.uniforms.uPx.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / sh;
     this.fagulhas.visible = t - this.nasceu < 6 || this.world.pool?.ensaio > 0;
     this.fumo(Math.min(dt, 0.1), t, camera);
@@ -273,11 +273,14 @@ export class Incendio {
       // poucas células: fio de fumaça; frente larga: rolos grandes. A chuva levanta vapor branco
       for (this.acc += dt * Math.min(24, 3 + soma * 0.5); this.acc > 1; this.acc--) if (L.length < NOVELOS) {
         const c = A[(Math.random() * A.length) | 0], v = lim(c.agua * 2);
-        L.push({ x: c.x + (Math.random() - 0.5) * 30, y: c.y + (Math.random() - 0.5) * 30, z: c.z + (v > 0.4 ? 8 : 30 + 46 * c.f * c.capim), age: 0, life: 7 + 4 * Math.random(), m: v > 0.4 ? 0.75 : 0.45 + 0.55 * lim(soma / 40) * c.capim + 0.15, v, s: Math.random(), f: 0.7 + 0.6 * Math.random(), brilha: v > 0.4 ? 0 : c.f });
+        L.push({ x: c.x + (Math.random() - 0.5) * 30, y: c.y + (Math.random() - 0.5) * 30, z: c.z + (v > 0.4 ? 8 : 22 + 30 * c.f * c.capim), age: 0, life: 7 + 4 * Math.random(), m: v > 0.4 ? 0.75 : 0.45 + 0.55 * lim(soma / 40) * c.capim + 0.15, v, s: Math.random(), f: 0.7 + 0.6 * Math.random(), brilha: v > 0.4 ? 0 : c.f });
       }
       if (Math.random() < dt * Math.min(40, soma * 1.1)) { const c = A[(Math.random() * A.length) | 0]; if (c.capim > 0.3 || Math.random() < 0.3) this.fagulha(c.x, c.z + 26 + 30 * Math.random(), c.y); }
       for (const s of S.saltos) for (let i = 0; i < 5; i++) this.fagulha(s.x, S.em(cel(s.x), cel(s.y)).z + 6, s.y, 0.6);
     }
+    // chão que a chuva apagou fumega mais uns segundos
+    const Q = this.quentes ||= []; for (const c of S.vapor) if (L.length < NOVELOS) { this.vapora(c); if (c.agua >= 1 && Q.length < 60) Q.push({ c, t: 9 }); }
+    if (dt > 0) for (let k = Q.length - 1; k >= 0; k--) { const q = Q[k]; if ((q.t -= dt) <= 0) Q.splice(k, 1); else if (L.length < NOVELOS && Math.random() < dt * 0.055 * q.t) this.vapora(q.c); }
     for (let k = L.length - 1; k >= 0; k--) {
       const q = L[k]; q.age += dt; if (q.age > q.life) { L.splice(k, 1); continue; }
       const [wx, wy] = windAt(q.x, q.y, t), e = sm(0.2, 3, q.age), o = Math.sin(q.z * 0.012 - t * 0.7 + q.s * 2);
@@ -288,13 +291,16 @@ export class Incendio {
     L.sort((a, b) => b.d - a.d);
     const P = this.aP.array, V = this.aV.array;
     L.forEach((q, i) => {
-      const k = q.age / q.life, tam = (20 + 150 * Math.pow(k, 0.75) * q.f) * (0.45 + 0.55 * q.m);
+      const k = q.age / q.life, tam = (34 + 175 * Math.pow(k, 0.75) * q.f) * (0.45 + 0.55 * q.m);
       P.set([q.x, q.z, q.y, tam], i * 4);
-      V.set([Math.max(k, q.v), sm(0, 0.6, q.age) * (1 - k) ** 1.4 * 0.42 * q.m * sm(tam * 0.5, tam * 1.9, Math.sqrt(q.d)), q.s, q.brilha * Math.exp(-q.age * 1.5)], i * 4);
+      V.set([Math.max(k, q.v * 0.6) + (q.v > 0.4 ? 1 : 0), sm(0, 0.28, q.age) * (1 - k) ** 1.4 * 0.40 * q.m * sm(tam * 0.5, tam * 1.9, Math.sqrt(q.d)), q.s, q.brilha * Math.exp(-q.age * 1.5)], i * 4);
     });
     this.fumaca.geometry.instanceCount = L.length; this.fumaca.visible = L.length > 0;
     if (L.length) this.aP.needsUpdate = this.aV.needsUpdate = true;
   }
+
+  /** A chuva na chama levanta vapor branco, rente ao chão. */
+  vapora(c) { this.puffs.push({ x: c.x + (Math.random() - 0.5) * 34, y: c.y + (Math.random() - 0.5) * 34, z: c.z + 14, age: 0, life: 3 + 2.5 * Math.random(), m: 0.62, v: 1, s: Math.random(), f: 0.8 + 0.5 * Math.random(), brilha: 0 }); }
 
   soa(F, camera) {
     const s = this.som; if (!s?.ac) return;
