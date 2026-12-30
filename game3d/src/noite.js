@@ -186,7 +186,7 @@ export class Noite {
       if (d.hp < (R.hp ?? d.hp) && this.abrigoDe(d) && d.state !== 'flee') { d.angry = 0; d.medo = 8; d.rumo = Math.atan2(d.y - p.y, d.x - p.x); d.setState('flee', 3); R.t += 25; } // ferida por quem está protegido: some no mato e volta depois
       R.hp = d.hp;
       if (p.subsolo || p.dead) { this.vaiEmbora(d); continue; }
-      if (R.t > R.fim && d.state !== 'leap' && d.state !== 'arma') { this.vaiEmbora(d); continue; }
+      if (R.t > R.fim && !['leap', 'arma', 'cansa'].includes(d.state)) { this.vaiEmbora(d); continue; }
       // dinos.js tira do lugar quem travou (sobe o barranco, passeia): espera acabar e volta pelo outro lado
       if (d.escala > 0) R.saiu = true;
       else if ((d.state === 'idle' || d.state === 'walk') && !(d.medo > 0) && !d.fora) { if (R.saiu) { R.saiu = false; R.volta *= -1; } d.setState('ronda', 9); }
@@ -256,7 +256,7 @@ class Olhos {
     if (camera && CLIMA.noite > 0.05) for (const d of lista) {
       const B = d.body; if (!d.sp.brilho || d.dead || !B?.group.visible || !B.globos) continue;
       let p = this.pisca.get(d); if (!p) this.pisca.set(d, (p = { t: 2, abre: 1 }));
-      if ((p.t -= dt) < -0.13) p.t = 2 + Math.random() * 5; p.abre += ((p.t < 0 ? 0 : 1) - p.abre) * Math.min(1, dt * 28);
+      if ((p.t -= dt) < -0.13) p.t = 2 + Math.random() * 5; const mira = d.prepara || 0; p.abre += ((p.t < 0 && mira < 0.3 ? 0 : 1 + 0.7 * Math.min(1, mira)) - p.abre) * Math.min(1, dt * 28);
       const l = Math.hypot(d.x - fogo.x, d.y - fogo.y), luz = 0.4 + 0.9 * (1 - smoothstep(l, 300, 1500)) * (fogo.vivo ?? 1);
       for (const o of B.globos) {
         if (n >= MAX) break;

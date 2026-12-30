@@ -728,3 +728,18 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Corpo da capivara contra a mata:** dois círculos, no meio e na cabeça, para o focinho não entrar no tronco. A pé, a pessoa não atravessa o bicho; a domada dá licença.
 - **Provas:** `tools/estudio/montar.mjs` (contato, alcance e trancos, sem navegador), `montado.mjs` (fotos) e `cavalga.mjs` (o jogo de verdade, quadro a quadro).
 - **Na caverna** ela entra com gente no lombo, na velocidade de fora, e dá para descer lá dentro (a profundidade da caverna contava como água).
+
+## 2026-12-30 · Bote da onça anunciado e guarda aberta
+
+A onça já parava e rosnava por 0,55 s antes de saltar, mas quase na mesma pose de quando rodeia, e de perto (menos de 2 m) mordia sem aviso nenhum.
+
+- **Aviso (0,85 s, `aviso` em `SPECIES.onca`).** Peito no chão, anca e cauda erguidas, orelhas para trás, a ponta da cauda chicoteia e as patas de trás pisam no lugar, uma de cada vez. Um instante antes do salto ela para de se mexer. O sapateado antes do bote é de felino de verdade: leões e tigres também fazem (sciencefocus.com, "cats wiggle before pounce").
+- **A onça só morde no salto.** Encostada em você ela também se encolhe primeiro. Os bichos da caverna seguem como estavam.
+- **A mira trava 0,13 s antes do salto** (`TRAVA`). Já correndo de lado, escapa; parado, não.
+- **Sem fôlego (1,5 s, `folego`).** Quem escapa vê a onça derrapar e ofegar de cabeça baixa. Nesse tempo ela não revida e o golpe vale 1,5 vez (`ABERTA`). Se ela acerta, não se cansa. Base: a onça ataca em corrida curta, de 7 a 30 m, e perde o fôlego depressa (San Diego Zoo, ficha da onça).
+- **Golpe durante o aviso desmancha o bote**, como antes.
+- **Som** (`src/voz-onca.js`), criado na hora: rosnado que cresce e corta, urro no salto, ofegar. Vem do lado em que ela está, e a mata se cala. Montado, a capivara late.
+- **No escuro** os olhos dela não piscam e brilham mais enquanto mira.
+- **Recado do pé da tela** diz de que lado ela vem e tira os outros avisos da frente.
+- **Orelhas** ganharam ossos próprios, criados ao carregar o modelo (`poeOrelhas` em `src/pesos.js`). O olho esquerdo estava fora do lugar, atrás do olho pintado: corrigido.
+- **Provas:** `tools/estudio/bote-aviso.mjs` (sem navegador, segundos), `bote.mjs` (muitos lugares do mapa) e `bote-jogo.mjs` (o jogo de verdade, com teclado).

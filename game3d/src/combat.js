@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ARREMESSO, GOLPES } from './golpes.js';
+import { ABERTA } from './dinos.js';
 import { ARVORES } from './flora.js';
 import { Impactos } from './impacto.js';
 import { golpeNaAltura } from './picareta.js';
@@ -224,13 +225,14 @@ export class Combat {
 
   hitAnimal(d, dano, x, y, z) {
     const wasCalm = !d.sp.aggressive && !(d.angry > 0);
+    const aberta = d.state === 'cansa'; if (aberta) dano = Math.round(dano * ABERTA); // pegou-a sem fôlego
     const morreu = d.damage(dano);
     if (morreu) {
       // quem cuida da caça liga aoAbater e entrega a carne no corte; sem ninguém ligado, ela vem direto
       const carne = d.sp.carne || 4;
       if (this.aoAbater) this.aoAbater(d); else this.inv.carne += carne;
       this.say(`${d.sp.nome} abatido!${this.aoAbater ? '' : ` +${carne} carne`}`, x, y, z, '#9fd16b');
-    } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : `-${dano}`, x, y, z, '#e2553d');
+    } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : aberta ? `-${dano} em cheio!` : `-${dano}`, x, y, z, aberta ? '#f2c14e' : '#e2553d');
   }
 
   // árvore cai na direção oposta ao jogador e some depois
