@@ -199,7 +199,7 @@ export class Bolsa {
   }
 
   desenhaConstroi() {
-    for (const [nome, f] of [['Casa', (o) => !o.movel], ['Móveis e fogo', (o) => o.movel]]) {
+    for (const [nome, f] of [['Casa', (o) => !o.movel], ['Defesa', (o) => o.linha], ['Móveis e fogo', (o) => o.movel && !o.linha]]) {
       const l = el('div', 'linha'); this.meio.append(el('h4', '', nome), l);
       for (const o of Object.values(OBRAS).filter(f)) {
         const e = el('div', 'peca' + (o.id === this.obra ? ' eu' : '') + (mochila.tem(o.pede) ? '' : ' nao')); e.append(iconeNaTela(o.id, 38), el('span', '', o.nome));

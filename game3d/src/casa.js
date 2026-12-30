@@ -91,6 +91,23 @@ export class Casa {
   }
   baseDe(i, j, a) { for (let k = a; k >= 0; k--) if (this.chao(i, j, k)) return true; return false; }
 
+  /** Quem está nesta célula está cercado de paredes, com as portas fechadas? Do segundo andar para cima, sempre. */
+  fechada(i, j, a) {
+    if (!this.chao(i, j, a)) return false;
+    if (a > 0) return true;
+    const vistas = new Set([i + ',' + j]), fila = [[i, j]];
+    while (fila.length) {
+      const c = fila.pop(), B = bordas(...c, a), V = vizinhas(...c);
+      for (let k = 0; k < 4; k++) {
+        const p = this.parede(B[k]), porta = p && p.tipo === 'parede_porta' ? this.em(B[k], 'porta') : null;
+        if (p && (p.tipo !== 'parede_porta' || (porta && !porta.aberta))) continue;
+        if (!this.chao(...V[k], a)) return false;
+        const n = V[k].join(); if (!vistas.has(n)) { vistas.add(n); fila.push(V[k]); }
+      }
+    }
+    return true;
+  }
+
   /** Centro da vaga no espaço da casa. */
   static lugar([i, j, a, l]) { return [i * LADO - (l === 1 ? LADO / 2 : 0), a * ALTO, j * LADO - (l === 0 ? LADO / 2 : 0)]; }
 

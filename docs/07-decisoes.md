@@ -636,3 +636,16 @@ Raphael: colher deveria aparecer no local da planta ou da árvore, em vez da cai
 - O raphael viu peixes "bugados", como folhas rasgadas. O modelo estava certo: a refração em `src/water.js` usava as rugas curtas da onda e a fundura de cada ponto da tela, e isso picava o peixe em tiras. Agora usa só a onda larga e a fundura do leito, com a força de uma água de verdade.
 - O dorso do peixe ficou mais escuro (`src/fish.js`): visto de cima, um dorso claro parecia folha pálida.
 - A vitória-régia era atravessada pelo corpo. Agora flutua presa por um cabo (`src/regia.js`): quem anda ou nada a empurra para o lado, ela encosta nas vizinhas, afunda se não tem para onde ir e volta ao lugar em poucos segundos. Vale para o jogador, a capivara e os outros bichos. Prova: `tools/estudio/regia.mjs`.
+
+## 2026-12-30 — Noite perigosa
+
+Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldade está em `NOITE`, no alto de `src/noite.js`.
+
+- **Visitas**: das 19h às 5h uma onça vem rondar: a primeira 1 a 1,5 minuto depois de escurecer, depois a cada 1,5 a 3 minutos, mais seguido nas noites seguintes, e duas ao mesmo tempo só da quarta noite em diante. Fica no máximo 110 s e vai embora de manhã ou depois de 3 mordidas.
+- **Justo**: antes de atacar quem está desprotegido ela ronda de 9 a 18 s, com esturro, mata em silêncio, olhos que devolvem a luz e recado no pé da tela. É o tempo de correr até o fogo.
+- **O que protege**: fogo com lenha (raio de 7 m, menor na chuva), paliçada fechada e casa com paredes e porta fechada. Portão aberto não protege: ela dá a volta e entra. Onça trancada do lado de dentro ataca.
+- **Lenha**: a fogueira gasta só de noite, segura a onça por uns 4 minutos e vira brasa, que cozinha mas não protege. Duas madeiras enchem metade. Desmontar não devolve a lenha queimada.
+- **Dormir**: em cerca ou casa fechada, até amanhecer. Só com fogo, até ele virar brasa: acorda no escuro com a onça por perto. Em cerca ou casa não precisa de fogueira.
+- **Paliçada e portão** (`tools/construcao/kit.mjs`): peças de 3 m que se emendam pela ponta livre e fecham a volta sozinhas.
+- **Bicho no escuro**: de noite, longe do fogo, pele e pelo perdem cor (`noBreu` em `src/pele.js`). Antes a onça parecia acesa. De dia nada muda.
+- **Provas**: `tools/estudio/noite.mjs` (sem navegador; aceita `cerca`, `aberto`, `presa`, `fogo` ou `noite` para rodar uma parte).

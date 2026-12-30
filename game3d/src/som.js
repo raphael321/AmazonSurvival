@@ -50,6 +50,21 @@ export class Som {
         d[i] = Math.tanh((corpo + (a - b) * 2.4) * pulso * 1.9) * Math.min(1, t * 9) * Math.min(1, (1 - t) * 3.2) * 0.8;
       }
     });
+    // esturro da onça ao longe: uma série de urros curtos e roucos, que apressa e depois morre
+    this.buf.esturro = this.faz(4.6, 1, (d, sr) => {
+      const N = [0.1, 0.72, 1.28, 1.8, 2.29, 2.77, 3.27, 3.85]; let a = 0, b = 0, c = 0;
+      for (const [k, t0] of N.entries()) {
+        const dura = 0.34 - 0.012 * k, forca = [0.5, 0.75, 0.95, 1, 1, 0.85, 0.65, 0.4][k]; let fase = 0, sorte = 1;
+        for (let i = 0; i < sr * dura; i++) {
+          const t = i / (sr * dura), env = Math.min(1, t * 7) * (1 - t) ** 1.3; fase += (62 + 34 * S(Math.PI * Math.min(1, t * 1.25))) / sr;
+          if (fase >= 1) { fase -= 1; sorte = 0.6 + 0.4 * Math.random(); }
+          const w = r(); a += 0.13 * (w - a); b += 0.02 * (a - b); const pulso = E(-fase * 3.6) * sorte;
+          d[(t0 * sr | 0) + i] += Math.tanh(((S(6.283 * 3 * fase) * 0.55 + S(6.283 * 4 * fase + 1) * 0.35 + S(6.283 * 6 * fase + 2) * 0.2) * pulso + (a - b) * (0.9 + 1.4 * pulso)) * 2.2) * env * forca * 0.8;
+        }
+      }
+      for (let i = 0; i < d.length; i++) { c += 0.11 * (d[i] - c); d[i] = c * 1.5; } // a mata come os agudos
+      for (const [atraso, k] of [[0.21, 0.28], [0.47, 0.16]]) for (let i = d.length - 1, n = atraso * sr | 0; i >= n; i--) d[i] += d[i - n] * k;
+    });
     for (const n of NOMES) this.busca(n);
     this.aoIniciar?.(ac, this.geral);
   }
@@ -101,7 +116,7 @@ export class Som {
     const c = CLIMA.chuva * (1 - 0.88 * o.gruta), t = this.ac.currentTime, v = (g, x) => g && g.gain.setTargetAtTime(x, t, 0.3);
     v(this.geral, this.volume);
     v(this.chiado, 0.34 * c); v(this.corpo, 0.30 * c + 0.05 * o.gruta); v(this.pingos, 0.5 * Math.sqrt(c));
-    v(this.mata, (0.55 - 0.3 * c) * (1 - o.gruta));
+    v(this.mata, (0.55 - 0.3 * c) * (1 - o.gruta) * (1 - 0.75 * (o.susto || 0))); // com a onça por perto os bichos se calam
     const perto = Math.max(0, 1 - o.queda[0] / 2600);
     v(this.queda, 0.75 * perto * perto * (1 - 0.8 * o.gruta));
     if (this.queda) this.queda.pan.pan.setTargetAtTime(o.queda[1] * 0.7, t, 0.2);
