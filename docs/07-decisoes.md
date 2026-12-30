@@ -559,6 +559,9 @@ Raphael pediu "cavernas bem modeladas com minérios". O túnel era um tubo e o s
 - **Picareta** (`src/picareta.js`): pedra lascada, cabo e fibra, como a receita. O golpe é a mistura de uma pose alta e uma baixa conforme a altura do minério.
 - **Testes sem navegador**: `gruta.mjs` (anda da boca ao fundo de cada galeria e volta), `picareta.mjs` (altura do bico) e `minerio.mjs` (extrai os 15 veios com corpo e física: 90% das pancadas com o bico a até 1,3 cm do minério no corpo masculino e 5,1 cm no feminino).
 - **Lascas dentro da caverna** caíam na altura do morro lá em cima; agora usam o piso da caverna.
+- **Entrada vista de fora** (2026-12-30): o túnel desce abaixo do nível do rio, e da boca se via a superfície da água atravessada nele e, atrás, a névoa azul do dia. A água não é mais desenhada debaixo da terra perto da caverna (`uGruta` em `water.js`) e a névoa não entra no túnel (`rochagruta.js`, `pos.js`).
+- **Quem salva lá dentro**: céu e água também são preparados na abertura, para a primeira saída não travar.
+
 ### 2026-12-29 · Subir em tronco, pedra e barranco
 
 Raphael: "n tem interação para subir/escalar coisas" (parado diante de um tronco alto). Só havia passar por cima, até 1,42 m.

@@ -71,6 +71,7 @@ uniform float uFiel; // 1 = bacias barrentas e azuis alternadas, 0 = tudo azul
 uniform float uTemEspelho, uTemTela, uTemProf;
 uniform vec4 uQueda; // pé da cachoeira: x, z, raio, força
 uniform vec2 uQuedaDir; // para onde a água da queda corre
+uniform vec3 uGruta; // boca da caverna: x, z, raio
 varying vec3 vP;
 
 // a mesma onda sem as rugas curtas: é a que entorta o que se vê através da água
@@ -112,7 +113,7 @@ void main() {
   vec2 bq = min(uvp, 1.0 - uvp);
   float fino = smoothstep(0.0, 0.08, min(bq.x, bq.y));
   if (fino > 0.0) m = mix(m, texture2D(uPerto, clamp(uvp, 0.0, 1.0)), fino);
-  if (m.r < 0.004 && uTemProf < 0.5) discard;
+  if (m.r < 0.004 && (uTemProf < 0.5 || distance(xz, uGruta.xy) < uGruta.z)) discard; // o túnel desce abaixo do rio: sob a terra não há água
   vec2 flow = m.gb * 2.0 - 1.0;
   float clara = mix(1.0, m.a, uFiel);
   vec3 Vv = cameraPosition - vP;
@@ -358,7 +359,7 @@ export class Water {
       uFiel: { value: 1 },
       uTela: { value: null }, uTelaP: { value: null }, uTemProf: { value: 0 }, uNF: { value: new THREE.Vector2(5, 14000) }, uTelaT: { value: new THREE.Vector2(1, 1) }, uTemTela: { value: 0 },
       uEspelho: { value: null }, uEspelhoM: { value: new THREE.Matrix4() }, uTemEspelho: { value: 0 },
-      uQueda: { value: new THREE.Vector4(0, 0, 1, 0) }, uQuedaDir: { value: new THREE.Vector2(1, 0) },
+      uQueda: { value: new THREE.Vector4(0, 0, 1, 0) }, uQuedaDir: { value: new THREE.Vector2(1, 0) }, uGruta: { value: new THREE.Vector3() },
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, fog: true, lights: true, transparent: true, depthWrite: true }); // a superfície entra na profundidade: névoa, feixes e antisserrilhado param nela
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(17000, 17000, 1, 1).rotateX(-Math.PI / 2), mat);

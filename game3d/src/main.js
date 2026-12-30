@@ -186,6 +186,7 @@ cargas.push(loadModels(window.__ASSET_BASE || '').then((m) => { world.setModels(
 const gameMap = new GameMap(world);
 // clima: água com rio correndo, gramado em volta do personagem, traços de vento e fogueira
 const water = new Water(scene, world);
+if (cave.ready) water.uniforms.uGruta.value.set(cave.mouth.x, cave.mouth.y, 1500);
 const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
 const fish = new Fish(scene, world, window.__ASSET_BASE || '');
@@ -702,9 +703,10 @@ function update(dt) {
   tempo.update(dt, player, camera, caveLight);
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
-  sky.mesh.visible = caveLight < 0.5;
+  const mostra = caveLight < 0.5 || world.pool.ensaio > 0; // quem abre o jogo salvo lá dentro também prepara céu e água, senão a primeira saída travava
+  sky.mesh.visible = mostra;
   scene.environmentIntensity = (1 - 0.9 * caveLight) * tempo.brilho;
-  water.mesh.visible = caveLight < 0.5;
+  water.mesh.visible = mostra;
   if (pocasMesh) pocasMesh.visible = CLIMA.molhado > 0.03 && caveLight < 0.5;
   // na gruta o fundo é escuro
   scene.background = caveLight < 0.5 ? SKY.horizon : FUNDO_GRUTA;

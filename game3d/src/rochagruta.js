@@ -24,7 +24,7 @@ const VERT = /* glsl */ `
   #endif
   vPG = (mG * vec4(position, 1.0)).xyz; vNG = mat3(mG) * (normal / vec3(dot(mG[0].xyz, mG[0].xyz), dot(mG[1].xyz, mG[1].xyz), dot(mG[2].xyz, mG[2].xyz)));`;
 const SOMBRA = /* glsl */ `
-uniform highp sampler3D tVol; uniform vec3 uVolA, uVolB; varying vec3 vPG, vNG;
+uniform vec4 uBoca; uniform highp sampler3D tVol; uniform vec3 uVolA, uVolB; varying vec3 vPG, vNG;
 float arG(vec3 p) { return (texture(tVol, (p.xzy - uVolA) * uVolB).r - 0.5) * 128.0; } // quanto falta até a parede; negativo dentro da pedra
 float sombraG(vec3 p, vec3 n, vec3 luz) {
   vec3 o = p + n * 20.0, v = luz - o; float l = length(v), q = 8.0, s = 1.0; v /= l;
@@ -35,12 +35,16 @@ float sombraG(vec3 p, vec3 n, vec3 luz) {
 export function naGruta(m, chave, mexe) {
   m.volume = LUZ.tVol.value; // a abertura só manda para a placa as texturas que são propriedade do material
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tVol: LUZ.tVol, uVolA: LUZ.uVolA, uVolB: LUZ.uVolB });
+    Object.assign(sh.uniforms, { tVol: LUZ.tVol, uVolA: LUZ.uVolA, uVolB: LUZ.uVolB, uBoca: VISTA.uBoca });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPG, vNG;').replace('#include <begin_vertex>', '#include <begin_vertex>' + VERT);
     const luz = THREE.ShaderChunk.lights_fragment_begin, pede = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
     if (!luz.includes(pede)) console.error('rochagruta: o three mudou o laço das luzes');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SOMBRA)
       .replace('#include <lights_fragment_begin>', luz.replace(pede, pede + '\n\t\tif ( directLight.visible ) directLight.color *= sombraG( vPG, normalize( vNG ), ( vec4( pointLight.position - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz );'));
+    // vista de fora, a névoa do dia não entra na caverna: sem isto o fundo do túnel, escuro, ficava azul como um pedaço de céu
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `{ vec3 semAr = gl_FragColor.rgb;
+  #include <fog_fragment>
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, semAr, smoothstep(150.0, 330.0, dot(cameraPosition.xz - uBoca.xy, uBoca.zw)) * smoothstep(0.0, 210.0, 230.0 - dot(vPG.xz - uBoca.xy, uBoca.zw))); }`);
     mexe?.(sh);
   };
   m.customProgramCacheKey = () => 'gruta|' + chave;
@@ -51,9 +55,9 @@ export function naGruta(m, chave, mexe) {
 export function rochaGruta() {
   const c = CAMADAS.indexOf('chao_rocha') + '.0';
   return naGruta(new THREE.MeshStandardMaterial({ name: 'rocha_gruta', roughness: 0.85, vertexColors: true, side: THREE.DoubleSide }), 'rocha', (sh) => {
-    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tNR: { value: CHAO_NR }, uBoca: VISTA.uBoca, uCham: LUZ.uCham, uDia: LUZ.uDia });
+    Object.assign(sh.uniforms, { tRocha: { value: TEX.chao_rocha }, tNR: { value: CHAO_NR }, uCham: LUZ.uCham, uDia: LUZ.uDia });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aG; attribute vec4 aV; varying vec3 vG3; varying vec4 vV;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vG3 = aG; vV = aV;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uBoca, uCham; uniform vec3 uDia; uniform sampler2D tRocha; uniform highp sampler2DArray tNR; varying vec3 vG3; varying vec4 vV;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uCham; uniform vec3 uDia; uniform sampler2D tRocha; uniform highp sampler2DArray tNR; varying vec3 vG3; varying vec4 vV;')
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
   vec3 gN = normalize(vNG), gW = pow(abs(gN), vec3(4.0)); gW /= gW.x + gW.y + gW.z;
   vec3 gP = vPG / 190.0;
