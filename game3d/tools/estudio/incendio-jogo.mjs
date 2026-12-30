@@ -46,7 +46,7 @@ const foto = async (nome, c = {}) => {
 const vai = async (x, y, olha = 0) => { await G(([x, y, olha]) => { const g = __game, P = g.player; Object.assign(P, { x, y, z: g.world.groundZ(x, y), vx: 0, vy: 0, vz: 0, swimming: false, grounded: true, salta: null, attack: null, angle: olha, hp: P.maxHp }); g.gameCam.yaw = olha; }, [x, y, olha]); for (let i = 0; i < 60; i++) { await passa(0.25); if (i > 4 && await G(() => !__game.world.streamer.stats.queue && !__game.grass.tapete.fila && !__game.grass.folhas.tapete.fila)) break; } };
 const limpa = (seca = 0.8, estado = 'sol', hora = 9.5) => G(([s, e, h]) => { const g = __game, I = g.incendio; I.volta({ seca: s }); g.tempo.pula(e, h); I.horaAntes = null; g.vida.v.fome = g.vida.v.sede = 95; }, [seca, estado, hora]);
 /** Clareira de capim mais perto do acampamento, com folga em volta. */
-const clareira = () => G(() => { const g = __game, W = g.world, F = g.campfire, S = g.incendio.sim; let m = null; for (let r = 700; r < 9000; r += 90) for (let k = 0; k < 40; k++) { const a = k * 0.157, x = F.x + Math.cos(a) * r, y = F.y + Math.sin(a) * r; let n = 0; for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (S.solo(x + i * 48, y + j * 48).capim > 0.9) n++; n -= r / 400; if (!m || n > m[2]) m = [x, y, n]; } return m; });
+const clareira = () => G(() => { const g = __game, W = g.world, F = g.campfire, S = g.incendio.sim; let m = null; for (let r = 700; r < 9000; r += 90) for (let k = 0; k < 40; k++) { const a = k * 0.157, x = F.x + Math.cos(a) * r, y = F.y + Math.sin(a) * r; let n = 0; for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (S.solo(x + i * 48, y + j * 48).capim > 0.9) n++; n -= r / 400; if (W.ocupado?.(x, y, 420)) continue; if (!m || n > m[2]) m = [x, y, n]; } return m; });
 const cenas = {
   async fica() { console.log('aberto'); await new Promise((r) => setTimeout(r, 2e7)); },
   // a tocha na mão de quem joga: apagada não faz nada, acende na fogueira, põe fogo no capim seco, não no molhado, e a água apaga
@@ -90,7 +90,7 @@ const cenas = {
   },
   // o fogo queima quem entra nele e a chuva o apaga
   async chuva() {
-    await limpa(0.9); const c = await clareira(), x = c[0] - 240, y = c[1] - 60; // ao lado da fundação que a cena da base deixa await vai(x, y, 0); await G(([x, y]) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) __game.incendio.acende(x + i * 32, y + j * 32); }, [x, y]);
+    await limpa(0.9); const [x, y] = await clareira(); await vai(x, y, 0); await G(([x, y]) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) __game.incendio.acende(x + i * 32, y + j * 32); }, [x, y]);
     await passa(4); const h = await G(() => [__game.player.hp, __game.player.maxHp]); ok(h[0] < h[1] && h[0] > h[1] * 0.4, `parado no fogo por 4 s: vida ${h[0]} de ${h[1]}`);
     await vai(x - 500, y, 0); const a = await G(() => __game.incendio.sim.acesas.size); await G(() => __game.tempo.pula('chuva', 10)); let s = 0; for (; s < 60 && await G(() => __game.incendio.aceso); s++) await passa(1); ok(a > 5 && s < 30, `a chuva apagou ${a} células em ${s} s`);
     ok(await G(() => __game.renderer.info.programs.length === __game.incendio.progs), 'nenhum material novo depois da abertura');
