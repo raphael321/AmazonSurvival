@@ -63,8 +63,12 @@ export function rochaGruta() {
   vec3 gP = vPG / 190.0;
   vec3 gC = texture2D(tRocha, gP.zy).rgb * gW.x + texture2D(tRocha, gP.xz).rgb * gW.y + texture2D(tRocha, gP.xy).rgb * gW.z;
   gC = mix(gC, vec3(dot(gC, vec3(0.3333))), 0.55);
+  // de perto a foto grande vira um borrão: entra o grão miúdo, que some com a distância
+  float dC = length(vViewPosition), junto = smoothstep(420.0, 90.0, dC); vec3 gQ = vPG / 41.0;
+  float grao = texture2D(tRocha, gQ.zy).g * gW.x + texture2D(tRocha, gQ.xz).g * gW.y + texture2D(tRocha, gQ.xy).g * gW.z;
+  gC *= mix(1.0, 0.45 + 3.8 * grao, junto * 0.8);
   float gG = texture2D(tRocha, vPG.xz / 1300.0 + vPG.y / 2100.0).g; // manchas grandes: a foto não se repete à vista
-  float veio = texture2D(tRocha, vec2((vPG.x + vPG.z) / 150.0, vPG.y / 1500.0)).g, umido = clamp(smoothstep(0.34, 0.66, gG * 0.8 + veio * 0.6 - 0.15 * abs(gN.y)) * 0.8 + vG3.y, 0.0, 1.0);
+  float veio = mix(texture2D(tRocha, vec2((vPG.x + vPG.z) / 150.0, vPG.y / 1500.0)).g, gG, 0.75 * junto), umido = clamp(smoothstep(0.34, 0.66, gG * 0.8 + veio * 0.6 - 0.15 * abs(gN.y)) * 0.8 + vG3.y, 0.0, 1.0);
   diffuseColor.rgb *= gC * (0.75 + 1.5 * gG) * mix(vec3(1.0), vec3(0.52, 0.52, 0.50), umido);
   float poca = smoothstep(0.35, 0.75, vG3.z); diffuseColor.rgb *= 1.0 - 0.55 * poca;
   float gM = texture2D(tRocha, vec2(vPG.x + vPG.z, vPG.y * 1.9) / 88.0).g, gF = texture2D(tRocha, vec2((vPG.x + vPG.z) / 120.0, vPG.y / 26.0)).g; // fios deitados na camada, não uma mancha
@@ -74,6 +78,7 @@ export function rochaGruta() {
   float roughnessFactor = clamp(mix(dot(vec3(nX.z, nY.z, nZ.z), gW), 0.3, umido * 0.7), 0.1, 1.0);
   roughnessFactor = mix(mix(roughnessFactor, 0.36, minerio), 0.28, poca);`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `nX = nX * 2.0 - 1.0; nY = nY * 2.0 - 1.0; nZ = nZ * 2.0 - 1.0;
+  if (junto > 0.0) { nX.xy += (texture(tNR, vec3(gQ.zy, ${c})).xy * 2.0 - 1.0) * junto; nY.xy += (texture(tNR, vec3(gQ.xz, ${c})).xy * 2.0 - 1.0) * junto; nZ.xy += (texture(tNR, vec3(gQ.xy, ${c})).xy * 2.0 - 1.0) * junto; }
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -nX.y, nX.x) * gW.x + vec3(nY.x, 0.0, -nY.y) * gW.y + vec3(nZ.x, -nZ.y, 0.0) * gW.z, 0.0)).xyz * 1.5 * (1.0 - poca));
   normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, poca));`)
       .replace('#include <aomap_fragment>', /* glsl */ `{ // de fora, a luz do dia morre logo depois da boca; quem está dentro enxerga pela tocha

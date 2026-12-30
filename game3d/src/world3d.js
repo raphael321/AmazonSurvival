@@ -118,6 +118,7 @@ export class World3D {
     }
     // paredes, estacas, bancada, pedras: a cápsula é empurrada pela forma real
     if (bodies.length) this.physics.pushOut(e, rad, e.height || 80, bodies);
+    if (this.cave) this.cave.barraCasca(e, px, py);
   }
 
   isFree(x, y, rad) {

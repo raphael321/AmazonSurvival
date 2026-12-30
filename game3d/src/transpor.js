@@ -82,6 +82,7 @@ export function beiraDeSubir(world, p, dx, dy, alcance) {
   for (let s = perto; s <= fim; s += 2) if (alt(s) > topo - 0.2 * M) { mao = s; break; }
   if (mao === null || mao > perto + 34) return null;
   const X = p.x + dx * fim, Y = p.y + dy * fim;
+  if (world.cave?.naCasca(X, Y, p.z + topo)) return null; // a fresta entre a pedra da entrada e o túnel
   // parede no caminho do corpo (a de uma casa alta passa do teto que alt() enxerga)
   for (const h of [topo + 22, topo + 60]) for (const b of corpos) if (F.barra(b, p.x, p.y, p.z + h, dx, dy, fim + 12)) return null;
   for (const t of world.colliders(X, Y)) if (Math.hypot(t.x - X, t.y - Y) < t.collider + 10) return null; // árvore no lugar
