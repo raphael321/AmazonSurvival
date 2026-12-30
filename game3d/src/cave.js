@@ -102,6 +102,7 @@ export class Cave {
     const G = (this.gruta = new Gruta(path, this.hall, R, (a, b) => f.H(a, b)));
     this.raio = R;
     const veios = escolheVeios(G);
+    G.calca();
     this.volume = G.malha(12);
     this.veste(this.volume, veios);
     this.minerios = new Minerios(this.scene, this, veios);
