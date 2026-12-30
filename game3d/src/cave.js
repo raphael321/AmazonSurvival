@@ -6,7 +6,7 @@ import { material } from './flora.js';
 import { Gruta, sm, sorte, ruido } from './gruta.js';
 import { LUZ, facho, ligaVolume, rochaGruta } from './rochagruta.js';
 import { Minerios, escolheVeios, veioEm } from './minerio.js';
-import { terrainHole, terrainHoleB } from './terrain3d.js';
+import { corte, terrainHole, terrainHoleB } from './terrain3d.js';
 
 // Caverna "híbrida": a boca (pedras.js) fica no chão; o terreno ganha um buraco embaixo dela e um túnel desce por baixo
 // do morro até um salão com galerias (forma em gruta.js, minérios em minerio.js). Sem tela de carregamento: entra andando.
@@ -124,6 +124,7 @@ export class Cave {
     this.holeR = R * 1.08;
     terrainHole.value.set(this.holeA[0], this.holeA[1], this.holeR);
     terrainHoleB.value.set(this.holeB[0], this.holeB[1]);
+    corte.em = (x, y) => this.corteEm(x, y, 2); // o desenho para um dedo atrás da parede: senão sobra um fio de chão à vista
     if (models) this.setModels(models);
     // tocha do jogador (acende dentro)
     this.torch = new THREE.PointLight('#ffb35a', 0, 1400, 1.1);
@@ -145,6 +146,7 @@ export class Cave {
     // paredes da boca também colidem (forma real)
     const mm = g.matrixWorld.clone();
     this.mouthBody = { model: { geometry: rocha }, bvh: new MeshBVH(rocha), m: mm, inv: mm.clone().invert(), s: 1 };
+    rocha.computeBoundingSphere(); this.mouthBody.raio = rocha.boundingSphere.center.length() + rocha.boundingSphere.radius;
   }
 
   /** Cor, oclusão, umidade e minério em cada ponto; pedaços de malha que saem da vista sozinhos; e a malha de colisão. */
@@ -197,7 +199,7 @@ export class Cave {
     if (!this.ready) return false;
     const f = this.world.field;
     const H = f.H(x, y);
-    if (this.inHole(x, y) && z < H + 40) return true;
+    if (this.inHole(x, y) && z < H + 40 && this.gruta.d(x, y, z + 48) < 8) return true; // em cima do tubo é do lado de fora
     if (z > H - 30) return false;
     const hl = this.hall;
     if (Math.hypot(x - hl.x, y - hl.y) < hl.r * 1.2) return true;
@@ -209,12 +211,36 @@ export class Cave {
     return g !== null && z > g - 90;
   }
 
-  inHole(x, y) {
-    const [ax, ay] = this.holeA, [bx, by] = this.holeB;
-    const t0 = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1);
-    if (t0 <= 0) return false; // começo reto, igual ao buraco desenhado
-    const t = Math.min(1, t0);
-    return Math.hypot(x - (ax + (bx - ax) * t), y - (ay + (by - ay) * t)) < this.holeR;
+  /** Quanto o chão em (x, y) está dentro do ar da caverna; negativo ou zero: ali o chão fica. */
+  corteEm(x, y, folga = -3) {
+    const [ax, ay] = this.holeA, [bx, by] = this.holeB, ex = bx - ax, ey = by - ay, l = Math.hypot(ex, ey) || 1;
+    const s = ((x - ax) * ex + (y - ay) * ey) / l, t = Math.max(0, Math.min(l, s));
+    if (s < -60 || Math.hypot(x - ax - (ex / l) * t, y - ay - (ey / l) * t) > this.holeR + 60) return -60;
+    return Math.max(-60, Math.min(s, -this.gruta.d(x, y, this.world.field.H(x, y)) + folga)); // começo reto: antes dele o próprio chão segura o jogador
+  }
+
+  inHole(x, y) { return this.corteEm(x, y) > 0; }
+
+  /** Dentro da pedra oca da entrada, fora do túnel? Ali ninguém entra: por dentro a pedra não tem face, e o que está nela parecia voar. */
+  naCasca(x, y, z) {
+    const b = this.mouthBody; if (!b) return false;
+    const m = this.mouth, dx = x - m.x, dy = y - m.y, [fx, fy] = this.site.front, frente = dx * fx + dy * fy;
+    if (frente > 90 || Math.hypot(dx, dy) > b.raio || z < m.z - 25 || this.gruta.d(x, y, z + 48) < 3) return false;
+    // dentro, há um número ímpar de faces para cima; debaixo de uma aba da pedra, do lado de fora, é par
+    const h = b.bvh.raycast(new THREE.Ray(new THREE.Vector3(x, z + 60, y).applyMatrix4(b.inv), new THREE.Vector3(0, 1, 0)), THREE.DoubleSide).map((q) => q.distance).sort((p, q) => p - q);
+    return h.filter((d, i) => !i || d - h[i - 1] > 0.01).length % 2 === 1;
+  }
+
+  /** Barra quem ia entrar na pedra oca; quem caiu lá dentro volta para onde pisava. */
+  barraCasca(e, px, py) {
+    if (!this.mouthBody) return;
+    const z = e.z || 0, m = this.mouth, perto = Math.hypot(e.x - m.x, e.y - m.y) < this.mouthBody.raio + 40;
+    if (!perto || !this.naCasca(e.x, e.y, z)) { if (perto && e.grounded) e.firme = [e.x, e.y, z]; return; }
+    if (!this.naCasca(e.x, py, z)) { e.y = py; return; }
+    if (!this.naCasca(px, e.y, z)) { e.x = px; return; }
+    if (!this.naCasca(px, py, z)) { e.x = px; e.y = py; return; }
+    if (e.firme && !this.naCasca(...e.firme)) { [e.x, e.y, e.z] = e.firme; e.vz = 0; return; } // caiu numa fresta: volta para onde pisava
+    const [fx, fy] = this.site.front; e.x = m.x + fx * 330; e.y = m.y + fy * 330; e.z = this.world.groundZ(e.x, e.y); e.vz = 0;
   }
 
   // perto (no plano) do túnel, do salão, das galerias ou da boca

@@ -62,7 +62,7 @@ export class Physics {
     const cave = w.cave;
     if (cave && cave.ready) {
       if (cave.body && cave.near2D(x, y, 300)) out.push(cave.body);
-      if (cave.mouthBody && Math.hypot(x - cave.mouth.x, y - cave.mouth.y) < cave.size * 0.8) out.push(cave.mouthBody);
+      if (cave.mouthBody && Math.hypot(x - cave.mouth.x, y - cave.mouth.y) < cave.mouthBody.raio + 40) out.push(cave.mouthBody); // a pedra vai mais longe nos fundos: com raio fixo entrava-se nela por trás
     }
     const models = w.pool.models;
     if (!models) return out;
