@@ -6,9 +6,9 @@ import { grupo, CHAO, SOLTO, GENTE, BICHO, ESQ, DIR } from './fisica.js';
 // Cada pedaço (bacia, peito, pescoço, cabeça, duas partes por perna, cauda) é um casco tirado da própria malha, na
 // pose da hora do golpe, preso ao de cima por uma junta com limites de bicho de verdade.
 const M = 48, V = THREE.Vector3, ANG = [3, 4, 5]; // eixos de giro da junta no Rapier: em volta do eixo dado e os outros dois
-const MOLA = { peito: [700, 700, 45], cabeca: [70, 70, 14], cauda: [6, 6, 5] }; // rigidez ao dobrar, ao abrir e torcer, e amortecimento
+const MOLA = { peito: [700, 700, 45], cabeca: [160, 160, 20], cauda: [6, 6, 5] }; // rigidez ao dobrar, ao abrir e torcer, e amortecimento
 const DIRS = []; for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) DIRS.push(new V(x, y, z).normalize());
-const ABRE = { peito: 30, cabeca: 50, cauda: 70 }; // até onde cada junta sai da pose do golpe, em graus
+const ABRE = { peito: 18, cabeca: 28, cauda: 70 }; // até onde cada junta sai da pose do golpe, em graus
 const _v = new V(), _w = new V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const acima = (b) => { const L = []; for (; b && b.isBone; b = b.parent) L.push(b); return L; };
 const comum = (bs) => bs.filter(Boolean).map(acima).reduce((a, b) => a.filter((x) => b.includes(x)))[0];
@@ -86,20 +86,20 @@ export function monta(F, rig, d) {
     const a = s.pos.clone().sub(s.pai.pos), o = { x: 0, y: 0, z: 0 };
     if (s.tipo === 'canela') { // joelho: dobradiça, para o lado em que já é dobrada, e quase não passa de esticada
       const j = F.mundo.createImpulseJoint(RAPIER.JointData.revolute(a, o, lado), s.pai.c.b, s.c.b, true), u = _v.copy(s.pos).sub(s.pai.pos), pe = B[s.pe].getWorldPosition(new V()).divideScalar(M).sub(s.pos), t = Math.atan2(_w.crossVectors(u, pe).dot(lado), u.dot(pe));
-      j.setContactsEnabled(false); if (tam > 5) j.setLimits(-1.1, 1.1); else if (t > 0) j.setLimits(-t * 0.9, 1.1); else j.setLimits(-1.1, -t * 0.9);
-      const mole = () => j.configureMotorPosition((t > 0 ? 1 : -1) * (tam > 5 ? 1 : 0.6), tam > 5 ? 30 : 9, 5); // a perna cede: esticada como coluna, ela seguraria o corpo em pé
+      j.setContactsEnabled(false); if (tam > 5) j.setLimits(-1.1, 1.1); else if (t > 0) j.setLimits(-t * 0.9, 0.6); else j.setLimits(-0.6, -t * 0.9);
+      const mole = () => j.configureMotorPosition((t > 0 ? 1 : -1) * (tam > 5 ? 1 : 0.25), tam > 5 ? 30 : 9, 5); // a perna cede: esticada como coluna, ela seguraria o corpo em pé
       if (escora(s)) { j.configureMotorPosition(0, 160, 12); duras.push(mole); } else mole();
       continue;
     }
     if (s.tipo === 'coxa') { // quadril e ombro: a perna vai para a frente e para trás e não sai do plano do corpo, senão a malha torce na virilha
-      const j = F.mundo.createImpulseJoint(RAPIER.JointData.revolute(a, o, lado), s.pai.c.b, s.c.b, true); j.setContactsEnabled(false); j.setLimits(-0.85, 0.85); const mole = () => j.configureMotorPosition(0, tam > 5 ? 2 : 12, tam > 5 ? 2 : 5); if (escora(s)) { j.configureMotorPosition(0, 160, 12); duras.push(mole); } else mole();
+      const j = F.mundo.createImpulseJoint(RAPIER.JointData.revolute(a, o, lado), s.pai.c.b, s.c.b, true); j.setContactsEnabled(false); j.setLimits(-0.5, 0.5); const mole = () => j.configureMotorPosition(0, tam > 5 ? 2 : 12, tam > 5 ? 2 : 5); if (escora(s)) { j.configureMotorPosition(0, 160, 12); duras.push(mole); } else mole();
       continue;
     }
     // as outras giram para todo lado, seguras por mola: limite de ângulo em três eixos ao mesmo tempo fazia o corpo tremer sem parar
     const j = F.mundo.createImpulseJoint(RAPIER.JointData.generic(a, o, lado, 7), s.pai.c.b, s.c.b, true), [dobra, abre, mole] = MOLA[s.tipo]; j.setContactsEnabled(false); // 7: preso nas três direções, livre para girar
     ANG.forEach((x, k) => presas.jointConfigureMotor(j.handle, x, 0, 0, (k ? abre : dobra) * (tam <= 5 ? 1 : s.tipo === 'cabeca' ? 0.3 : 0.25), mole));
   }
-  C.sossego = tam < 1 ? 0.24 : 0.16;
+  C.sossego = tam < 1 ? 0.3 : 0.24; 
   C.som = tam > 0.45 ? ['baque', Math.min(0.9, 0.2 + tam * 0.12), tam > 4 ? 0.55 : tam > 1.5 ? 0.85 : 1.3] : null; C.forte = tam > 4;
 
   // os ossos seguem os cascos: o grupo anda com a bacia, e cada pedaço gira o seu osso em relação ao de cima
@@ -126,7 +126,7 @@ export function monta(F, rig, d) {
       const max = ABRE[s.tipo] / 57.3; if (!s.pai || !max) continue;
       _q.copy(s.pai.c.q1).invert().premultiply(s.c.q1); if (_q.w < 0) _q.set(-_q.x, -_q.y, -_q.z, -_q.w);
       const a = 2 * Math.acos(Math.min(1, _q.w)); if (a < max) continue;
-      const e = _w.set(_q.x, _q.y, _q.z).normalize(), f = s.c.b.angvel(), p = s.pai.c.b.angvel(), sobra = (f.x - p.x) * e.x + (f.y - p.y) * e.y + (f.z - p.z) * e.z + Math.min(6, (a - max) * 10); // volta devagar para dentro
+      const e = _w.set(_q.x, _q.y, _q.z).normalize(), f = s.c.b.angvel(), p = s.pai.c.b.angvel(), sobra = (f.x - p.x) * e.x + (f.y - p.y) * e.y + (f.z - p.z) * e.z + Math.min(9, (a - max) * 16); // volta devagar para dentro
       if (sobra > 0) s.c.b.setAngvel({ x: f.x - e.x * sobra, y: f.y - e.y * sobra, z: f.z - e.z * sobra }, true);
     }
   };
@@ -137,15 +137,17 @@ export function monta(F, rig, d) {
     // sem força nas patas, ninguém para em pé nem de barriga no chão: enquanto o dorso aponta para cima, o corpo vai para o lado
     const up = _v.set(0, 1, 0).applyQuaternion(raiz.c.q1).y, rola = em(raiz, eixo);
     if (C.t < quieta + 1.5 && up > 0.5 && rola < (tam > 5 ? 1.2 : 3)) deita(((tam > 5 ? 6 : 8 + Math.min(1, C.t / 0.4) * 16) * up) / 60);
-    if (up < 0.35) deita(-rola * (tam > 5 ? 0.12 : 0.3) - (up < -0.15 && C.t < quieta + 1.5 ? 0.12 : 0), true); // deitou: rola pouco, não vira de barriga para cima
+    if (up < 0.35) deita(-rola * (tam > 5 ? 0.12 : 0.3) - (up < -0.15 && C.t < quieta + 1.5 ? 0.25 : 0), true); // deitou: rola pouco, não vira de barriga para cima
     for (const s of troncos) {
       // correndo, ele tropeça e escorrega: o corpo inteiro não vira por cima da cabeça
       const f = _v.copy(anda).applyQuaternion(s.c.q1), y = f.y - incl(f), e = _w.set(-f.z, 0, f.x).normalize(); // girar em volta de e levanta a frente
       if (C.t < quieta + 1.5) { const w = em(s, e), quer = -y * 5, m = Math.sign(y) === Math.sign(w) ? w * Math.max(0, 1 - Math.abs(y) / 0.22) : w; gira(s, e, (Math.abs(y) > 0.22 ? (y > 0 ? Math.min(m, quer) : Math.max(m, quer)) : m) - w); }
     }
+    if (C.t > quieta + 0.5) C.sossego = 0.6; // deitado, não fica se ajeitando
     // depois do tombo o corpo se aquieta: sem isto as juntas tremiam para sempre no limite
     if (C.t > quieta) for (const s of seg) { const k = Math.min(1, C.t - quieta); s.c.b.setAngularDamping(base(s) + k * 22); s.c.b.setLinearDamping(0.05 + (s.c.v.length() < 1.4 ? k * 4 : 0)); }
   };
+  C.nemCaiu = () => C.t < quieta + 2 && _v.set(0, 1, 0).applyQuaternion(raiz.c.q1).y > 0.6;
   C.para = () => { F.sai(C); C.parado = true; };
   C.erro = () => { F.sai(C); d.tombo = null; for (const b of Object.values(B)) b.quaternion.copy(b.userData.rest); }; // conta estourou: volta para a queda de antes
   C.tira = () => F.sai(C);
