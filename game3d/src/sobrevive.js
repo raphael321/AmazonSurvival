@@ -392,7 +392,10 @@ export class Sobrevive {
       c.strokeStyle = cor; if (n > 0.5) { c.beginPath(); c.arc(x, y, 15.5, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * n) / 100); c.stroke(); }
       marca(c, k, x, y, cor); x += 46;
     }
-    if (v.folego < v.teto - 1 || v.exausto) { c.fillStyle = 'rgba(20,18,12,0.5)'; c.fillRect(sw / 2 - 81, sh - 170, 162, 6); c.fillStyle = v.exausto ? '#e2553d' : 'rgba(236,228,206,0.9)'; c.fillRect(sw / 2 - 80, sh - 169, 1.6 * v.folego, 4); }
+    if (v.folego < v.teto - 1 || v.exausto) { // pendurado, os pés ficam no meio da tela: a barra vai para junto dos outros sinais
+      const [bx, by] = this.player.escalada || this.player.salta?.corda ? [16, 164] : [sw / 2 - 81, sh - 170];
+      c.fillStyle = 'rgba(20,18,12,0.5)'; c.fillRect(bx, by, 162, 6); c.fillStyle = v.exausto ? '#e2553d' : 'rgba(236,228,206,0.9)'; c.fillRect(bx + 1, by + 1, 1.6 * v.folego, 4);
+    }
     c.restore();
   }
 

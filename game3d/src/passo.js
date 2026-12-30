@@ -121,7 +121,9 @@ export class Passo {
       for (const p of this.pes) { const c = this.paraCorpo(p.modo === 'novo' ? this.paraMundo(e.P[p.L + 'Foot']) : p.onde); pes[p.L] = { s: c.z + S.s, x: c.x, y: c.y + this.pos.y }; }
       let coxa0 = this.pos.y + e.P.LeftUpLeg.y;
       if (S.volta) { const H = S.volta, h = this.quadrilEm; for (const L of ['Left', 'Right']) { const q = this.pendura.pe(L + 'Foot', { ...H, h }).p; pes[L] = { s: H.s0 - q.z, x: q.x, y: q.y }; } coxa0 = S.chao0 + h + e.P.LeftUpLeg.y - e.posBacia.y; } // descendo, a conta toda parte de como ele vai ficar pendurado
-      this.plano = planeja({ ...S, de: S.id, pes, coxa0 }, e.tornozelo, e);
+      let maoDe = null; // punhos na corda: a mão de baixo vai primeiro para a beirada
+      if (S.maoDe) { const H = S.maoDe, h = this.quadrilEm, q = {}; for (const L of ['Left', 'Right']) q[L] = this.pendura.mao(L + 'Hand', { ...H, h }).p; const um = q.Left.y < q.Right.y ? 'Left' : 'Right'; maoDe = Object.fromEntries(['Left', 'Right'].map((L) => [L, { x: q[L].x, y: q[L].y, s: H.s0 - q[L].z, dir: new V(0, 0.12, H.corda(q[L].y) - H.corda(q[L].y + 0.12)).normalize(), t: L === um ? 0.25 : 0.34 }])); }
+      this.plano = planeja({ ...S, de: S.id, pes, coxa0, maoDe }, e.tornozelo, e);
       this.plano.saiu = Object.fromEntries(PERNAS.map((n) => [n, this.ultima[n].clone()])); this.faseSai = this.fase; e.dobra = {}; this.emendar(S.corda && this.subiu && this.ultimoSalto); this.subiu = null;
     }
     this.baixa = lerp(this.baixa, 0, aprox(dt, 14)); this.alta = 0; this.degrau = 0;

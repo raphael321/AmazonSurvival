@@ -289,7 +289,7 @@ salvo.parte('tempo', { passivo: true, guarda: () => ({ hora: Math.round(CLIMA.ho
 } });
 let montaVolta = false; // salvou no lombo: volta no lombo
 function segura() { Object.assign(player, { x: chegada.x, y: chegada.y, z: chegada.z, subsolo: chegada.gruta, vx: 0, vy: 0, vz: 0 }); }
-const acampa = () => { [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]); player.z = world.groundZ(player.x, player.y); player.vx = player.vy = player.vz = 0; player.salta = null; };
+const acampa = () => { escalada.solta(); player.escalada = null;  [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]); player.z = world.groundZ(player.x, player.y); player.vx = player.vy = player.vz = 0; player.salta = null; };
 /** Tudo carregado: solta o jogador no lugar salvo. Se o mundo mudou ali numa versão nova, procura chão. */
 function chega() {
   if (!chegada) return;
@@ -315,7 +315,7 @@ const vida = new Sobrevive({ scene, world, player, playerMesh, inv, combat, fish
 vida.pilha = 0;
 const montaria = new Montaria({ world, player, capy, mesh: capyMesh, vida, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f) });
 // corda com gancho e cipó: subir nas pedras altas (escalada.js)
-const escalada = new Escalada({ scene, world, player, vida, coleta, vistas: { ...(caveSite ? { gruta: { x: caveSite.x ?? fireSpot[0], y: caveSite.y ?? fireSpot[1], nome: 'Caverna', tipo: 'gruta' } } : {}), ...(waterfall.top ? { queda: { x: waterfall.top[0], y: waterfall.top[1], nome: 'Cachoeira', tipo: 'queda' } } : {}) }, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f), mao: (l = 'd') => playerMesh.maos.pega[l].getWorldPosition(new THREE.Vector3()) });
+const escalada = new Escalada({ scene, world, player, vida, coleta, pronto: () => salvo.pronto && !chegada, vistas: { ...(caveSite ? { gruta: { x: caveSite.x ?? fireSpot[0], y: caveSite.y ?? fireSpot[1], nome: 'Caverna', tipo: 'gruta' } } : {}), ...(waterfall.top ? { queda: { x: waterfall.top[0], y: waterfall.top[1], nome: 'Cachoeira', tipo: 'queda' } } : {}) }, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f), mao: (l = 'd') => playerMesh.maos.pega[l].getWorldPosition(new THREE.Vector3()) });
 salvo.parte('escalada', { guarda: () => escalada.guarda(), volta: (d) => escalada.volta(d) });
 escalada.cipos();
 const semMaos = () => montaria.ativo || escalada.ativo; // no lombo ou na corda: nada de arma, construção ou coleta
@@ -642,6 +642,7 @@ function update(dt) {
   const pediuPulo = controles.aperta('pula');
   if (montaria.ativo && view.fly) montaria.larga();
   if (escalada.estado && view.fly) escalada.solta();
+  escalada.mundo(dt); if (escalada.ativo && obras.modo) obras.escolhe(null);
   const montado = montaria.update(dt, { quer, corre: controles.segura('corre'), pula: pediuPulo }) // no lombo, quem leva o jogador é a capivara
     || escalada.update(dt, { frente: -controles.eixo()[1], corre: controles.segura('corre'), larga: pediuPulo, quer }); // e na corda, a escalada
   if (montado) { /* nada de salto nem escalada */ }
@@ -688,7 +689,7 @@ function update(dt) {
   }
   vida.update(dt, world.time); // gestos, fogo, peixes e o estado do corpo; a vida só volta com ele alimentado
   if (controles.aperta('interage')) interact();
-  if (controles.aperta('desmonta') && !construindoJa()) naCorda()?.recolhe?.();
+  if (controles.aperta('desmonta') && !construindoJa() && !semMaos()) naCorda()?.recolhe?.();
   const construindo = !!obras.modo; // vale o quadro inteiro: o clique que sai do modo não arremessa a lança
   if (construindo) {
     if (controles.aperta('golpe')) obras.coloca();
@@ -725,8 +726,9 @@ function update(dt) {
   else if (!vida.ocupado && (uso = minerioPerto())) avisos.poe(`E — recolher ${ITENS[uso.tipo].nome.toLowerCase()}`, { x: uso.pos.x, y: uso.pos.z, z: uso.pos.y + 16 });
   else if (!vida.ocupado && (uso = movel())) avisos.poe(uso.texto, uso.onde);
   else if (!player.subsolo && (uso = world.nearestFruitBush(player.x, player.y, 80))) avisos.poe('E — colher camu-camu', { x: uso.x, y: uso.y, z: (uso.z || 0) + 44 });
-  else if (!vida.ocupado && semPressa(uso = aoAlcance())) avisos.poe(uso.texto, uso.onde);
-  else if (!vida.ocupado && !uso?.solto && (linha = naCorda())) avisos.poe(linha.texto, linha.onde);
+  else if (!vida.ocupado && !(uso = aoAlcance())?.solto && (linha = naCorda())?.faz) avisos.poe(linha.texto, linha.onde); // mesma ordem de interact()
+  else if (!vida.ocupado && semPressa(uso)) avisos.poe(uso.texto, uso.onde);
+  else if (linha) avisos.poe(linha.texto, linha.onde);
   else if (montaria.pode()) avisos.poe(MONTAR, { x: capy.x, y: capy.y, z: (capy.z || 0) + 46, anda: true });
   else if (uso) avisos.poe(uso.texto, uso.onde);
   const veio = !semMaos() && player.subsolo && cave.ready && !player.attack && !vida.ocupado && cave.minerios.naFrente(player.x, player.y, player.z, player.angle, 104);
@@ -885,7 +887,7 @@ const destrava = new Destrava(world, (l) => {
 });
 
 function desmaia(motivo) {
-  const junto = montaria.ativo; montaria.larga();
+  const junto = montaria.ativo; montaria.larga(); escalada.solta(); player.escalada = null;
   const lar = obras.lar; // a rede marcada como lar; sem ela, o acampamento
   if (lar) { const e = lar.m.elements; player.x = lar.x + (e[8] / 48) * 44; player.y = lar.y + (e[10] / 48) * 44; player.z = lar.z + 2; }
   else acampa();

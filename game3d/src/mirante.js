@@ -140,6 +140,10 @@ export function poeMirantes(world, o) {
     world.clearZones.push({ x: M.x, y: M.y, r: M.R * 1.12 + 26 }, { x: M.x + dx * (M.R + 74), y: M.y + dy * (M.R + 74), r: 62 }, { x: M.x + dx * (M.R + 150), y: M.y + dy * (M.R + 150), r: 105, rasteira: true }); // chão limpo de moita onde se lança a corda
     // da trilha (ou do começo) até a pedra não fica tronco na frente
     for (const [ax, ay, r] of [[...M.chega, 64], ...(M.nome === 'mata' ? [[...o.inicio, 84]] : [])]) for (let k = 0; k <= 8; k++) world.clearZones.push({ x: ax + (M.x - ax) * (k / 8), y: ay + (M.y - ay) * (k / 8), r, vista: true });
+    // e do alto se vê longe: da Pedra da Mata, a cachoeira; da Pedra Alta, a Pedra do Cipó lá embaixo
+    const alvo = M.nome === 'mata' ? o.olhar : M.nome === 'alta' ? L.find((q) => q.cipo) && [L.find((q) => q.cipo).x, L.find((q) => q.cipo).y] : null;
+    if (alvo) { const l = Math.hypot(alvo[0] - M.x, alvo[1] - M.y) || 1, ate = Math.min(l, 1050); for (let k = 1; k <= 12; k++) { const s = M.R * 0.6 + (ate - M.R * 0.6) * (k / 12); world.clearZones.push({ x: M.x + ((alvo[0] - M.x) / l) * s, y: M.y + ((alvo[1] - M.y) / l) * s, r: 74 + k * 6, vista: true }); } }
+    M.avista = alvo || o.olhar;
     // o que cresce no topo: uma árvore baixa e mato nas bordas; o lado de quem chega e o miolo ficam livres
     const noAlto = (a, r) => { const x = Math.cos(a) * r, z = Math.sin(a) * r; return [M.x + x, M.y + z, M.z + P.F.topo(x, z)]; }, poe = (kind, sp, a, r, s, mais) => { const [x, y, z] = noAlto(a, r); props.push({ id: `${M.prop.id}-${props.length}`, kind, sp, x, y, z: z - 3, s, rot: R() * 6.283, ...mais }); };
     poe('tree', M.cipo ? 'arvoreta3' : 'arvoreta2', M.frente + Math.PI, M.R * 0.34, M.cipo ? 0.62 : 0.86, { collider: 5 });
