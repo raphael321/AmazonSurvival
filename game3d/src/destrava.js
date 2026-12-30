@@ -52,7 +52,7 @@ export class Destrava {
     }
     // dá para subir com Espaço: primeiro a pessoa tenta por conta própria
     const a = (P.k * Math.PI * 2 * 7) / LADOS;
-    if (P.volta < 0 && this.vezes < 2 && beiraDeSubir(this.world, P.onde, Math.cos(a), Math.sin(a), 52)) { this.vezes++; this.t = -3; this.prova = null; return; }
+    if (P.volta < 0 && this.vezes < 1 && beiraDeSubir(this.world, P.onde, Math.cos(a), Math.sin(a), 52)) { this.vezes++; this.t = -3; this.prova = null; return; }
     if (++P.k < LADOS) return;
     // sem saída: o lugar mais recente da caminhada, longe daqui, de onde se sai
     let v = P.volta < 0 ? this.trilha.length - 1 : P.volta - 1;
