@@ -418,9 +418,9 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   float mr = sin(vPW.x * 0.083 + 2.0 * sin(vPW.y * 0.031)) * sin(vPW.z * 0.091 + 1.7 * sin(vPW.y * 0.047)), ml = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   gMusgo = smoothstep(0.35, 0.75, 0.95 - vPe / 330.0 + 0.42 * mr - 0.25 * vNW.z) * smoothstep(0.02, 0.10, ml + 0.05);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.47, 0.13) * (0.10 + ml * 1.35), gMusgo * 0.72);` : ''}
-  float kQ = vQm.x <= 0.0 ? 0.0 : vQm.x * smoothstep(vQm.z * 1.15, vQm.z * 0.55, vPe + vQm.z * (0.28 * sin(vPW.x * 0.09 + 2.0 * sin(vPW.z * 0.07 + vPe * 0.03)) + 0.16 * sin(vPW.x * 0.37 + 1.9 * sin(vPW.y * 0.29 + vPW.z * 0.23))));
+  float kQ = vQm.x <= 0.0 ? 0.0 : vQm.x * smoothstep(vQm.z * 1.15, vQm.z * 0.55, vPe + vQm.z * (0.28 * sin(vPW.x * 0.09 + 2.0 * sin(vPW.z * 0.07 + vPe * 0.03)) + 0.07 * sin(vPW.x * 0.37 + 1.9 * sin(vPW.y * 0.29 + vPW.z * 0.23))));
   if (kQ > 0.0) {
-    diffuseColor.rgb = carvao(diffuseColor.rgb, ${rigido ? 'kQ * 0.86' : 'kQ'}, 0.5 + 0.5 * sin(vPW.x * 0.9 + vPW.y * 0.5));
+    diffuseColor.rgb = carvao(diffuseColor.rgb, ${folha ? 'kQ' : 'kQ * 0.84'}, 0.5 + 0.5 * sin(vPW.x * 0.9 + vPW.y * 0.5));
     ${folha ? `// a beirada e uns buracos foram comidos pelo fogo; o resto da folha fica, preto
     diffuseColor.a *= 1.0 - smoothstep(0.55, 1.0, kQ) * step(0.50, sin(vMapUv.x * 43.0 + 2.2 * sin(vMapUv.y * 57.0)) * sin(vMapUv.y * 47.0 + 1.9 * sin(vMapUv.x * 61.0)) + 0.10 * sin(vMapUv.x * 301.0) * sin(vMapUv.y * 277.0));` : ''}
   }

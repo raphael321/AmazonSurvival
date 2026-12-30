@@ -90,7 +90,7 @@ const cenas = {
   },
   // o fogo queima quem entra nele e a chuva o apaga
   async chuva() {
-    await limpa(0.9); const [x, y] = await clareira(); await vai(x, y, 0); await G(([x, y]) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) __game.incendio.acende(x + i * 32, y + j * 32); }, [x, y]);
+    await limpa(0.9); const c = await clareira(), x = c[0] - 240, y = c[1] - 60; // ao lado da fundação que a cena da base deixa await vai(x, y, 0); await G(([x, y]) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) __game.incendio.acende(x + i * 32, y + j * 32); }, [x, y]);
     await passa(4); const h = await G(() => [__game.player.hp, __game.player.maxHp]); ok(h[0] < h[1] && h[0] > h[1] * 0.4, `parado no fogo por 4 s: vida ${h[0]} de ${h[1]}`);
     await vai(x - 500, y, 0); const a = await G(() => __game.incendio.sim.acesas.size); await G(() => __game.tempo.pula('chuva', 10)); let s = 0; for (; s < 60 && await G(() => __game.incendio.aceso); s++) await passa(1); ok(a > 5 && s < 30, `a chuva apagou ${a} células em ${s} s`);
     ok(await G(() => __game.renderer.info.programs.length === __game.incendio.progs), 'nenhum material novo depois da abertura');
