@@ -1,4 +1,4 @@
-// Prova das quedas (fisica.js, tombo.js) no mundo de verdade, sem navegador. Uso: node tools/fisica/quedas.mjs [arvore] [toras] [largar] [casa] [bichos [onca] [cutia] [paca]] [salvo] [custo]
+// Prova das quedas (fisica.js, tombo.js) no mundo de verdade, sem navegador. Uso: node tools/fisica/quedas.mjs [arvore] [mata] [toras] [largar] [casa] [bichos [onca] [cutia] [paca]] [salvo] [custo]
 import { readFileSync } from 'node:fs';
 import { abre, modelo, raiz } from '../estudio/cru.mjs';
 const J = await abre("export { World3D } from './world3d.js'; export { Fisica } from './fisica.js'; export { Coleta } from './coleta.js'; export { Dinos, SPECIES } from './dinos.js'; export { RigBody } from './rigs.js';");
@@ -21,6 +21,11 @@ if (quer('arvore')) for (const [nome, mi, ma, alt, copa] of [['plano', 0, 0.06, 
   const t = anda(14, (t) => { e.setFromMatrixColumn(S.matriz, 1).normalize(); const a = Math.acos(Math.min(1, e.y)); vmax = Math.max(vmax, (a - bate) / DT); bate = a; if (S.parou) return false; });
   const ang = bate * 57.3, P = S.em(alt * 0.8 * M), folga = (P.pos.y - H(P.pos.x, P.pos.z)) / M;
   const para = S.matriz.elements[4]; diz(S.parou && para > 0.5 && t > 1.6 && t < 8 && vmax < 3 && folga > -0.3 && (ang > 60 || nome === 'ladeira'), `árvore ${nome}: parou em ${f1(t)} s, inclinação final ${f1(ang)} graus, ponta a ${f2(folga)} m do chão, giro máximo ${f1(vmax)} rad/s`);
+}
+if (quer('mata')) { // na mata de verdade, com as vizinhas em volta
+  enche(-600, 200); const L = W.streamer.propsNear(-600, 200, 900).filter((q) => q.kind === 'tree').slice(0, 14), A = [];
+  for (const q of L) { const S = W.fisica.arvore(q, [1, 0], 11, { y: 10, r: 5 }); anda(12, () => (S.parou ? false : undefined)); const m = S.matriz.elements; A.push(Math.round(Math.acos(Math.min(1, m[5])) * 57.3)); }
+  diz(A.length > 8 && A.every((a) => a > 40), `mata: ${A.length} árvores deitam no meio das outras, inclinação final ${A.join(' ')} graus`);
 }
 if (quer('toras')) for (const [nome, mi, ma] of [['plano', 0, 0.05], ['ladeira', 0.3, 0.42], ['ladeira forte', 0.6, 0.8]]) {
   const [x, y] = acha(mi, ma), C = novaColeta(); W.obras.length = 0; enche(x, y); const q = { id: 'x' + nome, x, y, z: H(x, y), collider: 24 };

@@ -26,7 +26,7 @@ const programas = () => p.evaluate(() => __game.renderer.info.programs.length);
 const filma = async (n, tempos) => { let i = 0; for (const t of tempos) { await p.waitForFunction((t) => __game.world.time - window.__t0 >= t, t, { timeout: 90000, polling: 30 }); await foto(`${n}-${i++}`); } };
 const camera = (x, y, z, dist, a, alt) => p.evaluate(([x, y, z, d, a, alt]) => { const g = __game; g.gameCam.update = () => { g.camera.position.set(x + Math.cos(a) * d, z + alt, y + Math.sin(a) * d); g.camera.lookAt(x, z, y); g.gameCam.target.set(x, z, y); }; }, [x, y, z, dist, a, alt]);
 try {
-  await entra(); const p0 = await programas(); ok(sem || await p.evaluate(() => !!__game.world.fisica), 'o motor ligou com a política de segurança apertada'); await p.waitForTimeout(1500);
+  await entra(); const p0 = await programas(); await p.evaluate(() => { window.__pr = new Set(__game.renderer.info.programs.map((q) => q.cacheKey)); }); ok(sem || await p.evaluate(() => !!__game.world.fisica), 'o motor ligou com a política de segurança apertada'); await p.waitForTimeout(1500);
   if (cena === 'arvore') {
   // a árvore mais perto do tamanho comum, com lugar para cair
   const q = await p.evaluate(() => { const g = __game, P = g.player; g.dinos.todos.forEach((d) => { d.x += 1e5; }); const L = g.world.streamer.propsNear(P.x, P.y, 1500).filter((q) => q.kind === 'tree' && ['angelim', 'matamata', 'ipe', 'embauba'].includes(q.sp.replace('2', '')) && g.world.field.H(q.x, q.y) > 15).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0]; Object.assign(P, { x: L.x - 60, y: L.y, z: g.world.groundZ(L.x - 60, L.y), vx: 0, vy: 0, angle: 0 }); return { id: L.id, sp: L.sp, x: L.x, y: L.y, z: L.z }; });
@@ -44,7 +44,8 @@ try {
   await filma('onca', [0.1, 0.35, 0.6, 1.0, 3.5]);
   const c = await p.evaluate(() => { const g = __game; Object.assign(g.player, { x: __o.pelvis[0], y: __o.pelvis[1] - 60 }); const k = g.vida.carcaca(); return { corta: !!k, tombo: !!__o.tombo, resta: __o.carneResta }; }); ok(c.corta && (sem || c.tombo), 'a onça caiu e dá para cortar a carne ' + JSON.stringify(c));
   }
-  await foto('fim'); console.log('   programas da placa: abertura', p0, 'agora', await programas()); ok(await programas() === p0, 'nenhum shader novo depois da abertura');
+  await foto('fim'); console.log('   programas da placa: abertura', p0, 'agora', await programas()); for (const t of await p.evaluate(() => __game.renderer.info.programs.filter((q) => !__pr.has(q.cacheKey)).map((q) => q.name + ' ' + q.cacheKey.replace(/\s+/g, ' ').slice(-400)))) console.log('   shader novo:', t);
+  ok(await programas() === p0, 'nenhum shader novo depois da abertura');
   if (!sem && cena === 'arvore') { const m = await p.evaluate(() => { const t = [...__ms].sort((a, b) => a - b); return { quadros: t.length, mediana: t[t.length >> 1], p95: t[Math.floor(t.length * 0.95)], max: t.at(-1) }; }); console.log('   custo da física por quadro, ms:', JSON.stringify(m)); }
   if (!sem && cena === 'arvore') {
     const antes = await p.evaluate(() => { __game.salvo.grava(true); return __game.world.obras.filter((q) => q.item).map((q) => q.m.elements.map((v) => Math.round(v * 10) / 10)); });

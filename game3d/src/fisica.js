@@ -9,7 +9,7 @@ import { monta } from './tombo.js';
 // Nada disso existe enquanto nada cai: o chão, os troncos e as pedras viram corpos em ladrilhos de 16 m só em volta
 // do que se move, e o que para sai da conta e volta a ser peça comum do mundo. Em metros; o jogo usa 48 por metro.
 const M = 48, PASSO = 1 / 60, G = 11, LADO = 16, CELULAS = 24;
-export const CHAO = 1, SOLTO = 2, GENTE = 4, BICHO = 8, ESQ = 16, DIR = 32, TORA = 64;
+export const CHAO = 1, SOLTO = 2, GENTE = 4, BICHO = 8, ESQ = 16, DIR = 32, TORA = 64, TERRA = 128;
 /** quem sou, em quem bato */
 export const grupo = (sou, bato) => ((sou << 16) | bato) >>> 0;
 const TUDO = CHAO | SOLTO | GENTE | BICHO | TORA;
@@ -22,7 +22,7 @@ export class Fisica {
       const b64 = globalThis.window?.__EMBEDDED_ASSETS?.['assets/rapier.wasm'];
       const bytes = o.bytes || (b64 ? Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) : await fetch(base + 'assets/rapier.wasm').then((r) => { if (!r.ok) throw new Error('rapier.wasm: ' + r.status); return r.arrayBuffer(); }));
       await init(bytes);
-      return new Fisica(world, o);
+      const F = new Fisica(world, o); F.aquece(); return F;
     } catch (e) { console.warn('física não ligou; as quedas ficam como antes', e); return null; }
   }
 
@@ -38,6 +38,13 @@ export class Fisica {
     this.gente = this.mundo.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -500, 0));
     this.mundo.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.27).setTranslation(0, 0.92, 0).setFriction(0.4).setCollisionGroups(grupo(GENTE, SOLTO | TORA | BICHO | ESQ | DIR)), this.gente);
   }
+  /** Um ensaio na abertura: sem ele, o primeiro golpe do jogo pagava a compilação do motor. */
+  aquece() {
+    this.novo(); const P = new Float32Array(78); for (let i = 0; i < 78; i++) P[i] = Math.sin(i * 7.3) * 0.3; const L = [], W = this.mundo;
+    W.createCollider(RAPIER.ColliderDesc.heightfield(CELULAS, CELULAS, new Float32Array((CELULAS + 1) ** 2), { x: LADO, y: 1, z: LADO }));
+    for (let i = 0; i < 8; i++) { const b = W.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(i * 0.4, 0.4, 0)); W.createCollider(RAPIER.ColliderDesc.convexHull(P), b); if (i) W.createImpulseJoint(i % 2 ? RAPIER.JointData.revolute({ x: 0.2, y: 0, z: 0 }, { x: -0.2, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }) : RAPIER.JointData.generic({ x: 0.2, y: 0, z: 0 }, { x: -0.2, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 7), L[i - 1], b, true); L.push(b); }
+    for (let i = 0; i < 60; i++) W.step(); this.limpa();
+  }
   limpa() { this.mundo?.free(); this.mundo = null; this.ladrilhos.clear(); this.fixos.clear(); }
 
   // ---------- o que não se move ----------
@@ -46,7 +53,7 @@ export class Fisica {
     const k = i + ',' + j; if (this.ladrilhos.has(k)) return false;
     const n = CELULAS, h = new Float32Array((n + 1) ** 2), F = this.world.field, x0 = i * LADO, y0 = j * LADO, d = LADO / n;
     for (let c = 0; c <= n; c++) for (let l = 0; l <= n; l++) h[c * (n + 1) + l] = F.H((x0 + c * d) * M, (y0 + l * d) * M) / M;
-    this.mundo.createCollider(RAPIER.ColliderDesc.heightfield(n, n, h, { x: LADO, y: 1, z: LADO }).setTranslation(x0 + LADO / 2, 0, y0 + LADO / 2).setFriction(0.9).setCollisionGroups(grupo(CHAO, 0xffff)));
+    this.mundo.createCollider(RAPIER.ColliderDesc.heightfield(n, n, h, { x: LADO, y: 1, z: LADO }).setTranslation(x0 + LADO / 2, 0, y0 + LADO / 2).setFriction(0.9).setCollisionGroups(grupo(CHAO | TERRA, 0xffff)));
     this.ladrilhos.set(k, true);
     const cx = (x0 + LADO / 2) * M, cy = (y0 + LADO / 2) * M, r = LADO * M * 0.75;
     for (const p of this.world.streamer.propsNear(cx, cy, r)) if (p.collider && (p.kind === 'tree') && !this.world.cut.has(p.id) && !this.fixos.has(p.id)) this.tronco(p);
@@ -113,7 +120,8 @@ export class Fisica {
   }
   saindo = [];
 
-  /** Árvore cortada: presa ao toco por uma dobradiça, cai com o peso dela, para no chão ou no que houver no caminho.
+  /** Árvore cortada: presa ao toco por uma dobradiça, cai com o peso dela e para no terreno.
+   *  Passa pelas vizinhas: na mata fechada, ficava presa nelas quase em pé.
    *  Devolve { matriz, parou, em(d) } ou null. alt: altura do tronco; copa: { y, r }, em metros a partir do pé. */
   arvore(q, [dx, dy], alt, copa) {
     if (!(alt > 2)) return null;
@@ -122,9 +130,9 @@ export class Fisica {
     const r0 = Math.min(0.9, raioDoTronco(q)), corte = Math.min(alt * 0.12, r0 * 1.1 + 0.1), C = this.entra({ tipo: 'arvore', max: 11, sossego: 0.2 }), pe = new THREE.Vector3(q.x, (q.z || 0) + corte * M, q.y).divideScalar(M), eixo = new THREE.Vector3(dy, 0, -dx);
     const toco = this.mundo.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pe.x, pe.y, pe.z)); C.presos = [toco];
     const w = 0.5, c = this.corpo(RAPIER.RigidBodyDesc.dynamic().setTranslation(pe.x, pe.y, pe.z).setAngvel({ x: eixo.x * w, y: 0, z: eixo.z * w }).setAngularDamping(0.04).setCcdEnabled(true).setCanSleep(false), C);
-    const cil = (a, b, r) => this.mundo.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, (b - a) / 2 - r), r).setTranslation(0, (a + b) / 2, 0).setDensity(750).setFriction(0.8).setRestitution(0.05).setCollisionGroups(grupo(TORA, CHAO | SOLTO)), c.b);
+    const cil = (a, b, r) => this.mundo.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, (b - a) / 2 - r), r).setTranslation(0, (a + b) / 2, 0).setDensity(750).setFriction(0.8).setRestitution(0.05).setCollisionGroups(grupo(TORA, TERRA | SOLTO)), c.b);
     alt -= corte; copa = { y: copa.y - corte, r: copa.r }; cil(Math.min(alt * 0.3, 2.2), alt * 0.6, r0 * 0.7); cil(alt * 0.5, alt * 0.88, r0 * 0.45);
-    const nucleo = Math.min(copa.r * 0.22, alt * 0.12); this.mundo.createCollider(RAPIER.ColliderDesc.ball(nucleo).setTranslation(0, Math.min(copa.y, alt * 0.85), 0).setDensity(120).setFriction(1).setCollisionGroups(grupo(TORA, CHAO)), c.b);
+    const nucleo = Math.min(copa.r * 0.22, alt * 0.12); this.mundo.createCollider(RAPIER.ColliderDesc.ball(nucleo).setTranslation(0, Math.min(copa.y, alt * 0.85), 0).setDensity(120).setFriction(1).setCollisionGroups(grupo(TORA, TERRA)), c.b);
     this.mundo.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, eixo), toco, c.b, true).setLimits(-0.05, 2.1);
     const m = new THREE.Matrix4(), p0 = pe.clone(), F = this.world.field, meio = new THREE.Vector3(); c.raio = 0;
     C.antes = () => { // a copa amassa no chão e segura a queda
@@ -134,7 +142,7 @@ export class Fisica {
       if (!C.folhas) { C.folhas = true; for (let i = 0; i < 4; i++) this.o.impactos?.solta('folha', _p.copy(meio).multiplyScalar(M).add(_v.set((Math.random() - 0.5) * copa.r * M, 0, (Math.random() - 0.5) * copa.r * M)), Y, Y, 9, 1.3); }
     };
     C.desenha = () => { this.pose(c, _p, _q); m.compose(_p.multiplyScalar(M), _q, _s.setScalar(1)).multiply(_m.makeTranslation(-p0.x * M, -p0.y * M, -p0.z * M)); };
-    C.som = ['baque', 1, 0.6]; C.forte = true;
+    C.som = ['baque', 1, 0.6]; C.forte = true; C.nemCaiu = () => c.q1.w > 0.94; // até 40 graus ainda está começando a cair, por mais devagar que seja
     const S = { matriz: m, parou: false, em: (d) => { const v = _v.set(0, d / M - corte, 0).applyQuaternion(c.q1).add(c.p1).multiplyScalar(M).clone(); return { pos: v, eixo: Y.clone().applyQuaternion(c.q1) }; } };
     C.para = () => { C.desenha(); S.parou = true; this.sai(C); };
     C.desenha(); return S;
@@ -213,7 +221,7 @@ export class Fisica {
         c.v.set(v.x, v.y, v.z);
         agito = Math.max(agito, Math.hypot(v.x, v.y, v.z) + Math.hypot(a.x, a.y, a.z) * 0.12);
       }
-      C.calma = agito < (C.sossego || 0.09) && C.t > 0.4 ? C.calma + PASSO : 0;
+      C.calma = agito < (C.sossego || 0.09) && C.t > 0.4 && !C.nemCaiu?.() ? C.calma + PASSO : 0;
       if (tranco > 1.1 && C.t - C.bateu > 0.16 && C.som) { C.bateu = C.t; this.baque(C, onde, tranco); }
     }
   }
