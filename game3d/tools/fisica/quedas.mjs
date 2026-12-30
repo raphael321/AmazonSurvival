@@ -24,7 +24,7 @@ if (quer('arvore')) for (const [nome, mi, ma, alt, copa] of [['plano', 0, 0.06, 
 }
 if (quer('mata')) { // na mata de verdade, com as vizinhas em volta
   enche(-600, 200); const L = W.streamer.propsNear(-600, 200, 900).filter((q) => q.kind === 'tree').slice(0, 14), A = [];
-  for (const q of L) { const S = W.fisica.arvore(q, [1, 0], 11, { y: 10, r: 5 }); anda(12, () => (S.parou ? false : undefined)); const m = S.matriz.elements; A.push(Math.round(Math.acos(Math.min(1, m[5])) * 57.3)); }
+  for (const [i, q] of L.entries()) { const alt = 8 + i * 1.1, S = W.fisica.arvore(q, [1, 0], alt, { y: alt * 0.95, r: 3 + (i % 4) * 2 }); anda(12, () => (S.parou ? false : undefined)); const m = S.matriz.elements; A.push(Math.round(Math.acos(Math.min(1, m[5])) * 57.3)); }
   diz(A.length > 8 && A.every((a) => a > 40), `mata: ${A.length} árvores deitam no meio das outras, inclinação final ${A.join(' ')} graus`);
 }
 if (quer('toras')) for (const [nome, mi, ma] of [['plano', 0, 0.05], ['ladeira', 0.3, 0.42], ['ladeira forte', 0.6, 0.8]]) {

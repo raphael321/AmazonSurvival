@@ -9,7 +9,7 @@ import { monta } from './tombo.js';
 // Nada disso existe enquanto nada cai: o chão, os troncos e as pedras viram corpos em ladrilhos de 16 m só em volta
 // do que se move, e o que para sai da conta e volta a ser peça comum do mundo. Em metros; o jogo usa 48 por metro.
 const M = 48, PASSO = 1 / 60, G = 11, LADO = 16, CELULAS = 24;
-export const CHAO = 1, SOLTO = 2, GENTE = 4, BICHO = 8, ESQ = 16, DIR = 32, TORA = 64, TERRA = 128;
+export const CHAO = 1, SOLTO = 2, GENTE = 4, BICHO = 8, ESQ = 16, DIR = 32, TORA = 64;
 /** quem sou, em quem bato */
 export const grupo = (sou, bato) => ((sou << 16) | bato) >>> 0;
 const TUDO = CHAO | SOLTO | GENTE | BICHO | TORA;
@@ -53,7 +53,7 @@ export class Fisica {
     const k = i + ',' + j; if (this.ladrilhos.has(k)) return false;
     const n = CELULAS, h = new Float32Array((n + 1) ** 2), F = this.world.field, x0 = i * LADO, y0 = j * LADO, d = LADO / n;
     for (let c = 0; c <= n; c++) for (let l = 0; l <= n; l++) h[c * (n + 1) + l] = F.H((x0 + c * d) * M, (y0 + l * d) * M) / M;
-    this.mundo.createCollider(RAPIER.ColliderDesc.heightfield(n, n, h, { x: LADO, y: 1, z: LADO }).setTranslation(x0 + LADO / 2, 0, y0 + LADO / 2).setFriction(0.9).setCollisionGroups(grupo(CHAO | TERRA, 0xffff)));
+    this.mundo.createCollider(RAPIER.ColliderDesc.heightfield(n, n, h, { x: LADO, y: 1, z: LADO }).setTranslation(x0 + LADO / 2, 0, y0 + LADO / 2).setFriction(0.9).setCollisionGroups(grupo(CHAO, 0xffff)));
     this.ladrilhos.set(k, true);
     const cx = (x0 + LADO / 2) * M, cy = (y0 + LADO / 2) * M, r = LADO * M * 0.75;
     for (const p of this.world.streamer.propsNear(cx, cy, r)) if (p.collider && (p.kind === 'tree') && !this.world.cut.has(p.id) && !this.fixos.has(p.id)) this.tronco(p);
@@ -130,15 +130,20 @@ export class Fisica {
     const r0 = Math.min(0.9, raioDoTronco(q)), corte = Math.min(alt * 0.12, r0 * 1.1 + 0.1), C = this.entra({ tipo: 'arvore', max: 11, sossego: 0.2 }), pe = new THREE.Vector3(q.x, (q.z || 0) + corte * M, q.y).divideScalar(M), eixo = new THREE.Vector3(dy, 0, -dx);
     const toco = this.mundo.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pe.x, pe.y, pe.z)); C.presos = [toco];
     const w = 0.5, c = this.corpo(RAPIER.RigidBodyDesc.dynamic().setTranslation(pe.x, pe.y, pe.z).setAngvel({ x: eixo.x * w, y: 0, z: eixo.z * w }).setAngularDamping(0.04).setCcdEnabled(true).setCanSleep(false), C);
-    const cil = (a, b, r) => this.mundo.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, (b - a) / 2 - r), r).setTranslation(0, (a + b) / 2, 0).setDensity(750).setFriction(0.8).setRestitution(0.05).setCollisionGroups(grupo(TORA, TERRA | SOLTO)), c.b);
+    const cil = (a, b, r) => this.mundo.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, (b - a) / 2 - r), r).setTranslation(0, (a + b) / 2, 0).setDensity(750).setFriction(0.8).setRestitution(0.05).setCollisionGroups(grupo(TORA, SOLTO)), c.b);
     alt -= corte; copa = { y: copa.y - corte, r: copa.r }; cil(Math.min(alt * 0.3, 2.2), alt * 0.6, r0 * 0.7); cil(alt * 0.5, alt * 0.88, r0 * 0.45);
-    const nucleo = Math.min(copa.r * 0.22, alt * 0.12); this.mundo.createCollider(RAPIER.ColliderDesc.ball(nucleo).setTranslation(0, Math.min(copa.y, alt * 0.85), 0).setDensity(120).setFriction(1).setCollisionGroups(grupo(TORA, TERRA)), c.b);
+    const nucleo = Math.min(copa.r * 0.22, alt * 0.12); this.mundo.createCollider(RAPIER.ColliderDesc.ball(nucleo).setTranslation(0, Math.min(copa.y, alt * 0.85), 0).setDensity(120).setFriction(1).setCollisionGroups(grupo(TORA, 0)), c.b);
     this.mundo.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, eixo), toco, c.b, true).setLimits(-0.05, 2.1);
     const m = new THREE.Matrix4(), p0 = pe.clone(), F = this.world.field, meio = new THREE.Vector3(); c.raio = 0;
-    C.antes = () => { // a copa amassa no chão e segura a queda
+    const gira = (w) => { const g = c.b.worldCom(), v = _v.copy(eixo).multiplyScalar(w).cross(_p.set(g.x - pe.x, g.y - pe.y, g.z - pe.z)); c.b.setAngvel({ x: eixo.x * w, y: 0, z: eixo.z * w }, true); c.b.setLinvel(v, true); }; // em volta da dobradiça, não do meio do tronco
+    C.antes = () => {
+      // o tronco encosta no terreno: conta direta, porque o contato do motor cuspia tronco comprido de volta para o alto
+      let fundo = 0; for (const [d, r] of [[0.35, 0.7], [0.55, 0.6], [0.75, 0.45], [0.95, 0.3]]) { _v.set(0, alt * d, 0).applyQuaternion(c.q1).add(c.p1); fundo = Math.max(fundo, (F.H(_v.x * M, _v.z * M) / M + r0 * r - _v.y) / (alt * d)); }
+      if (fundo > 0) { const a = c.b.angvel(), w = a.x * eixo.x + a.z * eixo.z, n = Math.min(-Math.min(0.5, fundo * 6), w > 0.25 ? -w * 0.14 : 0); if (w > n) gira(n); }
+      // a copa amassa no chão e segura a queda
       meio.set(0, copa.y, 0).applyQuaternion(c.q1).add(c.p1);
       const e = F.H(meio.x * M, meio.z * M) / M + copa.r * 0.75 - meio.y; if (e <= 0) return;
-      const k = Math.exp(-PASSO * 7 * Math.min(1, e / copa.r)), a = c.b.angvel(); c.b.setAngvel({ x: a.x * k, y: a.y * k, z: a.z * k }, true);
+      const a = c.b.angvel(); gira((a.x * eixo.x + a.z * eixo.z) * Math.exp(-PASSO * 3 * Math.min(1, e / copa.r)));
       if (!C.folhas) { C.folhas = true; for (let i = 0; i < 4; i++) this.o.impactos?.solta('folha', _p.copy(meio).multiplyScalar(M).add(_v.set((Math.random() - 0.5) * copa.r * M, 0, (Math.random() - 0.5) * copa.r * M)), Y, Y, 9, 1.3); }
     };
     C.desenha = () => { this.pose(c, _p, _q); m.compose(_p.multiplyScalar(M), _q, _s.setScalar(1)).multiply(_m.makeTranslation(-p0.x * M, -p0.y * M, -p0.z * M)); };
