@@ -17,7 +17,7 @@ import { Quadrupede, MARCHAS } from './marcha4.js';
 export const RIG_FILES = {
   amazon: 'assets/bicho-amazonssauro.glb', onca: 'assets/bicho-onca.glb', cobra: 'assets/bicho-sucuri.glb',
   oxalaia: 'assets/bicho-oxalaia.glb', pycno: 'assets/bicho-pycnonemosaurus.glb',
-  cutia: 'assets/bicho-cutia.glb', aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
+  cutia: 'assets/bicho-cutia.glb', paca: 'assets/bicho-paca.glb', aranha: 'assets/bicho-aranha.glb', morcego: 'assets/bicho-morcego.glb',
 };
 
 export async function loadRigs(base = '', guardados = new Set()) {
@@ -96,9 +96,10 @@ export class RigBody {
       if (sp.pele) pele(o, { ...preparo(o, this.scale, this.fwd), len: this.len }, sp.pele);
     }
     // olhos de verdade, onde a escultura só tem o olho pintado
+    this.globos = [];
     for (const [x, y, z, lado] of sp.olhos?.em || []) {
       const fora = this.side.clone().multiplyScalar(lado).addScaledVector(this.fwd, sp.olhos.frente ?? 0.45), r = sp.olhos.raio * this.len;
-      globo(this.bones.Head_2 || this.bones.Head_1 || this.bones.Head_0, new THREE.Vector3(x, y, z).multiplyScalar(this.len).addScaledVector(fora, -r * (sp.olhos.fundo ?? 0.45)), fora, r, sp.olhos);
+      this.globos.push(globo(this.bones.Head_2 || this.bones.Head_1 || this.bones.Head_0, new THREE.Vector3(x, y, z).multiplyScalar(this.len).addScaledVector(fora, -r * (sp.olhos.fundo ?? 0.45)), fora, r, sp.olhos));
     }
     // cada osso: eixo do "lado" e do "cima" no espaço local do osso (para girar no plano certo)
     const rootInv = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
@@ -209,7 +210,7 @@ export class RigBody {
     const run = clamp((v - sp.walk) / (sp.run - sp.walk), 0, 1);
     // posição, direção e inclinação com o terreno
     const L = this.len * k;
-    const G = (x, y) => { const g = world.floorAt(x, y, d.z + 40); return isFinite(g) ? g : d.z; };
+    const G = (x, y) => { const g = world.floorAt(x, y, d.z + 40); return !isFinite(g) ? d.z : g === 0 && sp.vau && d.leito && world.field ? d.leito(world.field.H(x, y)) : g; };
     const gB = G(d.x - fx * L * 0.3, d.y - fy * L * 0.3), gF = G(d.x + fx * L * 0.3, d.y + fy * L * 0.3);
     const gC = G(d.x, d.y);
     const slopeT = clamp(Math.atan2(gF - gB, L * 0.6), ...(this.quatro ? [-0.5, 0.5] : [-0.3, 0.3])) * (1 - d.swim);
@@ -220,7 +221,7 @@ export class RigBody {
     const crouchDrop = (d.crouch || 0) * this.height * k * 0.18;
     // quem tem física própria (capivara) já sabe a sua altura: ponte, nado, pulo
     const chao = d.proprioZ ? d.z : Math.min(gC, (gB + gF) / 2) - 2;
-    this.group.position.set(d.x, chao - restDrop - crouchDrop - d.swim * this.height * k * 0.6 + (d.jz || 0), d.y);
+    this.group.position.set(d.x, chao - restDrop - crouchDrop - d.swim * this.height * k * (0.6 + 1.1 * (d.fundo || 0)) + (d.jz || 0), d.y);
     // no pulo o corpo sobe de nariz e desce de nariz
     const leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
     // sentada nas ancas (cutia): o tronco gira para trás e vai para a frente, de modo que a bacia desce no lugar
@@ -268,7 +269,7 @@ export class RigBody {
     // pescoço e cabeça: rugido ergue, pastar abaixa, olha em volta parado
     const roar = d.state === 'roar' && !sp.crouch ? 1 : 0, eat = d.state === 'eat' ? 1 : 0;
     // rodeando: cabeça baixa e fixa no alvo
-    const stalkHead = d.state === 'stalk' ? -0.15 : 0;
+    const stalkHead = d.state === 'stalk' || d.state === 'ronda' ? -0.15 : 0;
     const pitchT = roar * 0.35 - eat * (sp.pasta || 0.45) - d.rest * 0.25 + stalkHead - senta * (sp.senta?.gira || 0) * (1 - 0.2 * (1 - (d.maos || 0))) * (0.86 + 0.62 * (d.maos || 0)) - (d.fareja || 0) * (sp.pasta || 0.45) + Math.sin(d.t * 0.7) * 0.03;
     this.look += (pitchT - this.look) * (1 - Math.exp(-dt * 5));
     // quem percebeu alguém por perto vira a cabeça para lá; senão, olha em volta
@@ -292,7 +293,7 @@ export class RigBody {
         if (!this.comida) {
           COMIDA ||= [new THREE.SphereGeometry(1, 12, 9), new THREE.MeshStandardMaterial({ color: '#4a2a12', roughness: 0.7 })];
           this.comida = new THREE.Mesh(...COMIDA); H.add(this.comida);
-          this.comida.position.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, (f + 0.012) * this.len).addScaledVector(H.userData.upAxis, (c + 0.02) * this.len);
+          this.comida.position.set(0, 0, 0).addScaledVector(H.userData.frenteAxis, (f - 0.017) * this.len).addScaledVector(H.userData.upAxis, (c + 0.024) * this.len);
         }
         this.comida.scale.set(1, 0.85, 1.15).multiplyScalar(0.021 * this.len);
       }

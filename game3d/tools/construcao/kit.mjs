@@ -128,6 +128,15 @@ function ripas(p, x0, x1, y0, y1, solto = 0.03) {
   const n = Math.max(1, Math.round((x1 - x0) / 0.155)), w = (x1 - x0) / n;
   for (let i = 0; i < n; i++) { const x = x0 + w * (i + 0.5), z = entre(-0.006, 0.006), i0 = entre(-0.008, 0.008); p.tabua([x - i0, y0 + entre(0, solto * 0.5), z], [x + i0, y1 - entre(0, solto), z], [1, 0, 0], w * entre(0.9, 0.97), 0.024); }
 }
+// estacas: cada uma com a sua grossura e altura, a ponta talhada a facão; 80 cm enterrados seguem o desnível do chão
+function estacas(p, x0, x1, n) {
+  const w = (x1 - x0) / n;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + w * (i + 0.5), z = entre(-0.02, 0.02), y = entre(2.28, 2.52), r = w * entre(0.47, 0.53), t = x + entre(-0.02, 0.02), tom = entre(0.34, 0.62);
+    p.pau([x, -0.8, z], [t, y, z], r, r * 0.88, { torto: 0.007, tom, segs: 7 }); p.pau([t, y, z], [t + entre(-0.012, 0.012), y + entre(0.2, 0.28), z], r * 0.88, 0.012, { segs: 2, tampa: false, torto: 0, tom: Math.min(0.78, tom + 0.16), nos: 0.5 });
+  }
+}
+function travessas(p, x0, x1, nos) { for (const y of [0.62, 1.85]) { p.pau([x0, y, -0.11], [x1, y + entre(-0.02, 0.02), -0.11], 0.05, 0.045); for (const x of nos) p.no([x, y, -0.06], [0, 1, 0], [1, 0, 0], 0.095, 2); } }
 const INC = Math.atan2(1.7, 3), RC = Math.cos(INC), RS = Math.sin(INC), AGUA = 3 / RC;
 
 export const PECAS = {
@@ -203,6 +212,18 @@ export const PECAS = {
     for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const du = P(Math.min(n, i + 0.5), j).sub(P(Math.max(0, i - 0.5), j)), dv = P(i, Math.min(m, j + 0.5)).sub(P(i, Math.max(0, j - 0.5))); I.push(p.v(P(i, j), dv.cross(du).normalize(), [(i / n) * 2.4, j / m], 0.5, TECIDO)); }
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const b = i * (m + 1) + j; p.quad(I[b], I[b + m + 1], I[b + m + 2], I[b + 1]); }
     for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) p.pau([s * 1.1, 1.42, k * 0.02], [s * 1.36, 1.46, k * 0.006], 0.007, 0.007, { cam: CORDA, lados: 4, segs: 1, torto: 0.02, tampa: false, nos: 0 });
+  },
+  // cerca de defesa: paus a pique fincados no chão, apontados em cima, amarrados em duas travessas por dentro (-z)
+  palicada(p) { estacas(p, -L / 2, L / 2, 18); travessas(p, -L / 2, L / 2, [-1.4, -0.72, 0, 0.72, 1.4]); },
+  portao(p) { // dois panos de estacas e o vão de 1,1 m entre dois mourões
+    estacas(p, -L / 2, -0.66, 5); estacas(p, 0.66, L / 2, 5);
+    for (const x of [-0.6, 0.6]) { p.pau([x, -0.8, 0], [x, 2.74, 0], 0.105, 0.094, { lados: 12 }); p.pau([x, 2.74, 0], [x, 2.98, 0], 0.094, 0.014, { lados: 12, segs: 2, tampa: false, torto: 0 }); }
+    travessas(p, -L / 2, -0.52, [-1.4, -0.62]); travessas(p, 0.52, L / 2, [0.62, 1.4]);
+  },
+  portao_folha(p) { // dobradiça em x = 0, como a porta
+    for (let i = 0; i < 7; i++) { const x = 0.085 + i * 0.146, y = 2.24 + entre(-0.05, 0.05), r = entre(0.062, 0.07); p.pau([x, 0.1, 0], [x + entre(-0.008, 0.008), y, 0], r, r * 0.9, { torto: 0.006 }); p.pau([x, y, 0], [x, y + 0.2, 0], r * 0.9, 0.012, { segs: 2, tampa: false, torto: 0 }); }
+    for (const y of [0.5, 1.8]) { p.pau([-0.02, y, -0.09], [1.02, y, -0.09], 0.042, 0.038); for (const x of [0.085, 0.523, 0.961]) p.no([x, y, -0.045], [0, 1, 0], [1, 0, 0], 0.085, 2); }
+    p.pau([0.08, 0.58, -0.1], [0.96, 1.74, -0.1], 0.034, 0.03);
   },
   // o que fica no chão depois da árvore: tora (raio 0,16 m, 1,2 m) e toco (raio 0,5 m; o jogo ajusta o tamanho)
   tora(p) { p.pau([-0.6, 0.15, 0], [0.6, 0.15, 0], 0.16, 0.148, { lados: 14, segs: 6, torto: 0.015 }); p.pau([0.2, 0.2, 0.08], [0.3, 0.3, 0.26], 0.035, 0.03, { segs: 2 }); },

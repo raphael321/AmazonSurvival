@@ -1,7 +1,7 @@
 # 14. Marcha dos bichos de quatro patas
 
-Vale para onça, capivara, cutia e Amazonssauro. Código: `game3d/src/marcha4.js`. Prova sem navegador:
-`node tools/estudio/marcha-bicho.mjs [onca|capivara|amazon|cutia]`, dentro de `game3d`.
+Vale para onça, capivara, cutia, paca e Amazonssauro. Código: `game3d/src/marcha4.js`. Prova sem navegador:
+`node tools/estudio/marcha-bicho.mjs [onca|capivara|amazon|cutia|paca]`, dentro de `game3d`.
 
 ## O que saiu das pesquisas
 
@@ -47,7 +47,7 @@ A revisão independente achou e foram corrigidos: um trovão antes da primeira f
 perseguida na beira do rio, ela travava no barranco (42 de 120 casos, agora nenhum); corria por cima da água; o aviso dela escondia o de um bicho perigoso.
 
 O tranco da perna de trás era na arrancada, não na parada: o calcanhar passava rente ao quadril e a coxa virava de uma vez. Com `folga` ele passa
-por baixo, e com `troca` o galope entra mais cedo (`arrancada.mjs`: mediana de cerca de 450° para 325°; a onça fica perto de 110°). Só a cutia usa os dois.
+por baixo, e com `troca` o galope entra mais cedo (`arrancada.mjs`: mediana de cerca de 450° para 325°; a onça fica perto de 110°). Só a cutia e a paca usam os dois.
 
 Ainda abaixo do ideal: em algumas arrancadas o punho da frente dá um tranco de um ou dois quadros na passagem do trote ao galope;
 deitada em ladeira, a barriga entra até 5 cm no chão; o tranco da corrida cresce com a velocidade (314° na régua da prova, a 6,9 m/s).
@@ -63,3 +63,22 @@ deitada em ladeira, a barriga entra até 5 cm no chão; o tranco da corrida cres
 
 Ainda abaixo do ideal: a onça deitada fica agachada, com um vão escuro na virilha; a cauda dela tem sempre a mesma curva; a capivara não tem dedos separados;
 o Amazonssauro correndo em curva deixa a pata até 15 cm fora do ponto por até meio segundo; o contorno da cabeça dele é facetado (poucos triângulos).
+
+## Paca (29/12)
+
+Modelo em `tools/bichos/faz.py` (`paca`), comportamento em `pensaPresa`, prova em `node tools/estudio/paca.mjs`. Fotos no jogo: cena `paca` de `tools/estudio/jogo.mjs`.
+
+- Medidas de referência (Animal Diversity Web, GBIF, guia da UWI): 50 a 77 cm, ombro de 27 a 31 cm, pé de trás de 11 a 13 cm, garupa mais alta que a frente, 4 dedos na frente e 5 atrás, 3 a 5 fileiras de manchas claras.
+- Hábitos de verdade usados no jogo: noturna, perto da água, foge para o rio e mergulha, não segura a comida com as mãos.
+- Escolha de jogo, sem medida publicada: marcha, distâncias de fuga (2,9 m devagar, 4,3 m andando, 7,0 m correndo), 12 s de mergulho no máximo, dois bichos por vez e só com noite acima de 0,3.
+- `limpa` na ficha da marcha levanta o pé de trás no meio da passada. Paca e cutia usam; antes o pé raspava o chão.
+
+- Corpo em barril com perna curta: as pernas são volumes próprios que entram no tronco, e não uma pele só. Com pele única a virilha rasgava e o joelho saía pelo lombo. Na ficha da marcha, `recolhe` puxa para dentro o joelho que sobe demais e `nada` dá o centro e a amplitude da braçada.
+- Água: `vau: 10` faz nadar a partir de 10 unidades de fundo; antes disso as patas pisam o leito (`leito` em `dinos.js`). Abatida no mergulho, sobe e boia. `achaTerra` escolhe a margem baixa mais perto que não seja a de quem a espantou.
+- De dia ela some quando está a mais de 1950 unidades. Sem rio por perto não nasce: são 25 tentativas por vez, 1,3 ms em média.
+- Fotos em quadros seguidos: cena `filme`. Acampamento à noite, com e sem paliçada: cena `acampa`.
+
+- Encurralada (língua de areia, degrau do barranco): na segunda parada no mesmo lugar vai reto até a terra firme mais perto (`terraPerto`). Vale também para a cutia. Prova: `node tools/estudio/fugas.mjs [semente] [quantas] [paca|cutia]`; 0 paradas em 5.600 fugas da paca e 11.200 da cutia.
+- `arranque: 600`: a paca acelera a cerca de 1,3 g; com 1100, como a cutia, o tranco da pata era maior.
+
+Defeitos que restam: tranco curto da pata na arrancada (`arrancada.mjs`, 48 fases: mediana 274°, pior 369°; antes 324° e 453°) e no galope (cerca de 255° reto, 285° na curva). Mudar passada, altura do pé, folga ou dobra não melhora, e amortecer o joelho piora muito. Deitada, as pernas não ficam bem recolhidas.

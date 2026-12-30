@@ -79,7 +79,8 @@ export class Vitais {
     return parte * (E.vida || 0);
   }
 
-  dorme() { this.descanso = 100; this.folego = this.teto; this.fome = preso(this.fome - 16, 8); this.sede = preso(this.sede - 20, 8); this.doente *= 0.4; this.febre *= 0.4; this.frio = 0; }
+  /** parte: quanto da noite se dormiu, de 0 a 1. */
+  dorme(parte = 1) { this.descanso = Math.min(100, this.descanso + 100 * parte); this.folego = this.teto; this.fome = preso(this.fome - 16 * parte, 8); this.sede = preso(this.sede - 20 * parte, 8); this.doente *= 1 - 0.6 * parte; this.febre *= 1 - 0.6 * parte; this.frio = 0; }
   desmaia() { this.fome = Math.max(this.fome, 40); this.sede = Math.max(this.sede, 40); this.descanso = Math.max(this.descanso, 45); this.febre = Math.min(this.febre, 45); this.folego = this.teto; this.exausto = false; this.frio = 0; }
 
   // cada aviso sai uma vez ao cruzar a linha, e só volta depois de melhorar bem

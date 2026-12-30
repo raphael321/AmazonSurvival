@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { casca, cuia, fruta, naco, noEspeto, peixeSolto } from './comidas.js';
+import { casca, cuia, fruta, lenha, naco, noEspeto, peixeSolto } from './comidas.js';
 
 // O que a pessoa tem nas mãos quando não é arma, e a arma guardada no corpo enquanto as mãos trabalham:
 // facão e espada vão para a cintura, o resto para as costas. A mão vai até lá buscar (gestos-vida.js).
@@ -30,7 +30,7 @@ export class Maos {
       b.add(o); this.coldre[n] = o;
     }
     this.pega = { d: raiz.getObjectByName('pega_d'), e: raiz.getObjectByName('pega_e') };
-    for (const [n, faz] of Object.entries({ carne: () => noEspeto('carne'), peixe: () => noEspeto('peixe'), naco, peixeSolto, camucamu: () => fruta('camucamu'), castanha: () => fruta('castanha'), casca, cuia })) {
+    for (const [n, faz] of Object.entries({ carne: () => noEspeto('carne'), peixe: () => noEspeto('peixe'), naco, peixeSolto, camucamu: () => fruta('camucamu'), castanha: () => fruta('castanha'), casca, cuia, lenha })) {
       const o = faz(); o.visible = false; this.pega.d.add(o); this.coisas[n] = o;
     }
   }
