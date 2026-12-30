@@ -15,6 +15,8 @@ const COLDRE = {
   arco: ['Spine2', [0.02, 1.28, -0.185], [-0.4, 0.92, 0], [0, 0, 1]],
 };
 
+const NA_SELA = [[0.38, -0.52, -0.76], [0, 0.83, -0.56]]; // montado, a lâmina da cintura vai deitada por fora da anca do bicho, em vez de entrar nela
+
 export class Maos {
   /** pessoa: PersonMesh recém-montada, com o corpo em pé e as matrizes em dia. */
   constructor(pessoa, raiz) {
@@ -27,6 +29,7 @@ export class Maos {
       // do espaço do corpo para o do osso
       m.makeBasis(x.crossVectors(y, z), y, z).setPosition(...p).premultiply(new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld).invert());
       m.decompose(o.position, o.quaternion, o.scale); o.visible = false;
+      if (osso === 'Hips') { const Y = new V(...NA_SELA[0]).normalize(), Z = new V(...NA_SELA[1]); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); m.makeBasis(x.crossVectors(Y, Z), Y, Z).premultiply(new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld).invert()); o.userData.pe = o.quaternion.clone(); m.decompose(new V(), o.userData.sela = new THREE.Quaternion(), new V()); }
       b.add(o); this.coldre[n] = o;
     }
     this.pega = { d: raiz.getObjectByName('pega_d'), e: raiz.getObjectByName('pega_e') };
@@ -39,7 +42,8 @@ export class Maos {
   atualiza(p) {
     const a = p.attack, G = a && a.golpe, livre = !!(G && G.livre), arma = p.weapon || 'facao';
     const fora = livre && a.t > G.guardou && a.t < G.saca; // entre guardar e sacar
-    for (const n in this.coldre) this.coldre[n].visible = fora && n === arma && !p.semArma;
+    for (const n in this.coldre) this.coldre[n].visible = (fora || !!p.monta?.pose) && n === arma && !p.semArma;
+    const c = this.coldre[arma]; if (c?.userData.sela) c.quaternion.slerpQuaternions(c.userData.pe, c.userData.sela, p.monta?.pose ? THREE.MathUtils.smoothstep(p.monta.pose.u, 0.3, 0.8) : 0);
     for (const n in this.coisas) {
       const o = this.coisas[n], s = G && (a.segura || G.segura)?.find((q) => q.o === n && a.t >= q.de && a.t < q.ate);
       o.visible = !!s;
