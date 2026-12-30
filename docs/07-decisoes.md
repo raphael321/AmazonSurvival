@@ -649,3 +649,7 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Paliçada e portão** (`tools/construcao/kit.mjs`): peças de 3 m que se emendam pela ponta livre e fecham a volta sozinhas.
 - **Bicho no escuro**: de noite, longe do fogo, pele e pelo perdem cor (`noBreu` em `src/pele.js`). Antes a onça parecia acesa. De dia nada muda.
 - **Provas**: `tools/estudio/noite.mjs` (sem navegador; aceita `cerca`, `aberto`, `presa`, `fogo` ou `noite` para rodar uma parte).
+
+## 2026-12-30 — Sombra do fogo pronta na abertura
+
+- Assar pela primeira vez parava o jogo: a carne na mão entrava na luz da fogueira e a placa compilava a sombra dela na hora. O ensaio da abertura (`pares` em `src/fogueira.js`) só alternava peça instanciada com peça solta, e junto do fogo não há instanciada. Agora alterna também com ossos e sem ossos. Conferido: 126 programas depois da abertura e nenhum novo ao assar, na ronda da onça e na paliçada.

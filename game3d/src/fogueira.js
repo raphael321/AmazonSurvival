@@ -248,7 +248,7 @@ function pares(malhas) {
   const opacas = malhas.filter((o) => !o.customDepthMaterial && !Array.isArray(o.material) && !(o.material.alphaTest > 0)), out = [], vistos = new Set();
   for (const o of opacas) {
     const m = o.material, k = [!!o.isInstancedMesh, !!o.isSkinnedMesh, !!o.geometry.morphAttributes.position, !!m.map, m.side, m.shadowSide].join();
-    const oposta = opacas.find((q) => !!q.isInstancedMesh !== !!o.isInstancedMesh && !q.children.length);
+    const oposta = opacas.find((q) => (!!q.isInstancedMesh !== !!o.isInstancedMesh || !!q.isSkinnedMesh !== !!o.isSkinnedMesh) && !q.children.length); // com ossos ou sem também conta: junto do fogo não há peça instanciada, e a carne na mão compilava a sombra dela no meio do jogo
     if (vistos.has(k) || !oposta) continue;
     vistos.add(k); out.push(oposta, o);
   }
