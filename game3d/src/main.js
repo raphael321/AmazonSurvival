@@ -789,6 +789,7 @@ function desmaia(motivo) {
   player.hp = player.maxHp; bolsa.fecha(); obras.escolhe(null);
   player.vx = player.vy = 0; player.dor = null; player.attack = player.salta = null; // acorda parado: o empurrão da mordida ainda o arrastava
   vida.aoDesmaiar();
+  for (const o of noite.rondas) noite.vaiEmbora(o);
   desmaio();
   vida.avisa(motivo + (lar ? ' e acordou na rede' : ' e acordou no acampamento'), '#f29a4b', 3);
 }

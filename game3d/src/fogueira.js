@@ -160,7 +160,7 @@ float alto = 0.0, aspero = 0.92, brasa = 0.0, seco = 1.0;
   aspero = mix(aspero, 0.45, uMolhado * seco * 0.6);
 }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = aspero;')
       .replace('#include <normal_fragment_maps>', 'normal = relevo(normal, vT.x > 1.5 ? 0.9 : 1.0);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += mix(vec3(0.95, 0.075, 0.006), vec3(1.0, 0.40, 0.075), smoothstep(0.45, 1.0, brasa)) * brasa * uVivo * mix(1.4, 0.85, uNoite);\n  if (vT.x < 1.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.36, 0.11) * 0.38 * uNoite * uVivo; // o chão aceso devolve luz no lado escuro das pedras')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += mix(vec3(0.95, 0.075, 0.006), vec3(1.0, 0.40, 0.075), smoothstep(0.45, 1.0, brasa)) * brasa * (uVivo + 1.9 * (1.0 - uVivo) * (1.0 - uVivo)) * mix(1.4, 0.85, uNoite);\n\n  if (vT.x < 1.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.36, 0.11) * 0.38 * uNoite * uVivo; // o chão aceso devolve luz no lado escuro das pedras')
       // o fogo não é um ponto: encostada nele a luz não passa do brilho da própria chama
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float l = max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b); reflectedLight.directDiffuse /= 1.0 + (vT.x > 1.5 ? 0.3 : vT.x > 0.5 ? 2.4 : 0.9) * l; reflectedLight.directSpecular /= 1.0 + 3.0 * l; }');
   };
@@ -234,7 +234,9 @@ void main() {
   float te = clamp(-dot(vCam.xz, rd.xz) / max(dot(rd.xz, rd.xz), 1e-4), t0, t1);
   vec4 c = projectionMatrix * modelViewMatrix * vec4(vCam + rd * te, 1.0);
   gl_FragDepth = clamp(c.z / c.w * 0.5 + 0.5, 0.0, 1.0);
-  gl_FragColor = vec4(cor * mix(1.25, 0.62, uNoite), (1.0 - tr) * mix(0.28, 0.6, uNoite));
+  // só brasa: resta uma língua fraca, que vai e volta
+  float acesa = mix(0.30 * smoothstep(-0.25, 0.7, sin(uT * 1.7) + sin(uT * 0.73)), 1.0, smoothstep(0.16, 0.45, uVivo));
+  gl_FragColor = vec4(cor * mix(1.25, 0.62, uNoite), (1.0 - tr) * mix(0.28, 0.6, uNoite)) * acesa;
 }`;
 const SOMA = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }; // cor já multiplicada; alfa 0 = só soma luz
 
@@ -426,7 +428,7 @@ void main() {
   fumo(dt, t) {
     for (this.acc += dt; this.acc > 0.08; this.acc -= 0.08) if (this.puffs.length < PUFFS) {
       const a = Math.random() * 6.283, r = Math.random() * 6;
-      this.puffs.push({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, z: this.z + 10 + 16 * (this.vivo ?? 1) + Math.random() * 8, age: 0, life: 6.2 + Math.random() * 2.6, s: Math.random() * 10, g: (Math.random() - 0.5) * 0.5, f: 0.75 + Math.random() * 0.5 });
+      this.puffs.push({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, z: this.z + 10 + 16 * (this.vivo ?? 1) + Math.random() * 8, age: 0, life: (6.2 + Math.random() * 2.6) * (0.45 + 0.55 * Math.min(1, (this.forca ?? 1) * 1.6)), m: Math.min(1, 0.3 + (this.forca ?? 1)), s: Math.random() * 10, g: (Math.random() - 0.5) * 0.5, f: 0.75 + Math.random() * 0.5 });
     }
     for (let k = this.puffs.length - 1; k >= 0; k--) {
       const p = this.puffs[k];
@@ -464,9 +466,9 @@ void main() {
     L.sort((a, b) => b.d - a.d);
     const P = this.aPos.array, W = this.aVar.array;
     L.forEach((p, i) => {
-      const k = p.age / p.life, tam = 9 + 78 * Math.pow(k, 0.8) * p.f;
+      const k = p.age / p.life, tam = (9 + 78 * Math.pow(k, 0.8) * p.f) * (0.35 + 0.65 * p.m); // brasa: um fio de fumaça
       P.set([p.x, p.z, p.y, tam], i * 4);
-      W.set([k, sm(p.age, 0, 0.7) * Math.pow(1 - k, 1.5) * 0.19 * sm(Math.sqrt(p.d), tam * 0.6, tam * 1.8), p.s * 0.731, p.s * 3 + p.age * p.g], i * 4);
+      W.set([k, sm(p.age, 0, 0.7) * Math.pow(1 - k, 1.5) * 0.19 * p.m * sm(Math.sqrt(p.d), tam * 0.6, tam * 1.8), p.s * 0.731, p.s * 3 + p.age * p.g], i * 4);
     });
     this.smoke.geometry.instanceCount = L.length; this.smoke.visible = L.length > 0;
     this.aPos.needsUpdate = this.aVar.needsUpdate = true;

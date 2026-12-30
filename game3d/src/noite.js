@@ -24,33 +24,38 @@ export const eNoite = (h) => h >= NOITE.comeca || h < NOITE.acaba;
 export const alcanceDoFogo = (lenha, chuva = 0) => { const r = NOITE.raio * smoothstep(lenha, 0.04, 0.45) * (1 - 0.3 * chuva); return r < 90 ? 0 : r; };
 
 /** A volta de cercas em torno de um ponto está fechada? Enche a partir dele, casa a casa de 20 unidades.
- *  Devolve null (nenhuma cerca por perto), { fechado: true, x, y, r } ou { fechado: false, caminho(x, y) } de um ponto de fora até ele.
- *  barra(x, y): cerca neste ponto; casa(x, y): assoalho, de onde se desce mas aonde bicho não sobe. */
+ *  Devolve null (nenhuma cerca por perto), { fechado: true, x, y, r, dentro(x, y) } ou { fechado: false, caminho(x, y) } de um ponto de fora até ele.
+ *  linhas: peças com x, y; barra(peça, x, y): a peça tapa este ponto; casa(x, y): assoalho, de onde se desce mas aonde bicho não sobe. */
 export function cercado(x, y, linhas, barra, casa = () => false) {
-  const L = linhas.filter((q) => Math.hypot(q.x - x, q.y - y) < 1500); if (L.length < 3) return null;
+  // as peças por perto e as emendadas nelas: uma base comprida conta inteira
+  const L = linhas.filter((q) => Math.hypot(q.x - x, q.y - y) < 1200); if (L.length < 3) return null;
+  const resto = new Set(linhas); for (const q of L) resto.delete(q);
+  for (let i = 0; i < L.length; i++) for (const q of resto) if (Math.hypot(q.x - L[i].x, q.y - L[i].y) < 200) { L.push(q); resto.delete(q); }
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const q of L) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
   const F = 130; x0 -= F; y0 -= F; x1 += F; y1 += F; if (x < x0 || x > x1 || y < y0 || y > y1) return null;
-  const W = Math.ceil((x1 - x0) / CEL), H = Math.ceil((y1 - y0) / CEL), veio = new Int32Array(W * H).fill(-2), fila = [];
-  const cx = (i) => x0 + ((i % W) + 0.5) * CEL, cy = (i) => y0 + (((i / W) | 0) + 0.5) * CEL, ini = ((y - y0) / CEL | 0) * W + ((x - x0) / CEL | 0);
+  const W = Math.ceil((x1 - x0) / CEL), H = Math.ceil((y1 - y0) / CEL); if (W * H > 90000) return null; // mais de 120 m de lado
+  const veio = new Int32Array(W * H).fill(-2), fila = [], cx = (i) => x0 + ((i % W) + 0.5) * CEL, cy = (i) => y0 + (((i / W) | 0) + 0.5) * CEL, ini = ((y - y0) / CEL | 0) * W + ((x - x0) / CEL | 0);
+  for (const q of L) for (let l = Math.max(0, (q.y - 100 - y0) / CEL | 0); l < H && y0 + l * CEL < q.y + 100; l++) for (let c = Math.max(0, (q.x - 100 - x0) / CEL | 0); c < W && x0 + c * CEL < q.x + 100; c++) if (barra(q, cx(l * W + c), cy(l * W + c))) veio[l * W + c] = -3;
   veio[ini] = -1; fila.push(ini); let sx = 0, sy = 0, aberto = false;
   for (let n = 0; n < fila.length; n++) {
-    const i = fila[n], c = i % W, l = (i / W) | 0; sx += cx(i); sy += cy(i);
+    const i = fila[n], c = i % W, l = (i / W) | 0, emCasa = casa(cx(i), cy(i)); sx += cx(i); sy += cy(i);
     if (c === 0 || l === 0 || c === W - 1 || l === H - 1) aberto = true;
-    const emCasa = casa(cx(i), cy(i));
-    for (const k of [c > 0 ? i - 1 : -1, c < W - 1 ? i + 1 : -1, i - W, i + W]) if (veio[k] === -2) { const a = cx(k), b = cy(k); if (barra(a, b)) { veio[k] = -3; continue; } if (!emCasa && casa(a, b)) continue; veio[k] = i; fila.push(k); }
+    for (const k of [c > 0 ? i - 1 : -1, c < W - 1 ? i + 1 : -1, i - W, i + W]) if (veio[k] === -2 && (emCasa || !casa(cx(k), cy(k)))) { veio[k] = i; fila.push(k); }
   }
+  const casaDe = (a, b) => clamp((b - y0) / CEL | 0, 0, H - 1) * W + clamp((a - x0) / CEL | 0, 0, W - 1);
+  const perto = (a, b) => { // a casa cheia mais perto do ponto: encostada na estaca, a dela mesma é tapada
+    const i = casaDe(a, b); if (veio[i] > -2) return i; const c = i % W, l = (i / W) | 0; let m = 1e9, r = -1;
+    for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const e = l + v, g = c + u, k = e * W + g, d = Math.hypot(cx(k) - a, cy(k) - b); if (e >= 0 && e < H && g >= 0 && g < W && veio[k] > -2 && d < m) { m = d; r = k; } }
+    return r;
+  };
   if (aberto) return {
     fechado: false,
     /** Pontos de (a, b) até quem está no meio, dando a volta nas cercas. */
-    caminho(a, b) {
-      const c = clamp((a - x0) / CEL | 0, 0, W - 1), l = clamp((b - y0) / CEL | 0, 0, H - 1); let i = l * W + c;
-      if (veio[i] < -1) { let m = 1e9; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const e = l + v, g = c + u, k = e * W + g; if (e >= 0 && e < H && g >= 0 && g < W && veio[k] > -2 && u * u + v * v < m) { m = u * u + v * v; i = k; } } if (m === 1e9) return []; }
-      const P = []; for (; i >= 0; i = veio[i]) P.push([cx(i), cy(i)]); return P;
-    },
+    caminho(a, b) { const P = []; for (let i = perto(a, b); i >= 0; i = veio[i]) P.push([cx(i), cy(i)]); return P; },
   };
   const X = sx / fila.length, Y = sy / fila.length; let r = 0; for (const i of fila) r = Math.max(r, Math.hypot(cx(i) - X, cy(i) - Y));
-  return { fechado: true, x: X, y: Y, r };
+  return { fechado: true, x: X, y: Y, r, dentro: (a, b) => a > x0 && a < x1 && b > y0 && b < y1 && veio[casaDe(a, b)] > -2 };
 }
 
 export class Noite {
@@ -71,20 +76,26 @@ export class Noite {
     for (const f of this.obras.fogos) { const r = this.raioDo(f), l = Math.hypot(x - f.x, y - f.y); if (l < r && l < Math.hypot(d.x - f.x, d.y - f.y)) return true; }
     return false;
   }
+  /** O que protege deste bicho quem joga: a cerca não vale para quem ficou trancado do lado de dentro. */
+  abrigoDe(d) { return this.abrigo?.tipo === 'casa' ? this.abrigo : d.trancada ? this.fogoPerto : this.cerco?.fechado ? this.daCerca : this.abrigo; }
   procuraAbrigo(dt) {
-    const p = this.player, O = this.obras; this.abrigo = null;
+    const p = this.player, O = this.obras; this.abrigo = this.fogoPerto = this.daCerca = null;
     if ((this.tCerco -= dt) <= 0) {
       this.tCerco = 0.4;
-      this.cerco = p.subsolo ? null : cercado(p.x, p.y, O.linhas, (x, y) => O.naLinha(x, y, 14), (x, y) => O.sobCasa(x, y, 0));
+      // só refaz a conta se quem joga mudou de casa ou a base mudou
+      const conta = `${p.x / CEL | 0} ${p.y / CEL | 0} ${!!p.subsolo} ${O.linhas.length} ${O.linhas.map((q) => (q.folha ? +q.folha.peca.aberta : '')).join('')} ${O.casas.map((c) => c.casa.pecas.length)}`;
+      if (conta !== this.conta) { this.conta = conta; this.cerco = p.subsolo ? null : cercado(p.x, p.y, O.linhas, (q, x, y) => O.naPeca(q, x, y, 14), (x, y) => O.sobCasa(x, y, 0)); }
+      for (const d of this.dinos.list) if (d.sp.temeFogo) d.trancada = !!this.cerco?.fechado && !d.dead && this.cerco.dentro(d.x, d.y);
     }
     for (const c of O.casas) {
       if (Math.abs(p.x - c.x) > c.r || Math.abs(p.y - c.y) > c.r) continue;
       const [lx, ly, lz] = O.local(c, p.x, p.y, p.z || 0), i = Math.round(lx / 3), j = Math.round(lz / 3), a = Math.round(ly / 2.8);
       if (Math.abs(ly - a * 2.8) < 0.8 && c.casa.fechada(i, j, a)) return (this.abrigo = { tipo: 'casa', firme: true, x: c.x, y: c.y, r: c.r });
     }
-    if (this.cerco?.fechado) return (this.abrigo = { tipo: 'cerca', firme: true, ...this.cerco });
+    if (this.cerco?.fechado) this.daCerca = { tipo: 'cerca', firme: true, x: this.cerco.x, y: this.cerco.y, r: this.cerco.r };
     let m = null; for (const f of O.fogos) { const r = this.raioDo(f), l = Math.hypot(p.x - f.x, p.y - f.y); if (l < r - 85 && Math.abs((p.z || 0) - f.z) < 150 && (!m || r - l > m.r - m.l)) m = { tipo: 'fogo', x: f.x, y: f.y, r, l, f }; }
-    return (this.abrigo = m);
+    this.fogoPerto = m;
+    return (this.abrigo = this.daCerca && !this.dinos.list.some((d) => d.trancada) ? this.daCerca : m);
   }
 
   // ---------- lenha ----------
@@ -103,12 +114,21 @@ export class Noite {
   // ---------- visitas ----------
   get rondas() { return this.dinos.list.filter((d) => d.ronda && !d.dead); }
   nova(fim = NOITE.dura) { return { t: 0, fim, volta: Math.random() < 0.5 ? 1 : -1, pausa: 0, anda: 4, livre: 0, mordidas: 0, paciencia: NOITE.paciencia[this.grau] * (0.8 + 0.4 * Math.random()) }; }
+  /** De dia, as que vieram a mais somem longe e fora da vista. */
+  recolhe(dt) {
+    if ((this.tSobra = (this.tSobra ?? 5) - dt) > 0) return; this.tSobra = 5;
+    const p = this.player, C = this.camera, L = this.dinos.list.filter((d) => d.kind === 'onca' && !d.dead); if (L.length < 2) return;
+    const o = C?.getWorldDirection(_c);
+    const d = L.find((d) => Math.hypot(d.x - p.x, d.y - p.y) > 2200 && (!C || (d.x - C.position.x) * o.x + (d.y - C.position.z) * o.z < 0)); if (!d) return;
+    d.body?.dispose(); this.dinos.todos.splice(this.dinos.todos.indexOf(d), 1);
+  }
   /** Chama uma onça: a que já estiver por perto ou uma nova, fora da vista. */
   chama(longe = [1500, 2100]) {
     const p = this.player, D = this.dinos; if (!D.rigs?.onca) return null;
     let d = D.list.find((o) => o.kind === 'onca' && !o.dead && !o.ronda && !(o.medo > 0) && Math.hypot(o.x - p.x, o.y - p.y) < 3200);
     if (!d) {
-      const s = D.spotFor('onca', p.x, p.y, ...longe); if (!s) return null;
+      const v = D.vista, C = this.camera, o = C?.getWorldDirection(_c); if (C) D.vista = { x: C.position.x, y: C.position.z, olhar: Math.atan2(o.z, o.x) }; // nunca nasce à frente da câmera
+      const s = D.spotFor('onca', p.x, p.y, ...longe); D.vista = v; if (!s) return null;
       d = D.spawn('onca', ...s); d.a = Math.atan2(p.y - d.y, p.x - d.x);
     }
     d.ronda = this.nova(); d.setState('ronda', 9); return d;
@@ -123,7 +143,7 @@ export class Noite {
   /** Estado 'ronda' do bicho (dinos.js chama): dá a volta em quem está protegido, para, encara; desprotegido, espreita e ataca. */
   ronda(d, dt, world, player) {
     if (!d.ronda && this.rondas.length >= NOITE.juntas(this.noites)) return this.vaiEmbora(d); // uma de cada vez nas primeiras noites
-    const R = d.ronda ||= this.nova(40), A = this.abrigo, dp = Math.hypot(player.x - d.x, player.y - d.y), sp = d.sp;
+    const R = d.ronda ||= this.nova(40), A = this.abrigoDe(d), dp = Math.hypot(player.x - d.x, player.y - d.y), sp = d.sp;
     const cx = A ? A.x : player.x, cy = A ? A.y : player.y, raio = A ? A.r + 120 : 470, dc = Math.hypot(d.x - cx, d.y - cy);
     R.livre = A || dp > 1100 ? 0 : R.livre + dt; R.junto = dc < raio + 260;
     if (R.livre > R.paciencia && dp < 800) { d.setState('roar', 1.6); return; }
@@ -156,13 +176,14 @@ export class Noite {
   update(dt) {
     const p = this.player, n = eNoite(CLIMA.hora);
     if (this.era === null) { this.era = n; this.falta = entre(NOITE.primeira); } else if (n !== this.era) { this.era = n; if (n) this.escurece(); else this.clareia(); }
-    this.queima(dt); this.procuraAbrigo(dt);
+    this.queima(dt); this.procuraAbrigo(dt); if (!n) this.recolhe(dt);
     const F = this.abrigo?.f; if (n && F) { if (F.lenha < 0.3 && !F.avisou) { F.avisou = true; this.avisa('O fogo está baixando: ponha lenha', '#f29a4b', 4); } else if (F.lenha > 0.5) F.avisou = false; }
     const L = this.rondas; let perto = 0;
     for (const d of L) {
-      const R = d.ronda; R.t += dt; const dp = Math.hypot(d.x - p.x, d.y - p.y);
+      const R = d.ronda; R.t += dt; d.home = [p.x, p.y]; // a caça é aqui: a regra de não ir longe de casa a fazia desistir
+      const dp = Math.hypot(d.x - p.x, d.y - p.y);
       perto = Math.max(perto, 1 - smoothstep(dp, 350, 1300));
-      if (d.hp < (R.hp ?? d.hp) && this.abrigo && d.state !== 'flee') { d.angry = 0; d.medo = 8; d.rumo = Math.atan2(d.y - p.y, d.x - p.x); d.setState('flee', 3); R.t += 25; } // ferida por quem está protegido: some no mato e volta depois
+      if (d.hp < (R.hp ?? d.hp) && this.abrigoDe(d) && d.state !== 'flee') { d.angry = 0; d.medo = 8; d.rumo = Math.atan2(d.y - p.y, d.x - p.x); d.setState('flee', 3); R.t += 25; } // ferida por quem está protegido: some no mato e volta depois
       R.hp = d.hp;
       if (p.subsolo || p.dead) { this.vaiEmbora(d); continue; }
       if (R.t > R.fim && d.state !== 'leap' && d.state !== 'arma') { this.vaiEmbora(d); continue; }
@@ -181,14 +202,17 @@ export class Noite {
   // ---------- dormir ----------
   /** { ate: hora em que acorda, motivo }: com cerca ou casa fechada, até amanhecer; só com fogo, até ele virar brasa. */
   sono() {
-    const A = this.abrigo, h = CLIMA.hora; if (!A) return { nao: 'O fogo está baixo. Ponha lenha antes de dormir' };
+    const A = this.abrigo, h = CLIMA.hora;
+    if (this.dinos.list.some((d) => d.trancada)) return { nao: 'Tem uma onça aqui dentro!' };
+    if (!A) return { nao: this.obras.fogos.some((f) => this.raioDo(f) > 150 && Math.hypot(f.x - this.player.x, f.y - this.player.y) < 220) ? 'Chegue mais perto do fogo para dormir' : 'O fogo está baixo. Ponha lenha antes de dormir' };
     if (A.firme) return { ate: 6.3, inteira: true };
     const horas = Math.max(0, A.f.lenha - 0.1) * NOITE.lenha / 45, faltam = (6.3 - h + 24) % 24;
     if (horas < 1) return { nao: 'O fogo está baixo. Ponha lenha antes de dormir' };
-    return horas >= faltam ? { ate: 6.3, inteira: true } : { ate: (h + horas) % 24, parte: horas / faltam, f: A.f };
+    return horas >= faltam || !eNoite((h + horas) % 24) && (h + horas) % 24 < 12 ? { ate: 6.3, inteira: true } : { ate: (h + horas) % 24, parte: horas / faltam, f: A.f };
   }
   /** Passou o tempo do sono s. */
   acorda(s, de) {
+    if (s.inteira && !this.era) this.noites++; // deitou antes de elas começarem a rondar
     const horas = (s.ate - de + 24) % 24; for (const f of this.obras.fogos) f.lenha = Math.max(0, (f.lenha ?? 1) - (horas * 45) / NOITE.lenha);
     for (const d of this.rondas) this.vaiEmbora(d);
     if (s.inteira) return;
@@ -198,7 +222,8 @@ export class Noite {
 
   /** Recado do pé da tela enquanto uma onça ronda. d: o bicho que o jogo ia anunciar. */
   recado(d, dist) {
-    const A = this.abrigo, nome = dist < 330 ? d.sp.nome : 'Alguma coisa';
+    const A = this.abrigoDe(d), nome = dist < 330 ? d.sp.nome : 'Alguma coisa';
+    if (d.trancada) return `${d.sp.nome} aqui dentro da cerca! Abra o portão ou lute`;
     if (A?.tipo === 'fogo') return `${nome} ronda no escuro. O fogo a segura${A.f.lenha < 0.35 ? ', mas está acabando' : ''}`;
     if (A) return `${nome} ronda lá fora. ${A.tipo === 'casa' ? 'A casa está fechada' : 'A cerca está fechada'}`;
     const p = this.player; if (this.obras.fogos.some((f) => Math.hypot(f.x - p.x, f.y - p.y) < 220)) return `${nome} ronda no escuro. Ponha lenha no fogo`;

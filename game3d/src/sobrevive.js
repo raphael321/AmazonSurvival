@@ -21,7 +21,7 @@ export class Sobrevive {
   constructor(j) {
     Object.assign(this, j); this.j = j;
     this.v = new Vitais(); this.ato = null; this.vai = null; this.t = 0;
-    this.cozinha = new Cozinha(j.scene, j.campfire);
+    this.achas = []; this.cozinha = new Cozinha(j.scene, j.campfire);
     this.cuia = { onde: 'chao', nivel: 0, tipo: 'barrenta' }; // chao (ao lado do fogo), mao ou fogo
     this.feito = new Map(); // árvore ou ouriço já usado → quando volta
     const x = j.campfire.x + 66, y = j.campfire.y - 34, z = j.world.groundZ(x, y);
@@ -173,12 +173,22 @@ export class Sobrevive {
   }
 
   poeLenha(ang, F) {
-    const s = this.lugar(F.x, F.y, ang, 55), m = this.lugar(F.x, F.y, ang, 21), ponto = { ...m, z: this.world.groundZ(m.x, m.y) + 13 };
+    const s = this.lugar(F.x, F.y, ang, 58), m = this.lugar(F.x, F.y, ang, 24), ponto = { ...m, z: this.world.groundZ(m.x, m.y) + 20 };
     this.chega(s.x, s.y, F, (aim) => this.faz('fincar', { aim, ponto, segura: [{ o: 'lenha', de: 0.1, ate: 1.2, em: [0, 0.05, 0], gira: [0, 0, 0] }], marcos: [[1.18, () => {
       const [n] = this.noite.porVez, tem = Math.min(n, this.tem('madeira')); if (!tem) return;
-      mochila.tira('madeira', tem); this.noite.poeLenha(F, tem / n); this.som.toca('madeira', 0.3, 0.9);
-      this.combat.impactos.solta('casca', new V(m.x, ponto.z, m.y), new V(0, 1, 0), new V(0, 1, 0), 4, 0.5);
+      mochila.tira('madeira', tem);
+      // a lenha sai da mão, cai no monte e afunda nele
+      const da = this.playerMesh.maos.coisas.lenha, o = da.clone(); da.updateWorldMatrix(true, false); da.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.visible = true;
+      this.scene.add(o); this.achas.push({ o, t: 0, de: o.position.clone(), ate: new V(F.x + (m.x - F.x) * 0.25, F.z + 15, F.y + (m.y - F.y) * 0.25), F, parte: tem / n });
     }]] }));
+  }
+  caiLenha(dt) {
+    for (const a of this.achas) {
+      const antes = a.t; a.t += dt; const k = Math.min(1, a.t / 0.3); a.o.position.lerpVectors(a.de, a.ate, k); a.o.position.y += 26 * k * (1 - k) - 9 * U.smoothstep(a.t, 0.5, 1.6); a.o.rotateX(k < 1 ? dt * 3 : 0);
+      if (antes < 0.3 && a.t >= 0.3) { this.noite.poeLenha(a.F, a.parte); this.som.toca('madeira', 0.3, 0.9); this.combat.impactos.solta('casca', a.ate, new V(0, 1, 0), new V(0, 1, 0), 6, 0.6); }
+      if (a.t > 1.6) a.o.removeFromParent();
+    }
+    if (this.achas.length) this.achas = this.achas.filter((a) => a.t <= 1.6);
   }
 
   tiraDoFogo(e) {
@@ -305,7 +315,7 @@ export class Sobrevive {
   update(dt, tempo) {
     const p = this.player, A = this.ato, v = Math.hypot(p.vx, p.vy); this.t += dt; this.quadro = (this.quadro || 0) + 1;
     if (A && p.attack === A.at) for (const m of A.marcos) if (!m.foi && A.at.t >= m[0]) { m.foi = true; m[1](); }
-    this.apagados(); this.cozinha.update(dt, tempo); this.pesca.update(dt);
+    this.caiLenha(dt); this.apagados(); this.cozinha.update(dt, tempo); this.pesca.update(dt);
     const rio = this.playerMesh.rio, noite = CLIMA.hora >= 18.5 || CLIMA.hora < 5.5 ? 1 : 0;
     const vida = this.v.passa(dt, { corre: p.running && v > 130, nada: p.swimming, parado: v < 10, senta: this.sentado, fogo: this.pertoDoFogo(), molhado: Math.max(rio?.y || 0, p.subsolo ? 0 : CLIMA.chuva), chuva: p.subsolo ? 0 : CLIMA.chuva, noite });
     p.hp = U.clamp(p.hp + vida, 0, p.maxHp);

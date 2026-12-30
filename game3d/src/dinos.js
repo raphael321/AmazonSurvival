@@ -160,7 +160,7 @@ export class Dino {
     }
     // quem ela caça está ao pé do fogo, na cerca ou na casa: em vez de atacar, ronda
     const N = sp.temeFogo ? world.noite : null;
-    if (N && N.abrigo && !player.dead && (alert || ['roar', 'stalk', 'charge', 'arma', 'retreat'].includes(this.state))) this.setState('ronda', 9);
+    if (N && N.abrigoDe(this) && !player.dead && (alert || ['roar', 'stalk', 'charge', 'arma', 'retreat'].includes(this.state))) this.setState('ronda', 9);
     if (!this.saiDaPedra(dt, world)) switch (this.state) {
       case 'ronda': N.ronda(this, dt, world, player); break;
       case 'idle':
@@ -211,7 +211,7 @@ export class Dino {
         this.steer(dt, Math.atan2(ty, tx), sp.walk * (sp.leap ? 1.4 : 1.2), world);
         // às vezes muda o sentido da volta
         if (Math.random() < dt * 0.15) this.orbit *= -1;
-        if (this.timer <= 0) this.setState('charge', 4);
+        if (this.timer <= 0 || this.trancada) this.setState('charge', 4); // presa na cerca com você: não há onde rodear
         break;
       }
       case 'charge': {

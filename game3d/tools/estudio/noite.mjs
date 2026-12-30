@@ -1,5 +1,5 @@
 // Noite perigosa, sem navegador: quem está protegido (cerca, casa, fogo) não leva mordida; quem está fora, leva; portão aberto deixa entrar.
-// Uso: node tools/estudio/noite.mjs (uns 40 s)
+// Uso: node tools/estudio/noite.mjs (uns 60 s; por partes, menos)
 import { abre } from './cru.mjs';
 const { THREE, World3D, Dinos, Obras, Noite, NOITE, CLIMA, alcanceDoFogo, cercado } = await abre("export { World3D } from './world3d.js'; export { Dinos } from './dinos.js'; export { Obras } from './obras.js'; export * from './noite.js'; export { CLIMA } from './clima.js'; import './cavelife.js';");
 let semente = 11; const sorte = () => { semente = (semente * 1664525 + 1013904223) >>> 0; return semente / 4294967296; }; Math.random = sorte;
@@ -25,7 +25,7 @@ for (const i of [-1, 0, 1]) for (const s of [-1.5, 1.5]) {
   peca('palicada', C[0] + s * lado, C[1] + i * lado, Math.PI / 2);
 }
 
-const so = process.argv[2]; // cerca | aberto | fogo | noite: roda só uma parte (em processos separados cabem lado a lado)
+const so = process.argv[2]; // cerca | aberto | presa | fogo | noite: roda só uma parte (em processos separados cabem lado a lado)
 const parte = (n) => !so || so === n;
 function joga(nome, s = 45, prep) {
   let mordidas = 0, cravou = 0, travou = 0, entrou = 0, rondou = 0; const n = 6;
@@ -54,6 +54,21 @@ if (parte('aberto')) {
 P.x = C[0]; portao.aberta = true; N.tCerco = 0; N.update(DT); ok(!N.abrigo && N.cerco?.fechado === false, 'portão aberto: não protege');
 r = joga('portão aberto', 60); ok(r.mordidas > 0 && r.entrou > 0, 'portão aberto: ela entra e morde'); portao.aberta = false;
 P.x = C[0] + 1000; r = joga('fora, sem fogo', 45); ok(r.mordidas > 0, 'desprotegido: ela ataca');
+}
+if (parte('presa')) {
+  // trancada do lado de dentro: a cerca não protege dela, e não se dorme
+  let m = 0; P.x = C[0]; P.y = C[1]; P.hp = 100; prontos();
+  D.todos = []; N.era = true; N.falta = 1e9; const d = D.spawn('onca', C[0] + 150, C[1] + 60);
+  for (let i = 0; i < 45 / DT; i++) { d.bodyR = 20; d.pelvis = null; d.chest = [d.x + Math.cos(d.a) * 21, d.y + Math.sin(d.a) * 21, 0]; d.mouth = d.chest; N.update(DT); if (i === 20) ok(N.sono().nao?.includes('aqui dentro') && !N.abrigo, 'onça trancada dentro: não deixa dormir'); d.update(DT, W, P); D.separate(DT); if (d.bit) { d.bit = false; m++; } }
+  ok(m > 0, `onça trancada dentro ataca: ${m} mordidas`); D.todos = [];
+  // a mesma onça, em visitas seguidas, não perde a vontade
+  P.x = C[0] + 1000; prontos(); const v = [];
+  for (let k = 0; k < 4; k++) { let b = 0; for (const o of D.list) o.medo = 0; N.chama(); for (let i = 0; i < 60 / DT; i++) { if (i % 30 === 0) W.streamer.update(P.x, P.y); N.update(DT); for (const o of D.list) { o.bodyR = 20; o.pelvis = null; o.chest = [o.x + Math.cos(o.a) * 21, o.y + Math.sin(o.a) * 21, 0]; o.mouth = o.chest; o.update(DT, W, P); if (o.bit) { o.bit = false; b++; N.mordeu(o); } } } v.push(b); for (const o of N.rondas) N.vaiEmbora(o); for (let i = 0; i < 20 / DT; i++) for (const o of D.list) o.update(DT, W, P); }
+  ok(v.every((b) => b > 0), 'mordidas por visita, sem proteção: ' + v.join(', '));
+  // base comprida: vale fechada também na ponta
+  const longa = []; for (let i = 0; i < 24; i++) for (const s of [-1, 1]) longa.push({ x: (i + 0.5) * lado, y: s * lado, ux: 1, uy: 0 }); for (const x of [0, 24 * lado]) for (const s of [-0.5, 0.5]) longa.push({ x, y: s * lado, ux: 0, uy: 1 });
+  const barra = (q, x, y) => O.naPeca(q, x, y, 14), t0 = performance.now(); const rs = [[100, 0], [12 * lado, 0], [24 * lado - 100, 0]].map(([x, y]) => cercado(x, y, longa, barra)?.fechado); ok(rs.every(Boolean), `cerca de 72 m vale nas pontas e no meio (${((performance.now() - t0) / 3).toFixed(1)} ms cada conta)`);
+  longa.splice(20, 1); ok(cercado(100, 0, longa, barra)?.fechado === false, 'tirando uma peça, abre');
 }
 for (const p of [...O.linhas]) { p.fora = true; if (p.folha) W.obras.splice(W.obras.indexOf(p.folha), 1); W.obras.splice(W.obras.indexOf(p), 1); O.moveis.splice(O.moveis.indexOf(p), 1); } O.linhas.length = 0;
 P.x = C[0] + 70; P.y = C[1]; const F = peca('fogueira', C[0], C[1], 0); N.tCerco = 0;

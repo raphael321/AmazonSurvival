@@ -128,13 +128,11 @@ export class Obras {
     return false;
   }
   /** Há paliçada neste ponto do chão? O portão aberto deixa o vão livre. */
-  naLinha(x, y, folga = 0) {
-    for (const q of this.linhas) {
-      const dx = x - q.x, dy = y - q.y, r = 10 + folga; if (Math.abs(dx) > MEIA + r || Math.abs(dy) > MEIA + r) continue;
-      const s = dx * q.ux + dy * q.uy; if (q.folha && q.folha.peca.aberta && Math.abs(s) < VAO) continue;
-      const k = Math.max(-MEIA, Math.min(MEIA, s)); if (Math.hypot(dx - k * q.ux, dy - k * q.uy) < r) return true;
-    }
-    return false;
+  naLinha(x, y, folga = 0, fora = null) { return this.linhas.some((q) => !fora?.includes(q) && this.naPeca(q, x, y, folga)); }
+  naPeca(q, x, y, folga) {
+    const dx = x - q.x, dy = y - q.y, r = 10 + folga; if (Math.abs(dx) > MEIA + r || Math.abs(dy) > MEIA + r) return false;
+    const s = dx * q.ux + dy * q.uy; if (q.folha && q.folha.peca.aberta && Math.abs(s) < VAO) return false;
+    const k = Math.max(-MEIA, Math.min(MEIA, s)); return Math.hypot(dx - k * q.ux, dy - k * q.uy) < r;
   }
 
   /** O móvel deste tipo mais perto, até r unidades. A fogueira do acampamento conta. */
@@ -371,7 +369,7 @@ export class Obras {
   /** Paliçada e portão: seguem a ponta livre mais perto, para onde se olha; chegando perto de outra ponta, fecham a volta. */
   cerca(t, r, ang) {
     const A = this.alvo, p = r.ponto, F = this.world.field, W = this.world, nega = (m) => { A.pode = false; A.motivo = m; }, vira = this.giro % 2 ? Math.PI : 0;
-    let x = p.x, y = p.z, a = ang;
+    let x = p.x, y = p.z, a = ang, vizinhas = null;
     const todas = this.linhas.flatMap((q) => this.pontas(q)), livres = todas.filter((e) => !todas.some((o) => o.q !== e.q && Math.hypot(o.x - e.x, o.y - e.y) < 0.4 * M));
     let E = null, d = 2.4 * MEIA; for (const e of livres) { const l = Math.hypot(e.x - x, e.y - y); if (l < d) { d = l; E = e; } }
     if (E) {
@@ -380,7 +378,7 @@ export class Obras {
       for (const f of livres) { // fecha com a outra ponta: a sobra se divide entre as duas junções
         const u = f.x - E.x, v = f.y - E.y, e = Math.hypot(u, v);
         if (f.q === E.q || e < 0.9 * MEIA || e > 2 * MEIA + 0.4 * M || (u * dx + v * dy) / e < 0.8) continue;
-        dx = u / e; dy = v / e; meio = e / 2; break;
+        dx = u / e; dy = v / e; meio = e / 2; vizinhas = [E.q, f.q]; break;
       }
       if (dx * E.dx + dy * E.dy < -0.64) { A.m.copy(matriz(x, y, p.y, ang)); return nega('Dobra demais: aponte mais para a frente'); }
       x = E.x + dx * meio; y = E.y + dy * meio; a = Math.atan2(-dy, dx);
@@ -404,7 +402,7 @@ export class Obras {
     for (const s of [-0.85, -0.5, 0, 0.5, 0.85]) {
       const [u, v] = em(s);
       if (this.sobCasa(u, v, 4)) return nega('A casa está no caminho');
-      if (Math.abs(s) < 0.8 && this.naLinha(u, v, -6)) return nega('Já tem cerca aqui');
+      if (Math.abs(s) < 0.8 && this.naLinha(u, v, -6, vizinhas)) return nega('Já tem cerca aqui');
     }
     if (W.cave && W.cave.ready && Math.hypot(x - W.cave.mouth.x, y - W.cave.mouth.y) < W.cave.size * 0.9) return nega('Na boca da caverna não dá');
     if (W.bridges.distToDeck(x, y) < 2 * M) return nega('Perto demais da ponte');
@@ -443,6 +441,7 @@ export class Obras {
     if (p.mochila && p.mochila.casas.some(Boolean)) { this.aviso('Esvazie o baú antes', true); return 0; }
     const volta = {}, soma = (t) => { for (const [id, n] of Object.entries(OBRAS[t].pede)) volta[id] = (volta[id] || 0) + n; };
     soma(p.tipo);
+    if (p.tipo === 'fogueira') volta.madeira = Math.floor(volta.madeira * (p.lenha ?? 1)); // a lenha queimada não volta
     if (p.casa) {
       const caiu = p.casa.casa.tira(p.peca);
       for (const [i, q] of caiu.entries()) { soma(q.tipo); this.derruba(q.prop, 0.08 + i * 0.05); }
@@ -453,7 +452,7 @@ export class Obras {
     if (p.linha) this.linhas.splice(this.linhas.indexOf(p), 1);
     if (p.folha) this.derruba(p.folha, 0.06);
     this.derruba(p); this.som('madeira', 0.7, 0.7);
-    for (const [id, n] of Object.entries(volta)) derrama(id, n);
+    for (const [id, n] of Object.entries(volta)) if (n) derrama(id, n);
     this.mudou = true;
     return 0;
   }
