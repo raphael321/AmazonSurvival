@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RIO } from './nivel.js';
 import { CASCO, REMO, meiaBoca, fundoDentro, geoCanoa, geoRemo } from './canoa-corpo.js';
 import { GUARDADO } from './remada.js';
+import { VISTA } from './vista.js';
 import { tocaAgua, respingaAgua } from './toque-agua.js';
 
 // A canoa: feita perto do rio, empurrada pela areia até boiar, remada e largada onde se quiser. Aqui ficam as contas e o
@@ -71,7 +72,7 @@ export class Canoas {
   leito(c) { const F = this.world.field; return PONTOS.map((t) => { const [x, y] = this.em(c, t * G); return F.H(x, y) - quilha(t); }); }
   /** Boiar ou assentar: a reta mais baixa que não entra no chão nem afunda mais que a cala. */
   plano(c) {
-    const L = this.leito(c), agua = RIO.z - CALA; let a, b;
+    const L = this.leito(c), agua = RIO.z - CALA - (c.peso || 0); let a, b;
     a = b = Math.max(agua, Math.min(...L));
     for (let n = 0; n < 14; n++) PONTOS.forEach((t, i) => { const p = (t + 1) / 2, q = 1 - p, v = L[i] - (b * q + a * p); if (v > 0) { const e = v / (p * p + q * q); a += e * p; b += e * q; } });
     // encalhada só de um lado, o outro lado desce até a água
@@ -89,7 +90,7 @@ export class Canoas {
     const rola = P.toca ? prende(Math.atan2(F.H(dx, dy) - F.H(ex, ey), 22), -0.35, 0.35) * suave(0, 0.7, P.toca) * (RIO.z - CALA > F.H(c.x, c.y) + 3 ? 0.2 : 1) : 0; // positivo: borda esquerda desce
     c.toca = P.toca; c.boia = P.fundo; c.alto = -CALA - P.fundo; // alto: o ponto mais alto do chão sob a quilha, a partir da água
     if (!dt) { c.z = z; c.bico = bico; c.rola = rola; c.vb = c.vr = c.vz = 0; return; }
-    c.t += dt;
+    c.t += dt; c.peso = (c.peso || 0) + ((this.c === c && this.dentro ? 1.3 : 0) - (c.peso || 0)) * (1 - Math.exp(-dt * 2)); // com gente, afunda uns 3 cm
     // guardada debaixo da casa e o rio subiu: não atravessa o assoalho, escorrega para fora
     if (teto && z > teto.z - 24) { const dx = c.x - teto.x, dy = c.y - teto.y, l = Math.hypot(dx, dy) || 1; c.x += (l > 1 ? dx / l : 1) * 14 * dt; c.y += (l > 1 ? dy / l : 0) * 14 * dt; }
     const livre = 1 - Math.min(1, P.toca * 2.5), onda = livre * (Math.sin(c.t * 1.3) * 0.5 + Math.sin(c.t * 2.1 + 1) * 0.3), n = Math.max(1, Math.ceil(dt * 90)), h = dt / n;
@@ -338,6 +339,8 @@ export class Canoas {
   empurraFolhas(px, py) { const L = []; for (const c of this.lista) if (c.boia > 0 && Math.hypot(c.x - px, c.y - py) < 420) for (const s of [-0.75, -0.4, 0, 0.4, 0.75]) { const [x, y] = this.em(c, s * G); L.push([x, y, 6 + meiaBoca(s) * M, Math.cos(c.ang) * c.u, Math.sin(c.ang) * c.u]); } return L; }
   mascara(px, py) {
     const L = this.lista.filter((c) => c.z < RIO.z + 2).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
+    const T = [...this.lista].sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py)); // e o mato se deita debaixo de qualquer casco, boiando ou não
+    VISTA.uCascos.value.forEach((v, i) => { const c = T[i]; VISTA.uCascosZ.value[i] = c ? c.z : 0; if (c) v.set(c.x, c.y, Math.cos(c.ang), Math.sin(c.ang)); else v.set(1e9, 1e9, 0, 1); });
     uCanoas.value.forEach((v, i) => { const c = L[i]; if (c) v.set(c.x, c.y, Math.cos(c.ang), Math.sin(c.ang)); else v.set(1e9, 1e9, 0, 1); });
   }
 

@@ -48,7 +48,7 @@ export function geoCanoa() {
     for (let j = 0; j <= L; j++) {
       const s = (j - C) / C, a = Math.abs(s), g = a * Math.PI / 2, x = Math.sign(s) * w * Math.sin(g) ** 0.72 * (1 - 0.05 * liso(0.75, 1, a)), y = q + (b - q) * (1 - Math.cos(g) ** 1.05);
       const f = a < 1 ? enxo(z, s + 5) * 0.007 : 0, r = ruido(i * 0.7 | 0, j);
-      m.v(x * (1 + f / 0.36), y + f * 0.6, z, s * 0.62 + 0.5, z / 1.15, 0.40 + 0.07 * r + 0.10 * a - 0.30 * liso(0.55, 0.2, a), 0.55 + 0.45 * liso(0.05, 0.7, a));
+      m.v(x * (1 + f / 0.36), y + f * 0.6, z, s * 0.62 + 0.5, z / 1.15, 0.40 + 0.07 * r + 0.10 * a - 0.30 * liso(0.55, 0.2, a) - 0.22 * liso(0.20 + 0.03 * Math.sin(z * 7 + s) + 0.02 * r, 0.14, y), /* faixa molhada */ 0.55 + 0.45 * liso(0.05, 0.7, a));
     }
   }
   m.grade(o, N, L, true);

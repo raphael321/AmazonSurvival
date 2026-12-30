@@ -336,7 +336,7 @@ void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false, regia = false, mole = 1 } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, { uNivel: RIO.u }, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, { uMole: { value: mole }, uVista: VISTA.uVista }, { tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, windUniforms, { uNivel: RIO.u }, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, { uMole: { value: mole }, uVista: VISTA.uVista, uCascos: VISTA.uCascos, uCascosZ: VISTA.uCascosZ }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + (regia ? REGIA_GLSL : '') + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio, aRumo;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
@@ -371,6 +371,13 @@ if (distance(worg.xz, uRastroC) < 900.0) {
     wpos.y += cv; fM.y += cv;
   } else if (uMole < 1.5) {
     vec3 pe = (mP * vec4(aHaste, 1.0)).xyz; vec4 g = deitaVista(pe, (mP * vec4(aRumo, 0.0)).xyz);
+    if (g.w > 0.001) {
+      wpos.xyz = pe + giraVista(wpos.xyz - pe, g); fM = pe + giraVista(fM - pe, g);
+      vNW = giraVista(vNW, g); vNormal = normalize((viewMatrix * vec4(vNW, 0.0)).xyz);
+    }
+  }
+  if (uMole > 0.5) {
+    bool talo = uMole < 1.5; vec3 pe = talo ? (mP * vec4(aHaste, 1.0)).xyz : worg.xyz; vec4 g = deitaCasco(pe, talo ? (mP * vec4(aRumo, 0.0)).xyz : vec3(0.0, 40.0, 0.0));
     if (g.w > 0.001) {
       wpos.xyz = pe + giraVista(wpos.xyz - pe, g); fM = pe + giraVista(fM - pe, g);
       vNW = giraVista(vNW, g); vNormal = normalize((viewMatrix * vec4(vNW, 0.0)).xyz);

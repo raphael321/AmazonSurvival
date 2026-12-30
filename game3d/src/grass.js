@@ -3,6 +3,7 @@ import { windUniforms, WIND_GLSL } from './wind.js';
 import { rastroUniforms, RASTRO_GLSL, encosta, passoRastro } from './rastro.js';
 import { pegadas } from './pegadas.js';
 import { climaUniforms } from './clima.js';
+import { VISTA, SOB_CASCO } from './vista.js';
 import { NORMAL_MACIA, CEU_REFLETIDO } from './materia.js';
 import { Tapete } from './tapete.js';
 import { Serrapilheira } from './serrapilheira.js';
@@ -34,10 +35,10 @@ export class Grass {
     this.uniforms = { uPlayer: { value: new THREE.Vector3() }, uRadius: { value: 1 }, uHeight: { value: 1 } };
     const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.55 });
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.uniforms, windUniforms, rastroUniforms, { uMolhado: climaUniforms.uMolhado });
+      Object.assign(sh.uniforms, this.uniforms, windUniforms, rastroUniforms, { uMolhado: climaUniforms.uMolhado, uCascos: VISTA.uCascos });
       // aB: altura, largura, tom da folha, tom da touceira
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-${WIND_GLSL}${RASTRO_GLSL}
+${WIND_GLSL}${RASTRO_GLSL}${SOB_CASCO}
 uniform vec3 uPlayer;
 uniform float uRadius, uHeight;
 attribute vec4 aA, aB;
@@ -50,7 +51,7 @@ float borda = 1.0 - smoothstep(uRadius * 0.72, uRadius, gd);
 // longe, menos folhas, porém mais largas: mesmo tapete, metade do custo
 float ralo = smoothstep(uRadius * 0.3, uRadius * 0.8, gd);
 float vive = step(fract(aB.z * 7.31), 1.0 - 0.55 * ralo);
-float gh = aB.x * uHeight * borda * vive;
+float gh = aB.x * uHeight * borda * vive * (1.0 - 0.93 * sobCasco(aA.xz)); // o casco amassa o capim
 vec3 gp = vec3(position.x * gc, 0.0, position.x * gs) * aB.y * (1.0 + 0.9 * ralo) * step(0.01, gh);
 vec2 gw = windAt(aA.xz);
 float onda = wNoise(aA.xz * 0.0035 - ${ANDOU} * 0.6), trem = wNoise(aA.xz * 0.02 + vec2(uTime * 0.9, uTime * 0.7)) * 0.12;

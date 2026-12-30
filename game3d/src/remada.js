@@ -67,7 +67,7 @@ export class Remada {
     this.rola += (rola - this.rola) * aprox(dt, 5);
     const passo = Math.sin(Math.PI * U.clamp((u - 0.05) / 0.75, 0, 1)), sent = m.no(new V(0, ALTO + 0.098, B - 0.03));
     // em pé ao lado, agacha com as mãos na borda, passa agachado por cima dela e senta
-    const alto = m.h - 0.10 * passo - (m.h - Math.max(0.64, sent.y + 0.34)) * suave(0.1, 0.5, u), bacia = new V(0, alto, 0.02).lerp(sent, senta); bacia.x = U.lerp(-l0 * 0.02 * passo, sent.x, senta);
+    const alto = m.h - 0.10 * passo - (m.h - Math.max(0.64, sent.y + 0.34) + 0.09 * U.smoothstep(0.88 - e.pernaToda, 0, 0.08)) * suave(0.1, 0.5, u), bacia = new V(0, alto, 0.02).lerp(sent, senta); bacia.x = U.lerp(-l0 * 0.02 * passo, sent.x, senta);
     const Dh = gira(U.lerp(30 * passo, -13, senta) - pitch * 0.6 * senta, U.lerp(-l0 * 10 * passo, R.gira * 0.30 * wR, senta), rola * 0.7 * senta);
     e.poe('Hips', Dh); e.posBacia.copy(bacia).sub(e.desvioQuadril().applyQuaternion(Dh)); e.anda();
     for (let i = 0; i < 6; i++) {
@@ -75,7 +75,7 @@ export class Remada {
       const Dt = gira(inc, g, z);
       for (const [o, k] of [['Spine', 0.34], ['Spine1', 0.67], ['Spine2', 1]]) { e.poe(o, Dh.clone().slerp(Dt, k)); e.limita(o); }
       if (i === 5) break;
-      const falta = Math.max(this.falta.Left, this.falta.Right); if (i === 0) this.deb = U.clamp(this.deb * Math.exp(-dt * 3) + falta * 60 * aprox(dt, 14), 0, 16); else break;
+      const falta = Math.max(this.falta.Left, this.falta.Right); if (i === 0) this.deb = U.clamp(this.deb * Math.exp(-dt * 3) + falta * 60 * aprox(dt, 14), 0, senta > 0.6 ? 16 : 26); else break;
     }
     this.olha += (U.clamp((m.curva || 0) * -22, -28, 28) * senta - this.olha) * aprox(dt, 4);
     const olha = gira(U.lerp(18 * passo, 3, senta), this.olha + U.lerp(-l0 * 12 * passo, 0, senta), 0); e.poe('Neck', e.D.Spine2.clone().slerp(olha, 0.55)); e.limita('Neck'); e.poe('Head', olha); e.limita('Head');
@@ -108,14 +108,14 @@ export class Remada {
       const l = ladoDoOsso(L), baixo = l > 0 ? t : 1 - t, s = U.lerp(L === 'Left' ? 0.42 : 0.10, U.lerp(0.055, 0.62, U.smootherstep(baixo, 0, 1)), wR);
       const noCabo = m.no(cabo(s).add(new V(l * 0.07 * passa ** 2 * wR, 0, 0))), dir = m.vira(eixo.clone());
       // entrando e saindo: mãos nas duas bordas; a de fora só chega quando o corpo passa
-      const zb = B + 0.30, perto = l === l0 ? 0 : 1, passou = U.smootherstep(u, 0.3, 0.6), lado = perto ? U.lerp(l0, l, passou) : l;
+      const zb = B + 0.20 + 0.10 * U.smootherstep(e.pernaToda, 0.80, 0.88), perto = l === l0 ? 0 : 1, passou = U.smootherstep(u, 0.3, 0.6), lado = perto ? U.lerp(l0, l, passou) : l;
       const naBorda = m.no(new V(lado * (meiaBoca(zb / CASCO.meio) - 0.01), CASCO.alto + 0.035 + 0.16 * (perto ? Math.sin(Math.PI * passou) : 0), zb + (perto ? 0.10 * (1 - passou) : 0)));
       const solto = e.P[L + 'Arm'].clone().add(new V(l * 0.08, -0.5, 0.12)), ponto = solto.lerp(naBorda, pegaU).lerp(noCabo, wM); ponto.y += 0.05 * Math.sin(Math.PI * wM);
       const d = m.vira(new V(0, 0, 1)).lerp(dir, wM).normalize();
       const longe = ponto.distanceTo(e.P[L + 'Arm']); e.poe(L + 'Shoulder', e.D.Spine2.clone().multiply(gira(0, -l * U.clamp((longe - 0.45) * 80, 0, 16), l * U.clamp((ponto.y - e.P[L + 'Arm'].y) * 40, 0, 14)))); e.limita(L + 'Shoulder');
       const emCima = l * m.k < 0 ? U.clamp(-l * m.k, 0, 1) * wR * R.r : 0; // no punho a palma apoia por cima; no cabo, o polegar aponta para o punho
       e.agarra(L, ponto, d, new V(l * U.lerp(0.75, 0.9, emCima), U.lerp(-0.9, -0.55, emCima), -0.25), null, 1);
-      const r = e.pega[L]; if (r) this.falta[L] = r.p.clone().applyQuaternion(e.W[L + 'Hand']).add(e.P[L + 'Hand']).distanceTo(ponto) * wM;
+      const r = e.pega[L]; if (r) this.falta[L] = r.p.clone().applyQuaternion(e.W[L + 'Hand']).add(e.P[L + 'Hand']).distanceTo(ponto) * Math.max(wM, perto ? 0 : pegaU * (1 - U.smootherstep(u, 0.72, 0.9))); // a palma chega à borda: o tronco desce o que faltar
     }
     // nenhuma junta do braço vira de estalo
     for (const L of LADOS) for (const n of ['Arm', 'ForeArm', 'Hand']) {
