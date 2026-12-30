@@ -518,6 +518,14 @@ export class Obras {
       a.fim = true; this.scene.remove(o); return;
     }
     if (a.t < 0) return;
+    const F = this.world.fisica;
+    if (F && !a.solta) { a.solta = true; F.peca(o, a.m0, p.m, this.corpos[p.tipo].geometry.boundingBox, () => { a.fica = a.t; this.lascas({ ...p, x: o.matrix.elements[12], y: o.matrix.elements[14], z: o.matrix.elements[13] - 30 }, 12); a.ultima = o.matrix.clone(); }); return; }
+    if (F) { // parou: desfaz-se no lugar
+      if (!a.fica) return;
+      const s = 1 - Math.min(1, (a.t - a.fica) / 0.35); o.matrix.copy(a.ultima).scale(_s.setScalar(Math.max(0.02, s))); o.matrixWorldNeedsUpdate = true;
+      if (s <= 0) { a.fim = true; this.scene.remove(o); }
+      return;
+    }
     const cai = Math.min(520 * a.t * a.t, Math.max(4, a.m0.elements[13] - a.chao - 6)), bateu = cai < 520 * a.t * a.t;
     o.matrix.makeRotationAxis(a.eixo, Math.min(0.5, a.t * 0.9)); const m = o.matrix.clone();
     o.matrix.makeTranslation(a.m0.elements[12], a.m0.elements[13] - cai, a.m0.elements[14]).multiply(m).multiply(_m.makeTranslation(-a.m0.elements[12], -a.m0.elements[13], -a.m0.elements[14])).multiply(a.m0);

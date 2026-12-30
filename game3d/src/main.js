@@ -1,5 +1,6 @@
 import { filtroDaSombra, MAPA, LARGURA } from './sombra.js';
 import * as THREE from 'three';
+import { Fisica } from './fisica.js';
 import { moldeDeRaiz } from './raizes.js';
 import { ARREMESSO } from './golpes.js';
 import { avanca, tenta, escala, beiraDeSubir, sonda } from './transpor.js';
@@ -243,7 +244,10 @@ const obras = new Obras(scene, world, { aviso, som: toca, relva: grass, impactos
 const regias = new Regias(world);
 const coleta = new Coleta(world, { aviso, som: toca, impactos: combat.impactos, gesto: () => playerMesh.faz('coletar') });
 coleta.quem = player; coleta.corpoDoToco = obras.corpos.toco;
-combat.aoTombar = (q, rumo) => coleta.tombou(q, rumo, ARVORES[q.sp].madeira);
+combat.aoTombar = (q, rumo, solto) => coleta.tombou(q, rumo, ARVORES[q.sp].madeira, solto);
+combat.quem = player;
+// o que cai e rola (fisica.js). ?fisica=0 deixa as quedas de antes, para comparar
+if (!/[?&]fisica=0/.test(location.search)) cargas.push(Fisica.abre(world, { scene, camera, som: toca, impactos: combat.impactos, tranco: (f) => gameCam.tranco(f) }, window.__ASSET_BASE || '').then((f) => { world.fisica = f; }));
 Object.defineProperty(player, 'fruits', { get: () => mochila.conta('camucamu'), set: (v) => { const d = v - mochila.conta('camucamu'); if (d > 0) recebe('camucamu', d); else if (d < 0) mochila.tira('camucamu', -d); } });
 const prende = () => { try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch { /* o navegador só deixa logo depois de um clique */ } };
 const TELA = new Set(['mochila', 'fabrica', 'construir']);
@@ -696,6 +700,7 @@ function update(dt) {
   if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
   apoiaMao(dt);
   combat.impactos.gruta = player.subsolo;
+  world.fisica?.update(dt, player);
   combat.update(dt, player);
   for (const ev of combat.events) { const s = toScreen(ev.x, ev.y, ev.z); popups.add(s[0], s[1], ev.texto, { color: ev.cor }); }
   combat.events.length = 0;

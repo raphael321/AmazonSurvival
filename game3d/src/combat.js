@@ -76,6 +76,17 @@ for (const [campo, id] of [['madeira', 'madeira'], ['carne', 'carne_crua'], ['fl
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _t = new THREE.Matrix4();
 
+/** Altura do tronco e meio da copa, em metros a partir do pé, tirados das malhas da árvore. */
+function medeArvore(meshes, q) {
+  const cx = new THREE.Box3(), copa = new THREE.Box3(); let alt = 0;
+  for (const m of meshes) {
+    m.geometry.boundingBox || m.geometry.computeBoundingBox(); cx.copy(m.geometry.boundingBox).applyMatrix4(m.userData.base);
+    alt = Math.max(alt, cx.max.y); if (cx.min.y - (q.z || 0) > 40) copa.union(cx);
+  }
+  alt = (alt - (q.z || 0)) / 48; if (copa.isEmpty()) return [alt, { y: alt * 0.7, r: alt * 0.2 }];
+  return [alt * 0.86, { y: ((copa.min.y + copa.max.y) / 2 - (q.z || 0)) / 48, r: Math.max(copa.max.x - copa.min.x, copa.max.z - copa.min.z) / 96 }];
+}
+
 export class Combat {
   constructor(scene, world, dinos, inv) {
     this.scene = scene;
@@ -224,7 +235,8 @@ export class Combat {
 
   hitAnimal(d, dano, x, y, z) {
     const wasCalm = !d.sp.aggressive && !(d.angry > 0);
-    const morreu = d.damage(dano);
+    const morreu = d.damage(dano), P = this.quem;
+    if (morreu && P) { const a = d.x - P.x, b = d.y - P.y, l = Math.hypot(a, b) || 1; d.golpe = { x: a / l, y: b / l, forca: Math.min(1.7, 60 / d.sp.length + 0.5) }; } // para onde o corpo é empurrado ao cair (tombo.js)
     if (morreu) {
       // quem cuida da caça liga aoAbater e entrega a carne no corte; sem ninguém ligado, ela vem direto
       const carne = d.sp.carne || 4;
@@ -254,7 +266,8 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
     }
     this.scene.add(group);
     const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
-    this.falling.push({ quem: q, rumo: [dx / l, dy / l], group, meshes, t: 0, pivot: new THREE.Vector3(q.x, q.z || 0, q.y), axis: new THREE.Vector3(dy / l, 0, -dx / l) });
+    const solto = this.world.fisica && !p.subsolo ? this.world.fisica.arvore(q, [dx / l, dy / l], ...medeArvore(meshes, q)) : null;
+    this.falling.push({ quem: q, rumo: [dx / l, dy / l], group, meshes, solto, t: 0, pivot: new THREE.Vector3(q.x, q.z || 0, q.y), axis: new THREE.Vector3(dy / l, 0, -dx / l) });
   }
 
   /** Solta a flecha que estava na corda. malha: ela, na pose do quadro; forca: 0 a 1, quanto o arco foi puxado. */
@@ -315,6 +328,14 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
     // árvores caindo: acelera como de verdade, bate no chão, afunda e some
     for (const f of this.falling) {
       f.t += dt;
+      if (f.solto) { // caindo pela física: parou, vira toras onde o tronco está; a árvore afunda
+        if (f.solto.parou && !f.tombou) { f.tombou = true; f.t = 3; this.aoTombar?.(f.quem, f.rumo, f.solto); }
+        if (!f.tombou) f.t = Math.min(f.t, 2.9);
+        _m.makeTranslation(0, -Math.max(0, f.t - 3.2) * 60, 0).multiply(f.solto.matriz);
+        for (const mesh of f.meshes) mesh.matrix.multiplyMatrices(_m, mesh.userData.base);
+        if (f.t > 5) { this.scene.remove(f.group); f.done = true; }
+        continue;
+      }
       const k = Math.min(1, f.t / 1.7);
       const ang = (Math.PI / 2 - 0.12) * k * k * k;
       if (f.t > 3.0 && !f.tombou) { f.tombou = true; this.aoTombar?.(f.quem, f.rumo); }

@@ -8,7 +8,7 @@ const M = 48;
 // planta (sem o 2 da variação): item, quantidade, segundos até rebrotar
 const PLANTAS = { ubim: ['palha', 4, 300], sororoca: ['palha', 4, 300], heliconia: ['fibra', 4, 260], filodendro: ['fibra', 3, 260], capim: ['fibra', 3, 200], feto: ['fibra', 2, 200], anturio: ['fibra', 2, 200] };
 const NOMES = { ubim: 'ubim', sororoca: 'sororoca', heliconia: 'helicônia', filodendro: 'filodendro', capim: 'capim', feto: 'samambaia', anturio: 'antúrio' };
-const CIMA = new THREE.Vector3(0, 1, 0);
+const CIMA = new THREE.Vector3(0, 1, 0), EIXO = new THREE.Vector3(1, 0, 0);
 
 export class Coleta {
   constructor(world, { aviso, som, impactos, gesto }) {
@@ -60,7 +60,7 @@ export class Coleta {
     if (sobra) this.larga(o.id, sobra, q.x, q.y);
     this.world.picked.set(q.id, this.world.time + o.volta); q.picked = true; this.world.pool.velho = true;
   }
-  some(q) { const L = this.world.obras; L.splice(L.indexOf(q), 1); this.world.pool.velho = true; this.mudou = true; }
+  some(q) { q.solta?.tira(); const L = this.world.obras; L.splice(L.indexOf(q), 1); this.world.pool.velho = true; this.mudou = true; }
 
   /** Põe um item no chão. Sem lugar dado, à frente do jogador. */
   larga(id, n, x, y, z) {
@@ -68,21 +68,34 @@ export class Coleta {
     if (x === undefined) { const a = P.angle + (Math.random() - 0.5) * 1.2, d = 40 + Math.random() * 18; x = P.x + Math.cos(a) * d; y = P.y + Math.sin(a) * d; z = P.subsolo ? P.z : this.world.groundAt(x, y, P.z); }
     const junto = this.world.obras.find((q) => q.item === id && q.sp !== 'tora' && Math.hypot(q.x - x, q.y - y) < 60);
     if (junto) { junto.qtd += n; this.mudou = true; return; }
-    this.poe(id, n, id === 'madeira' ? 'tora' : id === 'pedra' ? 'pedrinha' : 'trouxa', x, y, z, Math.random() * 6.283, 1);
+    const F = !P.subsolo && P.x !== undefined && Math.hypot(x - P.x, y - P.y) < 90 ? this.world.fisica : null, sp = id === 'madeira' ? 'tora' : id === 'pedra' ? 'pedrinha' : 'trouxa', giro = Math.random() * 6.283;
+    const p = this.poe(id, n, sp, x, y, z, giro, 1);
+    if (F) { // sai da mão e cai
+      const a = Math.atan2(y - P.y, x - P.x), px = P.x + Math.cos(a) * 26, py = P.y + Math.sin(a) * 26, R = () => (Math.random() - 0.5) * 3;
+      F.solta(p, { pos: { x: px, y: (P.z || 0) + 44, z: py }, quat: new THREE.Quaternion().setFromAxisAngle(CIMA, giro), vel: { x: Math.cos(a) * 1.5, y: 0.9, z: Math.sin(a) * 1.5 }, giro: { x: R(), y: R(), z: R() } });
+    }
   }
-  poe(item, qtd, sp, x, y, z = this.world.field.H(x, y), rot = 0, s = 1) {
+  /** quat: como a peça parou depois de rolar (fisica.js); sem ele, deitada no terreno. */
+  poe(item, qtd, sp, x, y, z = this.world.field.H(x, y), rot = 0, s = 1, quat = null) {
     const noChao = Math.abs(z - this.world.field.H(x, y)) < 6;
-    const m = noChao ? deita(this.world.field, x, y, z, rot, s) : new THREE.Matrix4().makeRotationY(rot).scale(new THREE.Vector3(M * s, M * s, M * s)).setPosition(x, z, y);
-    this.world.obras.push({ id: 'solto' + this.n++, kind: 'catar', sp, item, qtd, x, y, z, m, rot, s }); this.world.pool.velho = true; this.mudou = true;
+    const m = quat ? new THREE.Matrix4().compose(new THREE.Vector3(x, z, y), new THREE.Quaternion().fromArray(quat).normalize(), new THREE.Vector3(M * s, M * s, M * s)) : noChao ? deita(this.world.field, x, y, z, rot, s) : new THREE.Matrix4().makeRotationY(rot).scale(new THREE.Vector3(M * s, M * s, M * s)).setPosition(x, z, y);
+    const p = { id: 'solto' + this.n++, kind: 'catar', sp, item, qtd, x, y, z, m, rot, s, quat };
+    this.world.obras.push(p); this.world.pool.velho = true; this.mudou = true; return p;
   }
 
   /** A árvore caiu: ficam o toco e as toras, ao longo de onde o tronco bateu. */
-  tombou(q, [dx, dy], madeira) {
+  tombou(q, [dx, dy], madeira, solto) {
     this.toco(q.id, q.x, q.y, (q.collider || 10) * 0.62);
     const n = Math.min(5, Math.ceil(madeira / 3)), s = Math.max(0.55, Math.min(1.5, (q.collider || 10) / 22));
     for (let i = 0, falta = madeira; i < n; i++) {
       const k = Math.ceil(falta / (n - i)), d = 70 + i * 66 * s, x = q.x + dx * d - dy * (Math.random() - 0.5) * 26, y = q.y + dy * d + dx * (Math.random() - 0.5) * 26;
       falta -= k;
+      if (solto && this.world.fisica) { // sai do tronco, onde ele parou, e rola para onde o chão mandar
+        const { pos, eixo } = solto.em(d), h = this.world.groundZ(pos.x, pos.z) + 4, quat = new THREE.Quaternion().setFromUnitVectors(EIXO, eixo);
+        const p = this.poe('madeira', k, 'tora', pos.x, pos.z, Math.max(h, pos.y), 0, s), R = () => Math.random() - 0.5;
+        p.m.compose(new THREE.Vector3(pos.x, p.z, pos.z), quat, new THREE.Vector3(M * s, M * s, M * s));
+        if (this.world.fisica.solta(p, { pos: { x: pos.x, y: p.z, z: pos.z }, quat, vel: { x: -dy * R() * 1.4, y: 0.3, z: dx * R() * 1.4 }, giro: { x: R(), y: R() * 0.8, z: R() } })) continue;
+      }
       if (this.world.field.H(x, y) < -4) { this.poe('madeira', k, 'tora', q.x + dx * 60, q.y + dy * 60, undefined, 0, s); continue; } // caiu no rio: a tora fica na margem
       this.poe('madeira', k, 'tora', x, y, undefined, Math.atan2(-dy, dx) + (Math.random() - 0.5) * 0.5, s);
     }
@@ -98,7 +111,7 @@ export class Coleta {
 
   update(dt) { this.espera -= dt; }
 
-  guarda() { return { tocos: this.tocos, soltos: this.world.obras.filter((q) => q.item).map((q) => [q.item, q.qtd, q.sp, Math.round(q.x), Math.round(q.y), Math.round(q.z), +q.rot.toFixed(2), +q.s.toFixed(2)]) }; }
+  guarda() { return { tocos: this.tocos, soltos: this.world.obras.filter((q) => q.item).map((q) => [q.item, q.qtd, q.sp, Math.round(q.x), Math.round(q.y), Math.round(q.solta ? this.world.groundAt(q.x, q.y, q.z) : q.z), /* gravou no meio da queda: volta no chão */ +q.rot.toFixed(2), +q.s.toFixed(2), ...(q.solta || !q.quat ? [] : [q.quat])]) }; }
   volta({ tocos = [], soltos = [] }) {
     for (const [id, x, y, r] of tocos) { this.world.cut.add(id); this.toco(id, x, y, r); }
     for (const [item, ...r] of soltos) if (ITENS[item]) this.poe(item, ...r);

@@ -159,6 +159,7 @@ export class RigBody {
   }
 
   dispose() {
+    this.tombo?.tira(); this.tombo = null;
     this.scene.remove(this.group);
     this.root.traverse((o) => { if (o.userData.pelo) { o.geometry.dispose(); o.material.dispose(); } });
   }
@@ -203,6 +204,7 @@ export class RigBody {
   update(d, world, visible, dt) {
     this.group.visible = visible;
     if (!visible) return;
+    if (d.dead && world.fisica?.bicho(this, d)) { this.pontos(d); return; } // caiu: quem manda nos ossos é a física (tombo.js)
     const sp = d.sp, k = this.scale * d.scale;
     const fx = Math.cos(d.a), fy = Math.sin(d.a);
     const v = d.speed / d.scale;
@@ -304,15 +306,20 @@ export class RigBody {
       for (const u of this.ultima) u[1].copy(u[0].quaternion);
     }
     this.root.updateMatrixWorld(true);
-    // pontos no mundo: boca (mordida), quadril e peito (empurrar o jogador)
+    this.pontos(d);
+    // dentro d'água o corpo empurra ondas (quem desenha é a frente de águas)
+    if (!sp.cave && d.speed > 6 && gC < 1.5 && d.z < 14 && !(d.jz > 6)) tocaAgua(d.x, d.y, sp.onda || 25, clamp(v / sp.run + 0.15, 0, 1));
+  }
+
+  /** Pontos no mundo: boca (mordida), quadril e peito (empurrar o jogador). */
+  pontos(d) {
+    const k = this.scale * d.scale;
     const w = (b) => b.getWorldPosition(_v);
     const toGame = (p) => [p.x, p.z, p.y];
     const head = this.neck[this.neck.length - 1];
     if (head) d.mouth = toGame(w(head));
     d.pelvis = toGame(w(this.bones.Spine_0 || this.bones.Root));
     d.chest = toGame(w(this.neck[0] || this.bones.Spine_1 || this.bones.Root));
-    d.bodyR = Math.max(this.height * k * 0.3, sp.corpo || 0); // bicho baixo e comprido: sem o mínimo, o focinho entrava na parede
-    // dentro d'água o corpo empurra ondas (quem desenha é a frente de águas)
-    if (!sp.cave && d.speed > 6 && gC < 1.5 && d.z < 14 && !(d.jz > 6)) tocaAgua(d.x, d.y, sp.onda || 25, clamp(v / sp.run + 0.15, 0, 1));
+    d.bodyR = Math.max(this.height * k * 0.3, this.sp.corpo || 0); // bicho baixo e comprido: sem o mínimo, o focinho entrava na parede
   }
 }
