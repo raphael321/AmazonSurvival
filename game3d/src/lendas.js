@@ -8,6 +8,7 @@ import { mexeMechas } from './mechas.js';
 import { mochila } from './itens.js';
 import { deita } from './catados.js';
 import { marcasPostas } from './pegadas.js';
+import { rochaEntre } from './rocha-bicho.js';
 
 // As lendas da mata como encontros raros. Nenhuma morre: cada uma tem um motivo para vir, um aviso antes e um jeito de
 // se resolver que sai da tradição (fontes em docs/04-bestiario.md). Uma de cada vez, nunca dentro da caverna.
@@ -131,6 +132,8 @@ export class Lendas {
   larga() {
     const v = this.vem; if (!v) return; this.conta.livre[v.quem] = this.horas + LENDAS[v.quem].folga * entre(0.8, 1.4); this.vem = null; this.esconde(); if (v.quem === 'curupira') marcasPostas([]); this.incendio.luzes.length = 0; this.incendio.corpoAceso = null; this.som.cobra?.(0, 0);
   }
+  /** Parede, porta fechada ou pedra entre ele e quem joga: o golpe não passa, como o dos bichos. */
+  tapado(d, x = d.x, y = d.y, z = (d.z || 0) + 60) { const p = this.player, w = this.world; return !!w.parede?.(p, { x, y, z: z - 30 }) || rochaEntre(w, [p.x, p.y, (p.z || 0) + 55], [x, y, z]); }
   mostra(quem, sim) { const c = this.corpos[quem]; if (c.group.visible !== sim) { c.group.visible = sim; c.pes = c.rastro = null; if (c.chamas) c.chamas.visible = sim; } }
 
   // ---------- por quadro ----------
@@ -264,7 +267,7 @@ export class Lendas {
       } else { rumo = Math.atan2(uy - d.y, ux - d.x); veloc = dl < 330 ? B.veloc * 0.82 : B.veloc; ergue = dp < 420 ? 0.85 : 0.35; boca = dp < 200 ? 0.95 : 0.2; }
       v.giro0 ||= Math.random() < 0.5 ? 1 : -1;
       encara = !cego && dp < 650 ? 1 : 0.3; if (!cego && !naAgua) d.olha = clamp(dif(d.a, paraMim), -0.9, 0.9);
-      const h = C.cabeca || C.Pt[0]; if (Math.hypot(h.x - p.x, h.z - p.y) < 50 && Math.abs(h.y - (p.z + 45)) < 80 && !(v.recua > 0) && !cego) {
+      const h = C.cabeca || C.Pt[0]; if (Math.hypot(h.x - p.x, h.z - p.y) < 50 && Math.abs(h.y - (p.z + 45)) < 80 && !(v.recua > 0) && !cego && !this.tapado(d, h.x, h.z, h.y)) {
         v.toques++; v.recua = 2.6; v.fora = d.a + entre(-0.5, 0.5); this.feriu(B.queima, 'Boitatá', Math.cos(paraMim), Math.sin(paraMim), 0.8); for (let i = 0; i < 10; i++) I.fagulha(p.x, p.z + 50, p.y, 0.7);
       }
       if (v.toques >= B.toques || v.t > B.caca) { v.fase = 'vai'; v.t = 0; this.avisa('O Boitatá se fartou e voltou para o rio', '#d8c9a0', 4); }
@@ -324,7 +327,7 @@ export class Lendas {
       if (v.t > TEMPO.grito) { v.fase = 'caca'; v.t = 0; v.proximo = entre(...K.entre); d.estado = 'parado'; v.cd = Math.max(v.cd, 0.4); }
     } else if (f === 'golpe') {
       d.estado = 'golpe'; d.te = v.t; d.anda(dt, v.t < 0.7 ? rumo : null, 40, W); if (!v.zuniu && v.t > 0.66) { v.zuniu = true; this.soa('vento', 0.9, d.x, d.y, 900, 0.6); this.soa('bufo', 0.6, d.x, d.y, 1200); }
-      if (!v.bateu && v.t > TEMPO.toca) { v.bateu = true; if (dp < 128 && frente < 0.95 && !alto) this.feriu(K.garra, 'Mapinguari', dx / (dp || 1), dy / (dp || 1), 1.3); }
+      if (!v.bateu && v.t > TEMPO.toca) { v.bateu = true; if (dp < 128 && frente < 0.95 && !alto && !this.tapado(d)) this.feriu(K.garra, 'Mapinguari', dx / (dp || 1), dy / (dp || 1), 1.3); }
       if (v.t > TEMPO.golpe) { v.fase = 'caca'; v.t = 0; v.zuniu = false; v.cd = 1.1; d.estado = 'parado'; }
     } else if (f === 'cai') {
       d.anda(dt, null, 0, W); d.estado = 'cai'; d.te = v.t; if (!v.baque && v.t > 0.7) { v.baque = true; this.tranco(0.6); this.soa('passada', 1, d.x, d.y, 1600, 0.8); }
