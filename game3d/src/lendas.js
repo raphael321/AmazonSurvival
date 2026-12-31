@@ -79,7 +79,7 @@ export class Lendas {
     this.veu = document.createElement('div'); this.veu.style.cssText = 'position:fixed;inset:0;z-index:3;opacity:0;pointer-events:none;background:radial-gradient(circle at 50% 46%,#fff8e2 0,#ffe2a0 34%,#ff9a36 78%,#c4470c 100%)'; document.body.append(this.veu);
     const C = this.combat, abate = C.aoAbater, tomba = C.aoTombar;
     C.aoAbater = (d) => { abate?.(d); if (!d.sp.cave) this.deve(LENDAS.curupira.bicho[d.kind] || 6); };
-    C.aoTombar = (q, r) => { tomba?.(q, r); this.deve(LENDAS.curupira.arvore); };
+    C.aoTombar = (q, ...resto) => { tomba?.(q, ...resto); this.deve(LENDAS.curupira.arvore); };
     C.outros = () => (this.vem?.quem === 'mapinguari' && this.vem.d && this.vem.fase !== 'longe' ? [this.vem.d] : null);
     this.incendio.aoPegar = (L) => { if (this.incendio.dono === 'gente') this.deve(LENDAS.curupira.fogo * L.length); };
     this.noite.receio = () => (mochila.conta('garra_mapinguari') ? 1.8 : 1);

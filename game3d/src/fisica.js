@@ -58,7 +58,7 @@ export class Fisica {
     this.ladrilhos.set(k, true);
     const cx = (x0 + LADO / 2) * M, cy = (y0 + LADO / 2) * M, r = LADO * M * 0.75;
     for (const p of this.world.streamer.propsNear(cx, cy, r)) if (p.collider && (p.kind === 'tree') && !this.world.cut.has(p.id) && !this.fixos.has(p.id) && !this.fila.some((f) => f.k === p.id)) this.fila.push({ k: p.id, x: p.x, y: p.y, faz: () => this.tronco(p) });
-    for (const b of this.world.physics.bodiesNear(cx, cy, r)) if (b.model.geometry && !this.fixos.has(b.m) && !this.fila.some((f) => f.k === b.m)) this.fila.push({ k: b.m, x: b.m.elements[12], y: b.m.elements[14], faz: () => this.malha(b) }); // a matriz é de um corpo só: serve de chave
+    for (const b of this.world.physics.bodiesNear(cx, cy, r, false)) if (b.model.geometry && !this.fixos.has(b.m) && !this.fila.some((f) => f.k === b.m)) this.fila.push({ k: b.m, x: b.m.elements[12], y: b.m.elements[14], faz: () => this.malha(b) }); // a matriz é de um corpo só: serve de chave
     return true;
   }
   /** Madeira e trouxa boiam. Altura (no jogo) da peça parada na água de agora; null se ela afunda. */
@@ -85,7 +85,7 @@ export class Fisica {
   /** Pedra, tronco caído ou construção, com a forma dela. As grandes (pedra de escalar: 42 mil triângulos) entram em pedaços de 3 m, um pouco por quadro. */
   malha(b) {
     const g = b.model.geometry, a = g.attributes.position, n = (g.index || a).count, L = [], poe = (v, t) => L.push(this.mundo.createCollider(RAPIER.ColliderDesc.trimesh(v, t).setFriction(0.8).setCollisionGroups(grupo(CHAO, 0xffff))));
-    this.fixos.set(b.m, L); const v = new Float32Array(a.count * 3), t = g.index?.array, no = (i) => (t ? t[i] : i);
+    this.fixos.set(b.m, L); const v = new Float32Array(a.count * 3), t = g.index?.array.slice(), no = (i) => (t ? t[i] : i);
     const leva = (i) => { _v.fromBufferAttribute(a, i).applyMatrix4(b.m); v[i * 3] = _v.x / M; v[i * 3 + 1] = _v.y / M; v[i * 3 + 2] = _v.z / M; };
     if (n <= 12000) { for (let i = 0; i < a.count; i++) leva(i); poe(v, Uint32Array.from({ length: n }, (_, i) => no(i))); return null; }
     return (function* () {

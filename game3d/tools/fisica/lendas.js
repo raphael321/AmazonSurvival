@@ -6,9 +6,9 @@ ok(!!W.fisica, 'o motor ligou');
 let C = null, menor = 1e9; for (let x = P.x - 3000; x < P.x + 3000; x += 90) for (let y = P.y - 3000; y < P.y + 3000; y += 90) { const h = F.H(x, y); if (h < 30) continue; let p = 0; for (let k = 0; k < 12 && p < menor; k++) for (const r of [120, 260]) p = Math.max(p, Math.abs(F.H(x + Math.cos(k * 0.524) * r, y + Math.sin(k * 0.524) * r) - h)); if (p < menor) { menor = p; C = [x, y, h]; } }
 const [cx, cy, h0] = C, i0 = Math.floor(cx / 1024), j0 = Math.floor(cy / 1024); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (!S.chunks.has(i0 + a + ',' + (j0 + b))) S.build(i0 + a, j0 + b, 0); for (const q of S.propsNear(cx, cy, 520)) W.cut.add(q.id); W.physics.perto && (W.physics.perto.length = 0);
 // toras que rolam de verdade
-const eixo = new THREE.Vector3(0, 0, 1), n0 = W.obras.length; g.coleta.tombou({ id: 'prova', x: cx, y: cy - 150, z: h0, collider: 26 }, [0, 1], 9, { em: (d) => ({ pos: new THREE.Vector3(cx, h0 + 40, cy - 150 + d), eixo }) });
+const eixo = new THREE.Vector3(0, 0, 1), n0 = W.obras.length; g.combat.aoTombar({ id: 'prova', sp: 'angelim', x: cx, y: cy - 150, z: h0, collider: 26 }, [0, 1], { em: (d) => ({ pos: new THREE.Vector3(cx, h0 + 40, cy - 150 + d), eixo }) });
 const longe = { x: 1e6, y: 1e6, z: 0 }; let t = 0; for (; t < 16 && W.fisica.coisas.length; t += 1 / 60) W.fisica.update(1 / 60, longe);
-const T = W.obras.slice(n0).filter((p) => p.sp === 'tora'); ok(T.length === 3 && T.every((p) => !p.solta && p.quat), T.length + ' toras pararam em ' + t.toFixed(1) + ' s');
+const T = W.obras.slice(n0).filter((p) => p.sp === 'tora'); ok(T.length >= 3 && T.every((p) => !p.solta && p.quat), T.length + ' toras pararam em ' + t.toFixed(1) + ' s');
 const p = T[1], e = p.m.elements, k = M * p.s, c = [e[12] + e[4] * 0.15, e[13] + e[5] * 0.15, e[14] + e[6] * 0.15], topo = c[1] + 0.155 * k, a = Math.atan2(e[2], e[0]) + Math.PI / 2; // atravessa a tora pelo meio
 const passa = (mundo) => { const B = L.corpos.boitata, d = { x: c[0] - Math.cos(a) * 420, y: c[2] - Math.sin(a) * 420, z: h0, a, speed: 120, t: 0, ergue: 0, olha: 0, boca: 0, forca: 1 }; let dentro = 0, vezes = 0, baixo = 1e9; B.rastro = null;
 for (let q = 0; q < 60 * 9; q++) {

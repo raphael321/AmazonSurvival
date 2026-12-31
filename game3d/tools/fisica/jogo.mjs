@@ -29,15 +29,7 @@ try {
   await entra(); const p0 = await programas(); await p.evaluate(() => { window.__pr = new Set(__game.renderer.info.programs.map((q) => q.cacheKey)); }); ok(sem || await p.evaluate(() => !!__game.world.fisica), 'o motor ligou com a política de segurança apertada'); await p.waitForTimeout(1500);
   if (cena === 'custo') { // quanto pesa montar o chão da física em volta de uma queda, sem desenhar
     await desenha(false); await p.waitForTimeout(1500);
-    const r = await p.evaluate(() => {
-      const g = __game, F = g.world.fisica, P = g.player, S = [], pecas = [], ladr = [], filas = [];
-      const mede = (n, k) => { const u = F[n].bind(F); F[n] = (...a) => { const t = performance.now(), antes = F.fixos.size, v = u(...a); if (F.fixos.size !== antes || n === 'ladrilho') (k === 'l' ? ladr : pecas).push([Math.round((performance.now() - t) * 10) / 10, n, a[0]?.model?.geometry?.index?.count / 3 || 0, a[0]?.model?.name || a[0]?.p?.sp || '']); return v; }; };
-      mede('ladrilho', 'l'); mede('malha'); mede('tronco');
-      for (let k = 0; k < 24; k++) { const a = k * 2.4, d = 120 * Math.sqrt(k), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d; F.limpa(); F.novo(); F.ladrilho(Math.floor(x / 48 / 16), Math.floor(y / 48 / 16)); const f = []; while (F.fila?.length) { const t = performance.now(); F.andaFila(); f.push(Math.round((performance.now() - t) * 10) / 10); } filas.push(f); const t = performance.now(); F.mundo.step(); const t1 = performance.now(); F.mundo.step(); S.push([Math.round((t1 - t) * 10) / 10, Math.round((performance.now() - t1) * 10) / 10]); }
-      F.limpa(); return { ladr: ladr.map((q) => q[0]), filas, passo: S, pecas: pecas.sort((a, b) => b[0] - a[0]).slice(0, 14), n: pecas.length };
-    });
-    console.log(JSON.stringify(r));
-    // três árvores de verdade, uma depois da outra: que parte dos quadros lentos pesa
+    // três árvores de verdade, uma depois da outra: que parte dos quadros lentos pesa. Vem antes de tudo: com o jogo frio, como para quem joga
     const L = await p.evaluate(async () => {
       const g = __game, F = g.world.fisica, P = g.player, lentos = []; let pilha = {};
       for (const n of ['novo', 'ladrilho', 'andaFila', 'passo', 'malha', 'tronco', 'solta', 'limpa']) { const u = F[n].bind(F); F[n] = (...a) => { const t = performance.now(), v = u(...a); pilha[n] = Math.round(((pilha[n] || 0) + performance.now() - t) * 10) / 10; return v; }; }
@@ -49,6 +41,14 @@ try {
       return lentos;
     });
     for (const l of L) console.log('  ', JSON.stringify(l));
+    const r = await p.evaluate(() => {
+      const g = __game, F = g.world.fisica, P = g.player, S = [], pecas = [], ladr = [], filas = [];
+      const mede = (n, k) => { const u = F[n].bind(F); F[n] = (...a) => { const t = performance.now(), antes = F.fixos.size, v = u(...a); if (F.fixos.size !== antes || n === 'ladrilho') (k === 'l' ? ladr : pecas).push([Math.round((performance.now() - t) * 10) / 10, n, a[0]?.model?.geometry?.index?.count / 3 || 0, a[0]?.model?.name || a[0]?.p?.sp || '']); return v; }; };
+      mede('ladrilho', 'l'); mede('malha'); mede('tronco');
+      for (let k = 0; k < 24; k++) { const a = k * 2.4, d = 120 * Math.sqrt(k), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d; F.limpa(); F.novo(); F.ladrilho(Math.floor(x / 48 / 16), Math.floor(y / 48 / 16)); const f = []; while (F.fila?.length) { const t = performance.now(); F.andaFila(); f.push(Math.round((performance.now() - t) * 10) / 10); } filas.push(f); const t = performance.now(); F.mundo.step(); const t1 = performance.now(); F.mundo.step(); S.push([Math.round((t1 - t) * 10) / 10, Math.round((performance.now() - t1) * 10) / 10]); }
+      F.limpa(); return { ladr: ladr.map((q) => q[0]), filas, passo: S, pecas: pecas.sort((a, b) => b[0] - a[0]).slice(0, 14), n: pecas.length };
+    });
+    console.log(JSON.stringify(r));
   }
   if (cena === 'arvore') {
   // a árvore mais perto do tamanho comum, com lugar para cair
@@ -67,7 +67,7 @@ try {
   await filma('onca', [0.1, 0.35, 0.6, 1.0, 3.5]);
   const c = await p.evaluate(() => { const g = __game; Object.assign(g.player, { x: __o.pelvis[0], y: __o.pelvis[1] - 60 }); const k = g.vida.carcaca(); return { corta: !!k, tombo: !!__o.tombo, resta: __o.carneResta }; }); ok(c.corta && (sem || c.tombo), 'a onça caiu e dá para cortar a carne ' + JSON.stringify(c));
   }
-  await foto('fim'); console.log('   programas da placa: abertura', p0, 'agora', await programas()); for (const t of await p.evaluate(() => __game.renderer.info.programs.filter((q) => !__pr.has(q.cacheKey)).map((q) => q.name + ' ' + q.cacheKey.replace(/\s+/g, ' ').slice(-400)))) console.log('   shader novo:', t);
+  if (cena !== 'custo') await foto('fim'); console.log('   programas da placa: abertura', p0, 'agora', await programas()); for (const t of await p.evaluate(() => __game.renderer.info.programs.filter((q) => !__pr.has(q.cacheKey)).map((q) => q.name + ' ' + q.cacheKey.replace(/\s+/g, ' ').slice(-400)))) console.log('   shader novo:', t);
   ok(await programas() === p0, 'nenhum shader novo depois da abertura');
   if (!sem && cena === 'arvore') { const m = await p.evaluate(() => { const t = [...__ms].sort((a, b) => a - b); return { quadros: t.length, mediana: t[t.length >> 1], p95: t[Math.floor(t.length * 0.95)], max: t.at(-1) }; }); console.log('   custo da física por quadro, ms:', JSON.stringify(m)); }
   if (!sem && cena === 'arvore') {

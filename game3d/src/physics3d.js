@@ -58,7 +58,7 @@ export class Physics {
   }
 
   // corpos com malha perto de um ponto: { model, matrix, inverse, scale }
-  bodiesNear(x, y, r = 260) {
+  bodiesNear(x, y, r = 260, indice = true) { // indice: false para quem só quer a forma (fisica.js); montar o de uma pedra grande custa até 20 ms
     const w = this.world, out = [];
     // caverna: túnel/salão e paredes da boca (não dependem dos modelos do pool)
     const cave = w.cave;
@@ -76,7 +76,7 @@ export class Physics {
         p.phys.inverse = new THREE.Matrix4().copy(p.phys.m).invert();
         p.phys.scale = new THREE.Vector3().setFromMatrixScale(p.phys.m).x;
       }
-      out.push({ model, bvh: bvhFor(model), m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale, ponte: p.bridge || null, madeira: !!(p.tipo || p.bridge || p.sp?.startsWith('tronco')) });
+      out.push({ model, bvh: indice ? bvhFor(model) : null, m: p.phys.m, inv: p.phys.inverse, s: p.phys.scale, ponte: p.bridge || null, madeira: !!(p.tipo || p.bridge || p.sp?.startsWith('tronco')) });
     };
     for (const p of this.solidos(x, y, r + 400)) take(p);
     for (const p of w.extras) take(p);
