@@ -1,5 +1,5 @@
 // As quedas no jogo de verdade, no navegador, com a política de segurança mais apertada que ainda deixa o motor rodar;
-// depois fecha e reabre o jogo salvo. Sem placa é lento: 2 a 4 minutos. Uso: node tools/fisica/jogo.mjs <pasta das fotos> arvore|onca [sem]
+// depois fecha e reabre o jogo salvo. Sem placa é lento: 2 a 4 minutos. Uso: node tools/fisica/jogo.mjs <pasta das fotos> arvore|onca|custo [sem]
 // Uma cena por processo; dá para rodar as duas ao mesmo tempo.
 import { createServer } from 'node:http';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
@@ -27,6 +27,17 @@ const filma = async (n, tempos) => { let i = 0; for (const t of tempos) { await 
 const camera = (x, y, z, dist, a, alt) => p.evaluate(([x, y, z, d, a, alt]) => { const g = __game; g.gameCam.update = () => { g.camera.position.set(x + Math.cos(a) * d, z + alt, y + Math.sin(a) * d); g.camera.lookAt(x, z, y); g.gameCam.target.set(x, z, y); }; }, [x, y, z, dist, a, alt]);
 try {
   await entra(); const p0 = await programas(); await p.evaluate(() => { window.__pr = new Set(__game.renderer.info.programs.map((q) => q.cacheKey)); }); ok(sem || await p.evaluate(() => !!__game.world.fisica), 'o motor ligou com a política de segurança apertada'); await p.waitForTimeout(1500);
+  if (cena === 'custo') { // quanto pesa montar o chão da física em volta de uma queda, sem desenhar
+    await desenha(false); await p.waitForTimeout(1500);
+    const r = await p.evaluate(() => {
+      const g = __game, F = g.world.fisica, P = g.player, S = [], pecas = [], ladr = [], filas = [];
+      const mede = (n, k) => { const u = F[n].bind(F); F[n] = (...a) => { const t = performance.now(), antes = F.fixos.size, v = u(...a); if (F.fixos.size !== antes || n === 'ladrilho') (k === 'l' ? ladr : pecas).push([Math.round((performance.now() - t) * 10) / 10, n, a[0]?.model?.geometry?.index?.count / 3 || 0, a[0]?.model?.name || a[0]?.p?.sp || '']); return v; }; };
+      mede('ladrilho', 'l'); mede('malha'); mede('tronco');
+      for (let k = 0; k < 24; k++) { const a = k * 2.4, d = 120 * Math.sqrt(k), x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d; F.limpa(); F.novo(); F.ladrilho(Math.floor(x / 48 / 16), Math.floor(y / 48 / 16)); const f = []; while (F.fila?.length) { const t = performance.now(); F.andaFila(); f.push(Math.round((performance.now() - t) * 10) / 10); } filas.push(f); const t = performance.now(); F.mundo.step(); const t1 = performance.now(); F.mundo.step(); S.push([Math.round((t1 - t) * 10) / 10, Math.round((performance.now() - t1) * 10) / 10]); }
+      F.limpa(); return { ladr: ladr.map((q) => q[0]), filas, passo: S, pecas: pecas.sort((a, b) => b[0] - a[0]).slice(0, 14), n: pecas.length };
+    });
+    console.log(JSON.stringify(r));
+  }
   if (cena === 'arvore') {
   // a árvore mais perto do tamanho comum, com lugar para cair
   const q = await p.evaluate(() => { const g = __game, P = g.player; g.dinos.todos.forEach((d) => { d.x += 1e5; }); const L = g.world.streamer.propsNear(P.x, P.y, 1500).filter((q) => q.kind === 'tree' && ['angelim', 'matamata', 'ipe', 'embauba'].includes(q.sp.replace('2', '')) && g.world.field.H(q.x, q.y) > 15).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0]; Object.assign(P, { x: L.x - 60, y: L.y, z: g.world.groundZ(L.x - 60, L.y), vx: 0, vy: 0, angle: 0 }); return { id: L.id, sp: L.sp, x: L.x, y: L.y, z: L.z }; });

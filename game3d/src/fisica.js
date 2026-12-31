@@ -28,7 +28,7 @@ export class Fisica {
 
   /** o: { scene, som(nome, volume, tom), impactos, tranco(f), camera } */
   constructor(world, o) {
-    Object.assign(this, { world, o, R: RAPIER, coisas: [], ladrilhos: new Map(), fixos: new Map(), acc: 0, vazio: 0, ms: 0, passos: 0 });
+    Object.assign(this, { world, o, R: RAPIER, coisas: [], ladrilhos: new Map(), fixos: new Map(), fila: [], acc: 0, vazio: 0, ms: 0, passos: 0 });
     this.mundo = null;
   }
 
@@ -45,10 +45,10 @@ export class Fisica {
     for (let i = 0; i < 8; i++) { const b = W.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(i * 0.4, 0.4, 0)); W.createCollider(RAPIER.ColliderDesc.convexHull(P), b); if (i) W.createImpulseJoint(i % 2 ? RAPIER.JointData.revolute({ x: 0.2, y: 0, z: 0 }, { x: -0.2, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }) : RAPIER.JointData.generic({ x: 0.2, y: 0, z: 0 }, { x: -0.2, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 7), L[i - 1], b, true); L.push(b); }
     for (let i = 0; i < 60; i++) W.step(); this.limpa();
   }
-  limpa() { this.mundo?.free(); this.mundo = null; this.ladrilhos.clear(); this.fixos.clear(); }
+  limpa() { this.mundo?.free(); this.mundo = null; this.ladrilhos.clear(); this.fixos.clear(); this.fila.length = 0; }
 
   // ---------- o que não se move ----------
-  /** Chão, troncos, pedras e construções do ladrilho (i, j). */
+  /** Chão do ladrilho (i, j), na hora; troncos, pedras e construções entram na fila: tudo num quadro só dava um tranco. */
   ladrilho(i, j) {
     const k = i + ',' + j; if (this.ladrilhos.has(k)) return false;
     const n = CELULAS, h = new Float32Array((n + 1) ** 2), F = this.world.field, x0 = i * LADO, y0 = j * LADO, d = LADO / n;
@@ -56,9 +56,18 @@ export class Fisica {
     this.mundo.createCollider(RAPIER.ColliderDesc.heightfield(n, n, h, { x: LADO, y: 1, z: LADO }).setTranslation(x0 + LADO / 2, 0, y0 + LADO / 2).setFriction(0.9).setCollisionGroups(grupo(CHAO, 0xffff)));
     this.ladrilhos.set(k, true);
     const cx = (x0 + LADO / 2) * M, cy = (y0 + LADO / 2) * M, r = LADO * M * 0.75;
-    for (const p of this.world.streamer.propsNear(cx, cy, r)) if (p.collider && (p.kind === 'tree') && !this.world.cut.has(p.id) && !this.fixos.has(p.id)) this.tronco(p);
-    for (const b of this.world.physics.bodiesNear(cx, cy, r)) this.malha(b);
+    for (const p of this.world.streamer.propsNear(cx, cy, r)) if (p.collider && (p.kind === 'tree') && !this.world.cut.has(p.id) && !this.fixos.has(p.id) && !this.fila.some((f) => f.k === p.id)) this.fila.push({ k: p.id, x: p.x, y: p.y, faz: () => this.tronco(p) });
+    for (const b of this.world.physics.bodiesNear(cx, cy, r)) {
+      const T = b.model.geometry, grande = T && (T.index || T.attributes.position).count > 12000, c = grande ? T.uuid + k : b.m; // a boca da caverna tem 36 mil triângulos: só entra o pedaço deste ladrilho
+      if (T && !this.fixos.has(c) && !this.fila.some((f) => f.k === c)) this.fila.push({ k: c, x: grande ? cx : b.m.elements[12], y: grande ? cy : b.m.elements[14], faz: () => this.malha(b, c, grande && [x0, y0]) });
+    }
     return true;
+  }
+  /** Um pouco da fila, do mais perto do que se move para o mais longe. */
+  andaFila(teto = 1.5) {
+    const F = this.fila, c = this.coisas[0]?.corpos[0]?.p1; if (!F.length) return; const t0 = performance.now();
+    if (c) { const d = (f) => (f.x - c.x * M) ** 2 + (f.y - c.z * M) ** 2; F.sort((a, b) => d(b) - d(a)); }
+    do F.pop().faz(); while (F.length && performance.now() - t0 < teto);
   }
   tronco(p) {
     const L = []; this.fixos.set(p.id, L);
@@ -67,15 +76,23 @@ export class Fisica {
     C.sort((a, b) => b[2] - a[2]);
     for (const [x, y, r] of C.slice(0, 6)) L.push(this.mundo.createCollider(RAPIER.ColliderDesc.cylinder(4, r / M).setTranslation(x / M, p.z / M + 3, y / M).setFriction(0.7).setCollisionGroups(grupo(CHAO, 0xffff))));
   }
-  malha(b) {
-    const k = b.m; if (this.fixos.has(k) || !b.model.geometry) return; // a matriz é de um corpo só: serve de chave
+  /** canto: só os triângulos do ladrilho que começa ali (metros), com folga. */
+  malha(b, k, canto) {
     const g = b.model.geometry, a = g.attributes.position, v = new Float32Array(a.count * 3);
     for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(b.m).divideScalar(M); v[i * 3] = _v.x; v[i * 3 + 1] = _v.y; v[i * 3 + 2] = _v.z; }
-    const t = g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: a.count }, (_, i) => i);
-    this.fixos.set(k, [this.mundo.createCollider(RAPIER.ColliderDesc.trimesh(v, t).setFriction(0.8).setCollisionGroups(grupo(CHAO, 0xffff)))]);
+    let t = g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: a.count }, (_, i) => i), V = v; this.fixos.set(k, []);
+    if (canto) {
+      const novo = new Int32Array(a.count).fill(-1), P = [], T = [], fora = (A, B, C, e, m) => { const n = Math.min(v[A + e], v[B + e], v[C + e]), x = Math.max(v[A + e], v[B + e], v[C + e]); return x < m - 1 || n > m + LADO + 1; };
+      for (let i = 0; i < t.length; i += 3) {
+        const A = t[i] * 3, B = t[i + 1] * 3, C = t[i + 2] * 3; if (fora(A, B, C, 0, canto[0]) || fora(A, B, C, 2, canto[1])) continue;
+        for (const q of [A, B, C]) { const n = q / 3; if (novo[n] < 0) { novo[n] = P.length / 3; P.push(v[q], v[q + 1], v[q + 2]); } T.push(novo[n]); }
+      }
+      if (!T.length) return; V = new Float32Array(P); t = new Uint32Array(T);
+    }
+    this.fixos.set(k, [this.mundo.createCollider(RAPIER.ColliderDesc.trimesh(V, t).setFriction(0.8).setCollisionGroups(grupo(CHAO, 0xffff)))]);
   }
   /** O que era fixo e vai cair deixa de ser parede. */
-  arranca(k) { for (const c of this.fixos.get(k) || []) this.mundo?.removeCollider(c, true); this.fixos.delete(k); }
+  arranca(k) { this.fila = this.fila.filter((f) => f.k !== k); for (const c of this.fixos.get(k) || []) this.mundo?.removeCollider(c, true); this.fixos.delete(k); }
 
   // ---------- o que se move ----------
   corpo(desc, coisa) {
@@ -178,7 +195,7 @@ export class Fisica {
     if (this.saindo.length) this.saindo = this.saindo.filter((s) => s.o.parent);
     if (!this.coisas.length) { this.ms = 0; if (this.mundo && (this.vazio += dt) > 5) this.limpa(); return; }
     const t0 = performance.now(); this.vazio = 0;
-    this.acc = Math.min(this.acc + dt, PASSO * 3); // quadro lento: a queda atrasa um pouco em vez de pesar mais
+    this.andaFila(); this.acc = Math.min(this.acc + dt, PASSO * 3); // quadro lento: a queda atrasa um pouco em vez de pesar mais
     while (this.acc >= PASSO) { this.acc -= PASSO; this.passo(player); }
     this.k = this.acc / PASSO;
     for (const C of [...this.coisas]) {
