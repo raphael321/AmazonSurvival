@@ -518,6 +518,26 @@ function interact() {
   a?.faz(inv.vazia ? null : inv.id);
 }
 // o corpo de um bicho abatido não esconde o aviso de um vivo
+// a onça no ataque: rosna enquanto se encolhe (o aviso), urra no salto e ofega se errou. O som vem do lado em que ela está
+let tensao = 0;
+function vozDaOnca() {
+  let arma = 0; const { right } = gameCam.basis();
+  for (const d of dinos.list) {
+    if (!d.sp.aviso || d.voz === d.state) continue;
+    const dx = d.x - player.x, dy = d.y - player.y, l = Math.hypot(dx, dy) || 1, v = Math.max(0, 1 - Math.max(0, l - 150) / 900), lado = 0.75 * ((dx * right[0] + dy * right[1]) / l) * Math.min(1, l / 90), tom = 0.95 + Math.random() * 0.1;
+    if (d.voz === 'arma' && d.state !== 'leap') d.cala?.(); // apanhou ou desistiu: o rosnado para ali
+    if (d.state === 'arma') { d.cala = som.toca('rosnado', 0.62 * v, 1, lado); if (montaria.ativo && l < 500) som.toca('latido', 0.5, tom); }
+    else if (d.state === 'leap') som.toca('urro', 0.7 * v, tom, lado);
+    else if (d.voz === 'leap') { som.toca('baque', 0.5 * v, 0.95, lado); if (d.state === 'cansa') d.cala = som.toca('arfa', 0.5 * v, 1, lado); }
+    else if (d.voz === 'cansa') d.cala?.();
+    d.voz = d.state;
+  }
+  for (const d of dinos.list) if (d.sp.aviso && (d.state === 'arma' || d.state === 'leap') && Math.hypot(d.x - player.x, d.y - player.y) < 700) arma = 1;
+  tensao = arma; // a mata se cala na hora do bote
+}
+const _olho = new THREE.Vector3();
+/** De que lado da tela o bicho está, quando não está à frente de quem olha. */
+const deOnde = (d) => { const c = camera.getWorldDirection(_olho), a = Math.atan2(d.y - player.y, d.x - player.x) - Math.atan2(c.z, c.x), g = Math.atan2(Math.sin(a), Math.cos(a)); return Math.abs(g) < 0.45 ? '' : Math.abs(g) > 2.2 ? ' de trás' : g > 0 ? ' da direita' : ' da esquerda'; };
 function vivoPerto(r) {
   let m = null;
   for (const d of dinos.list) { if (d.dead || Math.abs((d.z || 0) - player.z) > 300) continue; const l = Math.hypot(d.x - player.x, d.y - player.y); if (l < r) { r = l; m = d; } }
@@ -656,10 +676,7 @@ function update(dt) {
   montaria.acerta();
   avisoLimite = dentroDoMapa(player) | (montado && dentroDoMapa(capy)) ? 2 : Math.max(0, avisoLimite - dt);
   if (avisoLimite === 2 && player.salta) player.salta = null;
-  for (const d of dinos.list) { // rosnado de quem se encolhe para o bote: o aviso que dá tempo de sair do caminho
-    if (d.state === 'arma' && !d.sp.cave && !d.rosnou) som.toca('rosnado', 0.42 * Math.max(0, 1 - Math.max(0, Math.hypot(d.x - player.x, d.y - player.y) - 100) / 700), 0.95 + Math.random() * 0.12); // abaixo do trovão, e mais fraco de longe
-    d.rosnou = d.state === 'arma';
-  }
+  vozDaOnca();
   for (const ev of dinoEvents) {
     // mordida: dano e empurrão; sem vida, acorda de volta no acampamento
     const d = ev.dino, s = toScreen(player.x, player.y, player.z + 95);
@@ -724,17 +741,19 @@ function update(dt) {
   if (!montaria.ativo && inv.id === 'machado' && !inv.vazia && !player.attack && !player.swimming && !player.subsolo) { const q = arvoreAFrente(); if (q) avisos.poe('Clique — cortar', q); }
   // com algo para pegar ao lado, o E é dele e só o Espaço sobe
   if (beira && !player.salta && !vida.ocupado) avisos.poe(uso || (dCapy < 85 && !capy.tamed) || montaria.pode() ? beira.replace(' ou E', '').replace(' · E — subir', '') : beira, beiraOnde);
-  if (cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
+  const noBote = dinos.list.find((d) => !d.dead && ['arma', 'leap', 'cansa'].includes(d.state) && Math.abs((d.z || 0) - player.z) < 300 && Math.hypot(d.x - player.x, d.y - player.y) < 700); // passa na frente da cutia que está mais perto e do recado da caverna
+  if (!noBote && cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
-    const d = vivoPerto(700);
-    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar — corra para o lado!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'ronda' ? noite.recado(d, Math.hypot(d.x - player.x, d.y - player.y)) : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca, ouve longe quem corre. Chegue andando.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
+    const d = noBote || vivoPerto(700);
+    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar${deOnde(d)} — ${montaria.ativo ? 'galope' : 'corra'} para o lado!` : d.state === 'cansa' ? `${d.sp.nome} errou o bote e está sem fôlego — ${montaria.ativo ? 'fuja' : 'ataque'} agora!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'ronda' ? noite.recado(d, Math.hypot(d.x - player.x, d.y - player.y)) : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca, ouve longe quem corre. Chegue andando.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
   }
 
   // pescar, descansar e comer: o que tem lugar aparece nele; o recado sem lugar cede a vez ao predador
   const extra = vida.dica();
   if (extra?.onde) avisos.poe(extra.texto, extra.onde);
-  else if (extra && !vivoPerto(700)?.sp.aggressive) hint = extra.texto;
-  if (extra?.fisga) hint = '';
+  else if (extra && !noBote && !vivoPerto(700)?.sp.aggressive) hint = extra.texto;
+  if (extra?.fisga && !noBote) hint = '';
+  if (noBote) avisos.limpa(); // na hora do bote, só o aviso dela na tela
   avisos.poe(hint);
   if (obras.modo || bolsa.aberta) avisos.limpa();
   if (avisoLimite > 0) avisos.poe('Fim do mapa: daqui para a frente a mata não tem passagem');
@@ -821,7 +840,7 @@ function update(dt) {
   chuva.update(dt, world.time, camera, sh, caveLight < 0.4, qualidade.detalhe);
   if (som.ac) {
     const w = waterfall.base || [1e6, 1e6], dx = w[0] - player.x, dy = w[1] - player.y, dq = Math.hypot(dx, dy) || 1, { right } = gameCam.basis();
-    som.update(dt, { gruta: caveLight, susto: noite.perto, queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: montaria.ativo ? capyMesh.body?.quatro?.fase || 0 : playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming && !(montaria.ativo && (capy.swimming || capy.grounded === false)), correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
+    som.update(dt, { gruta: caveLight, susto: Math.max(noite.perto, tensao), queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: montaria.ativo ? capyMesh.body?.quatro?.fase || 0 : playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming && !(montaria.ativo && (capy.swimming || capy.grounded === false)), correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
       piso: world.nivelPoca(player.x, player.y) || world.field.H(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha' });
   }
 }
@@ -922,7 +941,7 @@ scene.add(moldeDeRaiz());
 cargas.push(new Promise((r) => setTimeout(r, 0)).then(() => { som.inicia(); if (tempo.trovao.ctx) tempo.trovao.prepara(); }));
 abertura({
   renderer, scene, camera, alvo: () => pos.ajusta(), cargas, passes: () => pos.passes(camera),
-  ensaio: (n) => { world.pool.ensaio = n; world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
+  ensaio: (n) => { world.pool.ensaio = n; combat.ensaia(n); world.pool.view.x = 1e9; campfire.ensaio = n === 2; if (n === 2) pinta = true; return Math.min(world.pool.ensaiados, sombrasDoEnsaio < 3 ? 4 : 9); }, // só termina (5) depois de três mapas de sombra completos: com um só, às vezes faltava um shader, que nascia na caverna
 }).then(() => {
   aberto = pinta = true; dinos.segura = false;
   // em computador lento a abertura desiste de esperar antes de tudo carregar; quem tem lugar salvo fica nele até o chão existir
