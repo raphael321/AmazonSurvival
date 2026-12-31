@@ -12,8 +12,9 @@ import { tocaAgua, respingaAgua } from './toque-agua.js';
 // Uma canoa largada não sai do lugar: sobe e desce com o rio e, se a água for embora, assenta na lama.
 
 const M = 48, G = CASCO.meio * M, CALA = CASCO.cala * M;
-const PONTOS = [-0.93, -0.62, -0.31, 0, 0.31, 0.62, 0.93]; // onde a quilha pode tocar o chão, em frações do meio comprimento
+const PONTOS = [-0.98, -0.86, -0.7, -0.5, -0.34, -0.17, 0, 0.17, 0.34, 0.5, 0.7, 0.86, 0.98]; // onde a quilha pode tocar o chão, em frações do meio comprimento
 const SENTADO = 56; // da quilha ao alto da cabeça de quem rema
+const AFUNDA = 2; // quanto a quilha marca a areia, em unidades (4 cm)
 const CORPO = [[-0.9, 8], [-0.5, 14], [0, 17], [0.5, 14], [0.9, 8]]; // o casco visto de cima, em círculos: fração, raio
 const ENTRA = 1.55, SAI = 1.25;
 export const RITMO = { calmo: 1.5, forte: 1.08, vel: 120, velForte: 172 }; // segundos por remada; velocidades que elas dão
@@ -73,11 +74,15 @@ export class Canoas {
   /** Boiar ou assentar: a reta mais baixa que não entra no chão nem afunda mais que a cala. */
   plano(c) {
     const L = this.leito(c), agua = RIO.z - CALA - (c.peso || 0); let a, b;
-    a = b = Math.max(agua, Math.min(...L));
-    for (let n = 0; n < 14; n++) PONTOS.forEach((t, i) => { const p = (t + 1) / 2, q = 1 - p, v = L[i] - (b * q + a * p); if (v > 0) { const e = v / (p * p + q * q); a += e * p; b += e * q; } });
+    [a, b] = this.ergue(L, a = Math.max(agua, Math.min(...L)), a);
     // encalhada só de um lado, o outro lado desce até a água
     let toca = 0; /* quanto do peso está no chão */ PONTOS.forEach((t, i) => { const p = (t + 1) / 2; if (L[i] > b * (1 - p) + a * p - 0.6) toca++; });
-    return { a, b, toca: toca ? Math.max(toca / PONTOS.length, Math.min(1, ((a + b) / 2 - agua) / CALA)) : 0, fundo: agua - Math.max(...L) };
+    return { a, b, L, toca: toca ? Math.max(toca / PONTOS.length, Math.min(1, ((a + b) / 2 - agua) / CALA)) : 0, fundo: agua - Math.max(...L) };
+  }
+  /** Levanta a proa (a) e a popa (b) só o bastante para a quilha não ficar sob o chão L. */
+  ergue(L, a, b) {
+    for (let n = 0; n < 14; n++) PONTOS.forEach((t, i) => { const p = (t + 1) / 2, q = 1 - p, v = L[i] - (b * q + a * p); if (v > 0) { const e = v / (p * p + q * q); a += e * p; b += e * q; } });
+    return [a, b];
   }
   /** O assoalho ou a ponte mais baixa por cima do casco: { x, y, z } ou null. */
   debaixo(c) {
@@ -99,7 +104,11 @@ export class Canoas {
       c.vb += (46 * (bico + livre * Math.sin(c.t * 0.9) * 0.004 - c.bico) - 7.5 * c.vb) * h; c.bico += c.vb * h;
       c.vr += (30 * (rola + livre * Math.sin(c.t * 1.1 + 2) * 0.012 - c.rola) - 4.6 * c.vr) * h; c.rola += c.vr * h;
     }
-    c.rola = prende(c.rola, -0.42, 0.42); if (P.toca && c.z < z - 2.5) { c.z = z - 2.5; c.vz = Math.max(0, c.vz); } // nunca atravessa a areia
+    c.rola = prende(c.rola, -0.42, 0.42); 
+    // a mola chega atrasada quando a proa sobe na areia depressa: o casco inteiro, e não só o meio, fica por cima do chão
+    if (teto && z > teto.z - 24) return; // preso debaixo do assoalho, quem manda é ele
+    const h2 = G * Math.sin(c.bico), a0 = c.z + h2, b0 = c.z - h2, [a, b] = this.ergue(P.L.map((v) => v - AFUNDA), a0, b0);
+    if (a - a0 > 1e-3 || b - b0 > 1e-3) { const vira = Math.asin(prende((a - b) / 2 / G, -0.9, 0.9)) - c.bico; c.z = (a + b) / 2; c.bico += vira; c.vz = Math.max(0, c.vz); if (c.vb * vira < 0) c.vb = 0; }
   }
 
   /** Anda com o casco e bate no que houver: troncos, pedras, pontes, barranco. */
@@ -112,8 +121,10 @@ export class Canoas {
       W.empurraDoTronco(e, r, px, py);
       if (corpos.length) { e.z = zs - 20; W.physics.pushOut(e, r, 20 + (i === 1 ? SENTADO : 30), corpos); }
       // barranco: chão mais alto que a borda na frente do casco
-      const alto = F.H(e.x, e.y) - (zs + quilha(s) + 15);
-      if (alto > 0 && F.H(e.x, e.y) > F.H(px, py)) { e.x = px; e.y = py; }
+      // rampa de até 35° ela sobe; mais que isso é parede. Na proa e na popa quem bate é a ponta, não o meio do círculo
+      const anda = 0.7 * Math.hypot(e.x - px, e.y - py), t1 = Math.abs(s) > 0.8 ? Math.sign(s) * 0.98 : s, ponta = (t1 - s) * G, ka = Math.cos(c.ang) * ponta, na = Math.sin(c.ang) * ponta;
+      const chao = F.H(e.x + ka, e.y + na), alto = chao - (c.z + Math.sin(c.bico) * t1 * G + quilha(t1) + AFUNDA + 1.5 + anda);
+      if (alto > 0 && chao > F.H(px + k * ponta, py + n * ponta)) { e.x = px; e.y = py; }
       const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy); if (d < 0.01) return;
       const t = d > 9 ? 9 / d : 1; sx += dx * t; sy += dy * t; sg += (s * G * (k * dy - n * dx)) * t; q++; forte = Math.max(forte, d);
     });
