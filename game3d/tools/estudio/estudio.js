@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { molha, afinaMaterial } from '../../src/real.js';
 import { SKY } from '../../src/sky.js';
 import { uMolhadoBicho } from '../../src/tempo-bicho.js';
-import { SPECIES } from '../../src/dinos.js';
+import { SPECIES, Dino } from '../../src/dinos.js';
 import '../../src/cavelife.js';
 import { loadRigs, RigBody } from '../../src/rigs.js';
 import { SP as CAPI } from '../../src/capivara3d.js';
@@ -49,6 +49,18 @@ cena.add(chao);
 const cam = new THREE.PerspectiveCamera(30, 1, 1, 9000);
 const mundo = { floorAt: () => 0, groundZ: () => 0, groundAt: () => 0, field: { H: () => 50, slope: () => 0 } };
 let rigs;
+
+// o bote inteiro com a IA do jogo: corre, avisa, salta e pousa num chão liso. c.bote = { corre: s até o salto em que o alvo sai de lado, de: distância }
+function investe(c) {
+  const m = { ...mundo, streamer: null, cave: null }, d = new Dino('onca', -(c.bote.de ?? 330), 0, m), P = { x: 0, y: 0, z: 0, hp: 100 }; let t = 0, t0 = null;
+  Object.assign(d, { a: 0, scale: 1, speed: 300, t: 1, id: 1, orbit: 1, home: [0, 0] }); d.setState('charge', 4); d.body = new RigBody(cena, rigs.onca, d.sp); d.body.quatro.fase = 0;
+  while (t < 9) {
+    if (d.state === 'arma') t0 ??= t; if (t0 !== null && t - t0 >= c.t) break;
+    if (c.bote.foge && t0 !== null && t - t0 > 0.3) P.y += Math.min(230, (t - t0 - 0.3) * 900) / 60;
+    d.update(1 / 60, m, P); d.bit = false; d.body.update(d, m, true, 1 / 60); t += 1 / 60;
+  }
+  d.alvoP = P; return d;
+}
 
 function bicho(kind) {
   const sp = kind === 'capivara' ? CAPI : SPECIES[kind];
@@ -101,10 +113,10 @@ window.estudio = {
     celulas.forEach((c, i) => {
       uMolhadoBicho.value = c.molhado || 0;
       molha(c.molhado || 0);
-      const d = ['pirarucu', 'peixe'].includes(c.kind) ? peixe(c.kind) : bicho(c.kind), L = d.sp.length || (c.kind === 'morcego' ? 72 : 96);
+      const d = ['pirarucu', 'peixe'].includes(c.kind) ? peixe(c.kind) : c.bote ? investe(c) : bicho(c.kind), L = d.sp.length || (c.kind === 'morcego' ? 72 : 96);
       Object.assign(d, c.d);
-      if (d.body.quatro) d.body.quatro.fase = 0; // quadros em ordem na folha
-      const dt = 1 / 60, n = Math.round((c.t ?? 1) * 60);
+      if (d.body.quatro && !c.bote) d.body.quatro.fase = 0; // quadros em ordem na folha
+      const dt = 1 / 60, n = c.bote ? 0 : Math.round((c.t ?? 1) * 60);
       for (let k = 0; k < n; k++) {
         d.t += dt;
         d.x += Math.cos(d.a) * d.speed * dt;

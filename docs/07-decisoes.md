@@ -740,3 +740,22 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Peças.** `src/escalada.js` (regras e estados), `src/linha.js` (por onde a corda passa e o desenho dela), `src/pendura.js` (pose), `src/gancho.js`. A passagem pela beirada é a de subir em pedra (`transpor.js` e `salto.js`), e descer por ela é a mesma conta ao contrário.
 - **Provas:** `node tools/estudio/escalada.mjs` (contato, escorregão, limites e trancos nas duas pessoas, em quatro paredes).
 - **Falta:** subir em tronco de árvore; corda pendurada em galho; cair não machuca (o jogo ainda não tem dano de queda); sons da corda são provisórios.
+- **Vista do alto.** Da Pedra da Mata abre-se um corredor sem copas altas até a cachoeira e, da Pedra Alta, até a Pedra do Cipó. Na primeira chegada ao alto a câmera se vira devagar para lá; quem mexe no mouse manda.
+- **Tecla E.** Corda e cipó ganham da planta ao lado (há mato em volta de toda pedra) e perdem do que está solto no chão. O aviso e a ação seguem a mesma ordem.
+- **Interromper.** Mordida, desmaio, voo livre e a volta ao acampamento soltam a corda em qualquer momento da subida. Corda em pleno voo também entra no jogo salvo.
+
+## 2026-12-30 · Bote da onça anunciado e guarda aberta
+
+A onça já parava e rosnava por 0,55 s antes de saltar, mas quase na mesma pose de quando rodeia, e de perto (menos de 2 m) mordia sem aviso nenhum.
+
+- **Aviso (0,85 s, `aviso` em `SPECIES.onca`).** Peito no chão, anca e cauda erguidas, orelhas para trás, a ponta da cauda chicoteia e as patas de trás pisam no lugar, uma de cada vez. Um instante antes do salto ela para de se mexer. O sapateado antes do bote é de felino de verdade: leões e tigres também fazem (sciencefocus.com, "cats wiggle before pounce").
+- **A onça só morde no salto.** Encostada em você ela também se encolhe primeiro. Os bichos da caverna seguem como estavam.
+- **A mira trava 0,13 s antes do salto** (`TRAVA`). Já correndo de lado, escapa; parado, não.
+- **Sem fôlego (1,5 s, `folego`).** Quem escapa vê a onça derrapar e ofegar de cabeça baixa. Nesse tempo ela não revida e o golpe vale 1,5 vez (`ABERTA`). Se ela acerta, não se cansa. Base: a onça ataca em corrida curta, de 7 a 30 m, e perde o fôlego depressa (San Diego Zoo, ficha da onça).
+- **Golpe durante o aviso desmancha o bote**, como antes.
+- **Som** (`src/voz-onca.js`), criado na hora: rosnado que cresce e corta, urro no salto, ofegar. Vem do lado em que ela está, e a mata se cala. Montado, a capivara late.
+- **No escuro** os olhos dela não piscam e brilham mais enquanto mira.
+- **Recado do pé da tela** diz de que lado ela vem e tira os outros avisos da frente.
+- **Orelhas** ganharam ossos próprios, criados ao carregar o modelo (`poeOrelhas` em `src/pesos.js`). O olho esquerdo estava fora do lugar, atrás do olho pintado: corrigido.
+- **Provas:** `tools/estudio/bote-aviso.mjs` (sem navegador, segundos), `bote.mjs` (muitos lugares do mapa) e `bote-jogo.mjs` (o jogo de verdade, com teclado).
+- **Árvore derrubada sem travar** (`Combat.ensaia`): a que tomba é malha comum, com outra sombra; a primeira derrubada compilava um programa depois da abertura. Agora a abertura já prepara: 134 programas, iguais depois de derrubar as 16 espécies perto do acampamento.
