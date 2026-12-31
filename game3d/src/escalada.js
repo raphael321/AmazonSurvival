@@ -252,7 +252,7 @@ export class Escalada {
   /** Pendurado, a câmera olha para onde se vai: para cima subindo, para baixo descendo. Quem mexe no mouse manda. */
   camera(dt, cam) {
     const O = this.mostra; // primeira vez lá em cima: a câmera se vira devagar para o que se avista
-    if (O) { O.t += dt; if (O.t > 4.5 || this.ativo || cam.idle < 1 || cam.dragging || cam.mode !== 'terceira' || Math.hypot(this.player.vx, this.player.vy) > 40) { if (O.t > 0.3) this.mostra = null; } else { const k = (1 - Math.exp(-dt * 1.3)) * suave(O.t / 0.8); cam.yaw += Math.atan2(Math.sin(O.a - cam.yaw), Math.cos(O.a - cam.yaw)) * k; cam.pitch += (0.16 - cam.pitch) * k; } }
+    if (O && !this.ativo) { O.t += dt; if (O.t > 4.5 || cam.idle < 1 || cam.dragging || cam.mode !== 'terceira' || Math.hypot(this.player.vx, this.player.vy) > 40) { if (O.t > 0.3) this.mostra = null; } else { const k = (1 - Math.exp(-dt * 1.3)) * suave(O.t / 0.8); cam.yaw += Math.atan2(Math.sin(O.a - cam.yaw), Math.cos(O.a - cam.yaw)) * k; cam.pitch += (0.16 - cam.pitch) * k; } }
     if (!this.naCorda || cam.mode !== 'terceira' || cam.idle < 1 || cam.dragging || !this.vai) return;
     cam.pitch += ((this.vai > 0 ? 0.06 : 0.62) - cam.pitch) * (1 - Math.exp(-dt * 0.9));
   }
