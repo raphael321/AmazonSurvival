@@ -55,7 +55,7 @@ function pegadasViradas(pontos) {
   const L = []; let falta = 0, s = 1;
   for (let i = 0; i + 1 < pontos.length; i++) {
     const [x0, y0] = pontos[i], [x1, y1] = pontos[i + 1], l = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
-    for (; falta < l && L.length < PEGADAS; falta += 29) { L.push({ t: 'descalco', x: x0 + Math.cos(a) * falta - Math.sin(a) * 4.5 * s, y: y0 + Math.sin(a) * falta + Math.cos(a) * 4.5 * s, a: a + 0.12 * s, l: s, f: 1, k: 1 }); s = -s; }
+    for (; falta < l && L.length < PEGADAS; falta += 29) { L.push({ t: 'descalco', x: x0 + Math.cos(a) * falta - Math.sin(a) * 4.5 * s, y: y0 + Math.sin(a) * falta + Math.cos(a) * 4.5 * s, a: a + 0.12 * s, l: s, f: 1, k: 1.15 }); s = -s; }
     falta -= l;
   }
   return L;
