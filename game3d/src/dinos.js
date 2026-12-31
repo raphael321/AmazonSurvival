@@ -70,7 +70,7 @@ const SUBIDA = 62; // unidades de altura por segundo ao escalar barranco
 const barrado = (w, x, y, corpo = 20) => (!!w.naRocha && w.naRocha(x, y)) || (!!w.ocupado && w.ocupado(x, y, corpo * 0.7)) || bocaOcupa(w, x, y, corpo * 0.7);
 
 // troncos (pela forma deles, com as sapopemas) e penhascos que chegam a r deste ponto: círculos [x, y, raio, ...]
-function solidos(w, x, y, z, r) {
+export function solidos(w, x, y, z, r) {
   const L = [];
   for (const p of w.streamer.propsNear(x, y, r + 400)) {
     const d = Math.hypot(p.x - x, p.y - y);
@@ -83,10 +83,11 @@ function solidos(w, x, y, z, r) {
 }
 
 export class Dino {
+  /** kind: nome em SPECIES, ou a própria ficha (as lendas, que não entram na população) */
   constructor(kind, x, y, world) {
     this.id = NEXT++;
     this.kind = kind;
-    this.sp = SPECIES[kind];
+    this.sp = SPECIES[kind] || kind;
     this.x = x; this.y = y;
     this.z = world.groundZ(x, y);
     this.a = Math.random() * Math.PI * 2; // direção (rad, no plano)
@@ -453,7 +454,7 @@ export class Dino {
     // e o lado do desvio fica escolhido por um tempo: trocando a cada quadro o bicho tremia parado na margem
     // a onça também desvia dos troncos antes de encostar: rondando devagar, ficava andando no lugar contra a árvore
     const folga = (this.bodyR || 20) * 0.75, T = [];
-    if (this.sp.temeFogo && world.streamer) { const L = solidos(world, this.x, this.y, this.z, 140 * this.scale + folga); for (let i = 0; i < L.length; i += 3) T.push([L[i] - this.x, L[i + 1] - this.y, L[i + 2] + folga]); }
+    if ((this.sp.temeFogo || this.sp.desvia) && world.streamer) { const L = solidos(world, this.x, this.y, this.z, 140 * this.scale + folga); for (let i = 0; i < L.length; i += 3) T.push([L[i] - this.x, L[i + 1] - this.y, L[i + 2] + folga]); }
     const semTronco = (a, look) => { const c = Math.cos(a), s = Math.sin(a); return !T.some(([x, y, r]) => { const k = x * c + y * s; return k > 0 && k < look + r && Math.abs(x * s - y * c) < r && Math.hypot(x - c * Math.min(k, look), y - s * Math.min(k, look)) < r; }); };
     let arvores = T.length > 0;
     const livre = (a, look) => (!arvores || semTronco(a, look)) && (this.sp.temeFogo ? [0.06, 0.3, 0.65, 1] : [0.3, 0.65, 1]).every((k) => this.okGround(world, this.x + Math.cos(a) * look * k, this.y + Math.sin(a) * look * k));

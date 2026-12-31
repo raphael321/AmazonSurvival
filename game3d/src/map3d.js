@@ -151,9 +151,11 @@ export class GameMap {
         if (lugar) { postas.push([lugar[0], lugar[1], w]); g.lineWidth = 3.5; g.strokeText(m.nome, ...lugar); g.fillStyle = '#f4ead2'; g.fillText(m.nome, ...lugar); }
       }
     }
+    if (this.perdido > 0) this.perde(g, S, cfg); // o Curupira embaralhou o caminho
     // jogador: seta na direção em que olha
     const ang = Math.atan2(Math.sin(player.angle), Math.cos(player.angle));
     const r = Math.max(7, S / 32);
+    if (this.perdido > 0.5) return;
     g.save();
     g.translate(S / 2, S / 2);
     g.rotate(ang);
@@ -162,6 +164,13 @@ export class GameMap {
     g.fillStyle = '#e3743b'; g.fill();
     g.lineWidth = 2.5; g.strokeStyle = '#1d1a12'; g.stroke();
     g.restore();
+  }
+
+  /** Perdido na mata: a névoa cobre o papel e a seta some. */
+  perde(g, S, cfg) {
+    const k = Math.min(1, this.perdido), t = performance.now() / 1000; g.fillStyle = `rgba(150,160,146,${0.72 * k})`; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 16; i++) { const x = S * (0.5 + 0.62 * Math.sin(i * 2.4 + t * 0.11)), y = S * (0.5 + 0.62 * Math.cos(i * 1.7 - t * 0.09)), r = S * (0.18 + 0.1 * Math.sin(i * 5.1)), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(206,214,200,${0.5 * k})`); q.addColorStop(1, 'rgba(206,214,200,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    g.fillStyle = `rgba(38,34,24,${0.85 * k})`; g.font = `600 ${Math.round(S * (cfg === BIG ? 0.05 : 0.11))}px "Trebuchet MS",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(cfg === BIG ? 'O caminho se embaralhou' : 'perdido', S / 2, S / 2); g.textAlign = 'left';
   }
 
   update(dt, player) {
