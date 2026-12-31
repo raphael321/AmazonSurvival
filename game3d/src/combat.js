@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { ARREMESSO, GOLPES } from './golpes.js';
+import { ARREMESSO, GOLPES, golpeBaixo } from './golpes.js';
 import { ABERTA } from './dinos.js';
 import { ARVORES } from './flora.js';
 import { Impactos } from './impacto.js';
 import { golpeNaAltura } from './picareta.js';
+import { pancada } from './pancada.js';
 import { mochila } from './itens.js';
 import { icone } from './icones.js';
 import { TIPOS, lanca, malhaDaFlecha, pontoDaMira, voa } from './projetil.js';
@@ -92,7 +93,9 @@ export class Combat {
     this.lancas = []; // arremessadas
     this.minerios = null; // caverna: minerio.js
     this.corpo = () => 'm'; // a altura do golpe da picareta depende do corpo
-    this.aoBater = null; // (tipo) → som e tranco da câmera
+    this.aoBater = null; // (tipo, ponto se for longe, { arma, forte, tranco }) → som e tranco da câmera
+    this.aoFerir = null; // (bicho, { morreu, aberta, dano, x, y }) → a voz e o corpo do bicho
+    this.aoRachar = this.aoBaque = null; // a árvore começa a cair; bate no chão
     this.events = []; // { texto, x, y, z, cor } para os avisos na tela
   }
 
@@ -136,6 +139,7 @@ export class Combat {
       i = 0; G = golpeNaAltura(L, alto ? alto - passo * Math.max(0, 1.4 - alto) * 0.33 : a && a.tipo === 'bicho' ? (a.quem.pelvis[2] - p.z) / 48 : 1.05, this.corpo());
       if (a && a.tipo === 'minerio') a.ang -= Math.asin(Math.min(0.5, (G.lado * 48) / Math.max(30, a.sup)));
     }
+    if (a && a.tipo === 'bicho') G = golpeBaixo(G, id, Math.max(0.17, ((a.quem.pelvis[2] - p.z) / 48) * 0.72)); // a bacia fica perto do lombo; o meio do corpo, mais baixo
     this.ultimo = { t: this.relogio, i, arma: id };
     if (a) ataque.aim = a.ang; // vira para o alvo
     ataque.arma = id;
@@ -176,9 +180,10 @@ export class Combat {
       const cx = ax + (bx - ax) * t, cy = ay + (by - ay) * t, dd = Math.hypot(cx - p.x, cy - p.y);
       if (dd < (d.bodyR || 40) + w.alcance && ((cx - p.x) * fx + (cy - p.y) * fy) / (dd || 1) > 0.1) {
         const n = new THREE.Vector3(p.x - cx, 0, p.y - cy).normalize(), r = (d.bodyR || 40) * 0.75;
-        this.impactos.solta('carne', new THREE.Vector3(cx + n.x * r, Math.min(p.z + 62, d.pelvis[2] + 6), cy + n.z * r), n, new THREE.Vector3(-n.z, 0, n.x), 9, 0.7);
-        if (p.attack && !hitAnimal) { p.attack.bateu = 'carne'; p.attack.para = 0.05; this.aoBater?.('carne'); }
-        this.hitAnimal(d, w.dano, cx, cy, p.z + 120);
+        const onde = new THREE.Vector3(cx + n.x * r, Math.min(p.z + 62, d.pelvis[2] + 6), cy + n.z * r), G = p.attack?.golpe?.nome || '', v = G === 'reves' ? -1 : 1;
+        const { morreu, aberta } = this.hitAnimal(d, w.dano, cx, cy, p.z + 120) || {}, forte = !!(morreu || aberta), F = pancada(this.inv.id, 'carne', forte);
+        this.impactos.solta('carne', onde, n, /estocada/.test(G) ? n : new THREE.Vector3(-n.z * v, 0, n.x * v), F.lascas, forte ? 0.9 : 0.7); // sai para onde a lâmina ia; na estocada, de volta
+        if (p.attack && !hitAnimal) { p.attack.bateu = 'carne'; p.attack.para = F.para; this.aoBater?.('carne', null, { arma: this.inv.id, forte, tranco: F.tranco }); }
         hitAnimal = true;
       }
     }
@@ -196,10 +201,10 @@ export class Combat {
     const c = this.toca(best, p, this.inv.id === 'machado' ? 46 : 58), lado = new THREE.Vector3(-c.normal.z, this.inv.id === 'lanca' ? 0 : -0.55, c.normal.x).normalize();
     this.impactos.solta('madeira', c.ponto, c.normal, lado, w.arvore >= 3 ? 16 : 8); this.impactos.solta('casca', c.ponto, c.normal, lado, 5, 0.7);
     this.impactos.marca(c.ponto, c.normal, lado, this.inv.id === 'lanca' ? 0.35 : w.arvore >= 3 ? 1.25 : 0.95);
-    if (p.attack) { p.attack.bateu = 'duro'; p.attack.para = 0.06; }
-    this.aoBater?.('madeira');
     const T = ARVORES[best.sp];
-    const hp = (this.treeHp.has(best.id) ? this.treeHp.get(best.id) : T.hp) - w.arvore;
+    const hp = (this.treeHp.has(best.id) ? this.treeHp.get(best.id) : T.hp) - w.arvore, F = pancada(this.inv.id, 'duro', hp <= 0);
+    if (p.attack) { p.attack.bateu = 'duro'; p.attack.para = F.para; }
+    this.aoBater?.('madeira', null, { arma: this.inv.id, forte: hp <= 0, tranco: F.tranco });
     this.treeHp.set(best.id, hp);
     if (hp <= 0) {
       this.fell(best, p);
@@ -222,8 +227,8 @@ export class Combat {
     const baixo = new THREE.Vector3(0, -0.6, 0);
     this.impactos.solta('pedra', c.ponto, c.normal, baixo, peca ? 9 : 12, 0.8);
     if (peca) { this.impactos.solta(peca.tipo, c.ponto, c.normal, baixo, 8, 0.8); if (this.minerios.bate(peca)) this.impactos.solta('pedra', c.ponto, c.normal, baixo, 12, 1); }
-    p.attack.bateu = 'duro'; p.attack.para = 0.06;
-    this.aoBater?.('pedra');
+    const F = pancada('picareta', 'duro'); p.attack.bateu = 'duro'; p.attack.para = F.para;
+    this.aoBater?.('pedra', null, { arma: 'picareta', tranco: F.tranco });
     return true;
   }
 
@@ -238,6 +243,8 @@ export class Combat {
       if (this.aoAbater) this.aoAbater(d); else this.inv.carne += carne;
       this.say(`${d.sp.nome} abatido!${this.aoAbater ? '' : ` +${carne} carne`}`, x, y, z, '#9fd16b');
     } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : aberta ? `-${dano} em cheio!` : `-${dano}`, x, y, z, aberta ? '#f2c14e' : '#e2553d');
+    this.aoFerir?.(d, { morreu, aberta, dano, x, y });
+    return { morreu, aberta };
   }
 
   /** Abertura: a árvore que tomba é malha comum, não a instanciada da mata. Uma de cada material, invisível e com a forma mínima, para a sombra dela já nascer pronta. */
@@ -254,7 +261,7 @@ export class Combat {
 
   // árvore cai na direção oposta ao jogador e some depois
   fell(q, p) {
-    this.world.cut.add(q.id);
+    this.world.cut.add(q.id); this.aoRachar?.(q);
     this.world.pool.dirty = true;
     const parts = [];
     this.world.pool.partsOf(q, parts);
@@ -311,7 +318,7 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
     const ctx = this.ctx ||= {
       world: this.world, cena: this.scene, bichos: null, agua: respingaAgua,
       acerta: (d, l, p) => this.hitAnimal(d, Math.round(l.dano), p.x, p.z, p.y + 40),
-      impacto: (tipo, ponto, normal, dir, l) => { this.impactos.solta(tipo, ponto, normal, dir, l.tipo === 'lanca' ? 10 : 6, l.tipo === 'lanca' ? 0.8 : 0.6); this.aoBater?.(tipo, ponto); },
+      impacto: (tipo, ponto, normal, dir, l) => { this.impactos.solta(tipo, ponto, normal, dir, l.tipo === 'lanca' ? 10 : 6, l.tipo === 'lanca' ? 0.8 : 0.6); this.aoBater?.(tipo, ponto, { arma: l.tipo }); },
     };
     ctx.bichos = this.bichos;
     for (const lista of [this.arrows, this.lancas]) for (const l of lista) {
@@ -337,6 +344,7 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
       const k = Math.min(1, f.t / 1.7);
       const ang = (Math.PI / 2 - 0.12) * k * k * k;
       if (f.t > 3.0 && !f.tombou) { f.tombou = true; this.aoTombar?.(f.quem, f.rumo); }
+      if (k === 1 && !f.bateu) { f.bateu = true; this.aoBaque?.(f.quem, f.rumo); }
       const sink = f.t > 3.2 ? (f.t - 3.2) * 60 : 0;
       _q.setFromAxisAngle(f.axis, ang);
       _m.makeTranslation(f.pivot.x, f.pivot.y - sink, f.pivot.z).multiply(_t.makeRotationFromQuaternion(_q)).multiply(new THREE.Matrix4().makeTranslation(-f.pivot.x, -f.pivot.y, -f.pivot.z));

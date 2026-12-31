@@ -157,3 +157,31 @@ export const ARREMESSO = { nome: 'arremesso', toca: 0.62, solta: 0.95, dura: 1.2
   { t: 0.74, b: [0, -0.15, 0.24, 14, 24, 0], p: [34, 34, 2], c: [6, 0], d: [0.06, -0.22, 0.46], l: [0.2, -0.5, 0.84], q: [-0.7, -0.6, 0], e: [0.3, -0.3, -0.1] },
   { t: 0.92, b: [0, -0.12, 0.18, 12, 22, 0], p: [26, 30, 2], d: [0.12, -0.44, 0.3], fd: [-0.1, 0.1, 20] },
 ] };
+
+// ---------- bicho baixo ----------
+// Os golpes foram desenhados na altura do peito de uma pessoa; a onça tem o lombo na altura da coxa. Sem isto, na hora do acerto a lâmina
+// ainda passa meio metro acima dela. O corpo entra no golpe: joelho dobra, tronco cai para a frente, a mão desce e a ponta procura o bicho.
+// Quanto de cada um, medido por tools/estudio/alcance.mjs --calibra: com o meio do corpo a 0,5 m e a 0,2 m, [quanto desce, quanto a lâmina para no que cortou]
+export const DESCE = {
+  'facao corte': [[0.9, 0], [1.35, 0.9]], 'facao reves': [[0.9, 0], [1.45, 0.5]], 'espada talho': [[0.8, 0.1], [1.09, 0.9]], 'espada reves': [[0.95, 0], [1.1, 0.7]],
+  'espada estocada': [[0.7, 0], [1.2, 0]], 'machado racha': [[0.95, 0.8], [1.1, 0.9]], 'lanca estocada baixa': [[-0.28, 0], [0.2, 0]],
+};
+const passa = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const entre = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
+
+/** O mesmo golpe, mirado num corpo cujo meio está a `alto` metros do chão. */
+export function golpeBaixo(G, arma, alto, medida = null) {
+  const D = DESCE[`${arma} ${G.nome}`]; if (!D) return G;
+  const [s, para] = medida || (alto >= 0.5 ? D[0].map((x) => x * passa(1.05, 0.5, alto)) : entre(D[0], D[1], Math.min(1, (0.5 - alto) / 0.3)));
+  if (Math.abs(s) < 0.02) return G;
+  let v = GUARDAS[arma], fim = null; const T = G.toca;
+  const quadros = G.quadros.map((q) => {
+    v = { ...v, ...q };
+    const corpo = s * passa(T - 0.24, T - 0.02, q.t) * (1 - 0.75 * passa(T + 0.14, G.dura * 0.8, q.t)), mao = s * passa(T - 0.13, T, q.t) * (1 - 0.8 * passa(T + 0.02, T + 0.14, q.t)); // depois do acerto o golpe original já desce sozinho
+    const b = v.b.slice(), p = v.p.slice(), c = v.c.slice(); let d = v.d.slice(), l = v.l.slice();
+    b[1] -= 0.27 * corpo; b[3] += 18 * corpo; p[0] += 17 * corpo; c[0] += 13 * corpo; d[1] -= 0.2 * mao; l[1] -= 0.62 * mao;
+    if (Math.abs(q.t - T) < 1e-6) fim = { d, l }; else if (fim && q.t < T + 0.25) { d = entre(d, fim.d, para); l = entre(l, fim.l, para); }
+    const n = Math.hypot(...l); return { ...v, t: q.t, b, p, c, d, l: l.map((x) => x / n) };
+  });
+  return { ...G, quadros };
+}

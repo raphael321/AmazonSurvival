@@ -1,5 +1,6 @@
 import { CLIMA } from './clima.js';
 import { AVISO, arfa, rosna, urra } from './voz-onca.js';
+import { GOLPES_SOM, VOZ } from './voz-golpes.js';
 import { assobia, berra, bufa, chama, chia, pisa } from './voz-lendas.js';
 
 // Som: chuva criada na hora (Web Audio; o trovão está em trovao.js), mais gravações de mata, cachoeira e passos.
@@ -8,7 +9,7 @@ const NOMES = ['amb_fundo', 'amb_corredeira', 'harpia_1', 'harpia_2', ...[1, 2, 
 
 export class Som {
   constructor(base = '') {
-    this.base = base; this.buf = {}; this.volume = 0.8; this.meioPasso = 0;
+    this.base = base; this.buf = {}; this.volume = 0.8; this.efeitos = 1; this.ambiente = 1; this.meioPasso = 0; this.saiu = {}; this.abafado = 0;
     // tudo é montado na abertura (inicia), com o áudio suspenso; o primeiro toque só o libera
     const liga = () => { this.inicia(); this.ac?.resume(); removeEventListener('pointerdown', liga); removeEventListener('keydown', liga); };
     addEventListener('pointerdown', liga);
@@ -24,6 +25,8 @@ export class Som {
     this.geral.gain.value = this.volume;
     const lim = ac.createDynamicsCompressor();
     this.geral.connect(lim).connect(ac.destination);
+    // dois grupos antes do geral: o que acontece (golpes, passos, bichos) e o que está sempre lá (mata, água, chuva, vento, trovão)
+    this.gEfeitos = ac.createGain(); this.gAmbiente = ac.createGain(); this.gEfeitos.connect(this.geral); this.gAmbiente.connect(this.geral);
     // chuva em três camadas: chiado da copa, corpo grave e pingos soltos nas folhas
     const ruido = this.ruido = this.faz(6, 2, (d, sr) => { let a = 0, b = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a = 0.997 * a + w * 0.03; b = 0.96 * b + w * 0.12; c = 0.6 * c + w * 0.3; d[i] = (a * 1.4 + b + c * 0.55) * 0.5; } this.emenda(d, sr); });
     this.chiado = this.laco(ruido, [['highpass', 900], ['lowpass', 7800]]);
@@ -85,14 +88,17 @@ export class Som {
     this.ronco = this.laco(ruido, [['lowpass', 260, 0.6]], 0.55, true);
     this.sopro = this.laco(ruido, [['bandpass', 1300, 0.4]], 0.9, true);
     for (const n of NOMES) this.busca(n);
-    this.aoIniciar?.(ac, this.geral);
+    // golpes, dores e passos: várias versões de cada um, que não se repetem em seguida
+    for (const [n, [s, vezes, f]] of Object.entries(GOLPES_SOM)) this.buf[n] = Array.from({ length: vezes }, (_, i) => this.faz(s, 1, (d, sr) => f(d, sr, 0.93 + (0.14 * i) / Math.max(1, vezes - 1))));
+    this.aoIniciar?.(ac, this.gAmbiente);
   }
 
   async busca(n) {
     try {
       const f = `assets/som/${n}.ogg`, b64 = window.__EMBEDDED_ASSETS?.[f];
       const dados = b64 ? Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer : await (await fetch(this.base + f)).arrayBuffer();
-      this.buf[n] = await this.ac.decodeAudioData(dados);
+      const b = await this.ac.decodeAudioData(dados), m = /^(passo_[a-z]+)_\d+$/.exec(n);
+      if (m) (this.buf[m[1]] ||= []).push(b); this.buf[n] = b;
       if (n === 'amb_fundo') this.mata = this.laco(this.buf[n], []);
       if (n === 'amb_corredeira') this.queda = this.laco(this.buf[n], [], 1, true);
     } catch (e) { console.warn('som não carregou:', n, e); }
@@ -115,22 +121,32 @@ export class Som {
     for (const [tipo, f, q] of filtros) { const x = ac.createBiquadFilter(); x.type = tipo; x.frequency.value = f; if (q) x.Q.value = q; n = n.connect(x); }
     n = n.connect(g);
     if (pan) { g.pan = ac.createStereoPanner(); n = n.connect(g.pan); }
-    n.connect(this.geral);
+    n.connect(this.gAmbiente);
     s.start(0, Math.random() * b.duration * 0.8);
     return g;
   }
 
   /** lado: -1 esquerda, 1 direita. Devolve como calar o som antes do fim. */
   toca(nome, vol, tom = 1, lado = 0) {
-    const b = this.buf[nome];
+    let b = this.buf[nome];
+    if (Array.isArray(b)) { const n = b.length; let i = (Math.random() * n) | 0; if (n > 1 && i === this.saiu[nome]) i = (i + 1 + ((Math.random() * (n - 1)) | 0)) % n; this.saiu[nome] = i; b = b[i]; }
     if (!b || this.ac.state !== 'running') return; // suspenso, os sons se juntariam e sairiam todos de uma vez
     const s = this.ac.createBufferSource(), g = this.ac.createGain();
     s.buffer = b; s.playbackRate.value = tom; g.gain.value = vol;
     let fim = s.connect(g); if (lado) { const p = this.ac.createStereoPanner(); p.pan.value = lado; fim = fim.connect(p); }
-    fim.connect(this.geral);
+    fim.connect(this.gEfeitos);
     s.start();
     return () => { const t = this.ac.currentTime; g.gain.setTargetAtTime(0, t, 0.03); s.stop(t + 0.2); };
   }
+
+  /** Acerto: o som da arma naquele material; sem um próprio, o do material. */
+  golpe(tipo, arma, vol, lado = 0, tom = 1) { const m = tipo === 'terra' ? 'baque' : tipo === 'carne' || tipo === 'pedra' ? tipo : 'madeira', n = `${m}_${arma}`; return this.toca(this.buf[n] ? n : m, vol, tom * (0.97 + Math.random() * 0.06), lado); }
+
+  /** O bicho acusa o golpe, ou morre. */
+  dor(kind, morreu, vol, lado = 0, tom = 1) { const v = VOZ[kind]; vol *= { roedor: 0.45, morcego: 0.35, cobra: 0.55, aranha: 0.5 }[v] || 1; if (v) return this.toca(morreu && this.buf['morte_' + v] ? 'morte_' + v : 'dor_' + v, vol, tom * (0.96 + Math.random() * 0.08), lado); }
+
+  /** A pancada forte abre espaço: a mata baixa por um instante e volta. */
+  abafa(k) { this.abafado = Math.max(this.abafado, Math.min(1, k)); }
 
   /** Fogo no mato: k = quanto se ouve (0 a 1), lado -1..1. */
   fogo(k, lado) {
@@ -149,7 +165,8 @@ export class Som {
   update(dt, o) {
     if (!this.ac || this.ac.state !== 'running') return;
     const c = CLIMA.chuva * (1 - 0.88 * o.gruta), t = this.ac.currentTime, v = (g, x) => g && g.gain.setTargetAtTime(x, t, 0.3);
-    v(this.geral, this.volume);
+    v(this.geral, this.volume); v(this.gEfeitos, this.efeitos ** 2);
+    this.abafado *= Math.exp(-dt * 2.6); this.gAmbiente.gain.setTargetAtTime(this.ambiente ** 2 * (1 - 0.5 * this.abafado), t, 0.06);
     v(this.chiado, 0.34 * c); v(this.corpo, 0.30 * c + 0.05 * o.gruta); v(this.pingos, 0.5 * Math.sqrt(c));
     v(this.mata, (0.55 - 0.3 * c) * (1 - o.gruta) * (1 - 0.75 * (o.susto || 0))); // com a onça por perto os bichos se calam
     const perto = Math.max(0, 1 - o.queda[0] / 2600);
@@ -158,8 +175,8 @@ export class Som {
     // um pé a cada meia volta do ciclo da passada
     const m = Math.floor(o.fase * 2 + 1.96) % 2;
     if (o.andando && m !== this.meioPasso) {
-      const n = { lama: 5, agua: 5, folha: 6 }[o.piso];
-      this.toca(`passo_${o.piso}_${1 + ((Math.random() * n) | 0)}`, (o.correndo ? 0.6 : 0.36) * (0.85 + Math.random() * 0.3), 0.93 + Math.random() * 0.14);
+      const piso = typeof o.piso === 'function' ? o.piso() : o.piso; // só se procura o chão quando o pé chega nele
+      this.toca('passo_' + piso, ({ pedra: 0.8, tabua: 0.95 }[piso] || 1) * (o.correndo ? 0.6 : 0.36) * (0.85 + Math.random() * 0.3), 0.93 + Math.random() * 0.14);
     }
     this.meioPasso = m;
   }

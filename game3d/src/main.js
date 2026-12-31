@@ -240,10 +240,25 @@ if (cave.ready) { // minério: a picareta solta, E recolhe
   cave.minerios.aoCair = (p) => som.toca('pedra', 0.35 * Math.max(0.1, 1 - Math.hypot(p.pos.x - player.x, p.pos.z - player.y) / 700), 0.6);
 }
 player.escolheGolpe = (p, a) => vida.pesca.escolhe(a) || combat.escolhe(p, a);
-combat.aoBater = (tipo, longe) => {
+// de que lado vem o som (-1 a 1) e quanto dele chega, de um ponto do chão
+const ladoDe = (x, y) => { const { right } = gameCam.basis(), dx = x - player.x, dy = y - player.y, l = Math.hypot(dx, dy) || 1; return 0.75 * ((dx * right[0] + dy * right[1]) / l) * Math.min(1, l / 90); };
+const seOuve = (x, y, alcance) => Math.max(0, 1 - Math.hypot(x - player.x, y - player.y) / alcance);
+combat.aoBater = (tipo, longe, { arma, forte, tranco = 0.4 } = {}) => {
   const v = longe ? Math.max(0.1, 1 - longe.distanceTo(camera.position) / 1800) : 1;
-  som.toca(tipo === 'carne' || tipo === 'pedra' ? tipo : tipo === 'terra' ? 'baque' : 'madeira', 0.8 * v, 0.92 + Math.random() * 0.16);
-  if (!longe) gameCam.tranco(tipo === 'carne' ? 0.45 : 0.7);
+  som.golpe(tipo, arma, (forte ? 0.95 : 0.8) * v, longe ? ladoDe(longe.x, longe.z) : 0);
+  if (forte) som.abafa(0.7);
+  if (!longe) gameCam.tranco(tranco);
+};
+combat.aoFerir = (d, { morreu, dano }) => { // o bicho grita e o corpo cede para longe de quem bateu
+  const dx = d.x - player.x, dy = d.y - player.y, l = Math.hypot(dx, dy) || 1;
+  d.recuo = [dx / l, dy / l, Math.min(1, dano / (0.35 * (d.sp.hp || 150)))];
+  d.cala?.(); som.dor(d.kind, morreu, 0.75 * Math.max(0.12, seOuve(d.x, d.y, 1700)), ladoDe(d.x, d.y), 1.05 - 0.1 * ((d.scale || 1) - 0.9) / 0.2);
+};
+combat.aoRachar = (q) => som.toca('rangido', 0.75, 0.97 + Math.random() * 0.06, ladoDe(q.x, q.y));
+combat.aoBaque = (q, [rx, ry]) => { // a copa bate no chão: folha, terra e o tranco que se sente nos pés
+  const k = seOuve(q.x, q.y, 1500), up = new THREE.Vector3(0, 1, 0), ao = new THREE.Vector3(rx, 0, ry);
+  som.toca('tombo', 0.95 * k, 0.95 + Math.random() * 0.1, ladoDe(q.x + rx * 200, q.y + ry * 200)); som.abafa(k); gameCam.tranco(0.9 * k);
+  for (const m of [90, 170, 250, 330]) { const x = q.x + rx * m, y = q.y + ry * m, p = new THREE.Vector3(x, world.groundZ(x, y) + 6, y); if (world.field.A(x, y) < 0) continue; combat.impactos.solta('terra', p, up, ao, 4, 0.9); combat.impactos.solta('folha', p, up, ao, m > 100 ? 8 : 3, 1.2); }
 };
 // mochila, coleta e construção (itens.js, coleta.js, obras.js, bolsa.js)
 baseDosIcones(window.__ASSET_BASE || '');
@@ -431,7 +446,8 @@ const camF = pane.addFolder({ title: 'Câmera e mundo', expanded: false });
 camF.addBinding(gameCam, 'dist', { label: 'distância (3ª pessoa)', min: 160, max: 1200, step: 10 });
 camF.addBinding(gameCam, 'sens', { label: 'sensibilidade do mouse', min: 0.0008, max: 0.006, step: 0.0001 });
 for (const [k, label, max] of [['desfoque', 'desfoque de movimento', 1], ['feixes', 'feixes de sol', 2], ['brilho', 'brilho da lente', 2], ['contraste', 'contraste', 2.2], ['saturacao', 'cor', 1.5]]) camF.addBinding(imagem, k, { label, min: 0, max, step: 0.05 });
-camF.addBinding(som, 'volume', { label: 'volume do som', min: 0, max: 1, step: 0.05 });
+// volumes e tremor ficam salvos com os outros ajustes
+for (const [k, dono, label] of [['volume', som, 'volume do som'], ['efeitos', som, 'golpes, passos e bichos'], ['ambiente', som, 'mata, água e chuva'], ['tremor', gameCam, 'tremor nas pancadas']]) { if (typeof params[k] === 'number') dono[k] = params[k]; camF.addBinding(dono, k, { label, min: 0, max: 1, step: 0.05 }).on('change', (e) => { params[k] = e.value; saveParams(params); }); }
 camF.addBinding(dinos, 'enabled', { label: 'dinossauros' });
 camF.addBinding(params, 'corpo', { label: 'personagem', options: { homem: 'm', mulher: 'f' } }).on('change', () => { saveParams(params); vestePessoa(); });
 // cor da água fica salva junto com os outros ajustes (sem botão: grava sozinho ao mudar)
@@ -497,7 +513,7 @@ function onStrike(p) {
   if (!combat.strike(p) && inv.id === 'tocha') { tocha.encosta(p); return; }
   const dx = capy.x - p.x, dy = capy.y - p.y, d = Math.hypot(dx, dy);
   if (d < 75 && (dx * fx + dy * fy) / (d || 1) > 0.2) {
-    capy.hitBy(p);
+    capy.hitBy(p); som.toca('latido', 0.55, 0.95 + Math.random() * 0.1);
     const [x, y] = toScreen(capy.x, capy.y, capy.z + 55);
     popups.add(x, y, capy.tamed ? 'Ei!' : 'Ela perdeu a confiança', { color: '#f29a4b' });
   }
@@ -591,6 +607,14 @@ function vozDaOnca() {
   }
   for (const d of dinos.list) if (d.sp.aviso && (d.state === 'arma' || d.state === 'leap') && Math.hypot(d.x - player.x, d.y - player.y) < 700) arma = 1;
   tensao = arma; // a mata se cala na hora do bote
+}
+/** Pedra ou tábua embaixo do pé; nada quando é o chão da mata. */
+function pisoFirme() {
+  if (montaria.ativo) return null;
+  if (player.subsolo) return 'pedra';
+  if (player.z < world.groundZ(player.x, player.y) + 4) return null;
+  let alto = -Infinity, b = null; for (const c of world.physics.bodiesNear(player.x, player.y, 60)) { const h = world.physics.alturaEm(c, player.x, player.y, player.z + 24); if (h > alto) { alto = h; b = c; } }
+  return b && alto > player.z - 20 ? (b.madeira ? 'tabua' : 'pedra') : null;
 }
 const _olho = new THREE.Vector3();
 /** De que lado da tela o bicho está, quando não está à frente de quem olha. */
@@ -776,7 +800,7 @@ function update(dt) {
   player.semArma = inv.vazia && !(player.attack && player.attack.golpe === ARREMESSO && !player.attack.hit);
   if (inv.id === 'lanca' && inv.lancas > 0 && !construindo && !semMaos() && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
   const at = player.attack;
-  if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
+  if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', inv.id === 'lanca' ? 0.24 : 0.34, { machado: 0.75, picareta: 0.8, tocha: 0.65, facao: 1.15, lanca: 1.4 }[inv.id] || 0.95); }
   apoiaMao(dt);
   combat.impactos.gruta = player.subsolo;
   combat.update(dt, player);
@@ -912,7 +936,7 @@ function update(dt) {
   if (som.ac) {
     const w = waterfall.base || [1e6, 1e6], dx = w[0] - player.x, dy = w[1] - player.y, dq = Math.hypot(dx, dy) || 1, { right } = gameCam.basis();
     som.update(dt, { gruta: caveLight, susto: Math.max(noite.perto, tensao, lendas.quieto), queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: montaria.ativo ? capyMesh.body?.quatro?.fase || 0 : playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming && !canoas.ativo && !(montaria.ativo && (capy.swimming || capy.grounded === false)), correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
-      piso: world.nivelPoca(player.x, player.y) || world.field.A(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha' });
+      piso: () => pisoFirme() || (world.nivelPoca(player.x, player.y) || world.field.A(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha') });
   }
 }
 
