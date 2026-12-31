@@ -27,7 +27,7 @@ function cabelo({ p, n, pelo, sorte }) {
 }
 
 /** Reforço no alto da testa, onde o cabelo se abre para os dois lados e a pele aparecia. */
-const risca = (q) => { const { p, pelo } = q; if (pelo < 0.1 || p.x < -0.5 || Math.abs(p.z) > 2.2) return null; const r = cabelo(q); if (r && q.sorte() < 0.45) r.dir.set(0.9, 0.5, (q.sorte() - 0.5) * 2.4), (r.compr = 2.2); return r && { ...r, larg: Math.max(r.larg, 0.9), compr: r.compr < 4.5 ? Math.min(r.compr, 2.4) : r.compr, levanta: 0.3 }; };
+const risca = (q) => { const { p, pelo } = q; if (pelo < 0.1 || p.x < -0.5 || Math.abs(p.z) > 2.2) return null; const r = cabelo(q); if (r && q.sorte() < 0.45) r.dir.set(0.9, 0.5, (q.sorte() - 0.5) * 2.4), (r.compr = 1.7); return r && { ...r, larg: Math.max(r.larg, 0.9), compr: r.compr < 4.5 ? Math.min(r.compr, 1.7) : r.compr, levanta: 0.3 }; };
 
 /** Sobrancelha de velho, comprida e desgrenhada, e uns fios brancos no queixo: nascem onde o alfa da cor é baixinho (lendas.py). */
 function branca({ p, pelo, sorte }) {

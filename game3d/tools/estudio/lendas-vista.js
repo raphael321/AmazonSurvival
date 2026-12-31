@@ -24,9 +24,10 @@ export default async ({ G, passa, foto, ok, args }) => {
       // o corpo sozinho, sem nada na frente: a silhueta que ele teria
       const rt = new g.pos.rt.constructor(480, 270), cena = new S.constructor(), pai = C.parent, buf = new Uint8Array(480 * 270 * 4);
       cena.add(C); const antes = g.renderer.getRenderTarget(); g.renderer.setRenderTarget(rt); g.renderer.setClearColor(0, 0); g.renderer.clear(); g.renderer.render(cena, g.camera); g.renderer.readRenderTargetPixels(rt, 0, 0, 480, 270, buf); g.renderer.setRenderTarget(antes); pai.add(C);
-      let inteiro = 0, visivel = 0; for (let y = 0; y < 270; y++) for (let x = 0; x < 480; x++) if (buf[(y * 480 + x) * 4 + 3] > 0) { inteiro++; const i = ((269 - y) * 480 + x) * 4; if (Math.abs(com[i] - sem[i]) + Math.abs(com[i + 1] - sem[i + 1]) + Math.abs(com[i + 2] - sem[i + 2]) > 21) visivel++; } rt.dispose();
-      return { visivel, inteiro };
-    }); const f = r.visivel / Math.max(1, r.inteiro); soma += f; console.log('  ', k, JSON.stringify(e), JSON.stringify(r), 'aparece', Math.round(f * 100) + '%');
+      let inteiro = 0, visivel = 0, boca = 0, bocaVe = 0; const O = g.lendas.corpos.mapinguari.boca, c0 = O.clone().project(g.camera), c1 = O.clone(); c1.y += 18; c1.project(g.camera); const bx = (c0.x + 1) * 240, by = (c0.y + 1) * 135, ry = Math.abs(c1.y - c0.y) * 135, rx = ry * 0.55; // a boca: um oval em volta do meio dela
+      for (let y = 0; y < 270; y++) for (let x = 0; x < 480; x++) if (buf[(y * 480 + x) * 4 + 3] > 0) { const nb = ((x - bx) / rx) ** 2 + ((y - by) / ry) ** 2 < 1; inteiro++; if (nb) boca++; const i = ((269 - y) * 480 + x) * 4; if (Math.abs(com[i] - sem[i]) + Math.abs(com[i + 1] - sem[i + 1]) + Math.abs(com[i + 2] - sem[i + 2]) > 21) { visivel++; if (nb) bocaVe++; } } rt.dispose();
+      return { visivel, inteiro, boca, bocaVe };
+    }); const f = r.visivel / Math.max(1, r.inteiro); soma += f; console.log('  ', k, JSON.stringify(e), JSON.stringify(r), 'aparece', Math.round(f * 100) + '% do corpo,', Math.round((100 * r.bocaVe) / Math.max(1, r.boca)) + '% da boca');
   }
   console.log('média', Math.round((soma / n) * 100) + '%'); await G(() => __game.lendas.larga());
 };

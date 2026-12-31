@@ -54,3 +54,9 @@ export function rochaEntre(world, a, b) {
   }
   return false;
 }
+
+/** Alguma malha sólida (tora caída, pedra, parede, penhasco) corta a linha reta entre dois pontos [x, y, z]? Tronco em pé não conta. */
+export function malhaEntre(world, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz); if (l < 1) return false;
+  return world.physics.bodiesNear((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, l / 2 + 20).some((c) => { const h = bate(c, a[0], a[1], a[2], dx / l, dy / l, dz / l); return !!h && dist(c, h, a[0], a[1], a[2]) < l; });
+}

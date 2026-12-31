@@ -8,7 +8,7 @@ import { mexeMechas } from './mechas.js';
 import { mochila } from './itens.js';
 import { deita } from './catados.js';
 import { marcasPostas } from './pegadas.js';
-import { rochaEntre } from './rocha-bicho.js';
+import { malhaEntre, rochaEntre } from './rocha-bicho.js';
 import { VISTA } from './vista.js';
 
 // As lendas da mata como encontros raros. Nenhuma morre: cada uma tem um motivo para vir, um aviso antes e um jeito de
@@ -329,7 +329,7 @@ export class Lendas {
       // só grita onde a boca aparece: com um tronco na frente, anda de lado até sair de trás dele
       const quer = v.proximo <= 0 && dp < K.grito * 1.15 && dp > 100 && !parado; let passo = rumo;
       if (quer) {
-        const livre = (x, y) => this.aVista(x, y, W.field.H(x, y) + 72, { folga: 20, olhando: false });
+        const c = this.camera.position, olho = [c.x, c.z, c.y], livre = (x, y) => { const h = W.field.H(x, y); return this.aVista(x, y, h + 72, { folga: 20, olhando: false }) && !malhaEntre(W, olho, [x, y, h + 84]) && !malhaEntre(W, olho, [x, y, h + 58]); };
         if ((v.tMira = (v.tMira || 0) - dt) <= 0) { v.tMira = 0.25; v.mira = livre(d.x, d.y); if (!v.mira && !v.ladeia) { const n = rumo + Math.PI / 2; v.ladeia = Math.random() < 0.5 ? 1 : -1; for (const l of [60, 110, 170]) { const s = [v.ladeia, -v.ladeia].find((s) => livre(d.x + Math.cos(n) * l * s, d.y + Math.sin(n) * l * s)); if (s) { v.ladeia = s; break; } } } }
         v.procura = v.mira ? v.procura || 0 : (v.procura || 0) + dt; if (v.procura > 6) v.mira = true; if (!v.mira) passo = rumo + 1.25 * v.ladeia;
       }
