@@ -128,6 +128,9 @@ export class GameCamera {
       }
       // caverna: a câmera encosta na parede em vez de atravessar a rocha
       const om = this.ombro || 0; if (this.collide) d = this.collide(om ? new THREE.Vector3(this.target.x - f[1] * om, this.target.y, this.target.z + f[0] * om) : this.target, new THREE.Vector3(-f[0] * ch, sh, -f[1] * ch), d);
+      if (om && this.collide) { // por cima do ombro a linha até o personagem é outra: um tronco no meio dela tapava a luta inteira
+        const v = new THREE.Vector3(-f[0] * ch * d - f[1] * om, sh * d, -f[1] * ch * d + f[0] * om), l = v.length(), livre = this.collide(this.target, v.divideScalar(l), l); if (livre < l) d *= livre / l;
+      }
       // encosta depressa quando algo tapa a vista e volta devagar: sem isso a câmera pula a cada tronco
       this.dAgora = Math.min(this.dAgora ?? d, this.dist * 1.2);
       this.dAgora += (d - this.dAgora) * (1 - Math.exp(-dt * (d < this.dAgora ? (this.duro ? 1e3 : 12) : 2.2)));

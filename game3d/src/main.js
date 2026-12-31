@@ -669,7 +669,7 @@ const ordens = {
   get clicked() { return controles.aperta('golpe') && !obras.modo && inv.atual.melee && !vida.ocupado && !semMaos() && !player.semArma && !player.swimming && !player.salta; },
   ordem: () => ({ dir: quer, corre: !tiro.mirando && controles.segura('corre') && vida.corre(), pula: controles.aperta('pula') && !vida.ato }),
 };
-let avisoLimite = 0, zoomArco = 0, zoomGrito = 0;
+let avisoLimite = 0, zoomArco = 0, zoomGrito = 0, luta = 0;
 
 // Tronco grosso ou penhasco entre a câmera e o personagem: a câmera chega mais perto. Nada some.
 function troncoNaFrente(alvo, dir, d) {
@@ -902,7 +902,9 @@ function update(dt) {
     VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' && !view.semRecorte && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? prof - (canoas.ativo ? 110 : montaria.ativo ? 82 : 45) : 0);
     // mata fechada: o que está no caminho da vista se curva
     const quer = gameCam.mode === 'terceira' && !view.semRecorte && caveLight < 0.4 ? 1 : 0, V = VISTA.uVista.value;
-    V.set(gameCam.target.x, gameCam.target.y + 6, gameCam.target.z, V.w + (quer - V.w) * (1 - Math.exp(-dt * 3)));
+    if (player.attack?.alvo?.tipo === 'bicho' || VISTA.uLenda.value.w > 0.3) luta = 2.5; else luta = Math.max(0, luta - dt); // brigando, a planta colada no corpo também sai da frente
+    const forca = quer * (luta > 0 ? 2 : 1);
+    V.set(gameCam.target.x, gameCam.target.y + 6, gameCam.target.z, V.w + (forca - V.w) * (1 - Math.exp(-dt * 3)));
   }
   updateWind(world.time);
   canoas.mascara(player.x, player.y);

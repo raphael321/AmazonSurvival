@@ -44,10 +44,10 @@ vec3 cedePlanta(vec3 haste, float h, vec3 meio, float t) {
 }
 `;
 
-const peca = (g) => { // pedaços ligados da malha
+const peca = (g, cola = true) => { // pedaços ligados da malha; cola: vértices no mesmo ponto contam como ligados
   const P = g.attributes.position, n = P.count, pai = new Int32Array(n).map((_, i) => i), I = g.index ? g.index.array : null, m = I ? I.length : n, mesmo = new Map();
   const raiz = (a) => { while (pai[a] !== a) a = pai[a] = pai[pai[a]]; return a; };
-  for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 2e3)},${Math.round(P.getY(i) * 2e3)},${Math.round(P.getZ(i) * 2e3)}`; if (mesmo.has(k)) pai[raiz(i)] = raiz(mesmo.get(k)); else mesmo.set(k, i); }
+  if (cola) for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 2e3)},${Math.round(P.getY(i) * 2e3)},${Math.round(P.getZ(i) * 2e3)}`; if (mesmo.has(k)) pai[raiz(i)] = raiz(mesmo.get(k)); else mesmo.set(k, i); }
   for (let i = 0; i < m; i += 3) { const a = raiz(I ? I[i] : i); pai[raiz(I ? I[i + 1] : i + 1)] = a; pai[raiz(I ? I[i + 2] : i + 2)] = a; }
   const out = new Map();
   for (let i = 0; i < n; i++) { const r = raiz(i); let c = out.get(r); if (!c) out.set(r, c = { g, v: [], baixo: i }); c.v.push(i); if (P.getY(i) < P.getY(c.baixo)) c.baixo = i; }
@@ -72,12 +72,14 @@ export function prende(talos, folhas) {
   for (const g of [...talos, ...folhas]) { const n = g.attributes.position.count; g.setAttribute('aHaste', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aMeio', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aPega', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('aRumo', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); }
   const grupos = []; // um por talo que sai do chão: tudo o que se prende a ele se inclina junto (vista.js)
   const grupo = (pe) => { pe.v = []; grupos.push(pe); return pe; };
-  for (const c of talos.flatMap(peca).sort((a, b) => a.y - b.y)) {
+  for (const c of talos.flatMap((g) => peca(g)).sort((a, b) => a.y - b.y)) {
     const [x, y, z] = p(c.g, c.baixo), pe = y < 0.12 || !presos.length ? grupo([x, Math.min(y, 0), z]) : junto(c)[1], { aHaste, aPega } = c.g.attributes;
     for (const i of c.v) { const q = p(c.g, i); aHaste.setXYZ(i, ...pe); aPega.setXY(i, 0, q[1]); }
     for (const i of c.v) { presos.push([...p(c.g, i), pe]); pe.v.push([c.g, i]); }
   }
-  for (const c of folhas.flatMap(peca)) {
+  // roseta sem talo (ubim): as folhas só se tocam no miolo e pareciam uma peça só; girando juntas, as de trás ficavam em pé na frente de quem joga
+  const cada = (g) => { const L = peca(g); return !presos.length && L.length === 1 && g.index ? peca(g, false) : L; };
+  for (const c of folhas.flatMap(cada)) {
     const { aHaste, aPega, aMeio } = c.g.attributes, m = [0, 0, 0];
     let cabo = c.baixo, pe;
     if (presos.length) [cabo, pe] = junto(c);
