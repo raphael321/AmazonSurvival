@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RIO } from './nivel.js';
 
 // Vitória-régia boia presa por um cabo mole. Quem nada ou anda na água empurra a folha com o corpo: ela sai da
 // frente, encosta nas vizinhas, inclina-se um pouco e volta devagar quando a passagem fica livre.
@@ -8,6 +9,7 @@ const uRegia = { value: Array.from({ length: MAX }, () => new THREE.Vector4(1e9,
 const uRegiaT = { value: Array.from({ length: MAX }, () => new THREE.Vector3()) }; // inclinação x, z · afunda
 export const regiaUniforms = { uRegia, uRegiaT };
 export const REGIA_GLSL = /* glsl */ `
+uniform float uNivel; // a folha acompanha a água; na seca, assenta no fundo
 uniform vec4 uRegia[${MAX}];
 uniform vec3 uRegiaT[${MAX}];
 void boia(inout vec3 p, vec2 o) {
@@ -33,7 +35,7 @@ export class Regias {
     }
     if (!F.size && !this.usadas) { this.corpos.length = 0; return; }
     dt = Math.min(dt, 0.05);
-    const L = [...F.values()].filter((f) => this.corpos.length || f.ox || f.oy || f.vx || f.vy);
+    const L = [...F.values()].filter((f) => (this.corpos.length || f.ox || f.oy || f.vx || f.vy) && W.field.A(f.x, f.y) < -5);
     for (const f of L) {
       f.ax = f.ox; f.ay = f.oy;
       f.vx += (-2.2 * f.ox - 1.9 * f.vx) * dt; f.vy += (-2.2 * f.oy - 1.9 * f.vy) * dt; // cabo e arrasto da água
@@ -56,7 +58,7 @@ export class Regias {
           // de frente, a folha escorrega para o lado em que já está, em vez de ser levada rio afora
           const v = Math.hypot(c.vx, c.vy), s = v > 5 ? Math.sign(c.vx * dy - c.vy * dx) || 1 : 0, w = s * 0.7 * Math.max(0, v ? (c.vx * dx + c.vy * dy) / v : 0), nx = dx - dy * w, ny = dy + dx * w;
           let e = falta; const X = f.x + f.ox, Y = f.y + f.oy;
-          if (W.field.H(X + nx * (e + f.r * 0.3), Y + ny * (e + f.r * 0.3)) > -2) { f.ox -= dy * e * (s || 1); f.oy += dx * e * (s || 1); } // encostou na margem
+          if (W.field.A(X + nx * (e + f.r * 0.3), Y + ny * (e + f.r * 0.3)) > -2) { f.ox -= dy * e * (s || 1); f.oy += dx * e * (s || 1); } // encostou na margem
           else { f.ox += nx * e; f.oy += ny * e; }
         }
       }

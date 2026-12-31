@@ -7,6 +7,7 @@ import { Gruta, sm, sorte, ruido } from './gruta.js';
 import { LUZ, facho, ligaVolume, rochaGruta } from './rochagruta.js';
 import { Minerios, escolheVeios, veioEm } from './minerio.js';
 import { corte, terrainHole, terrainHoleB } from './terrain3d.js';
+import { CHEIA } from './nivel.js';
 
 // Caverna "híbrida": a boca (pedras.js) fica no chão; o terreno ganha um buraco embaixo dela e um túnel desce por baixo
 // do morro até um salão com galerias (forma em gruta.js, minérios em minerio.js). Sem tela de carregamento: entra andando.
@@ -33,6 +34,7 @@ export class Cave {
 
   // ponto plano em terra, perto do início, com o morro subindo atrás (o túnel fica enterrado)
   find(sx, sy) {
+    this.world.field.alto = null; // procura no relevo de origem, sem o terraço da caverna de antes
     const f = this.world.field;
     let best = null;
     for (let r = 500; r <= 2600; r += 150)
@@ -52,9 +54,16 @@ export class Cave {
     return best;
   }
 
+  /** De onde a onde a entrada rasga o chão. */
+  trecho({ x, y, front: [fx, fy] }) { const p = (d) => [x + fx * d, y + fy * d], [ax, ay] = p(this.size * 0.28), [bx, by] = p(-this.size * 0.4); return { ax, ay, bx, by }; }
+
   build(site, models) {
     const f = this.world.field, S = this.size;
     this.site = site;
+    // a boca é uma descida para baixo do nível do rio: fica num terraço que a cheia não alcança
+    f.alto = null; const antes = f.H(site.x, site.y), x0 = site.x + site.front[0] * this.size * 0.34, y0 = site.y + site.front[1] * this.size * 0.34, piso0 = Math.min(antes, f.H(x0, y0));
+    f.alto = { ...this.trecho(site), r: 175, some: 430, h: CHEIA + 13 };
+    site.h = f.H(site.x, site.y);
     const [fx, fy] = site.front, inx = -fx, iny = -fy;
     const mx = site.x, my = site.y, h0 = site.h;
     // ---- caminho do túnel: entra pela boca descendo forte, faz curva e chega ao salão ----
@@ -65,11 +74,12 @@ export class Cave {
     let x = mx + fx * S * 0.34, y = my + fy * S * 0.34, dir = Math.atan2(iny, inx);
     // o piso do túnel começa na altura do chão em frente ao arco (o terreno pode descer ali)
     let floor = Math.min(h0, f.H(x, y));
+    const mais = (floor - piso0) / 640; // o que a boca subiu a primeira descida devolve: dali para dentro a caverna é a mesma
     this.mouthZ = floor - 6;
     const turn = (hash(mx, my) < 0.5 ? 1 : -1) * 0.0011;
     for (let s = 0; s <= 1700; s += 40) {
       // boca no nível do chão; depois desce (0,5 dentro do morro, 0,3 adiante)
-      const desc = s < 60 ? 0 : s < 700 ? 0.5 : 0.3;
+      const desc = s < 60 ? 0 : s < 700 ? 0.5 + mais : 0.3;
       if (s > 0) {
         floor -= 40 * desc;
         if (s > 700) dir += turn * 40;

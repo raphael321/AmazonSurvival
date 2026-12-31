@@ -4,6 +4,7 @@ import { afinaMaterial } from './real.js';
 import { achaPoleiros } from './poleiros.js';
 import { ouveTrovao } from './tempo-bicho.js';
 import { CLIMA } from './clima.js';
+import { RIO } from './nivel.js';
 
 // Harpia: pousa em galho de verdade, observa, decola, circula por cima da mata e pousa em outra árvore.
 // São duas malhas da mesma escultura: a pousada (asas fechadas) e a de voo (asas com penas e ossos). A de voo
@@ -168,7 +169,7 @@ export class Harpia {
   /** Tronco ou chão no caminho? pts: pontos do mundo. folga em metros. */
   livre(pts, folga = 0.75) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); if (p.y < Math.max(0, this.world.field.H(p.x, p.z)) + 1.5 * M) return false; }
+    for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); if (p.y < Math.max(RIO.z, this.world.field.H(p.x, p.z)) + 1.5 * M) return false; }
     let ok = true;
     this.arvores((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 2 * M, (a) => {
       if (!ok || a === this.galho?.arv && pts.arv !== a) return;
@@ -257,7 +258,7 @@ export class Harpia {
     else if (jd > 110) { this.P.set(jog.x + (this.P.x - jog.x) * 0.7, this.teto(jog.x, jog.y), jog.y + (this.P.z - jog.y) * 0.7); this.V.set(jog.x - this.P.x, 0, jog.y - this.P.z).setLength(CRUZEIRO * M); this.rumo = Math.atan2(this.V.x, this.V.z); Object.assign(p, { dobra: 0, pousa: 0 }); this.estado = 'voa'; this.rel = 9; this.voltas = 14; this.giro = 1; } // o jogador foi embora: ela aparece no céu, vindo atrás
   }
 
-  teto(x, z) { return Math.max(0, this.world.field.H(x, z)) + 21 * M; }
+  teto(x, z) { return Math.max(RIO.z, this.world.field.H(x, z)) + 21 * M; }
 
   decolando(dt, jog, jd, p) {
     const A = 0.34; // agacha, joga o corpo para a frente e salta
@@ -336,7 +337,7 @@ export class Harpia {
     const nv = v + clamp(vel - v, -acel * M * dt * 2, acel * M * dt * 2), d = dir + this.vira * dt;
     this.V.set(Math.sin(d) * nv, vai(this.V.y, sobe, 2.2, dt), Math.cos(d) * nv);
     this.P.addScaledVector(this.V, dt);
-    const chao = Math.max(0, this.world.field.H(this.P.x, this.P.z)) + 2.5 * M; if (this.P.y < chao) { this.P.y = chao; this.V.y = Math.max(0, this.V.y); }
+    const chao = Math.max(RIO.z, this.world.field.H(this.P.x, this.P.z)) + 2.5 * M; if (this.P.y < chao) { this.P.y = chao; this.V.y = Math.max(0, this.V.y); }
     this.rumo += angDif(this.rumo, d) * (1 - Math.exp(-8 * dt));
     this.inclina = vai(this.inclina, clamp(-Math.atan((this.vira * nv) / (G * M)), -0.85, 0.85), 5, dt);
   }

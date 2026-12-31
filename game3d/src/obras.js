@@ -5,6 +5,7 @@ import { bvhFor } from './physics3d.js';
 import { materialDeObra, carregaTexturasDeObra } from './obra-material.js';
 import { Casa, ALTO, camadaDe, deBorda } from './casa.js';
 import { ITENS, OBRAS, Mochila, mochila } from './itens.js';
+import { RIO, CHEIA, alagada } from './nivel.js';
 
 // Construções: a peça fantasma que encaixa, colocar, desmontar, abrir porta, baú, rede e fogueira.
 // As regras de encaixe ficam em casa.js. O desenho é do PropPool, como a mata: cada peça é um objeto de world.obras
@@ -94,7 +95,7 @@ export class Obras {
     });
     const miudo = new Set(['galho', 'pedrinha', 'trouxa']);
     for (const [n, geo] of Object.entries(this.geo)) {
-      if (n.endsWith('@lod')) continue;
+      if (n.endsWith('@lod') || n === 'canoa') continue; // a canoa se mexe: tem malha própria
       const m = miudo.has(n), corta = m ? 420 : PERTO, far = m ? 1500 : LONGE;
       this.world.pool.define('o:' + n, { geo, mat: this.mat, cast: true, far: corta });
       this.world.pool.define('o:' + n + '@lod', { geo: this.geo[n + '@lod'], mat: this.mat, cast: !m, near: corta, far });
@@ -119,13 +120,15 @@ export class Obras {
     return false;
   }
 
+  /** O assoalho por cima deste ponto do chão: { x, y, z } (z embaixo dele) ou null. */
+  assoalho(x, y, folga = 0) { const c = this.sobCasa(x, y, folga); return c ? { x: c.x, y: c.y, z: c.z + this.corpos.fundacao.geometry.boundingBox.max.y * M - 12 } : null; }
   sobCasa(x, y, folga = 0) {
     for (const c of this.casas) {
       if (Math.abs(x - c.x) > c.r + folga || Math.abs(y - c.y) > c.r + folga) continue;
       const [lx, , lz] = this.local(c, x, y), l = 1.5 + folga / M;
-      for (const p of c.casa.pecas) if (p.tipo === 'fundacao' && Math.abs(lx - p.vaga[0] * 3) < l && Math.abs(lz - p.vaga[1] * 3) < l) return true;
+      for (const p of c.casa.pecas) if (p.tipo === 'fundacao' && Math.abs(lx - p.vaga[0] * 3) < l && Math.abs(lz - p.vaga[1] * 3) < l) return c;
     }
-    return false;
+    return null;
   }
   /** Há paliçada neste ponto do chão? O portão aberto deixa o vão livre. */
   naLinha(x, y, folga = 0, fora = null) { return this.linhas.some((q) => !fora?.includes(q) && this.naPeca(q, x, y, folga)); }
@@ -137,7 +140,7 @@ export class Obras {
 
   /** O móvel deste tipo mais perto, até r unidades. A fogueira do acampamento conta. */
   perto(tipo, x, y, z, r = 150) {
-    const L = tipo === 'fogueira' ? this.fogos : this.moveis.filter((q) => q.tipo === tipo);
+    const L = tipo === 'fogueira' ? this.fogos.filter((f) => !alagada(f)) : this.moveis.filter((q) => q.tipo === tipo);
     let melhor = null, d = r;
     for (const q of L) { const e = Math.hypot(q.x - x, q.y - y, (q.z - z) * 0.8); if (e < d) { d = e; melhor = q; } }
     return melhor;
@@ -193,7 +196,7 @@ export class Obras {
     return l > 1 && !!this.raio(o, v.divideScalar(l), l, (q) => !!q.casa || !!q.linha || !!q.dono);
   }
   raioChao(o, dir, max) {
-    const H = (t) => o.y + dir.y * t - Math.max(0, this.world.field.H(o.x + dir.x * t, o.z + dir.z * t));
+    const H = (t) => o.y + dir.y * t - Math.max(RIO.z, this.world.field.H(o.x + dir.x * t, o.z + dir.z * t));
     for (let t = 0; t < max; t += 14) if (H(t + 14) < 0) { let a = t, b = t + 14; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (H(m) < 0) b = m; else a = m; } return b; }
     return null;
   }
@@ -345,21 +348,24 @@ export class Obras {
     }
     for (const q of W.obras) if (q.casa !== A.casa || !q.casa) if (dentro(q.x, q.y, q.casa ? 1.6 * M : 20) && !(q.tipo === 'toco' && q.z + 20 < e[13])) return nega(q.casa ? 'Perto demais de outra casa' : 'Tem algo no caminho');
     for (const f of this.fogos) if (dentro(f.x, f.y, 40)) return nega('Perto demais do fogo');
+    for (const c of this.canoas?.lista || []) if ([-100, -50, 0, 50, 100].some((s) => dentro(...this.canoas.em(c, s), 18))) return nega('A canoa está no caminho');
     if (W.cave && W.cave.ready && Math.hypot(x - W.cave.mouth.x, y - W.cave.mouth.y) < W.cave.size * 0.9) return nega('Na boca da caverna não dá');
     if (W.bridges.distToDeck(x, y) < 2.4 * M) return nega('Perto demais da ponte');
   }
 
   solto(t, r, ang) {
+    if (t === 'canoa') return this.canoas.cabe(this.alvo, r, ang);
     const A = this.alvo, p = r.ponto, nega = (m) => { A.motivo = m; };
     A.m.copy(matriz(p.x, p.z, p.y, ang, t === 'fogueira' ? 1 : M));
     const h = this.world.field.H(p.x, p.z);
     if (!r.bateu) return nega('Aponte para o chão');
     if (r.n.y < 0.75 || (!r.prop && this.world.field.slope(p.x, p.z) > 0.5)) return nega('Precisa de um lugar plano');
-    if (!r.prop && h < 3) return nega('Aqui é água');
+    if (!r.prop && h < RIO.z + 3) return nega('Aqui é água');
     if (t === 'fogueira' && r.prop) return nega('Fogo em cima da madeira, não');
     const raio = t === 'rede' ? 74 : t === 'bancada' ? 48 : 34;
     if (r.prop && !r.prop.peca) return nega('Tem algo no caminho');
     for (const q of this.world.streamer.propsNear(p.x, p.z, 200)) if (!r.prop && !this.world.cut.has(q.id) && (q.kind === 'tree' ? q.collider : q.phys ? q.phys.reach * 0.5 : -1e3) + raio * 0.8 > Math.hypot(q.x - p.x, q.y - p.z)) return nega('Tem algo no caminho');
+    if (this.canoas?.tocaCasco(p.x, p.z, raio * 0.8)) return nega('A canoa está no caminho');
     if (this.naLinha(p.x, p.z, raio * 0.6)) return nega('Tem algo no caminho');
     for (const q of [...this.moveis, ...this.fogos]) if (!q.linha && Math.hypot(q.x - p.x, q.y - p.z) < raio + 34 && Math.abs(q.z - p.y) < 90) return nega('Tem algo no caminho');
     A.pode = true;
@@ -388,7 +394,7 @@ export class Obras {
     const z = F.H(x, y), ux = Math.cos(a), uy = -Math.sin(a), em = (s) => [x + ux * s * MEIA, y + uy * s * MEIA], h = [-1, 0, 1].map((s) => F.H(...em(s)));
     A.m.copy(matriz(x, y, z, a)); A.pode = true;
     if (!r.bateu) return nega('Aponte para o chão');
-    if (Math.min(...h) < -14) return nega('Aqui é água');
+    if (Math.min(...h) < RIO.z - 14) return nega('Aqui é água');
     if (Math.max(...h) - z > 0.8 * M || z - Math.min(...h) > 0.75 * M) return nega('Inclinado demais');
     const longe = (q) => { const u = q.x - x, v = q.y - y, k = Math.max(-MEIA, Math.min(MEIA, u * ux + v * uy)); return Math.hypot(u - k * ux, v - k * uy); };
     for (const q of W.streamer.propsNear(x, y, 420).concat(W.extras)) {
@@ -402,6 +408,7 @@ export class Obras {
     for (const s of [-0.85, -0.5, 0, 0.5, 0.85]) {
       const [u, v] = em(s);
       if (this.sobCasa(u, v, 4)) return nega('A casa está no caminho');
+      if (this.canoas?.tocaCasco(u, v, 12)) return nega('A canoa está no caminho');
       if (Math.abs(s) < 0.8 && this.naLinha(u, v, -6, vizinhas)) return nega('Já tem cerca aqui');
     }
     if (W.cave && W.cave.ready && Math.hypot(x - W.cave.mouth.x, y - W.cave.mouth.y) < W.cave.size * 0.9) return nega('Na boca da caverna não dá');
@@ -414,7 +421,8 @@ export class Obras {
     if (!A.pode) { if (A.motivo) this.aviso(A.motivo, true); return false; }
     if (!mochila.gasta(O.pede)) { this.aviso('Falta ' + this.falta(O.pede), true); return false; }
     let p;
-    if (O.movel) p = this.poeMovel(t, A.m.clone());
+    if (t === 'canoa') p = this.canoas.poe(A);
+    else if (O.movel) p = this.poeMovel(t, A.m.clone());
     else {
       let c = A.casa, v = A.vaga;
       if (!c) { const e = A.m.elements; c = { x: e[12], y: e[14], z: e[13], ang: A.ang, r: 4 * M, casa: new Casa() }; this.casas.push(c); v = [0, 0, 0, -1]; }
@@ -423,6 +431,8 @@ export class Obras {
     if (t === 'fundacao' || O.movel) this.limpa(p.x, p.y, 130);
     this.som('madeira', 0.55, 0.8); setTimeout(() => this.som('baque', 0.35, 1.2), 130);
     this.lascas(p, 7);
+    if (t === 'canoa') this.escolhe(null); // uma basta
+    else if (O.movel && !O.linha && p.z < CHEIA) this.aviso('Na cheia a água chega até aqui');
     this.mudou = true;
     return true;
   }
@@ -447,7 +457,7 @@ export class Obras {
       for (const [i, q] of caiu.entries()) { soma(q.tipo); this.derruba(q.prop, 0.08 + i * 0.05); }
       if (caiu.length) this.aviso(caiu.length === 1 ? 'Uma peça caiu por falta de apoio' : `${caiu.length} peças caíram por falta de apoio`);
       if (!p.casa.casa.pecas.length) this.casas.splice(this.casas.indexOf(p.casa), 1);
-    } else this.moveis.splice(this.moveis.indexOf(p), 1);
+    } else if (p.canoa) this.canoas.tira(p.canoa); else this.moveis.splice(this.moveis.indexOf(p), 1);
     if (this.lar === p) this.lar = null;
     if (p.linha) this.linhas.splice(this.linhas.indexOf(p), 1);
     if (p.folha) this.derruba(p.folha, 0.06);
@@ -462,7 +472,7 @@ export class Obras {
   usa(player, yaw, abre) {
     const fx = Math.cos(yaw), fy = Math.sin(yaw); let melhor = null, nota = 1e9, onde = null;
     for (const p of [this.fogos[0], ...this.world.obras]) {
-      if (!['porta', 'portao_folha', 'bancada', 'bau', 'rede', 'fogueira'].includes(p.tipo)) continue;
+      if (!['porta', 'portao_folha', 'bancada', 'bau', 'rede', 'fogueira'].includes(p.tipo) || (p.tipo === 'fogueira' && alagada(p))) continue;
       const k = p.fechada ? p.fechada.elements : null, x = k ? p.x + (k[0] / M) * 24 : p.x, y = k ? p.y + (k[2] / M) * 24 : p.y, dx = x - player.x, dy = y - player.y, d = Math.hypot(dx, dy);
       if (d > (p.tipo === 'rede' ? 110 : 92) || Math.abs(p.z - player.z) > 60) continue;
       const f = (dx * fx + dy * fy) / (d || 1); if (f < 0.1 && d > 40) continue;

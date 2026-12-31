@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bloco, blocos, fbm, junta, marca, passo, raiz, rochaViva } from './pedras.js';
+import { CHEIA } from './nivel.js';
 import { sorteio, V } from './mudas.js';
 
 // Mirantes: pedras altas de topo plano que se veem do chão e não se alcançam a pé. A parede é a de um lajedo que a
@@ -99,7 +100,7 @@ function acha(world, M, [cx, cy], raio, pts, nota) {
     if (!serve()) continue;
     // o lado de quem vem da trilha tem de ser o alto, e de chão que se pisa
     let b = pts[0], d = 1e9; for (const p of pts) { const q = Math.hypot(x - p[0], y - p[1]); if (q < d) { d = q; b = p; } }
-    const dx = (b[0] - x) / d, dy = (b[1] - y) / d, h1 = f.H(x + dx * M.R * 1.15, y + dy * M.R * 1.15), h2 = f.H(x + dx * r3, y + dy * r3); if (h1 < 12 || ma - Math.min(h1, h2) > 34 || Math.abs(h1 - h2) > 22) continue;
+    const dx = (b[0] - x) / d, dy = (b[1] - y) / d, h1 = f.H(x + dx * M.R * 1.15, y + dy * M.R * 1.15), h2 = f.H(x + dx * r3, y + dy * r3); if (h1 < CHEIA + 4 || ma - Math.min(h1, h2) > 34 || Math.abs(h1 - h2) > 22) continue;
     const q = n + (ma - mi) * (M.vao > 100 ? 0.1 : 1.6); if (q < v) { v = q; melhor = { x, y, z: mi, H: ma - mi + M.parede, longe: d, chega: b, frente: Math.atan2(dy, dx) }; }
   }
   return melhor;

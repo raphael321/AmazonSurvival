@@ -23,7 +23,7 @@ export const LIGACOES = {
   imagem: { teclas: ['KeyG'], botoes: [] },
   itemAntes: { teclas: [], botoes: [4] },
   itemDepois: { teclas: [], botoes: [5] },
-  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => ['item' + n, { teclas: ['Digit' + n, 'Numpad' + n], botoes: [] }])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => ['item' + n, { teclas: ['Digit' + n, 'Numpad' + n], botoes: [] }])),
 };
 
 const MORTA = 0.18; // folga do direcional: parado, ele nunca marca zero exato

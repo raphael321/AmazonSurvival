@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Recorte da vista: um BICHO entre a câmera e o personagem some em pontilhado, num círculo em volta
 // dele na tela. uAlvo = x, y, raio (px) e profundidade. Planta não some mais (a câmera é que desvia).
 // uQuadro muda a cada quadro: somado ao pontilhado, o antisserrilhado temporal o desfaz.
-export const VISTA = { uAlvo: { value: new THREE.Vector4(0, 0, 0, 1) }, uQuadro: { value: 0 }, uBoca: { value: new THREE.Vector4(1e9, 1e9, 1, 0) }, uBocaAlto: { value: -1e9 }, uVista: { value: new THREE.Vector4(0, 0, 0, 0) } }; // uBoca: boca da caverna e para onde ela olha
+export const VISTA = { uAlvo: { value: new THREE.Vector4(0, 0, 0, 1) }, uQuadro: { value: 0 }, uBoca: { value: new THREE.Vector4(1e9, 1e9, 1, 0) }, uBocaAlto: { value: -1e9 }, uCascos: { value: [new THREE.Vector4(1e9, 1e9, 0, 1), new THREE.Vector4(1e9, 1e9, 0, 1)] }, uCascosZ: { value: [0, 0] },  uVista: { value: new THREE.Vector4(0, 0, 0, 0) } }; // uBoca: boca da caverna e para onde ela olha
 
 // Mata entre a câmera e o personagem. Nenhuma folha muda de forma: a planta do chão se inclina inteira a partir do pé
 // (cada talo com as suas folhas), para o lado de fora da vista; na árvore, o galho se ergue e cada folha vai com ele,
@@ -36,7 +36,36 @@ vec4 deitaVista(vec3 pe, vec3 rumo) {
   float a = dot(rumo.xz, az), L = length(vec2(a, rumo.y));
   return vec4(az.y, 0.0, -az.x, max(0.0, atan(rumo.y, a) - asin(clamp(livre / L, 0.24, 1.0))) * k);
 }
+// a canoa passa por cima do mato: o talo debaixo do casco se deita para fora, rente à quilha, e se levanta depois.
+// uCascos: as duas canoas mais perto (x, z, rumo da proa); uCascosZ: altura da quilha
+uniform vec4 uCascos[2];
+uniform float uCascosZ[2];
+vec4 deitaCasco(vec3 pe, vec3 rumo) {
+  vec4 r = vec4(1.0, 0.0, 0.0, 0.0);
+  for (int i = 0; i < 2; i++) {
+    vec2 d = pe.xz - uCascos[i].xy, f = uCascos[i].zw, n = vec2(f.y, -f.x);
+    float s = dot(d, f), ld = dot(d, n), lt = ld + dot(rumo.xz, n), lat = ld * lt < 0.0 ? 0.0 : min(abs(ld), abs(lt)), livre = uCascosZ[i] - pe.y;
+    if (abs(s) > 135.0 || lat > 60.0 || rumo.y < livre) continue; // longe, ou toda debaixo d'água
+    float t = min(1.0, abs(s) / 100.8), w = 5.0 + 17.0 * pow(1.0 - pow(t, 2.5), 0.85), k = (1.0 - smoothstep(w, w + 24.0, lat)) * (1.0 - smoothstep(100.0, 128.0, abs(s)));
+    if (k <= 0.0) continue;
+    float sd = clamp(ld / 9.0, -1.0, 1.0); vec2 az = normalize(n * sd - f * (1.0 - abs(sd)) + vec2(1e-4));
+    float e = mix(max(w - abs(ld), 3.0), 90.0, 1.0 - abs(sd)), ergue = mix(atan(max(livre, 2.0), e), 0.85, smoothstep(-3.0, 8.0, abs(ld) - w));
+    float a = dot(rumo.xz, az), g = max(0.0, atan(rumo.y, a) - ergue) * k;
+    if (g > r.w) r = vec4(az.y, 0.0, -az.x, g);
+  }
+  return r;
+}
 vec3 giraVista(vec3 v, vec4 g) { float c = cos(g.w), s = sin(g.w); return v * c + cross(g.xyz, v) * s + g.xyz * dot(g.xyz, v) * (1.0 - c); }
+`;
+
+/** Capim: 1 debaixo do casco de uma canoa, 0 fora dele. */
+export const SOB_CASCO = /* glsl */ `
+uniform vec4 uCascos[2];
+float sobCasco(vec2 p) {
+  float k = 0.0;
+  for (int i = 0; i < 2; i++) { vec2 d = p - uCascos[i].xy, f = uCascos[i].zw; float s = abs(dot(d, f)), l = abs(dot(d, vec2(f.y, -f.x))), t = min(1.0, s / 100.8); k = max(k, (1.0 - smoothstep(0.0, 12.0, l - 3.0 - 16.0 * pow(1.0 - pow(t, 2.5), 0.85))) * (1.0 - smoothstep(98.0, 110.0, s))); }
+  return k;
+}
 `;
 
 // Troca de detalhe sem salto: cada instância traz aTroca = quanto dela já deu lugar à outra versão.

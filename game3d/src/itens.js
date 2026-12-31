@@ -46,6 +46,7 @@ item('ferramenta', 1, [
   ['arco', 'Arco', 'Precisa de flechas.'],
   ['picareta', 'Picareta', 'Quebra pedra e solta minério.'],
 ]);
+ITENS.tocha = { id: 'tocha', nome: 'Tocha', sobre: 'Acende na fogueira. Põe fogo no mato seco; a chuva apaga.', tipo: 'ferramenta', pilha: 5, icone: 'tocha' };
 ITENS.lanca = { id: 'lanca', nome: 'Lança', sobre: 'Longo alcance, e dá para arremessar.', tipo: 'ferramenta', pilha: 5, icone: 'lanca' };
 item('municao', 60, [['flecha', 'Flecha', 'Para o arco.']]);
 
@@ -65,6 +66,7 @@ obra('piso', 'Piso de cima', 'O segundo andar, apoiado nas paredes.', { madeira:
 obra('fogueira', 'Fogueira', 'Para cozinhar, fazer carvão e fundir minério. À noite, com lenha, a onça não chega perto.', { madeira: 4, pedra: 8 }, { movel: true });
 obra('bancada', 'Bancada', 'Para fazer ferramentas de ferro.', { madeira: 8, pedra: 4, corda: 2 }, { movel: true });
 obra('bau', 'Baú', 'Guarda o que não cabe na mochila.', { madeira: 6, corda: 1 }, { movel: true });
+obra('canoa', 'Canoa', 'Um tronco escavado a fogo. Faça na margem, empurre até boiar e reme. Com a cheia ela entra na mata.', { madeira: 20, carvao: 4, corda: 2 }, { movel: true });
 obra('rede', 'Rede', 'Você acorda aqui se desmaiar.', { madeira: 4, fibra: 12, corda: 2 }, { movel: true });
 
 // linha: comprimento em metros; fica direto no chão e uma peça continua da ponta da outra
@@ -78,6 +80,7 @@ rec('corda', 1, 'maos', 1, { fibra: 5 });
 rec('corda_gancho', 1, 'maos', 3, { corda: 4, madeira: 2, pedra: 1 });
 rec('flecha', 5, 'maos', 1.5, { madeira: 1, pedra: 1, fibra: 2 });
 rec('lanca', 1, 'maos', 2, { madeira: 2, pedra: 1, corda: 1 });
+rec('tocha', 1, 'maos', 1.5, { madeira: 1, fibra: 3 });
 rec('picareta', 1, 'maos', 2.5, { madeira: 2, pedra: 4, corda: 1 });
 rec('facao', 1, 'bancada', 3, { madeira: 1, ferro: 3, corda: 1 });
 rec('machado', 1, 'bancada', 3, { madeira: 2, ferro: 4, corda: 1 });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ITENS, mochila, recebe } from './itens.js';
 import { deita } from './catados.js';
+import { RIO } from './nivel.js';
 
 // O que se pega do mundo com E: galhos e pedras do chão, folha e fibra das plantas, ouriços de castanha, as toras que
 // ficam da árvore derrubada e o que foi largado. O que não cabe na mochila fica onde está.
@@ -25,7 +26,7 @@ export class Coleta {
       return q.sp === 'pedrinha' ? { id: 'pedra', n: 2, volta: 600, texto: 'E — pegar pedras' } : { id: 'madeira', n: 1, volta: 600, texto: 'E — pegar galho' };
     }
     if (q.kind === 'deco' && q.variant === 1) return { id: 'castanha', n: 5, volta: 500, texto: 'E — abrir os ouriços de castanha' };
-    if (q.kind !== 'planta') return null;
+    if (q.kind !== 'planta' || this.world.queimado?.(q.x, q.y)) return null; // do queimado não se tira fibra até a mata cobrir
     const sp = q.sp.replace(/2$/, ''), P = PLANTAS[sp];
     return P ? { id: P[0], n: P[1], volta: P[2], planta: true, texto: `E — colher ${NOMES[sp]} (${ITENS[P[0]].nome.toLowerCase()})` } : null;
   }
@@ -83,7 +84,7 @@ export class Coleta {
     for (let i = 0, falta = madeira; i < n; i++) {
       const k = Math.ceil(falta / (n - i)), d = 70 + i * 66 * s, x = q.x + dx * d - dy * (Math.random() - 0.5) * 26, y = q.y + dy * d + dx * (Math.random() - 0.5) * 26;
       falta -= k;
-      if (this.world.field.H(x, y) < -4) { this.poe('madeira', k, 'tora', q.x + dx * 60, q.y + dy * 60, undefined, 0, s); continue; } // caiu no rio: a tora fica na margem
+      if (this.world.field.A(x, y) < -4) { this.poe('madeira', k, 'tora', q.x + dx * 60, q.y + dy * 60, undefined, 0, s); continue; } // caiu no rio: a tora fica na margem
       this.poe('madeira', k, 'tora', x, y, undefined, Math.atan2(-dy, dx) + (Math.random() - 0.5) * 0.5, s);
     }
   }

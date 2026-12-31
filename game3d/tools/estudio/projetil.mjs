@@ -5,7 +5,7 @@ const M = await abre("export * from './projetil.js'; export { MeshBVH } from 'th
 let ruim = 0; const diz = (ok, t) => { if (!ok) ruim++; console.log(ok ? 'ok  ' : 'RUIM', t); };
 const corpo = (geo, extra = {}) => ({ bvh: new MeshBVH(geo), m: new THREE.Matrix4(), inv: new THREE.Matrix4(), ...extra });
 const salao = corpo(new THREE.BoxGeometry(1200, 300, 1200).translate(0, -1000, 0), { cave: true }), parede = corpo(new THREE.BoxGeometry(10, 200, 600).translate(500, 100, 0), { madeira: true });
-const mundo = (H, corpos) => ({ field: { H }, cut: new Set(), physics: { bodiesNear: () => corpos }, streamer: { propsNear: () => [] }, pool: {}, cave: { ready: true, mouthBody: null, inHole: () => false } });
+const mundo = (H, corpos) => ({ field: { H, A: H }, cut: new Set(), physics: { bodiesNear: () => corpos }, streamer: { propsNear: () => [] }, pool: {}, cave: { ready: true, mouthBody: null, inHole: () => false } });
 function lancaUma(w, tipo, de, vel, { gruta = false, hz = 60, bichos = [] } = {}) {
   const g = new THREE.Object3D(); g.position.copy(de); const cena = new THREE.Scene(); cena.add(g); const bate = [], agua = [];
   const l = { g, vel: vel.clone(), tipo, gruta, presa: false, de: new THREE.Quaternion(), t: 0, dano: 30, origem: de.clone() }, ctx = { world: w, cena, bichos, acerta: (b) => bate.push('acertou'), impacto: (t) => bate.push(t), agua: () => agua.push(1) };
