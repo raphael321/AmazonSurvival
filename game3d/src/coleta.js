@@ -26,7 +26,7 @@ export class Coleta {
       return q.sp === 'pedrinha' ? { id: 'pedra', n: 2, volta: 600, texto: 'E — pegar pedras' } : { id: 'madeira', n: 1, volta: 600, texto: 'E — pegar galho' };
     }
     if (q.kind === 'deco' && q.variant === 1) return { id: 'castanha', n: 5, volta: 500, texto: 'E — abrir os ouriços de castanha' };
-    if (q.kind !== 'planta') return null;
+    if (q.kind !== 'planta' || this.world.queimado?.(q.x, q.y)) return null; // do queimado não se tira fibra até a mata cobrir
     const sp = q.sp.replace(/2$/, ''), P = PLANTAS[sp];
     return P ? { id: P[0], n: P[1], volta: P[2], planta: true, texto: `E — colher ${NOMES[sp]} (${ITENS[P[0]].nome.toLowerCase()})` } : null;
   }

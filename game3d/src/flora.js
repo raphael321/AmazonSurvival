@@ -1,3 +1,4 @@
+import { queimaUniforms, QUEIMA_GLSL } from './queima.js';
 import { barrancoNu } from './barranco.js';
 import * as THREE from 'three';
 import { TEX } from './texturas.js';
@@ -336,9 +337,9 @@ void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false, regia = false, mole = 1 } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, { uNivel: RIO.u }, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, { uMole: { value: mole }, uVista: VISTA.uVista, uCascos: VISTA.uCascos, uCascosZ: VISTA.uCascosZ }, { tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, windUniforms, { uNivel: RIO.u }, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, queimaUniforms, { uMole: { value: mole }, uVista: VISTA.uVista, uCascos: VISTA.uCascos, uCascosZ: VISTA.uCascosZ }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + (regia ? REGIA_GLSL : '') + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio, aRumo;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vQm;' + QUEIMA_GLSL + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + (regia ? REGIA_GLSL : '') + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio, aRumo;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
 vec4 wpos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -350,6 +351,22 @@ vec4 wpos = vec4(transformed, 1.0);
 wpos = modelMatrix * wpos;
 ${regia ? 'wpos.y += max(0.0, uNivel + 0.6 - worg.y); boia(wpos.xyz, worg.xz);' : ''}
 vPW = wpos.xyz; vNW = inverseTransformDirection(transformedNormal, viewMatrix); vPe = wpos.y - worg.y;
+vQm = vec4(0.0);
+if (uQueima.z > 0.0) { // incendio.js: o fogo do chão chama até uns 2 m; no folhiço da mata, até meio metro
+  vec4 qm = queima(worg.xz);
+  vQm = vec4(qm.xy, mix(55.0, 205.0, smoothstep(0.70, 0.98, qm.x)), queima(wpos.xz).w * exp(-max(0.0, vPe) / 190.0));
+${rigido ? '' : `  if (qm.x > 0.01 && uMole > 0.5 && uMole < 1.5) { // o talo chamuscado murcha: tomba inteiro a partir do pé, sem deformar a folha
+    mat4 mQ = modelMatrix;
+    #ifdef USE_INSTANCING
+      mQ = modelMatrix * instanceMatrix;
+    #endif
+    vec3 pe = (mQ * vec4(aHaste, 1.0)).xyz, ru = (mQ * vec4(aRumo, 0.0)).xyz;
+    float hq = fract(sin(dot(floor(pe.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453); vec2 az = ru.xz + 6.0 * vec2(cos(hq * 6.283), sin(hq * 6.283)); az /= length(az) + 1e-4;
+    float ja = 1.5708 - atan(ru.y, length(ru.xz) + 1e-3); // quanto o talo já pende: ninguém passa do chão
+    vec4 gq = vec4(az.y, 0.0, -az.x, smoothstep(0.15, 0.9, qm.x) * (0.25 + 0.55 * hq) * clamp(1.35 - ja, 0.0, 1.0));
+    wpos.xyz = pe + giraVista(wpos.xyz - pe, gq); vNW = giraVista(vNW, gq); vNormal = normalize((viewMatrix * vec4(vNW, 0.0)).xyz);
+  }`}
+}
 ${rigido ? '' : /* glsl */ `float swH = max(0.0, wpos.y - worg.y);
 vec2 swW = windAt(worg.xz);
 float swF = sin(uTime * 1.7 + worg.x * 0.02 + wpos.y * 0.013) * 0.5 + sin(uTime * 2.9 + wpos.x * 0.03 + wpos.z * 0.027) * ${folha ? '0.5' : '0.0'};
@@ -394,7 +411,7 @@ vCamD = -mvPosition.z;
 float t1 = fract(sin(dot(floor(worg.xz), vec2(12.9898, 78.233))) * 43758.5453), t2 = fract(t1 * 57.31);
 vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92, 1.0, 0.95), vec3(1.16, 1.02, 0.80), t2 * t2);
 `);
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + (larga ? FOLHA_LARGA : '') + (folha ? '' : 'uniform float uTime;\n' + BEIRA_GLSL) + 'float gMolha, gMusgo = 0.0;\nuniform highp sampler2DArray tNR;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vPe;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + REFLEXO_GLSL + (larga ? FOLHA_LARGA : '') + (folha ? '' : 'uniform float uTime;\n' + BEIRA_GLSL) + 'float gMolha, gMusgo = 0.0;\nuniform highp sampler2DArray tNR;\nvarying vec3 vTom, vNW, vPW;\nvarying float vCamD, vPe;\nvarying vec4 vQm;' + QUEIMA_GLSL);
     fs = fs.replace('#include <map_fragment>', `#include <map_fragment>
   gMolha = ${folha ? 'uMolhado' : 'max(uMolhado, molhaBeira(vPW, uTime))'}; // chuva, ou a margem que a água lava
   diffuseColor.rgb *= vTom;
@@ -409,10 +426,18 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   float mr = sin(vPW.x * 0.083 + 2.0 * sin(vPW.y * 0.031)) * sin(vPW.z * 0.091 + 1.7 * sin(vPW.y * 0.047)), ml = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
   gMusgo = smoothstep(0.35, 0.75, 0.95 - vPe / 330.0 + 0.42 * mr - 0.25 * vNW.z) * smoothstep(0.02, 0.10, ml + 0.05);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.47, 0.13) * (0.10 + ml * 1.35), gMusgo * 0.72);` : ''}
+  float kQ = vQm.x <= 0.0 ? 0.0 : vQm.x * smoothstep(vQm.z * 1.15, vQm.z * 0.55, vPe + vQm.z * (0.28 * sin(vPW.x * 0.09 + 2.0 * sin(vPW.z * 0.07 + vPe * 0.03)) + 0.07 * sin(vPW.x * 0.37 + 1.9 * sin(vPW.y * 0.29 + vPW.z * 0.23))));
+  if (kQ > 0.0) {
+    diffuseColor.rgb = carvao(diffuseColor.rgb, ${folha ? 'kQ' : 'kQ * 0.84'}, 0.5 + 0.5 * sin(vPW.x * 0.9 + vPW.y * 0.5));
+    ${folha ? `// a beirada e uns buracos foram comidos pelo fogo; o resto da folha fica, preto
+    diffuseColor.a *= 1.0 - smoothstep(0.55, 1.0, kQ) * step(0.50, sin(vMapUv.x * 43.0 + 2.2 * sin(vMapUv.y * 57.0)) * sin(vMapUv.y * 47.0 + 1.9 * sin(vMapUv.x * 61.0)) + 0.10 * sin(vMapUv.x * 301.0) * sin(vMapUv.y * 277.0));` : ''}
+  }
   diffuseColor.rgb *= mix(1.0, ${folha ? '0.52' : '0.46'}, gMolha);
   ${folha ? 'vec2 mm = fwidth(vMapUv * vec2(textureSize(map, 0))); diffuseColor.a *= 1.0 + max(0.0, log2(max(mm.x, mm.y))) * 0.19; // folhas não "somem" de longe' : ''}
   ${fade ? NEAR_FADE : ''}`);
-    if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0;');
+    fs = fs.replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * uQLuz.rgb * vQm.w${folha ? '' : ` + vec3(1.0, 0.18, 0.02) * uQLuz.w * smoothstep(0.35, 0.9, kQ) * vQm.y * smoothstep(70.0, 5.0, vPe) * smoothstep(0.2, 0.9, sin(vPW.x * 0.31 + 2.0 * sin(vPW.y * 0.22)) * sin(vPW.z * 0.29 + 1.6 * sin(vPW.y * 0.17)))`};`);
+    if (cor3) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 3.0 * (1.0 - 0.88 * kQ);');
     if (folha) {
       // normal da copa (não vira nas costas do cartão) + luz que atravessa a folha contra o sol
       fs = fs.replace('#include <normal_fragment_begin>', NORMAL_MACIA)
@@ -422,11 +447,11 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
     float contra = max(0.0, -dot(normal, directionalLights[0].direction));
     float olho = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 4.0);
     float forte = smoothstep(1.2, 2.8, dot(directionalLights[0].color, vec3(0.333))); // sol a pino faz a folha faiscar; o luar não
-    reflectedLight.directSpecular *= mix(0.30, 1.5, forte); // folhas vizinhas tapam boa parte do sol rasante
+    reflectedLight.directSpecular *= mix(0.30, 1.5, forte) * (1.0 - 0.85 * kQ); // folhas vizinhas tapam boa parte do sol rasante
     // e o brilho não passa da luz que a folha recebe: rasante, a borda ficava branca (visível de noite, ao luar)
     float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
     reflectedLight.directSpecular *= min(1.0, mix(0.8, 4.0, forte) * dD / max(dS, 1e-5));
-    reflectedLight.directDiffuse += passa * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (0.30 * contra + 0.42 * olho)${larga ? ' * gPassa' : ''} * RECIPROCAL_PI * 2.0;
+    reflectedLight.directDiffuse += passa * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (1.0 - kQ) * (0.30 * contra + 0.42 * olho)${larga ? ' * gPassa' : ''} * RECIPROCAL_PI * 2.0;
   #endif`);
     }
     else fs = fs.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -436,10 +461,10 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
   }`);
     // aspereza e relevo do mapa; molhado alisa, mais ainda no que está virado para cima
     const liso = `mix(1.0, mix(${folha ? '0.55, 0.26' : '0.50, 0.28'}, smoothstep(0.1, 0.8, vNW.y)), gMolha)`;
-    fs = fs.replace('#include <roughnessmap_fragment>', NR_LE(liso) + (larga ? '\n  nrN.x += gVeia; roughnessFactor = mix(roughnessFactor, 0.92, gSeca);' : '') + (solta ? /* glsl */ `
+    fs = fs.replace('#include <roughnessmap_fragment>', NR_LE(liso) + (larga ? '\n  nrN.x += gVeia * (1.0 - 0.8 * kQ); roughnessFactor = mix(roughnessFactor, 0.92, gSeca);' : '') + (solta ? /* glsl */ `
   vec3 pN = pow(abs(normalize(vNW)), vec3(4.0)); pN /= pN.x + pN.y + pN.z;
   vec3 rX = texture(tNR, vec3(vPW.zy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rY = texture(tNR, vec3(vPW.xz / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz, rZ = texture(tNR, vec3(vPW.xy / 260.0, ${CAMADAS.indexOf('chao_rocha')}.0)).xyz;
-  roughnessFactor = clamp(dot(vec3(rX.z, rY.z, rZ.z), pN) * (${liso}), 0.06, 1.0);` : '') + (musgo ? '\n  roughnessFactor = mix(roughnessFactor, 0.95, gMusgo * 0.8);' : ''))
+  roughnessFactor = clamp(dot(vec3(rX.z, rY.z, rZ.z), pN) * (${liso}), 0.06, 1.0);` : '') + (musgo ? '\n  roughnessFactor = mix(roughnessFactor, 0.95, gMusgo * 0.8);' : '') + '\n  roughnessFactor = mix(roughnessFactor, 1.0, kQ * (1.0 - 0.6 * gMolha)); // carvão é fosco')
       .replace('#include <normal_fragment_maps>', NR_USA + (solta ? /* glsl */ `
   rX = rX * 2.0 - 1.0; rY = rY * 2.0 - 1.0; rZ = rZ * 2.0 - 1.0;
   normal = normalize(normal + (viewMatrix * vec4(vec3(0.0, -rX.y, rX.x) * pN.x + vec3(rY.x, 0.0, -rY.y) * pN.y + vec3(rZ.x, -rZ.y, 0.0) * pN.z, 0.0)).xyz * 1.1);` : ''))
@@ -456,7 +481,7 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
       + (folha ? '\n  reflectedLight.indirectSpecular = mix(vec3(dot(reflectedLight.indirectSpecular, vec3(0.3, 0.6, 0.1))), reflectedLight.indirectSpecular, 0.40) * vec3(0.84, 1.0, 0.76); // na mata a folha reflete outras folhas e um pouco do céu' : ''));
     sh.fragmentShader = fs;
   };
-  m.customProgramCacheKey = () => ['flora21', folha, cor3, fade, rigido, solta, musgo, larga, regia].join();
+  m.customProgramCacheKey = () => ['flora22', folha, cor3, fade, rigido, solta, musgo, larga, regia].join();
   return m;
 }
 // o tajá escaneado é uma variedade quase branca; na mata fica verde-claro
@@ -479,7 +504,7 @@ export function material(nome, mole = 1) {
 // ---------- foto da planta que gira para a câmera ----------
 // a "matriz" da instância guarda: coluna 0 = largura, altura, ladrilho; coluna 3 = posição
 const cartao = new THREE.ShaderMaterial({
-  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...LUZ, uMolhado: uniformesReflexo.uMolhado, map: { value: TEX.longe } },
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...LUZ, uMolhado: uniformesReflexo.uMolhado, map: { value: TEX.longe }, ...queimaUniforms },
   fog: true,
   vertexShader: /* glsl */ `
 #include <common>
@@ -489,6 +514,7 @@ varying vec3 vN, vTom;
 varying float vAlt;
 varying vec2 vSem, vLoc;
 varying float vBaixa;
+varying vec3 vQm;${QUEIMA_GLSL}
 void main() {
   vec3 org = instanceMatrix[3].xyz;
   float w = instanceMatrix[0].x, h = instanceMatrix[0].y, tile = instanceMatrix[0].z;
@@ -508,6 +534,7 @@ void main() {
   vec3 p = org + r * position.x * w + vec3(0.0, position.y * h, 0.0);
   float u = t2 > 0.5 ? position.x + 0.5 : 0.5 - position.x;
   vUv2 = (vec2(mod(tile, 8.0), floor(tile / 8.0)) + vec2(mix(0.008, 0.992, u), 1.0 - mix(0.004, 0.996, position.y))) / vec2(8.0, 5.0);
+  { vec4 qm = queima(org.xz); vQm = vec3(qm.x, mix(55.0, 205.0, smoothstep(0.70, 0.98, qm.x)), position.y * h); }
   vAlt = position.y; vLoc = position.xy;
   vN = r * position.x * 0.9 + vec3(0.0, (position.y - 0.45) * 1.7, 0.0) + vec3(to.x, 0.0, to.y) * 0.65;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
@@ -525,6 +552,7 @@ varying vec3 vN, vTom;
 varying float vAlt;
 varying vec2 vSem, vLoc;
 varying float vBaixa;
+varying vec3 vQm;${QUEIMA_GLSL}
 void main() {
   vec4 t = texture2D(map, vUv2, -0.7);
   vec2 mm = fwidth(vUv2 * vec2(textureSize(map, 0)));
@@ -540,6 +568,7 @@ void main() {
   float onda = sin(q.x * 1.7 + 1.3 * sin(q.y * 0.6)) * 0.35 + sin(q.x * 3.9 + vSem.y) * 0.18, andar = fract(q.y * 0.55 + onda), copa = smoothstep(0.30, 0.45, vAlt);
   t.rgb *= mix(1.0, mix(0.76, 1.14, smoothstep(0.0, 0.85, andar) * smoothstep(1.0, 0.93, andar)), copa * (1.0 - 0.8 * vBaixa));
   t.rgb *= mix(1.0, 0.40, smoothstep(0.78, 0.95, t.r / (t.g + 0.001)) * smoothstep(0.28, 0.48, t.b / (t.g + 0.001))); // galho e haste claros ficam na sombra das folhas
+  if (vQm.x > 0.0) t.rgb = carvao(t.rgb, vQm.x * smoothstep(vQm.y * 1.15, vQm.y * 0.55, vQm.z), ramo * 0.5);
   vec3 n = normalize(vN + vec3(0.0, (ramo - 1.0) * 0.9 + (andar - 0.5) * 0.8 * copa, 0.0));
   gl_FragColor = vec4(t.rgb * vTom * luzDifusa(n) * 0.9 * mix(1.0, 0.72, uMolhado), 1.0);
   #include <tonemapping_fragment>

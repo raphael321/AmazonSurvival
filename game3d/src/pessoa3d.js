@@ -7,6 +7,7 @@ import { Esqueleto } from './esqueleto.js';
 import { Empunha } from './empunha.js';
 import { fazLanca } from './lanca.js';
 import { fazPicareta } from './picareta.js';
+import { fazTocha } from './tocha.js';
 import { fazFacao, fazMachado } from './ferramentas.js';
 import { Passo } from './passo.js';
 import { Maos } from './maos.js';
@@ -70,8 +71,8 @@ export class PersonMesh {
     for (const o of corpo) veste(o, topo, this.pedido !== 'f', this.rio, this.olhos);
     // ferramentas presas aos ossos de pega (Y = cabo, Z = gume)
     this.armas = {};
-    for (const [nome, mao, ponta] of [['facao', 'pega_d', 0.57], ['machado', 'pega_d', 0.6], ['picareta', 'pega_d', 0.56], ['espada', 'pega_d', 0.82], ['arco', 'pega_e', 0], ['lanca', 'pega_d', 1.38]]) {
-      const o = nome === 'lanca' ? fazLanca(itens.scene) : nome === 'facao' ? fazFacao() : nome === 'machado' ? fazMachado() : nome === 'picareta' ? fazPicareta() : itens.scene.getObjectByName(nome).clone();
+    for (const [nome, mao, ponta] of [['facao', 'pega_d', 0.57], ['machado', 'pega_d', 0.6], ['picareta', 'pega_d', 0.56], ['tocha', 'pega_d', 0.47], ['espada', 'pega_d', 0.82], ['arco', 'pega_e', 0], ['lanca', 'pega_d', 1.38]]) {
+      const o = nome === 'lanca' ? fazLanca(itens.scene) : nome === 'facao' ? fazFacao() : nome === 'machado' ? fazMachado() : nome === 'picareta' ? fazPicareta() : nome === 'tocha' ? fazTocha() : itens.scene.getObjectByName(nome).clone();
       o.traverse((m) => { if (m.isMesh) { afinaMaterial(m.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
       const g = new THREE.Group();
       g.add(o);

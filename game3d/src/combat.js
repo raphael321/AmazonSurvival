@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ARREMESSO, GOLPES } from './golpes.js';
+import { ABERTA } from './dinos.js';
 import { ARVORES } from './flora.js';
 import { Impactos } from './impacto.js';
 import { golpeNaAltura } from './picareta.js';
@@ -16,12 +17,13 @@ export const WEAPONS = {
   espada: { nome: 'Espada', dano: 32, arvore: 0.5, alcance: 95, melee: true },
   picareta: { nome: 'Picareta', dano: 15, arvore: 0.5, alcance: 84, melee: true },
   lanca: { nome: 'Lança', dano: 26, arvore: 0.25, alcance: 118, melee: true },
+  tocha: { nome: 'Tocha', dano: 9, arvore: 0, alcance: 62, melee: true },
   arco: { nome: 'Arco', dano: 34, arvore: 0, alcance: 0, melee: false },
 };
 // vida das árvores (golpes de facão) e madeira que cada uma dá
 // vida e madeira de cada espécie: flora.js (ARVORES)
 
-const ORDEM = ['facao', 'machado', 'espada', 'arco', 'lanca', 'picareta'];
+const ORDEM = ['facao', 'machado', 'espada', 'arco', 'lanca', 'picareta', 'tocha'];
 
 /** A barra de armas. O que se tem de verdade está na mochila (itens.js); aqui fica só o que está na mão. */
 export class Inventory {
@@ -112,7 +114,7 @@ export class Combat {
     }
     const peca = !melhor && this.inv.id === 'picareta' && this.minerios?.naFrente(p.x, p.y, p.z, ang, 104);
     if (peca) { const { ponto: t } = this.minerios.face(peca), dx = t.x - p.x, dy = t.z - p.y; return { tipo: 'minerio', quem: peca, sup: Math.hypot(dx, dy), ang: Math.atan2(dy, dx), alto: t.y - p.z }; }
-    if (!melhor && !p.subsolo) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) if (q.kind === 'tree' && !this.world.cut.has(q.id)) ve('arvore', q, q.x, q.y, q.collider || 24);
+    if (!melhor && !p.subsolo) for (const q of this.world.streamer.propsNear(p.x, p.y, 260)) if (this.inv.id !== 'tocha' && q.kind === 'tree' && !this.world.cut.has(q.id)) ve('arvore', q, q.x, q.y, q.collider || 24);
     return melhor;
   }
 
@@ -224,13 +226,26 @@ export class Combat {
 
   hitAnimal(d, dano, x, y, z) {
     const wasCalm = !d.sp.aggressive && !(d.angry > 0);
+    const aberta = d.state === 'cansa'; if (aberta) dano = Math.round(dano * ABERTA); // pegou-a sem fôlego
     const morreu = d.damage(dano);
     if (morreu) {
       // quem cuida da caça liga aoAbater e entrega a carne no corte; sem ninguém ligado, ela vem direto
       const carne = d.sp.carne || 4;
       if (this.aoAbater) this.aoAbater(d); else this.inv.carne += carne;
       this.say(`${d.sp.nome} abatido!${this.aoAbater ? '' : ` +${carne} carne`}`, x, y, z, '#9fd16b');
-    } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : `-${dano}`, x, y, z, '#e2553d');
+    } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : aberta ? `-${dano} em cheio!` : `-${dano}`, x, y, z, aberta ? '#f2c14e' : '#e2553d');
+  }
+
+  /** Abertura: a árvore que tomba é malha comum, não a instanciada da mata. Uma de cada material, invisível e com a forma mínima, para a sombra dela já nascer pronta. */
+  ensaia(n) {
+    if (n === 1 && !this.moldes) {
+      this.moldes = new THREE.Group(); const vistos = new Set(), E = this.world.pool.especies || {};
+      for (const [sp, { pecas }] of Object.entries(E)) for (const nome of ARVORES[sp] ? pecas : []) {
+        const e = this.world.pool.entries.get(nome); if (!e || nome.endsWith('@lod') || vistos.has(e.mat)) continue;
+        vistos.add(e.mat); const m = new THREE.Mesh(e.geo, e.mat); m.castShadow = true; m.visible = false; m.scale.setScalar(1e-5); this.moldes.add(m);
+      }
+      this.scene.add(this.moldes);
+    } else if (!n && this.moldes) { this.scene.remove(this.moldes); this.moldes = null; }
   }
 
   // árvore cai na direção oposta ao jogador e some depois

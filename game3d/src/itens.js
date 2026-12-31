@@ -45,6 +45,7 @@ item('ferramenta', 1, [
   ['arco', 'Arco', 'Precisa de flechas.'],
   ['picareta', 'Picareta', 'Quebra pedra e solta minério.'],
 ]);
+ITENS.tocha = { id: 'tocha', nome: 'Tocha', sobre: 'Acende na fogueira. Põe fogo no mato seco; a chuva apaga.', tipo: 'ferramenta', pilha: 5, icone: 'tocha' };
 ITENS.lanca = { id: 'lanca', nome: 'Lança', sobre: 'Longo alcance, e dá para arremessar.', tipo: 'ferramenta', pilha: 5, icone: 'lanca' };
 item('municao', 60, [['flecha', 'Flecha', 'Para o arco.']]);
 
@@ -77,6 +78,7 @@ const rec = (faz, qtd, onde, segundos, pede) => RECEITAS.push({ faz, qtd, onde, 
 rec('corda', 1, 'maos', 1, { fibra: 5 });
 rec('flecha', 5, 'maos', 1.5, { madeira: 1, pedra: 1, fibra: 2 });
 rec('lanca', 1, 'maos', 2, { madeira: 2, pedra: 1, corda: 1 });
+rec('tocha', 1, 'maos', 1.5, { madeira: 1, fibra: 3 });
 rec('picareta', 1, 'maos', 2.5, { madeira: 2, pedra: 4, corda: 1 });
 rec('facao', 1, 'bancada', 3, { madeira: 1, ferro: 3, corda: 1 });
 rec('machado', 1, 'bancada', 3, { madeira: 2, ferro: 4, corda: 1 });

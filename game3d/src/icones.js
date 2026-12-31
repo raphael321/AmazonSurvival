@@ -11,6 +11,7 @@ export function icone(id) {
   if (c) return c;
   guardados.set(id, (c = document.createElement('canvas'))); c.width = c.height = 0;
   if (id === 'espada') { espada(c); return c; }
+  if (id === 'tocha') { tocha(c); return c; }
   const I = ITENS[id] || OBRAS[id], f = `assets/icones/${I.icone}.png`, b64 = window.__EMBEDDED_ASSETS?.[f], im = new Image();
   im.onload = () => {
     c.width = c.height = 128;
@@ -28,6 +29,17 @@ export function iconeNaTela(id, tam) {
   c.style.cssText = `width:${tam}px;height:${tam}px;display:block`;
   if (de.width) pinta(); else de.addEventListener('pronto', pinta, { once: true });
   return c;
+}
+
+function tocha(c) {
+  c.width = c.height = 128;
+  const x = c.getContext('2d'); x.translate(64, 64); x.rotate(Math.PI / 5); x.lineCap = 'round';
+  const cabo = x.createLinearGradient(-6, 0, 6, 0); cabo.addColorStop(0, '#8d6d45'); cabo.addColorStop(0.45, '#b08c5c'); cabo.addColorStop(1, '#513a22');
+  x.fillStyle = cabo; x.beginPath(); x.moveTo(-5, 2); x.lineTo(-6, 58); x.quadraticCurveTo(0, 62, 6, 58); x.lineTo(5, 2); x.fill();
+  // labareda: três línguas, da borda vermelha ao miolo claro
+  for (const [cor, k] of [['#c8330c', 1], ['#f0701a', 0.78], ['#fbb440', 0.52], ['#fff0b8', 0.26]]) { x.fillStyle = cor; x.beginPath(); x.moveTo(-19 * k, -8); x.bezierCurveTo(-30 * k, -30 * k - 8, -8 * k, -34 * k - 8, -12 * k, -50 * k - 6); x.bezierCurveTo(2 * k, -42 * k - 6, 1 * k, -34 * k - 6, 5 * k, -57 * k - 4); x.bezierCurveTo(22 * k, -40 * k - 6, 27 * k, -22 * k - 6, 18 * k, -8); x.quadraticCurveTo(0, 6, -19 * k, -8); x.fill(); }
+  x.fillStyle = '#2b2019'; x.beginPath(); x.roundRect(-12, -14, 24, 27, 8); x.fill();
+  x.strokeStyle = '#7a5c36'; x.lineWidth = 2.4; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(-11, -6 + i * 6); x.lineTo(11, -10 + i * 6); x.stroke(); }
 }
 
 function espada(c) {
