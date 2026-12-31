@@ -347,6 +347,12 @@ export class Lendas {
     if (v.quem === 'curupira' && v.fase === 'encanto' && !v.solto) return v.no ? null : mochila.conta('no_cipo') ? null : v.t > 25 ? 'Perdido: siga as pegadas, ou trance um nó de cipó (C, 6 fibras) e deixe no chão' : null;
     return null;
   }
+  /** Aviso pequeno em cima da pegada mais próxima, para o rastro não se perder na folhagem. */
+  pista() {
+    const v = this.vem, p = this.player; if (v?.quem !== 'curupira' || v.fase !== 'encanto' || v.no || v.solto || !v.marcas) return null;
+    let m = null, l = 130; for (const q of v.marcas) { const e = Math.hypot(q.x - p.x, q.y - p.y); if (e < l) { l = e; m = q; } }
+    return m && { texto: 'pegada', onde: { x: m.x, y: m.y, z: this.world.field.H(m.x, m.y) + 8 } };
+  }
   /** Balanço da vista: o fedor tonteia. */
   tontura() { const k = this.tonto * 0.012, t = performance.now() / 1000; return [Math.sin(t * 0.9) * k, Math.sin(t * 0.67 + 1) * k * 0.6]; }
 
