@@ -76,6 +76,14 @@ void main() {
   gl_FragColor = vec4(c * a * (0.26 + 1.5 * q * q * q) * mix(0.74, 0.28, uNoite), a * (0.25 + 0.75 * q) * mix(0.62, 0.66, uNoite));
 }`;
 
+/** Malha com até n labaredas: escreve-se em aF (pé x, y, z, sorte) e aG (altura, largura, força, tipo). Serve ao mato e ao Boitatá. */
+export function cartoesDeChama(uGrao, n) {
+  const g = new THREE.InstancedBufferGeometry(), P = [], I = []; for (let i = 0; i <= 6; i++) { P.push(-1, i / 6, 0, 1, i / 6, 0); if (i) { const o = i * 2; I.push(o - 2, o - 1, o, o, o - 1, o + 1); } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); inst(g, 'aF', n); inst(g, 'aG', n); g.instanceCount = 0;
+  const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...SOMA, side: THREE.DoubleSide, uniforms: { ...windUniforms, uGrao, uNoite: climaUniforms.uNoite }, vertexShader: CHAMA_V, fragmentShader: CHAMA_F }));
+  o.renderOrder = 3; o.frustumCulled = false; o.layers.set(CAMADA); return o;
+}
+
 // ---------- fumaça ----------
 const FUMO_V = 'attribute vec4 aP, aV; varying vec2 vQ; varying vec4 vV; varying float vA; void main() { vQ = position.xy; vV = aV; vA = step(1.0, aV.x); vV.x -= vA; vec4 mv = viewMatrix * vec4(aP.xyz, 1.0); mv.xy += position.xy * aP.w; gl_Position = projectionMatrix * mv; }';
 const FUMO_F = /* glsl */ `
@@ -127,14 +135,10 @@ export class Incendio {
   constructor(j) {
     Object.assign(this, j);
     this.sim = new FogoMato({ solo: soloDoMundo(this.world), impede: (x, y) => this.protegido(x, y), agua: () => RIO.z });
-    this.puffs = []; this.acc = 0; this.clarao = new Float32Array(N * N); this.linha = 0; this.tChama = 0; this.tBicho = 0; this.tDano = 0; this.tAviso = 0; this.nf = 0; this.dor = 0; this.horaAntes = null; this.ouvido = 0;
+    this.puffs = []; this.luzes = []; /* [x, y, força]: o que brilha no chão sem queimar */ this.acc = 0; this.clarao = new Float32Array(N * N); this.linha = 0; this.tChama = 0; this.tBicho = 0; this.tDano = 0; this.tAviso = 0; this.nf = 0; this.dor = 0; this.horaAntes = null; this.ouvido = 0;
     const grao = this.campfire.fogo.uGrao;
 
-    const g = new THREE.InstancedBufferGeometry(), P = [], I = []; for (let i = 0; i <= 6; i++) { P.push(-1, i / 6, 0, 1, i / 6, 0); if (i) { const o = i * 2; I.push(o - 2, o - 1, o, o, o - 1, o + 1); } }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
-    this.aF = inst(g, 'aF', CHAMAS); this.aG = inst(g, 'aG', CHAMAS); g.instanceCount = 0;
-    this.chamas = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...SOMA, side: THREE.DoubleSide, uniforms: { ...windUniforms, uGrao: grao, uNoite: climaUniforms.uNoite }, vertexShader: CHAMA_V, fragmentShader: CHAMA_F }));
-    this.chamas.renderOrder = 3;
+    this.chamas = cartoesDeChama(grao, CHAMAS); ({ aF: this.aF, aG: this.aG } = this.chamas.geometry.attributes);
 
     const quad = () => { const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); q.setIndex([0, 1, 2, 2, 1, 3]); return q; };
     const fu = quad(); this.aP = inst(fu, 'aP', NOVELOS); this.aV = inst(fu, 'aV', NOVELOS); fu.instanceCount = 0;
@@ -165,7 +169,7 @@ export class Incendio {
 
   /** Põe fogo no ponto. Devolve null se pegou, ou o motivo. */
   acende(x, y, como) {
-    const p = this.sim.acende(x, y);
+    const p = this.sim.acende(x, y); if (!p) this.dono = como === 'raio' ? this.dono || 'raio' : 'gente'; // o Boitatá quer saber de quem é o fogo
     if (!p && como === 'raio') { const c = this.sim.novas.at(-1); if (c) for (let i = 0; i < 26; i++) this.fagulha(c.x, c.z + 20, c.y, 1.4); }
     return p;
   }
@@ -192,8 +196,9 @@ export class Incendio {
     for (const c of S.acesas.values()) if (Math.abs(c.i - ci) < N / 2 && Math.abs(c.j - cj) < N / 2) this.pinta(c.i, c.j);
     for (let n = 0; n < (tudo ? N : 12); n++) { const j = cj - N / 2 + ((this.linha = (this.linha + 1) % N)); for (let a = -N / 2; a < N / 2; a++) this.pinta(ci + a, j); }
     const L = this.clarao; let algum = false;
-    if (S.acesas.size || this.sujo) {
+    if (S.acesas.size || this.sujo || this.luzes.length) {
       L.fill(0);
+      for (const [x, y, f] of this.luzes) { const i = cel(x), j = cel(y); if (Math.abs(i - ci) > N / 2 - RAIO - 1 || Math.abs(j - cj) > N / 2 - RAIO - 1) continue; algum = true; for (const [a, b, k] of NUCLEO) L[((j + b) & (N - 1)) * N + ((i + a) & (N - 1))] += k * f; }
       for (const c of S.acesas.values()) {
         const di = c.i - ci, dj = c.j - cj; if (Math.abs(di) > N / 2 - RAIO - 1 || Math.abs(dj) > N / 2 - RAIO - 1) continue;
         algum = true; const f = c.f * mist(0.4, 1, c.capim);
@@ -212,7 +217,8 @@ export class Incendio {
       let h = this.horaAntes === null ? 0 : (CLIMA.hora - this.horaAntes + 24) % 24; if (h > 23) h = 0; this.horaAntes = CLIMA.hora; // o relógio do jogo salvo pode voltar um pouco
       S.update(Math.min(dt, 0.1), { chuva: CLIMA.chuva, molhado: CLIMA.molhado, sol: (1 - CLIMA.noite) * (1 - 0.6 * CLIMA.nuvens), estiagem: CLIMA.estiagem ?? 0.5, horas: h, vento: (x, y) => windAt(x, y, t) });
     }
-    const vivo = S.acesas.size > 0, nada = !vivo && !S.queimadas.size;
+    if (S.novas.length) this.aoPegar?.(S.novas);
+    const vivo = S.acesas.size > 0, nada = !vivo && !S.queimadas.size && !this.luzes.length;
     U.uQueima.value.z = nada ? 0 : 1; U.uQueima.value.w += (S.seca * (1 - CLIMA.molhado) - U.uQueima.value.w) * Math.min(1, dt * 0.5);
     if (nada) { U.uQueima.value.x = p.x; U.uQueima.value.y = p.y; if (this.chamas.geometry.instanceCount > TOCHAS) this.poeChamas(camera); }
     else if ((this.tChama -= dt) <= 0) { this.tChama = 0.1; this.mapeia(p.x, p.y, this.tudo); this.tudo = false; if (vivo || this.chamas.geometry.instanceCount) this.poeChamas(camera); }
@@ -220,10 +226,10 @@ export class Incendio {
     // clarão: uma cor só para tudo o que está perto da chama, tremendo com ela
     const treme = 1 + 0.13 * Math.sin(t * 9.1) * Math.sin(t * 3.7 + 1) + 0.09 * Math.sin(t * 17.3 + 2), breu = Math.max(CLIMA.noite, 0.45 * CLIMA.chuva), k = (0.75 + 1.9 * breu) * treme;
     U.uQLuz.value.set(1.0 * k, 0.40 * k, 0.11 * k, (0.85 + 0.35 * Math.sin(t * 1.9)) * mist(1.5, 0.8, CLIMA.noite));
-    const perto = vivo ? this.foco(p.x, p.y) : null, T = this.tocha; this.perto = perto;
+    const perto = vivo ? this.foco(p.x, p.y) : null, T = this.tocha, B = this.corpoAceso; this.perto = perto; // corpoAceso: o Boitatá (lendas.js)
     this.labaredaDaTocha(T);
     if (gruta < 0.02 && this.luz) { // a tocha da caverna está sem uso aqui fora: a luz dela serve ao fogo do mato
-      const F = perto && perto.d < (T ? 420 : 1500) ? perto : T ? { ...T, d: 0, soma: 5 * T.k, mao: true } : null, alvo = F ? ((F.mao ? 6 : 22) + 330 * breu) * Math.min(1.6, F.soma * 0.16) * sm(1500, 700, F.d) : 0;
+      const F = B && (!perto || B.d < perto.d + 300) ? B : perto && perto.d < (T ? 420 : 1500) ? perto : T ? { ...T, d: 0, soma: 5 * T.k, mao: true } : null, alvo = F ? ((F.mao ? 6 : 22) + 330 * breu) * Math.min(1.6, F.soma * 0.16) * sm(1500, 700, F.d) : 0;
       this.brilho = (this.brilho || 0) + (alvo - (this.brilho || 0)) * Math.min(1, dt * 3);
       if (this.brilho > 0.02) { if (F) { (this.pL ||= new THREE.Vector3(F.x, F.z + 60, F.y)).lerp(_v.set(F.x, F.z + (F.mao ? 8 : 58), F.y), Math.min(1, dt * (this.brilho < 1 ? 60 : F.mao ? 14 : 2.5))); } this.luz.position.copy(this.pL); this.luz.intensity = this.brilho * treme; }
     }
