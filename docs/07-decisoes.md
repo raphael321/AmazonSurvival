@@ -740,7 +740,7 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Peças.** `src/escalada.js` (regras e estados), `src/linha.js` (por onde a corda passa e o desenho dela), `src/pendura.js` (pose), `src/gancho.js`. A passagem pela beirada é a de subir em pedra (`transpor.js` e `salto.js`), e descer por ela é a mesma conta ao contrário.
 - **Provas:** `node tools/estudio/escalada.mjs` (contato, escorregão, limites e trancos nas duas pessoas, em quatro paredes).
 - **Falta:** subir em tronco de árvore; corda pendurada em galho; cair não machuca (o jogo ainda não tem dano de queda); sons da corda são provisórios.
-- **Vista do alto.** Da Pedra da Mata abre-se um corredor sem copas altas até a cachoeira e, da Pedra Alta, até a Pedra do Cipó. Na primeira chegada ao alto a câmera se vira devagar para lá; quem mexe no mouse manda.
+- **Vista do alto.** Da Pedra da Mata abre-se um corredor sem copas altas na direção da cachoeira (nas fotos de prova se vê o rio e a mata aberta; a queda em si ficou escondida na névoa) e, da Pedra Alta, na direção da Pedra do Cipó. Na primeira chegada ao alto a câmera se vira devagar para lá; quem mexe no mouse manda.
 - **Tecla E.** Corda e cipó ganham da planta ao lado (há mato em volta de toda pedra) e perdem do que está solto no chão. O aviso e a ação seguem a mesma ordem.
 - **Interromper.** Mordida, desmaio, voo livre e a volta ao acampamento soltam a corda em qualquer momento da subida. Corda em pleno voo também entra no jogo salvo.
 
