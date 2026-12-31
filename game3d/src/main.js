@@ -645,7 +645,7 @@ const ordens = {
   get clicked() { return controles.aperta('golpe') && !obras.modo && inv.atual.melee && !vida.ocupado && !semMaos() && !player.semArma && !player.swimming && !player.salta; },
   ordem: () => ({ dir: quer, corre: !tiro.mirando && controles.segura('corre') && vida.corre(), pula: controles.aperta('pula') && !vida.ato }),
 };
-let avisoLimite = 0, zoomArco = 0;
+let avisoLimite = 0, zoomArco = 0, zoomGrito = 0;
 
 // Tronco grosso ou penhasco entre a câmera e o personagem: a câmera chega mais perto. Nada some.
 function troncoNaFrente(alvo, dir, d) {
@@ -826,7 +826,8 @@ function update(dt) {
   // câmera 3/4 a 45° (sudeste olhando para noroeste), segue suave
   gameCam.corpo(dt, { fase: (montaria.ativo ? capyMesh.body?.quatro?.fase || 0 : playerMesh.fase || 0) + 0.15, veloc: player.swimming || (montaria.ativo && capy.swimming) || canoas.ativo ? 0 : Math.hypot(player.vx || 0, player.vy || 0) * (montaria.ativo ? 0.75 : 1), vz: player.vz || 0, chao: player.grounded !== false });
   zoomArco += ((tiro.mirando ? tiro.puxa : 0) - zoomArco) * (1 - Math.exp(-dt * 9));
-  const fov = gameCam.mode === 'terceira' ? gameCam.fov * (1 - 0.13 * zoomArco) : 32;
+  zoomGrito += ((lendas.zoom || 0) - zoomGrito) * (1 - Math.exp(-dt * 3)); // o Mapinguari se ergue: a vista fecha um pouco nele
+  const fov = gameCam.mode === 'terceira' ? gameCam.fov * (1 - 0.13 * Math.max(zoomArco, zoomGrito)) : 32;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   gameCam.follow(dt, player.angle, Math.hypot(player.vx || 0, player.vy || 0) > 20);
   // dentro da caverna: o terreno é o teto (não empurra a câmera) e a rocha limita a distância
@@ -837,6 +838,7 @@ function update(dt) {
   gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
   vida.camera(dt, gameCam); escalada.camera(dt, gameCam);
   { const T = vida.tontura(), F = lendas.tontura(), a = T[0] + F[0], b = T[1] + F[1]; gameCam.yaw += a - (vida.gx || 0); gameCam.pitch += b - (vida.gy || 0); vida.gx = a; vida.gy = b; }
+  gameCam.porOmbro(canoas.ativo || montaria.ativo || inCave ? 0 : lendas.ombro || 0, dt);
   gameCam.update(dt, player.x, player.y, player.z + montaria.alto + canoas.alto, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y)); // por cima do rio, a câmera fica fora d'água
   camera.updateMatrixWorld(); obras.yaw = gameCam.yaw; obras.update(dt, player, camera);
   molha(CLIMA.molhado * (1 - caveLight));
