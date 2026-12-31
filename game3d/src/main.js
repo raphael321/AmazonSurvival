@@ -25,7 +25,7 @@ import { Waterfall } from './waterfall.js';
 import { Inventory, Combat } from './combat.js';
 import { Cave } from './cave.js';
 import { Trilha, criaPocas, pocas } from './trilha.js';
-import { poeMirantes } from './mirante.js';
+import { mudaMirantes, ocupados, poeMirantes } from './mirante.js';
 import { Escalada } from './escalada.js';
 import { populateCave } from './cavelife.js';
 import { loadRigs } from './rigs.js';
@@ -176,7 +176,8 @@ if (wfSite) {
   for (let k = 1; k <= 16; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 16), y: spawn[1] + (ty - spawn[1]) * (k / 16), r: 70 + k * 5, vista: true });
   world.setTrilha(new Trilha(world.field, { inicio: spawn, olhar: [tx, ty], queda: waterfall.base, caverna: caveSite, fogueira: fireSpot }));
 }
-if (world.field.trilha) poeMirantes(world, { inicio: spawn, olhar: waterfall.top, trilha: world.field.trilha, evita: [...world.clearZones.filter((z) => !z.vista), { x: fireSpot[0], y: fireSpot[1], r: 150 }] }); // pedras altas para subir com cipó ou corda
+const lugarDasPedras = world.field.trilha && { inicio: spawn, olhar: waterfall.top, trilha: world.field.trilha, evita: [...world.clearZones.filter((z) => !z.vista), { x: fireSpot[0], y: fireSpot[1], r: 150 }] };
+if (lugarDasPedras) poeMirantes(world, lugarDasPedras); // pedras altas para subir com cipó ou corda
 const pocasMesh = criaPocas(scene, world, materialPoca); // água das poças da trilha
 // começa olhando para a cachoeira
 if (waterfall.top) gameCam.yaw = Math.atan2(waterfall.top[1] - spawn[1], waterfall.top[0] - spawn[0]);
@@ -308,8 +309,22 @@ function chega() {
   montaVolta = false;
   canoas.chega();
 }
+/** Jogo salvo de antes das pedras altas: a pedra que cairia em cima de casa, baú, coisa no chão, canoa, capivara ou jogador nasce em outro lugar. Depois, o lugar fica no salvo. */
+function acertaPedras() {
+  if (!lugarDasPedras || !salvo.achou) return;
+  const jaHavia = !!salvo.dados.escalada; let presos = salvo.dados.escalada?.pedras; const novo = !presos;
+  let evita = lugarDasPedras.evita; const eram = world.mirantes, igual = (m) => presos[m.nome] && Math.hypot(presos[m.nome][0] - m.x, presos[m.nome][1] - m.y) < 1;
+  if (!presos) {
+    const coisas = [...world.obras.map((q) => ({ x: q.x, y: q.y, z: q.z, r: q.item ? 100 : (q.phys?.reach || 60) + 60 })), ...canoas.lista.map((c) => ({ x: c.x, y: c.y, z: c.z, r: 170 }))];
+    if (chegada && !chegada.gruta) coisas.push({ ...chegada, r: 60 }); if (capy.tamed) coisas.push({ x: capy.x, y: capy.y, z: capy.z, r: 60 });
+    const maus = ocupados(world, coisas, jaHavia); if (!maus.length) return;
+    evita = [...evita, ...coisas]; presos = Object.fromEntries(eram.filter((m) => !maus.includes(m)).map((m) => [m.nome, [m.x, m.y]]));
+  } else if (eram.every(igual) && Object.values(presos).filter(Boolean).length === eram.length) return;
+  mudaMirantes(world, { ...lugarDasPedras, evita, presos });
+  escalada.pedrasNovas(novo && jaHavia ? eram.filter((m) => !world.mirantes.some((q) => q.nome === m.nome && Math.hypot(q.x - m.x, q.y - m.y) < 1)) : []);
+}
 cargas.push(Promise.all([obras.carrega(window.__ASSET_BASE || '').catch((e) => console.error('construções não carregaram', e)), salvo.abre()]).then(async () => {
-  salvo.volta();
+  salvo.volta(); acertaPedras();
   bolsa.mudo = false;
   // o lugar salvo pode ser longe do começo: espera a mata dali nascer atrás da tela de abertura
   if (chegada) for (let i = 0, vazia = 0; i < 100 && vazia < 3; i++) { await new Promise((r) => setTimeout(r, 100)); vazia = i > 4 && !world.streamer.stats.queue ? vazia + 1 : 0; }
