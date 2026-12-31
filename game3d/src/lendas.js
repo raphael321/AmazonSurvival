@@ -297,7 +297,7 @@ export class Lendas {
     this.avisa('A mata ficou quieta. Um urro, longe', '#d8c9a0', 5);
     const naBoca = (x, y, z) => { const b = d.corpo.boca; return !!b && v.fase === 'grito' && d.corpo.aberta > 0.25 && Math.hypot(b.x - x, b.y - z, b.z - y) < 40; };
     d.resiste = (pt) => { const r = !naBoca(pt.x, pt.z, pt.y); if (r) eu.semEfeito(v); return r; };
-    d.apanha = (n, x, y, z) => { const p = eu.player, perto = v.fase === 'grito' && d.corpo.aberta > 0.25 && Math.abs(dif(d.a, Math.atan2(p.y - d.y, p.x - d.x))) < 0.9; if (!perto && !naBoca(x, y, z - 40)) return eu.semEfeito(v); eu.acertaBoca(v, n); };
+    d.apanha = (n, x, y, z) => { const p = eu.player, perto = v.fase === 'grito' && d.corpo.aberta > 0.25 && Math.abs(dif(d.a, Math.atan2(p.y - d.y, p.x - d.x))) < 0.9; if (!perto && !naBoca(x, y, z - 40)) { eu.semEfeito(v); return { couro: true }; } eu.acertaBoca(v, n); return { aberta: true }; }; // combat.js escolhe por aqui o som, as lascas e o peso
     return v;
   }
   soaLonge(v) { const p = this.player, l = this.lado(v.d.x, v.d.y); this.som.toca('chamado', 0.55 * clamp(1.5 - Math.hypot(v.d.x - p.x, v.d.y - p.y) / 2600, 0.25, 1), entre(0.94, 1.02), 0.8 * l); }

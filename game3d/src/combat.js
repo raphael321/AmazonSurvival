@@ -181,9 +181,9 @@ export class Combat {
       if (dd < (d.bodyR || 40) + w.alcance && ((cx - p.x) * fx + (cy - p.y) * fy) / (dd || 1) > 0.1) {
         const n = new THREE.Vector3(p.x - cx, 0, p.y - cy).normalize(), r = (d.bodyR || 40) * 0.75;
         const onde = new THREE.Vector3(cx + n.x * r, Math.min(p.z + 62, d.pelvis[2] + 6), cy + n.z * r), G = p.attack?.golpe?.nome || '', v = G === 'reves' ? -1 : 1;
-        const { morreu, aberta } = this.hitAnimal(d, w.dano, cx, cy, p.z + 120) || {}, forte = !!(morreu || aberta), F = pancada(this.inv.id, 'carne', forte);
-        this.impactos.solta('carne', onde, n, /estocada/.test(G) ? n : new THREE.Vector3(-n.z * v, 0, n.x * v), F.lascas, forte ? 0.9 : 0.7); // sai para onde a lâmina ia; na estocada, de volta
-        if (p.attack && !hitAnimal) { p.attack.bateu = 'carne'; p.attack.para = F.para; this.aoBater?.('carne', null, { arma: this.inv.id, forte, tranco: F.tranco }); }
+        const { morreu, aberta, couro } = this.hitAnimal(d, w.dano, cx, cy, p.z + 120) || {}, forte = !!(morreu || aberta), F = pancada(this.inv.id, couro ? 'duro' : 'carne', forte);
+        this.impactos.solta(couro ? 'casca' : 'carne', onde, n, /estocada/.test(G) ? n : new THREE.Vector3(-n.z * v, 0, n.x * v), F.lascas, forte ? 0.9 : 0.7); // sai para onde a lâmina ia; na estocada, de volta
+        if (p.attack && !hitAnimal) { p.attack.bateu = couro ? 'duro' : 'carne'; p.attack.para = F.para; this.aoBater?.(couro ? 'casca' : 'carne', null, { arma: this.inv.id, forte, tranco: F.tranco }); }
         hitAnimal = true;
       }
     }
@@ -233,7 +233,7 @@ export class Combat {
   }
 
   hitAnimal(d, dano, x, y, z) {
-    if (d.lenda) { d.apanha(dano, x, y, z); return; }
+    if (d.lenda) return d.apanha(dano, x, y, z);
     const wasCalm = !d.sp.aggressive && !(d.angry > 0);
     const aberta = d.state === 'cansa'; if (aberta) dano = Math.round(dano * ABERTA); // pegou-a sem fôlego
     const morreu = d.damage(dano);
