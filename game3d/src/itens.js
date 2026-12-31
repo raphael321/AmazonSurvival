@@ -65,6 +65,7 @@ obra('piso', 'Piso de cima', 'O segundo andar, apoiado nas paredes.', { madeira:
 obra('fogueira', 'Fogueira', 'Para cozinhar, fazer carvão e fundir minério. À noite, com lenha, a onça não chega perto.', { madeira: 4, pedra: 8 }, { movel: true });
 obra('bancada', 'Bancada', 'Para fazer ferramentas de ferro.', { madeira: 8, pedra: 4, corda: 2 }, { movel: true });
 obra('bau', 'Baú', 'Guarda o que não cabe na mochila.', { madeira: 6, corda: 1 }, { movel: true });
+obra('canoa', 'Canoa', 'Um tronco escavado a fogo. Faça na margem, empurre até boiar e reme. Com a cheia ela entra na mata.', { madeira: 20, carvao: 4, corda: 2 }, { movel: true });
 obra('rede', 'Rede', 'Você acorda aqui se desmaiar.', { madeira: 4, fibra: 12, corda: 2 }, { movel: true });
 
 // linha: comprimento em metros; fica direto no chão e uma peça continua da ponta da outra

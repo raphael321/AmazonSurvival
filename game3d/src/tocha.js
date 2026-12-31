@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { cabo, casca, facetada, madeira } from './ferramentas.js';
 import { mochila } from './itens.js';
 import { CLIMA } from './clima.js';
+import { RIO } from './nivel.js';
 
 // Tocha: um galho com a ponta enrolada em fibra e breu. Acende no fogo, dura uns minutos, apaga na chuva forte e na água.
 // Acesa, põe fogo no mato seco: o clique encosta a ponta no chão. O que pega ou não é regra de fogo-mato.js.
@@ -68,7 +69,7 @@ export class Tocha {
       if (!q) { this.som.toca('vento', 0.45, 0.5); return; }
       if (porque === 'nada') porque = q;
     }
-    this.avisa({ nada: 'Aqui não há mato para queimar', limpo: 'Terreiro limpo: o fogo não pega perto das construções', queimado: 'Aqui já queimou', molhado: CLIMA.molhado > 0.2 ? 'O mato está molhado: não pega' : 'O mato ainda está verde: só pega depois de umas horas de sol' }[porque], '#d8c9a0', 2.8);
+    this.avisa({ nada: 'Aqui não há mato para queimar', limpo: 'Terreiro limpo: o fogo não pega perto das construções', queimado: 'Aqui já queimou', alagado: 'Aqui o rio encharcou o chão: não pega', molhado: CLIMA.molhado > 0.2 ? 'O mato está molhado: não pega' : 'O mato ainda está verde: só pega depois de umas horas de sol' }[porque], '#d8c9a0', 2.8);
   }
 
   get dica() {
@@ -83,9 +84,9 @@ export class Tocha {
   update(dt) {
     const p = this.player, g = this.playerMesh.armas?.tocha;
     if (this.acesa) {
-      this.fora = this.naMao ? 0 : (this.fora || 0) + dt; // trocar de arma não apaga na hora
+      this.fora = this.naMao && g?.visible !== false ? 0 : (this.fora || 0) + dt; // trocar de arma não apaga na hora
       if (this.fora > 25) this.apaga('A tocha guardada apagou');
-      else if (p.swimming || p.z < -40 && !p.subsolo) this.apaga('A água apagou a tocha');
+      else if (p.swimming || p.z < RIO.z - 40 && !p.subsolo) this.apaga('A água apagou a tocha');
       else {
         this.agua = Math.max(0, this.agua + dt * (p.subsolo ? -0.2 : CLIMA.chuva > 0.25 ? 0.16 * CLIMA.chuva : -0.1));
         if (this.agua >= 1) this.apaga('A chuva apagou a tocha');

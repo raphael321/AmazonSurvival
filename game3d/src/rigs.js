@@ -8,6 +8,7 @@ import { pelagem, escamas, preparo, envolve } from './pelagem.js';
 import { pele, globo } from './pele.js';
 import { tocaAgua } from './toque-agua.js';
 import { Quadrupede, MARCHAS } from './marcha4.js';
+import { RIO } from './nivel.js';
 
 // Animais com esqueleto (auto-rig da Tripo). Os ossos são movidos por código: quem tem quatro patas
 // usa marcha4.js (pata presa ao chão), os de duas patas usam passo(). A animação de andar que veio
@@ -215,7 +216,7 @@ export class RigBody {
     const run = clamp((v - sp.walk) / (sp.run - sp.walk), 0, 1);
     // posição, direção e inclinação com o terreno
     const L = this.len * k;
-    const G = (x, y) => { const g = world.floorAt(x, y, d.z + 40); return !isFinite(g) ? d.z : g === 0 && sp.vau && d.leito && world.field ? d.leito(world.field.H(x, y)) : g; };
+    const G = (x, y) => { const g = world.floorAt(x, y, d.z + 40); return !isFinite(g) ? d.z : g === RIO.z && sp.vau && d.leito && world.field ? RIO.z + d.leito(world.field.A(x, y)) : g; };
     const gB = G(d.x - fx * L * 0.3, d.y - fy * L * 0.3), gF = G(d.x + fx * L * 0.3, d.y + fy * L * 0.3);
     const gC = G(d.x, d.y);
     const slopeT = clamp(Math.atan2(gF - gB, L * 0.6), ...(this.quatro ? [-0.5, 0.5] : [-0.3, 0.3])) * (1 - d.swim);
@@ -331,6 +332,6 @@ export class RigBody {
     d.chest = toGame(w(this.neck[0] || this.bones.Spine_1 || this.bones.Root));
     d.bodyR = Math.max(this.height * k * 0.3, sp.corpo || 0); // bicho baixo e comprido: sem o mínimo, o focinho entrava na parede
     // dentro d'água o corpo empurra ondas (quem desenha é a frente de águas)
-    if (!sp.cave && d.speed > 6 && gC < 1.5 && d.z < 14 && !(d.jz > 6)) tocaAgua(d.x, d.y, sp.onda || 25, clamp(v / sp.run + 0.15, 0, 1));
+    if (!sp.cave && d.speed > 6 && gC < RIO.z + 1.5 && d.z < RIO.z + 14 && !(d.jz > 6)) tocaAgua(d.x, d.y, sp.onda || 25, clamp(v / sp.run + 0.15, 0, 1));
   }
 }

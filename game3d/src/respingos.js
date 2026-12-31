@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LUZ, LUZ_GLSL } from './luz.js';
+import { RIO } from './nivel.js';
 
 // Gotas no ar: nascem com posição e velocidade e a placa de vídeo faz a parábola sozinha.
 const N = 1100;
@@ -13,21 +14,21 @@ export class Respingos {
     this.v = new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.n = new THREE.BufferAttribute(new Float32Array(N * 2).fill(-99), 2).setUsage(THREE.DynamicDrawUsage); // nascimento, tamanho
     g.setAttribute('position', this.p); g.setAttribute('aV', this.v); g.setAttribute('aN', this.n);
-    this.u = { uT: { value: 0 }, uAlt: { value: 900 }, ...LUZ, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) };
+    this.u = { uT: { value: 0 }, uAlt: { value: 900 }, uNivel: RIO.u, ...LUZ, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) };
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: true, uniforms: this.u,
       vertexShader: /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
 attribute vec3 aV; attribute vec2 aN;
-uniform float uT, uAlt;
+uniform float uT, uAlt, uNivel;
 varying float vA; varying vec2 vDir;
 void main() {
   float t = uT - aN.x;
   vec3 p = position + aV * t - vec3(0.0, 290.0, 0.0) * t * t;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
-  float vivo = step(0.0, t) * step(-1.0, p.y) * step(t, 2.0);
+  float vivo = step(0.0, t) * step(uNivel - 1.0, p.y) * step(t, 2.0);
   vA = vivo;
   vec3 v = mat3(viewMatrix) * (aV - vec3(0.0, 580.0, 0.0) * t);
   vDir = v.xy / max(1.0, length(v)); // gota rápida estica no sentido do movimento
@@ -64,7 +65,7 @@ void main() {
     for (let k = 0; k < n; k++) {
       const i = (this.i = (this.i + 1) % N), a = Math.random() * 6.283, c = Math.random(), r = raio * (0.4 + 0.7 * Math.random());
       const fora = (30 + 110 * c) * (0.4 + forca), alto = (90 + 260 * (1 - c) * Math.random()) * (0.45 + 0.75 * forca);
-      this.p.setXYZ(i, x + Math.cos(a) * r, 1, y + Math.sin(a) * r);
+      this.p.setXYZ(i, x + Math.cos(a) * r, RIO.z + 1, y + Math.sin(a) * r);
       this.v.setXYZ(i, Math.cos(a) * fora, alto, Math.sin(a) * fora);
       this.n.setXY(i, this.t + Math.random() * 0.05, 0.75 + Math.random() ** 4 * 2.3 * (0.6 + forca));
     }

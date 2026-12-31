@@ -15,6 +15,7 @@ import { mudas } from './mudas.js';
 import { copas } from './copas.js';
 import { palmeiras } from './palmeiras.js';
 import { BEIRA_GLSL } from './beira.js';
+import { RIO } from './nivel.js';
 
 // Flora amazônica: modelos feitos no Blender (tools/blender/flora.py) em metros; 48 unidades = 1 m.
 // Perto: malha com folhas fotografadas. Longe: uma foto da própria planta num cartão que gira
@@ -273,7 +274,7 @@ export function planta(world, ci, cj, soDossel, out) {
       const x = (i + hash2(i, j, seed + 1402)) * 64, y = (j + hash2(i, j, seed + 1403)) * 64, r1 = hash2(i, j, seed + 1404), id = i + ',' + j, hab = f.habitat(x, y), h = f.H(x, y);
       // margem: pedras e galhos trazidos pela água
       if (hab === 'praia' && h > -3 && h < 14 && r < 0.10) { out.push({ id: 'p' + id, kind: 'planta', sp: r1 < 0.8 ? ['pedra_a', 'pedra_b', 'pedra_c'][(r1 * 3.7) | 0] : 'tronco_b', x, y, z: h - 5, s: 0.22 + 0.4 * hash2(i, j, seed + 1407), rot: r1 * 50 }); continue; }
-      if (hab === 'lago') { if (h < -9) out.push({ id: 'v' + id, kind: 'planta', sp: 'vitoria', x, y, z: 0.6, s: 0.6 + r1 * 0.7, rot: r1 * 40 }); continue; }
+      if (hab === 'lago') { if (h < -9) out.push({ id: 'v' + id, kind: 'planta', sp: 'vitoria', x, y, z: h + 1.5, s: 0.6 + r1 * 0.7, rot: r1 * 40 }); continue; }
       if (r < (PEDRA[hab] || 0) * (p.rock / 0.03)) { out.push({ id: 'p' + id, kind: 'planta', sp: ['pedra_a', 'pedra_b', 'pedra_c', 'matacao'][(r1 * 4) | 0], x, y, z: h - 6 - 15 * (0.5 + r1 * 0.9), s: 0.5 + r1 * 0.9, rot: r1 * 50 }); continue; }
       // barranco da margem: plantas que se agarram e caem sobre a água, no lugar da faixa de terra lisa
       if (h > 2 && h < 34 && hab !== 'praia' && f.slope(x, y) > 0.3) {
@@ -336,7 +337,7 @@ void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false, regia = false, mole = 1 } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, queimaUniforms, { uMole: { value: mole }, uVista: VISTA.uVista }, { tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, windUniforms, { uNivel: RIO.u }, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, queimaUniforms, { uMole: { value: mole }, uVista: VISTA.uVista, uCascos: VISTA.uCascos, uCascosZ: VISTA.uCascosZ }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vQm;' + QUEIMA_GLSL + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + (regia ? REGIA_GLSL : '') + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio, aRumo;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `
@@ -348,7 +349,7 @@ vec4 wpos = vec4(transformed, 1.0);
   vec4 worg = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
 #endif
 wpos = modelMatrix * wpos;
-${regia ? 'boia(wpos.xyz, worg.xz);' : ''}
+${regia ? 'wpos.y += max(0.0, uNivel + 0.6 - worg.y); boia(wpos.xyz, worg.xz);' : ''}
 vPW = wpos.xyz; vNW = inverseTransformDirection(transformedNormal, viewMatrix); vPe = wpos.y - worg.y;
 vQm = vec4(0.0);
 if (uQueima.z > 0.0) { // incendio.js: o fogo do chão chama até uns 2 m; no folhiço da mata, até meio metro
@@ -387,6 +388,13 @@ if (distance(worg.xz, uRastroC) < 900.0) {
     wpos.y += cv; fM.y += cv;
   } else if (uMole < 1.5) {
     vec3 pe = (mP * vec4(aHaste, 1.0)).xyz; vec4 g = deitaVista(pe, (mP * vec4(aRumo, 0.0)).xyz);
+    if (g.w > 0.001) {
+      wpos.xyz = pe + giraVista(wpos.xyz - pe, g); fM = pe + giraVista(fM - pe, g);
+      vNW = giraVista(vNW, g); vNormal = normalize((viewMatrix * vec4(vNW, 0.0)).xyz);
+    }
+  }
+  if (uMole > 0.5) {
+    bool talo = uMole < 1.5; vec3 pe = talo ? (mP * vec4(aHaste, 1.0)).xyz : worg.xyz; vec4 g = deitaCasco(pe, talo ? (mP * vec4(aRumo, 0.0)).xyz : vec3(0.0, 40.0, 0.0));
     if (g.w > 0.001) {
       wpos.xyz = pe + giraVista(wpos.xyz - pe, g); fM = pe + giraVista(fM - pe, g);
       vNW = giraVista(vNW, g); vNormal = normalize((viewMatrix * vec4(vNW, 0.0)).xyz);

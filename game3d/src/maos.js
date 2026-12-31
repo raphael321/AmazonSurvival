@@ -16,6 +16,7 @@ const COLDRE = {
 };
 
 const NA_SELA = [[0.38, -0.52, -0.76], [0, 0.83, -0.56]]; // montado, a lâmina da cintura vai deitada por fora da anca do bicho, em vez de entrar nela
+const NA_CANOA = [[-0.16, 0.02, -0.98], [0, -1, -0.02]]; // sentado no banco, deitada para trás por cima dele
 
 export class Maos {
   /** pessoa: PersonMesh recém-montada, com o corpo em pé e as matrizes em dia. */
@@ -29,7 +30,10 @@ export class Maos {
       // do espaço do corpo para o do osso
       m.makeBasis(x.crossVectors(y, z), y, z).setPosition(...p).premultiply(new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld).invert());
       m.decompose(o.position, o.quaternion, o.scale); o.visible = false;
-      if (osso === 'Hips') { const Y = new V(...NA_SELA[0]).normalize(), Z = new V(...NA_SELA[1]); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); m.makeBasis(x.crossVectors(Y, Z), Y, Z).premultiply(new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld).invert()); o.userData.pe = o.quaternion.clone(); m.decompose(new V(), o.userData.sela = new THREE.Quaternion(), new V()); }
+      if (osso === 'Hips') {
+        const deita = ([d, g]) => { const Y = new V(...d).normalize(), Z = new V(...g); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(m.makeBasis(x.crossVectors(Y, Z), Y, Z).premultiply(new THREE.Matrix4().multiplyMatrices(inv, b.matrixWorld).invert())); };
+        Object.assign(o.userData, { pe: o.quaternion.clone(), sela: deita(NA_SELA), canoa: deita(NA_CANOA) });
+      }
       b.add(o); this.coldre[n] = o;
     }
     this.pega = { d: raiz.getObjectByName('pega_d'), e: raiz.getObjectByName('pega_e') };
@@ -43,7 +47,7 @@ export class Maos {
     const a = p.attack, G = a && a.golpe, livre = !!(G && G.livre), arma = p.weapon || 'facao';
     const fora = livre && a.t > G.guardou && a.t < G.saca; // entre guardar e sacar
     for (const n in this.coldre) this.coldre[n].visible = (fora || !!p.monta?.pose) && n === arma && !p.semArma;
-    const c = this.coldre[arma]; if (c?.userData.sela) c.quaternion.slerpQuaternions(c.userData.pe, c.userData.sela, p.monta?.pose ? THREE.MathUtils.smoothstep(p.monta.pose.u, 0.3, 0.8) : 0);
+    const c = this.coldre[arma]; if (c?.userData.sela) c.quaternion.slerpQuaternions(c.userData.pe, p.monta?.pose?.canoa ? c.userData.canoa : c.userData.sela, p.monta?.pose ? THREE.MathUtils.smoothstep(p.monta.pose.u, ...(p.monta.pose.canoa ? [0.12, 0.42] : [0.3, 0.8])) : 0);
     for (const n in this.coisas) {
       const o = this.coisas[n], s = G && (a.segura || G.segura)?.find((q) => q.o === n && a.t >= q.de && a.t < q.ate);
       o.visible = !!s;

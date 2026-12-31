@@ -8,6 +8,8 @@ import { climaUniforms, CLIMA_GLSL } from './clima.js';
 import { mapaOndas, Contato } from './ondas.js';
 import { Respingos } from './respingos.js';
 import { tocaAgua, respingaAgua, recolheToques } from './toque-agua.js';
+import { CANOA_GLSL, uCanoas } from './canoa.js';
+import { RIO, MAPA } from './nivel.js';
 
 // Água realista dos dois tipos amazônicos: branca (barrenta, tipo Solimões) e clara/azulada
 // (tipo Tapajós). O que o shader junta:
@@ -15,11 +17,11 @@ import { tocaAgua, respingaAgua, recolheToques } from './toque-agua.js';
 //   fundo     a tela já pintada, entortada pela onda e escurecida pela profundidade
 //   corrente  ondulação que corre rio abaixo (flowmap de duas fases)
 //   contato   ondas e espuma de quem entra (ondas.js) · anéis de chuva · turbilhão da cachoeira
-// Dois mapas em volta do jogador guardam R = profundidade, G/B = correnteza, A = tipo de água:
+// Dois mapas em volta do jogador guardam R = altura do chão, G/B = correnteza, A = tipo de água:
 // um largo (rio até o horizonte) e um fino (margem perto). São refeitos aos poucos.
 
-const FUNDO = 48; // profundidade que enche o canal R do mapa
-const BEIRA = 3; // o mapa começa um pouco acima da linha d'água
+const { topo: TOPO, faixa: FAIXA } = MAPA; // o canal R do mapa guarda a altura do chão, de TOPO (0) para baixo (1): o rio sobe e desce sem refazer o mapa
+const FUNDURA = (m) => `(uNivel - ${TOPO}.0 + ${m} * ${FAIXA}.0)`; // no shader
 
 // o céu pode já declarar uChuva; declarar duas vezes não compila
 const TEMPO_GLSL = /uniform[^;]*uChuva/.test(SKY_GLSL) ? CLIMA_GLSL.replace('uChuva, ', '') : CLIMA_GLSL;
@@ -50,6 +52,8 @@ ${WIND_GLSL}
 ${LUZ_GLSL}
 ${SKY_GLSL}
 ${TEMPO_GLSL}
+${CANOA_GLSL}
+uniform float uNivel; // altura da água agora
 uniform sampler2D uMap, uPerto, uOndas, uTela, uTelaP, uEspelho, uContato;
 // bolhas: anéis finos de tamanhos variados
 float bolhas(vec2 p) {
@@ -107,13 +111,15 @@ vec3 pingos(vec2 p, float casa, float semente) {
 }
 
 void main() {
+  if (noCasco(vP.xz)) discard; // dentro da canoa não há água
   vec2 xz = vP.xz, uv = (xz - uOrigin.xy) / uOrigin.z, uvp = (xz - uPertoO.xy) / uPertoO.z;
   bool fora = uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0;
   vec4 m = fora ? vec4(1.0, 0.5, 0.5, texture2D(uMap, clamp(uv, 0.002, 0.998)).a) : texture2D(uMap, uv);
   vec2 bq = min(uvp, 1.0 - uvp);
   float fino = smoothstep(0.0, 0.08, min(bq.x, bq.y));
   if (fino > 0.0) m = mix(m, texture2D(uPerto, clamp(uvp, 0.0, 1.0)), fino);
-  if (m.r < 0.004 && (uTemProf < 0.5 || distance(xz, uGruta.xy) < uGruta.z)) discard; // o túnel desce abaixo do rio: sob a terra não há água
+  float funda = ${FUNDURA('m.r')};
+  if (funda < -3.0 && (uTemProf < 0.5 || distance(xz, uGruta.xy) < uGruta.z)) discard; // o túnel desce abaixo do rio: sob a terra não há água
   vec2 flow = m.gb * 2.0 - 1.0;
   float clara = mix(1.0, m.a, uFiel);
   vec3 Vv = cameraPosition - vP;
@@ -169,7 +175,7 @@ void main() {
 
   // ---- fundo visto através da água ----
   float marola = onda(xz / 260.0 + vec2(uTime * 0.05, -uTime * 0.04)).x * 1.3 + sin(uTime * 0.9 + xz.x * 0.013 + xz.y * 0.017) * 0.7;
-  float prof = max(0.0, m.r * ${FUNDO}.0 - ${BEIRA}.0 + marola);
+  float prof = max(0.0, funda + marola);
   float profT = prof; // fundura do terreno: braço e arma na água não contam como margem
   float cosr = sqrt(1.0 - (1.0 - V.y * V.y) * 0.565), caminho = prof / cosr;
   vec2 suv = gl_FragCoord.xy / uTelaT, des = incl * clamp(prof / 22.0, 0.0, 1.0) * min(0.10, 42.0 / dist);
@@ -292,13 +298,13 @@ class Mapa {
 
   // um texel: profundidade + direção do rio + tipo de água
   amostra(f, x, y, o) {
-    const a = f.amz.at(x, y), h = a.h, d = this.stage;
-    d[o] = Math.max(0, Math.min(255, ((BEIRA - h) / FUNDO) * 255));
+    const h = f.H(x, y), a = f.amz.at(x, y), d = this.stage;
+    d[o] = Math.max(0, Math.min(255, ((TOPO - h) / FAIXA) * 255));
     if (h > 60) { d[o + 1] = d[o + 2] = 127; d[o + 3] = 255; return; }
     // igarapé de terra firme corre claro; só perto da foz pega a cor do rio
     const claro = a.d1 < 60 ? Math.max(0, Math.min(1, (a.e0 - 60) / 260)) : 0;
     let fx = 0, fy = 0;
-    if (h < BEIRA) [fx, fy] = f.flow(x, y);
+    if (h < TOPO) [fx, fy] = f.flow(x, y);
     d[o + 1] = (fx * 0.5 + 0.5) * 255;
     d[o + 2] = (fy * 0.5 + 0.5) * 255;
     d[o + 3] = Math.max(f.waterType(x, y), claro) * 255;
@@ -349,7 +355,7 @@ export class Water {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       ...windUniforms, ...climaUniforms, ...LUZ,
-      uMap: { value: this.largo.tex }, uOrigin: { value: this.largo.origem },
+      uCanoas, uNivel: RIO.u, uMap: { value: this.largo.tex }, uOrigin: { value: this.largo.origem },
       uPerto: { value: this.fino.tex }, uPertoO: { value: this.fino.origem },
       uContato: { value: null }, uContatoO: { value: this.contato.origem },
       uCeu: { value: TEX.ceu }, uHorizonte: { value: SKY.horizonSrgb },
@@ -380,9 +386,10 @@ export class Water {
   aVista(cam) {
     const m = this.largo, p = m.tam / m.n, f = cam.getWorldDirection(_t);
     const l = Math.hypot(f.x, f.z) || 1, fx = f.x / l, fz = f.z / l, ab = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * 1.15;
+    const lim = ((TOPO - RIO.z + 0.4) / FAIXA) * 255;
     for (let d = 40; d < 4200; d *= 1.18) for (let k = -4; k <= 4; k++) {
       const s = (k / 4) * ab * d, i = Math.floor((cam.position.x + fx * d - fz * s - m.origem.x) / p), j = Math.floor((cam.position.z + fz * d + fx * s - m.origem.y) / p);
-      if (i >= 0 && j >= 0 && i < m.n && j < m.n && m.data[(j * m.n + i) * 4] > 18) return true;
+      if (i >= 0 && j >= 0 && i < m.n && j < m.n && m.data[(j * m.n + i) * 4] > lim) return true;
     }
     return false;
   }
@@ -410,7 +417,7 @@ export class Water {
     // o espelho sai um quadro em cada três: cada ponto da água procura a cor pela câmera em que ele
     // foi feito, então não atrasa ao girar; se a câmera saltou, refaz na hora
     if (espelha) {
-      const e = this.camE, salto = !this.rt || this.semEspelho || Math.abs(cam.position.x - e.position.x) + Math.abs(cam.position.z - e.position.z) + Math.abs(cam.position.y + e.position.y) > 60;
+      const e = this.camE, salto = !this.rt || this.semEspelho || Math.abs(cam.position.x - e.position.x) + Math.abs(cam.position.z - e.position.z) + Math.abs(cam.position.y + e.position.y - 2 * RIO.z) > 60;
       this.vez = ((this.vez || 0) + 1) % 3;
       if (!this.vez || salto) this.espelha(r, scene, cam, alvo);
     }
@@ -452,17 +459,17 @@ export class Water {
     const w = Math.max(64, Math.round(_tam.x * this.reflexo)), h = Math.max(64, Math.round(_tam.y * this.reflexo));
     if (!this.rt) this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     else if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
-    // câmera do outro lado do espelho (plano y = 0), com o corte rente à água
+    // câmera do outro lado do espelho (plano da água), com o corte rente à água
     const e = this.camE;
     cam.getWorldDirection(_t);
-    e.position.set(cam.position.x, -cam.position.y, cam.position.z);
+    e.position.set(cam.position.x, 2 * RIO.z - cam.position.y, cam.position.z);
     e.up.set(0, 1, 0);
     e.lookAt(_v.set(e.position.x + _t.x, e.position.y - _t.y, e.position.z + _t.z));
     e.near = cam.near; e.far = Math.min(cam.far, 3800); e.aspect = cam.aspect; e.fov = cam.fov + 4; // folga para o giro entre dois quadros
     e.updateProjectionMatrix();
     e.updateMatrixWorld();
     this.uniforms.uEspelhoM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(_pv.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse));
-    _plano.setFromNormalAndCoplanarPoint(_v.set(0, 1, 0), _t.set(0, -1.5, 0)).applyMatrix4(e.matrixWorldInverse);
+    _plano.setFromNormalAndCoplanarPoint(_v.set(0, 1, 0), _t.set(0, RIO.z - 1.5, 0)).applyMatrix4(e.matrixWorldInverse);
     const P = e.projectionMatrix.elements;
     _c4.set(_plano.normal.x, _plano.normal.y, _plano.normal.z, _plano.constant);
     _q4.set((Math.sign(_c4.x) + P[8]) / P[0], (Math.sign(_c4.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]);
@@ -497,7 +504,7 @@ export class Water {
 
   // o personagem mexe na água: esteira ao nadar, chapinhar no raso, tombo ao cair
   pessoa(p, dt) {
-    const h = this.world.field.H(p.x, p.y), nela = h < 1 && (p.z || 0) < 10 && !p.noclip;
+    const h = this.world.field.A(p.x, p.y), nela = h < 1 && (p.z || 0) < RIO.z + 10 && !p.noclip;
     const a = this.ant, v = a && dt > 0 ? Math.min(600, Math.hypot(p.x - a.x, p.y - a.y) / dt) : 0;
     if (nela) {
       const k = Math.min(1, v / 190);
@@ -509,7 +516,7 @@ export class Water {
       }
       // tombo: o respingo cresce com a força da queda; quem entra andando quase não respinga
       const cai = -(p.vz || 0);
-      if (a && a.z > 0 && cai > 120) respingaAgua(p.x, p.y, Math.min(1, cai / 420), 20);
+      if (a && a.z > RIO.z && cai > 120) respingaAgua(p.x, p.y, Math.min(1, cai / 420), 20);
     }
     this.ant = { x: p.x, y: p.y, z: p.z || 0, nela, nada: p.swimming };
   }
@@ -519,13 +526,13 @@ export class Water {
     this.relogio = agora;
     this.dt = Math.min(0.05, this.dt + dt);
     this.px = px; this.py = py;
-    this.mesh.position.set(Math.round(px / 500) * 500, 0, Math.round(py / 500) * 500);
+    this.mesh.position.set(Math.round(px / 500) * 500, RIO.z, Math.round(py / 500) * 500);
     const f = this.world.field;
     this.fino.update(f, px, py, budgetMs);
     if (!this.fino.job) this.largo.update(f, px, py, budgetMs);
     if (pessoa) this.pessoa(pessoa, dt);
     for (const t of recolheToques()) {
-      if (f.H(t.x, t.y) > 1 || Math.hypot(t.x - px, t.y - py) > 1600) continue;
+      if (f.A(t.x, t.y) > 1 || Math.hypot(t.x - px, t.y - py) > 1600) continue;
       this.toques.push(t);
       if (t.gotas) this.respingos.solta(t.x, t.y, t.forca, t.raio);
     }

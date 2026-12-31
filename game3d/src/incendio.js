@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FogoMato, FOGO, CEL, chave, cel } from './fogo-mato.js';
 import { N, LADO, dados, mapa, queimaUniforms } from './queima.js';
 import { CLIMA, climaUniforms, ouveClima } from './clima.js';
+import { RIO } from './nivel.js';
 import { windAt, windUniforms } from './wind.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
 
@@ -14,7 +15,8 @@ const lim = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => 
 const fixo = (i, j, n) => { let h = Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(n + 1, 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const inst = (g, nome, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(nome, a); return a; };
 
-/** O que há para queimar em cada ponto do mapa. */
+/** O que há para queimar em cada ponto do mapa. Só o que não muda: a cheia de agora é a `agua` do FogoMato. Abaixo de 5
+ *  é leito e barro, que na seca aparece mas não tem o que queimar. */
 export function soloDoMundo(world) {
   return (x, y) => {
     const f = world.field, z = f.H(x, y), nada = { carga: 0, capim: 0, z };
@@ -124,7 +126,7 @@ export class Incendio {
   /** j: { scene, world, player, dinos, capy, campfire, som, camera, luz (PointLight já existente, ociosa fora da caverna), avisa(texto, cor, seg) } */
   constructor(j) {
     Object.assign(this, j);
-    this.sim = new FogoMato({ solo: soloDoMundo(this.world), impede: (x, y) => this.protegido(x, y) });
+    this.sim = new FogoMato({ solo: soloDoMundo(this.world), impede: (x, y) => this.protegido(x, y), agua: () => RIO.z });
     this.puffs = []; this.acc = 0; this.clarao = new Float32Array(N * N); this.linha = 0; this.tChama = 0; this.tBicho = 0; this.tDano = 0; this.tAviso = 0; this.nf = 0; this.dor = 0; this.horaAntes = null; this.ouvido = 0;
     const grao = this.campfire.fogo.uGrao;
 

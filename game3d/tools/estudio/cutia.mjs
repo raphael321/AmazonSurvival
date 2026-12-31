@@ -2,7 +2,7 @@
 // De que distância ela foge de quem vem parado, andando e correndo, se foge também da onça, e se o jogador a alcança.
 import { abre } from './cru.mjs';
 const { THREE, World3D, Dinos, Obras, Casa } = await abre("export { World3D } from './world3d.js'; export { Dinos } from './dinos.js'; export { Obras } from './obras.js'; export { Casa } from './casa.js';"), HZ = 60;
-const mundo = { groundZ: () => 40, floorAt: () => 40, naRocha: () => false, streamer: { propsNear: () => [] }, field: { H: () => 40, slope: () => 0, forest: () => true } };
+const mundo = { groundZ: () => 40, floorAt: () => 40, naRocha: () => false, streamer: { propsNear: () => [] }, field: { H: () => 40, A: () => 40, slope: () => 0, forest: () => true } };
 const media = (a) => a.reduce((s, x) => s + x, 0) / a.length, f0 = (x) => Math.round(x);
 let falhou = 0; const confere = (nome, ok, txt) => { if (!ok) falhou++; console.log(`${ok ? 'ok ' : 'NÃO'} ${nome}: ${txt}`); };
 function cena(vel, seg = 60, quem = 'jogador') {

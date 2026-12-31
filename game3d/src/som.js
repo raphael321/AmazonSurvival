@@ -40,6 +40,13 @@ export class Som {
     this.buf.madeira = this.faz(0.42, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.35 * (r() - a); d[i] = a * E(-t * 70) * 1.3 + S(6.283 * 188 * t) * E(-t * 26) * 0.55 + S(6.283 * 431 * t + 1) * E(-t * 44) * 0.35 + S(6.283 * 905 * t) * E(-t * 80) * 0.22 + (t > 0.05 && Math.random() < 0.012 * E(-t * 9) ? r() * 0.4 : 0); } });
     this.buf.carne = this.faz(0.3, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.12 * (r() - a); d[i] = a * E(-t * 22) * 1.9 + S(6.283 * (92 - 90 * t) * t) * E(-t * 20) * 0.7; } });
     this.buf.baque = this.faz(0.35, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.05 * (r() - a); d[i] = a * E(-t * 18) * 2.2 + S(6.283 * (70 - 60 * t) * t) * E(-t * 16) * 0.6; } });
+    // pá do remo na água: a água fecha atrás dela e solta bolhas, que sobem de tom ao estourar
+    this.buf.agua = this.faz(0.95, 1, (d, sr) => {
+      let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, w = r(), c = 0.05 + 0.16 * E(-t * 9); a += c * (w - a); b += 0.02 * (a - b); d[i] = (a - b) * Math.min(1, t * 45) * (E(-t * 7) * 1.5 + 0.35 * E(-t * 3)); }
+      for (let n = 0; n < 11; n++) { const i0 = ((0.04 + Math.random() ** 1.4 * 0.6) * sr) | 0, f = 260 + Math.random() * 620, v = 0.10 + 0.20 * Math.random(); for (let i = 0; i < sr * 0.09 && i0 + i < d.length; i++) { const t = i / sr; d[i0 + i] += S(6.283 * f * t * (1 + 5 * t)) * Math.min(1, t * 300) * E(-t * 42) * v; } }
+    });
+    // madeira pesada arrastada na areia
+    this.buf.arrasto = this.faz(0.8, 1, (d, sr) => { let a = 0, b = 0, g = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length; a += 0.22 * (r() - a); b += 0.03 * (a - b); g += 0.004 * (Math.random() - g); d[i] = ((a - b) * (0.6 + 6 * Math.abs(g - 0.5)) + b * 1.6) * S(Math.PI * t) ** 0.8 * 0.9; } });
     // bico na pedra: estalo seco, um tinido curto e a rocha respondendo
     this.buf.pedra = this.faz(0.4, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.5 * (r() - a); d[i] = a * E(-t * 120) * 1.5 + S(6.283 * 1730 * t) * E(-t * 62) * 0.2 + S(6.283 * 2890 * t + 0.7) * E(-t * 95) * 0.13 + S(6.283 * 240 * t) * E(-t * 40) * 0.4 + (t > 0.06 && Math.random() < 0.02 * E(-t * 11) ? r() * 0.32 : 0); } });
     // a onça no ataque: rosnado do aviso, urro do salto e o ofegar de quem errou

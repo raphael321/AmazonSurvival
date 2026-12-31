@@ -12,6 +12,7 @@ import { windUniforms } from './wind.js';
 import { CEU_REFLETIDO } from './materia.js';
 import { queimaUniforms, QUEIMA_GLSL } from './queima.js';
 import { BEIRA_GLSL } from './beira.js';
+import { RIO } from './nivel.js';
 
 // Terreno 3D em chunks (um chunk = um bloco do gerador = 16×16 tiles = 1024 unidades).
 // Coordenadas: jogo (x, y sul, z cima) -> three (x, z, y).
@@ -38,7 +39,7 @@ export const terrainHoleB = { value: new THREE.Vector2(0, 0) };
 export const corte = { em: null };
 terrainMat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, uniformesReflexo, pegadasUniforms, queimaUniforms, {
-    uTime: windUniforms.uTime,
+    uTime: windUniforms.uTime, uNivel: RIO.u,
     tFolhas: { value: TEX.chao_folhas }, tMusgo: { value: TEX.chao_musgo }, tLama: { value: TEX.chao_lama }, tAreia: { value: TEX.chao_areia },
     tRocha: { value: TEX.chao_rocha }, tCapim: { value: TEX.chao_capim }, tNR: { value: CHAO_NR },
   });
@@ -215,7 +216,8 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
     vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
     float a = alturaSolo * mix(6.0, 18.0, lado) * (1.0 - 0.7 * vSolo.z) * (1.0 - gAgua) * exp(-dist / 380.0), ax = dFdx(a), ay = dFdy(a);
     vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
-    normal = normalize(abs(det) * normal - sign(det) * clamp(vec2(ax, ay), -abs(det), abs(det)).x * r1 - sign(det) * clamp(ay, -abs(det), abs(det)) * r2);
+    vec3 nr = abs(det) * normal - sign(det) * clamp(vec2(ax, ay), -abs(det), abs(det)).x * r1 - sign(det) * clamp(ay, -abs(det), abs(det)) * r2;
+    float nl = dot(nr, nr); if (nl > 1e-20) normal = nr * inversesqrt(nl); // visto de quina a conta dá zero; dividir por ele deixava um ponto inválido no espelho, que virava um bloco preto na água
   }`)
     // grão molhado não é espelho: o brilho do sol não passa de parte da luz que o chão recebe (a areia virava chuvisco branco)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

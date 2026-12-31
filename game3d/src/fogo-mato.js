@@ -32,9 +32,10 @@ export class FogoMato {
   /**
    * solo(x, y) → { carga: 0..1, capim: 0..1, z } o que há para queimar ali (guardado por célula).
    * impede(x, y) → há construção ou terreiro limpo aqui (muda durante o jogo, consultado na hora de acender).
+   * agua() → altura do rio agora. O solo fica guardado por célula e o rio anda: por isso a água se pergunta à parte.
    */
-  constructor({ solo, impede = () => false, sorte = Math.random }) {
-    Object.assign(this, { solo, impede, sorte });
+  constructor({ solo, impede = () => false, agua = () => -1e9, sorte = Math.random }) {
+    Object.assign(this, { solo, impede, agua, sorte });
     this.solos = new Map();
     this.limpa();
   }
@@ -59,9 +60,12 @@ export class FogoMato {
   verde(q) { return q ? sm(FOGO.rebrota[0], FOGO.rebrota[1], this.relogio - q.h) : 1; }
   preto(q) { return q ? q.q * (1 - sm(FOGO.some[0], FOGO.some[1], this.relogio - q.h)) : 0; }
 
+  /** O rio chegou aqui (com a beira encharcada). */
+  alagou(s) { return s.z - this.agua() < 5; }
+
   /** Facilidade de pegar fogo agora, 0 a 1. */
   pega(i, j) {
-    const s = this.em(i, j); if (s.carga < 0.06) return 0;
+    const s = this.em(i, j); if (s.carga < 0.06 || this.alagou(s)) return 0;
     const q = this.queimadas.get(chave(i, j)); if (q && this.verde(q) < 0.9) return 0;
     const a = sm(...FOGO.secaCapim, this.seca), b = sm(...FOGO.secaMata, this.seca);
     return mist(b, a, s.capim) * (0.35 + 0.65 * s.carga) * (1 - sm(0.1, 0.5, this.chuva || 0));
@@ -75,6 +79,7 @@ export class FogoMato {
       const i = c[0] + a, j = c[1] + b, s = this.em(i, j);
       if (s.carga < 0.06) continue;
       if (this.acesas.has(chave(i, j))) { pegou = true; continue; }
+      if (this.alagou(s)) { porque = 'alagado'; continue; }
       if (this.impede((i + 0.5) * CEL, (j + 0.5) * CEL)) { porque = 'limpo'; continue; }
       if (this.queimadas.has(chave(i, j)) && this.verde(this.queimadas.get(chave(i, j))) < 0.9) { porque = 'queimado'; continue; }
       if (this.pega(i, j) < 0.05) { porque = 'molhado'; continue; }
@@ -115,6 +120,7 @@ export class FogoMato {
       const u = c.t / c.dur;
       // a chuva encharca o que arde; o que ficou molhado demais também se apaga
       c.agua += h * (Math.max(0, clima.chuva - 0.1) * 0.42 + (this.pega(c.i, c.j) < 0.03 && !this.queimadas.has(c.k) ? 0.12 : 0)) * (0.7 + 0.6 * c.s);
+      if (this.alagou(c)) c.agua += h * 0.8; // a cheia chegou ao pé da chama
       if (c.agua > 0.15 && this.sorte() < h * 0.9 * clima.chuva) this.vapor.push(c);
       c.f = Math.max(0, sm(0, 0.14, u) * (1 - sm(0.5, 1, u)) * (1 - c.agua)) * (0.45 + 0.55 * c.carga);
       c.q = Math.max(c.q, sm(0.04, 0.62, u));

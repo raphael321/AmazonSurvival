@@ -9,6 +9,7 @@ export const CLIMA = {
   hora: 15, // 0 a 24
   chuva: 0, // 0 a 1: água caindo agora (0,3 garoa · 0,6 chuva · 1 temporal)
   molhado: 0, // 0 a 1: água acumulada nas superfícies; sobe na chuva e seca devagar depois
+  estiagem: 0.5, // 0 a 1: o ano do rio, do auge da cheia (0) ao auge da seca (1); quem escreve é main.js, a partir de nivel.js
   nuvens: 0.35, // 0 a 1: quanto do céu está coberto
   vento: 0.3, // 0 a 1: força do vento já normalizada (para animais e som)
   nevoa: 0, // 0 a 1: névoa baixa

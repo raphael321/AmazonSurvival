@@ -1,4 +1,5 @@
 import { fora, SENTA } from './montado.js';
+import { RIO } from './nivel.js';
 
 // Montar na capivara: chegar ao lado, subir, cavalgar e descer. As contas ficam aqui; o corpo de quem monta é de
 // montado.js e o do bicho, de capivara3d.js. Unidades do jogo (48 = 1 m), z para cima.
@@ -55,7 +56,7 @@ export class Montaria {
     this.world.resolve(e, 11, c.x, c.y);
     if (Math.hypot(e.x - x, e.y - y) > 5) return false;
     const g = this.world.groundAt(x, y, c.z);
-    return Math.abs(g - c.z) < 20 && (g > -44 || this.naGruta());
+    return Math.abs(g - c.z) < 20 && (g > RIO.z - 44 || this.naGruta());
   }
   /** O lado livre, com preferência pelo pedido. */
   livreDe(prefere) { for (const l of [prefere, -prefere]) if (this.cabe(...this.ponto(l))) return l; return 0; }
@@ -80,7 +81,7 @@ export class Montaria {
     const c = this.capy, p = this.player;
     if (c.swimming) { // escorrega para a água, ao lado
       const lado = this.lado, x = c.x + Math.sin(c.angle) * 40 * lado, y = c.y - Math.cos(c.angle) * 40 * lado;
-      if (this.world.field.H(x, y) > -50) { this.avisa('Chegue mais perto da margem ou mais ao fundo para descer', '#f29a4b'); return; }
+      if (this.world.field.A(x, y) > -50) { this.avisa('Chegue mais perto da margem ou mais ao fundo para descer', '#f29a4b'); return; }
       this.larga(); this.escorrega = { t: 0, vx: Math.sin(c.angle) * lado * 95, vy: -Math.cos(c.angle) * lado * 95 };
       p.swimming = true; p.swimT = 0; this.som('baque', 0.25, 0.8); return;
     }
@@ -135,7 +136,7 @@ export class Montaria {
   /** O bicho levado por quem monta: vira aos poucos, acelera e freia, salta, nada. */
   bicho(dt, qx, qy, corre, pula) {
     const c = this.capy, W = this.world, mag = Math.min(1, Math.hypot(qx, qy)), nada = c.swimming, anda = this.montado;
-    const d = mag > 0.05 ? dif(Math.atan2(qy, qx), c.angle) : 0, fundo = nada || c.z > -4 || this.naGruta() ? 0 : -c.z;
+    const d = mag > 0.05 ? dif(Math.atan2(qy, qx), c.angle) : 0, fundo = nada || c.z > RIO.z - 4 || this.naGruta() ? 0 : RIO.z - c.z;
     let alvo = mag * (nada ? (corre ? RITMO.nadoForte : RITMO.nado) : (corre ? RITMO.galope : RITMO.trote) * (1 - 0.58 * suave(4, 32, fundo)));
     alvo *= prende(0.3 + 0.75 * Math.cos(d), 0.26, 1); // para virar muito, primeiro diminui
     // na ladeira forte ela perde o embalo
@@ -156,7 +157,7 @@ export class Montaria {
       this.peito(dt);
       const foi = Math.hypot(c.x - x0, c.y - y0) / Math.max(dt, 1e-4); // bateu: perde a velocidade em vez de patinar
       if (dt > 0 && foi < this.v * 0.8) this.v = Math.max(foi, this.v - 900 * dt);
-      const s = Math.hypot(c.x - x0, c.y - y0), l = c.grounded !== false && s > 0.3 ? (Math.max(0, W.groundAt(c.x, c.y, c.z)) - Math.max(0, z0)) / s : 0; this.ladeira = (this.ladeira ?? 0) + (l - (this.ladeira ?? 0)) * aprox(dt, 5);
+      const s = Math.hypot(c.x - x0, c.y - y0), l = c.grounded !== false && s > 0.3 ? (Math.max(RIO.z, W.groundAt(c.x, c.y, c.z)) - Math.max(RIO.z, z0)) / s : 0; this.ladeira = (this.ladeira ?? 0) + (l - (this.ladeira ?? 0)) * aprox(dt, 5);
       const ar = c.grounded === false, vz = c.vz || 0;
       if (pula && !nada) { c.wantJump = true; if (c.grounded !== false) this.som('baque', 0.2, 1.4); }
       c.z = W.stepZ(c, dt);

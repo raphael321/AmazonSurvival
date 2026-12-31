@@ -4,6 +4,7 @@ import { PropPool } from './props3d.js';
 import { Bridges } from './bridges3d.js';
 import { Physics } from './physics3d.js';
 import { TRONCOS, FAIXAS } from './troncos.js';
+import { RIO } from './nivel.js';
 
 // ajustes que não mexem no relevo: a trilha continua valendo quando só eles mudam
 const SEM_RELEVO = new Set(['forestTrees', 'bush', 'deco', 'camu', 'rock', 'bridges', 'bridgeSpan', 'cliffs', 'build', 'blackWater', 'forestAmount', 'forestScale', 'corpo', 'aguaReal']);
@@ -44,7 +45,9 @@ export class World3D {
   }
 
   setParams(params) {
+    const alto = this.field?.alto ?? null; // o terraço da caverna, que já está aberta
     this.field = new Field(params);
+    this.field.alto = alto;
     this.params = this.field.p;
     // relevo novo não combina com a trilha antiga (ela volta ao recarregar a página)
     const relevo = JSON.stringify(Object.keys(DEFAULTS3D).filter((k) => !SEM_RELEVO.has(k)).map((k) => this.params[k]));
@@ -63,10 +66,10 @@ export class World3D {
     this.streamer.clear();
   }
 
-  // chão: sobre a água a superfície é 0 (o jogador não entra no fundo)
+  // chão: sobre a água a superfície é a do rio (o jogador não entra no fundo)
   // chão do terreno (sem malhas); para entidades use groundAt/stepZ, que incluem a física
   groundZ(x, y) {
-    return Math.max(0, this.field.H(x, y));
+    return Math.max(RIO.z, this.field.H(x, y));
   }
 
   // chão para criaturas: dentro da caverna é a malha dela; fora, o terreno
@@ -85,7 +88,7 @@ export class World3D {
 
   // terreno pisável (a ponte e outras malhas entram pela física em resolve)
   walkable(x, y) {
-    const h = this.field.H(x, y);
+    const h = this.field.A(x, y);
     if (h < -6) return false; // água funda (mata fechada é andável: só os troncos colidem)
     return this.field.slope(x, y) <= this.params.maxSlope;
   }
@@ -134,7 +137,7 @@ export class World3D {
     // água funda: checada em volta do corpo. Inclinação: só no centro e só para SUBIR
     // (subida / passo dado acima do limite = barranco); descer qualquer encosta é livre.
     // água é atravessável a nado; a altura que conta é a da superfície (0) sobre a água
-    const surf = (x, y) => Math.max(0, this.field.H(x, y));
+    const surf = (x, y) => Math.max(RIO.z, this.field.H(x, y));
     const hHere = surf(px, py);
     const naGruta = !!this.cave && this.cave.inside(px, py, z);
     const climbOk = (x, y) => {
@@ -179,7 +182,7 @@ export class World3D {
 
   isFree(x, y, rad) {
     for (const [dx, dy] of [[-rad, 0], [rad, 0], [0, -rad], [0, rad], [0, 0]]) if (!this.walkable(x + dx, y + dy)) return false;
-    if (this.field.H(x, y) < 2) return false;
+    if (this.field.A(x, y) < 2) return false;
     return !this.noTronco(x, y, this.groundZ(x, y), rad);
   }
 

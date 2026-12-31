@@ -4,6 +4,7 @@ import { windUniforms } from './wind.js';
 import { CLIMA, climaUniforms } from './clima.js';
 import { LUZ, LUZ_GLSL } from './luz.js';
 import { SKY } from './sky.js';
+import { RIO } from './nivel.js';
 
 // Chuva: riscos finos numa caixa que anda com a câmera (só a placa de vídeo trabalha) e
 // coroinhas de respingo no chão perto do personagem. As gotas vão da mais fina à mais grossa:
@@ -154,7 +155,7 @@ void main() {
     scene.add(this.riscos, this.resp);
   }
 
-  piso(x, y) { return this.world.teto?.(x, y) ?? Math.max(this.world.field.H(x, y), this.world.nivelPoca?.(x, y) ?? 2.5); }
+  piso(x, y) { return this.world.teto?.(x, y) ?? Math.max(this.world.field.H(x, y), this.world.nivelPoca?.(x, y) ?? RIO.z + 2.5); }
 
   update(dt, t, camera, altura, visivel, detalhe) {
     const f = CLIMA.chuva, on = visivel && f > 0.02;
