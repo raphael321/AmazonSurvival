@@ -38,6 +38,8 @@ export class Fish {
   constructor(scene, world, base = '') {
     this.world = world;
     this.guia = null; // (peixe) → { ang, pressa } quando a pescaria manda nele (pesca.js), ou nada
+    this.gente = null; // { x, y, r }: quem está na água; nenhum peixe passa por dentro dele
+    this.casco = null; // (x, y, folga) → há canoa em cima deste ponto? Ali o peixe não sobe nem salta
     this.fish = [];
     this.carrega(scene, base).catch((e) => console.error('peixes não carregaram', e));
     for (let k = 0; k < SMALL + BIG; k++) this.fish.push({ big: k >= SMALL, alive: false });
@@ -108,20 +110,22 @@ export class Fish {
       if (H(f.x, f.y) > (f.big ? -30 : -9) && Math.hypot(f.x - px, f.y - py) > 260 && !(cam && this.vista.containsPoint(this.p.set(f.x, RIO.z, f.y)))) { f.alive = false; continue; }
       // a favor da correnteza, com volteios; pirarucu nada devagar
       const [fx, fy] = this.flowAt(f.x, f.y);
-      const G = this.guia?.(f), want = G ? G.ang : Math.atan2(fy, fx) + noise.noise(f.seed, t * 0.25) * 1.4;
+      const G = this.guia?.(f), g0 = !G && this.gente, gx = g0 ? f.x - g0.x : 0, gy = g0 ? f.y - g0.y : 0, gl = Math.hypot(gx, gy);
+      const medo = g0 ? Math.max(0, Math.min(1, (g0.r + f.size * 1.3 + 45 - gl) / 60)) : 0; f.medo = Math.max(medo, (f.medo || 0) - dt); // o susto passa em um segundo
+      const want = G ? G.ang : medo > 0 ? Math.atan2(gy, gx) : Math.atan2(fy, fx) + noise.noise(f.seed, t * 0.25) * 1.4;
       let d = ((want - f.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      f.ang += d * Math.min(1, dt * (G ? 4 : 1.5));
-      const sp = (f.big ? 45 : 70 + noise.noise(f.seed + 9, t) * 30) * (G ? G.pressa : 1); f.vel = sp;
+      f.ang += d * Math.min(1, dt * (G ? 4 : 1.5 + medo * 2.5));
+      const sp = (f.big ? 45 : 70 + noise.noise(f.seed + 9, t) * 30) * (G ? G.pressa : 1 + f.medo * (f.big ? 2 : 0.8)); f.vel = sp;
       let nx = f.x + Math.cos(f.ang) * sp * dt, ny = f.y + Math.sin(f.ang) * sp * dt;
       // margem à frente: dá a volta nadando, para o lado mais fundo (antes virava de um quadro para o outro)
-      const raso = f.big ? -36 : -13;
+      const raso = f.big ? -36 + 9 * f.medo : -13; // assustado, o grande passa por água mais rasa
       f.volta = (f.volta || 0) - dt;
       if (G) f.volta = 0; // quem pesca manda: o peixe vem até a beira
       else if (H(nx + Math.cos(f.ang) * 30, ny + Math.sin(f.ang) * 30) > raso || H(nx, ny) > raso) {
         if (f.volta <= 0 || f.preso > 0.3) { // procura em volta por onde a água continua funda
           let nota = 1e9; f.preso = 0;
           for (let k = -6; k < 6; k++) {
-            const a = f.ang + k * 0.524, c = Math.cos(a), n = Math.sin(a); let v = Math.abs(k) * 1.5, seco = false;
+            const a = f.ang + k * 0.524, c = Math.cos(a), n = Math.sin(a); let v = Math.abs(k) * 1.5 + (medo > 0 ? Math.cos(a - Math.atan2(-gy, -gx)) * 60 : 0), seco = false;
             for (const r of [12, 35, 70, 110]) { const h = H(f.x + c * r, f.y + n * r); seco ||= h > raso; v += seco ? Math.max(h, raso + 6) : Math.max(h, raso - 12); } // água funda atrás de um raso não vale
             if (v < nota) { nota = v; f.rumo = a; }
           }
@@ -136,15 +140,22 @@ export class Fish {
         const dx = nx - o.x, dy = ny - o.y, l = Math.hypot(dx, dy), r = (f.size + o.size) * 0.75;
         if (l < r && l > 0.01) { const e = Math.min(40, (r - l) * 2.5) * dt / l; nx += dx * e; ny += dy * e; }
       }
-      if (H(nx, ny) > raso + (f.volta > 0 ? 3 : 0) && H(nx, ny) > H(f.x, f.y)) { nx = f.x; ny = f.y; f.preso = (f.preso || 0) + dt; } else f.preso = 0;
+      // nem por dentro de quem nada: o corpo inteiro do peixe, da boca à cauda, se afasta
+      if (g0 && gl < g0.r + f.size * 1.6) {
+        const c = Math.cos(f.ang), n = Math.sin(f.ang), s = Math.max(-1.1, Math.min(1.1, ((g0.x - nx) * c + (g0.y - ny) * n) / f.size)) * f.size;
+        const dx = nx + c * s - g0.x, dy = ny + n * s - g0.y, l = Math.hypot(dx, dy), falta = g0.r + f.size * 0.25 - l;
+        if (falta > 0 && l > 0.01) { const e = Math.min(110, falta * 6) * dt / l; nx += dx * e; ny += dy * e; }
+      }
+      if (H(nx, ny) > raso + (f.volta > 0 ? 3 : 0) && H(nx, ny) > H(f.x, f.y)) { nx = f.x; ny = f.y; f.preso = (f.preso || 0) + dt; if (medo > 0 && f.big && H(f.x + gx / gl * 60 * dt, f.y + gy / gl * 60 * dt) < -24) { nx += gx / gl * 60 * dt; ny += gy / gl * 60 * dt; } } else f.preso = 0;
       f.x = nx;
       f.y = ny;
       // salto de vez em quando (só os pequenos): arco acima da água e respingo
       // nunca encosta no fundo: no raso ele sobe um pouco
       if (!f.big) f.nado = (f.nado ?? f.depth) + (Math.min(f.depth, Math.max(5, -H(f.x, f.y) - 5)) - (f.nado ?? f.depth)) * Math.min(1, dt * 2);
-      const fundo = f.big ? f.depth : f.nado;
+      if (f.big) f.nado = (f.nado ?? f.depth) + (Math.min(f.depth, Math.max(9, -H(f.x, f.y) - 12)) - (f.nado ?? f.depth)) * Math.min(1, dt * 2);
+      const fundo = f.nado;
       let z = RIO.z - fundo, pitch = 0;
-      if (!f.big && f.jump < 0 && Math.random() < dt * 0.006 && !(cam && Math.hypot(cam.position.x - f.x, cam.position.z - f.y) < 300)) { f.jump = 0; respingaAgua(f.x, f.y, 0.35, f.size); }
+      if (!f.big && f.jump < 0 && !f.medo && Math.random() < dt * 0.006 && !(cam && Math.hypot(cam.position.x - f.x, cam.position.z - f.y) < 300) && !this.casco?.(f.x, f.y, 60)) { f.jump = 0; respingaAgua(f.x, f.y, 0.35, f.size); }
       if (f.jump >= 0) {
         f.jump += dt / 0.8;
         const s = Math.sin(Math.PI * f.jump);
@@ -155,11 +166,14 @@ export class Fish {
       // pirarucu respira ar: sobe devagar, rompe a superfície com a boca e afunda de novo
       if (f.big) {
         f.ar -= dt;
-        const s = f.ar < 5 ? Math.sin((Math.PI * Math.max(0, f.ar)) / 5) : 0;
-        z = RIO.z - f.depth + s * (f.depth - 1);
-        pitch = f.ar < 5 ? Math.cos((Math.PI * (5 - f.ar)) / 5) * 0.32 : 0;
+        // com gente ou canoa por cima, fica no fundo e respira depois
+        const tampado = medo > 0 || !!this.casco?.(f.x, f.y, f.size); if (tampado && f.ar < 5.3 && f.ar > 4.7) f.ar = 5.3;
+        f.livre = Math.max(0, Math.min(1, (f.livre ?? 1) + (tampado ? -2 : 0.7) * dt));
+        const s = f.ar < 5 ? Math.sin((Math.PI * Math.max(0, f.ar)) / 5) * f.livre : 0;
+        z = RIO.z - fundo + s * (fundo - 1);
+        pitch = f.ar < 5 ? Math.cos((Math.PI * (5 - f.ar)) / 5) * 0.32 * f.livre : 0;
         if (s > 0.9) tocaAgua(f.x, f.y, f.size * 0.6, 0.35);
-        if (f.ar < 2.5 && !f.puxou) { f.puxou = true; respingaAgua(f.x + Math.cos(f.ang) * f.size, f.y + Math.sin(f.ang) * f.size, 0.45, f.size * 0.6); }
+        if (f.ar < 2.5 && !f.puxou) { f.puxou = true; if (f.livre > 0.8) respingaAgua(f.x + Math.cos(f.ang) * f.size, f.y + Math.sin(f.ang) * f.size, 0.45, f.size * 0.6); }
         if (f.ar <= 0) { f.ar = 18 + Math.random() * 25; f.puxou = false; }
       }
       // nada fora da vista é desenhado, mas continua nadando

@@ -202,7 +202,7 @@ const water = new Water(scene, world);
 if (cave.ready) water.uniforms.uGruta.value.set(cave.mouth.x, cave.mouth.y, 1500);
 const grass = new Grass(scene, world);
 const trails = new WindTrails(scene, world);
-const fish = new Fish(scene, world, window.__ASSET_BASE || '');
+const fish = new Fish(scene, world, window.__ASSET_BASE || ''); fish.casco = (x, y, r) => canoas.tocaCasco(x, y, r);
 world.clearZones.push({ x: fireSpot[0], y: fireSpot[1], r: 100, rasteira: true }); // acampamento limpo em volta do fogo
 const harpia = new Harpia(scene, world, window.__ASSET_BASE || ''); // pousa nas árvores e voa em volta do jogador
 cargas.push(harpia.carga.catch((e) => console.error('harpia não carregou', e)));
@@ -871,6 +871,7 @@ function update(dt) {
   regias.update(dt, player.x, player.y);
   grass.update(player.x, player.y, player.z, player.swimming || player.subsolo || levado() ? null : playerMesh.passo);
   trails.update(dt, world.time, player.x, player.y);
+  fish.gente = canoas.ativo || player.subsolo || player.z > RIO.z - 6 ? null : { x: player.x, y: player.y, r: player.swimming ? 34 : 16 };
   fish.update(dt, world.time, player.x, player.y);
   if (!dinos.segura) harpia.update(dt, player, caveLight < 0.5, gameCam.yaw);
   for (const ev of harpia.eventos) if (ev.som && som.ac) som.toca(ev.som, 0.6 * Math.max(0, 1 - harpia.P.distanceTo(camera.position) / 4300), 0.96 + Math.random() * 0.08);
