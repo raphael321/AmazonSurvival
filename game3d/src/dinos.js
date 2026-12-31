@@ -517,8 +517,8 @@ export class Dino {
     return false;
   }
 
-  // bicho pequeno que nada: no raso as patas vão no fundo do rio, e não na superfície
-  leito(h) { return this.sp.vau && h < 0 ? Math.max(-this.sp.vau, h) * (1 - this.swim) : 0; }
+  // no raso as patas vão no fundo do rio, e não na superfície: na cheia, a onça anda na várzea com água pelas pernas
+  leito(h) { const sp = this.sp, v = sp.vau || (sp.cave || sp.swim ? 0 : sp.presa ? 8 : 30); return v && h < 0 ? Math.max(-v, h) * (1 - this.swim) : 0; }
 
   // levou um golpe: fica bravo por um tempo (herbívoros só atacam assim)
   provoke() {

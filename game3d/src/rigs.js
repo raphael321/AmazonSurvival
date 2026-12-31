@@ -216,7 +216,7 @@ export class RigBody {
     const run = clamp((v - sp.walk) / (sp.run - sp.walk), 0, 1);
     // posição, direção e inclinação com o terreno
     const L = this.len * k;
-    const G = (x, y) => { const g = world.floorAt(x, y, d.z + 40); return !isFinite(g) ? d.z : g === RIO.z && sp.vau && d.leito && world.field ? RIO.z + d.leito(world.field.A(x, y)) : g; };
+    const G = (x, y) => { const g = world.floorAt(x, y, d.z + 40); return !isFinite(g) ? d.z : g === RIO.z && !sp.cave && d.leito && world.field ? RIO.z + d.leito(world.field.A(x, y)) : g; };
     const gB = G(d.x - fx * L * 0.3, d.y - fy * L * 0.3), gF = G(d.x + fx * L * 0.3, d.y + fy * L * 0.3);
     const gC = G(d.x, d.y);
     const slopeT = clamp(Math.atan2(gF - gB, L * 0.6), ...(this.quatro ? [-0.5, 0.5] : [-0.3, 0.3])) * (1 - d.swim);
