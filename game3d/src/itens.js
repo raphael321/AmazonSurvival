@@ -38,6 +38,7 @@ item('comida', 30, [
 ]);
 item('remedio', 30, [['casca_ipe', 'Casca de ipê', 'Fervida na cuia, vira um chá amargo contra a febre.', { icone: 'madeira', tom: '#8a4a3c' }]]);
 item('utensilio', 1, [['cuia', 'Cuia', 'Metade de um fruto de cuieira. Pega água e vai ao fogo para ferver.', { icone: 'cantil' }]]);
+item('utensilio', 5, [['corda_gancho', 'Corda com gancho', 'De frente para um paredão de pedra, E lança. Depois é só subir. X recolhe.', { icone: 'corda', tom: '#c9a86a' }]]);
 item('ferramenta', 1, [
   ['facao', 'Facão', 'Abre caminho na mata e colhe fibra em dobro.'],
   ['machado', 'Machado', 'Derruba árvores depressa.'],
@@ -76,6 +77,7 @@ obra('portao', 'Portão', 'A passagem da paliçada. Aberto, deixa passar qualque
 export const RECEITAS = [];
 const rec = (faz, qtd, onde, segundos, pede) => RECEITAS.push({ faz, qtd, onde, segundos, pede });
 rec('corda', 1, 'maos', 1, { fibra: 5 });
+rec('corda_gancho', 1, 'maos', 3, { corda: 4, madeira: 2, pedra: 1 });
 rec('flecha', 5, 'maos', 1.5, { madeira: 1, pedra: 1, fibra: 2 });
 rec('lanca', 1, 'maos', 2, { madeira: 2, pedra: 1, corda: 1 });
 rec('tocha', 1, 'maos', 1.5, { madeira: 1, fibra: 3 });

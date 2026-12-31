@@ -321,7 +321,7 @@ export class Sobrevive {
     if (A && p.attack === A.at) for (const m of A.marcos) if (!m.foi && A.at.t >= m[0]) { m.foi = true; m[1](); }
     this.caiLenha(dt); this.apagados(); this.cozinha.update(dt, tempo); this.pesca.update(dt);
     const rio = this.playerMesh.rio, noite = CLIMA.hora >= 18.5 || CLIMA.hora < 5.5 ? 1 : 0;
-    const vida = this.v.passa(dt, { corre: p.running && v > 130, nada: p.swimming, parado: v < 10, senta: this.sentado, fogo: this.pertoDoFogo(), molhado: Math.max(rio?.y || 0, p.subsolo ? 0 : CLIMA.chuva), chuva: p.subsolo ? 0 : CLIMA.chuva, noite });
+    const vida = this.v.passa(dt, { corre: p.running && v > 130, sobe: !!p.escalada && p.esforco, nada: p.swimming, parado: v < 10, senta: this.sentado, fogo: this.pertoDoFogo(), molhado: Math.max(rio?.y || 0, p.subsolo ? 0 : CLIMA.chuva), chuva: p.subsolo ? 0 : CLIMA.chuva, noite });
     p.hp = U.clamp(p.hp + vida, 0, p.maxHp);
     if (p.hp <= 0 && vida < 0) this.desmaia(this.v.sede <= 0 ? 'de sede' : this.v.fome <= 0 ? 'de fome' : 'de febre');
     if (this.v.avisos.length) this.avisa(this.v.avisos.shift(), '#f2c14e', 3.2);
@@ -341,9 +341,9 @@ export class Sobrevive {
     cam.agacha = U.damp(cam.agacha || 0, gesto && A.at.golpe.baixo ? A.at.golpe.baixo : 0, 3, dt);
     if (cam.mode !== 'terceira' || cam.idle < 0.3 || cam.dragging) { this.volta0 = null; this.lado = 0; return; }
     if (gesto && A.at.t > 0.25) {
-      if (!this.lado) { this.volta0 ??= [cam.yaw, cam.pitch]; const d = Math.atan2(Math.sin(cam.yaw - A.at.aim), Math.cos(cam.yaw - A.at.aim)); this.lado = this.vista(cam, A.at.aim, d); }
+      if (!this.lado) { this.volta0 ??= [cam.yaw, cam.pitch]; const d = Math.atan2(Math.sin(cam.yaw - A.at.aim), Math.cos(cam.yaw - A.at.aim)); this.lado = A.at.golpe.vista ? (d < 0 ? -1 : 1) * A.at.golpe.vista[0] : this.vista(cam, A.at.aim, d); } // golpe.vista: o gesto diz de que lado e de que altura se vê
       const q = A.at.aim + this.lado, d = Math.atan2(Math.sin(q - cam.yaw), Math.cos(q - cam.yaw)), k = 1 - Math.exp(-dt * 2.4 * U.smoothstep(A.at.t, 0.25, 0.9));
-      cam.yaw += d * k; cam.pitch += (0.2 - cam.pitch) * k;
+      cam.yaw += d * k; cam.pitch += ((A.at.golpe.vista?.[1] ?? 0.2) - cam.pitch) * k;
     } else if (!gesto && this.volta0) {
       this.lado = 0; const d = Math.atan2(Math.sin(this.volta0[0] - cam.yaw), Math.cos(this.volta0[0] - cam.yaw)), k = 1 - Math.exp(-dt * 3);
       cam.yaw += d * k; cam.pitch += (this.volta0[1] - cam.pitch) * k; if (Math.abs(d) < 0.02 || Math.hypot(P.vx, P.vy) > 40) this.volta0 = null;
@@ -398,7 +398,10 @@ export class Sobrevive {
       c.strokeStyle = cor; if (n > 0.5) { c.beginPath(); c.arc(x, y, 15.5, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * n) / 100); c.stroke(); }
       marca(c, k, x, y, cor); x += 46;
     }
-    if (v.folego < v.teto - 1 || v.exausto) { c.fillStyle = 'rgba(20,18,12,0.5)'; c.fillRect(sw / 2 - 81, sh - 170, 162, 6); c.fillStyle = v.exausto ? '#e2553d' : 'rgba(236,228,206,0.9)'; c.fillRect(sw / 2 - 80, sh - 169, 1.6 * v.folego, 4); }
+    if (v.folego < v.teto - 1 || v.exausto) { // pendurado, os pés ficam no meio da tela: a barra vai para junto dos outros sinais
+      const [bx, by] = this.player.escalada || this.player.salta?.corda ? [16, 164] : [sw / 2 - 81, sh - 170];
+      c.fillStyle = 'rgba(20,18,12,0.5)'; c.fillRect(bx, by, 162, 6); c.fillStyle = v.exausto ? '#e2553d' : 'rgba(236,228,206,0.9)'; c.fillRect(bx + 1, by + 1, 1.6 * v.folego, 4);
+    }
     c.restore();
   }
 

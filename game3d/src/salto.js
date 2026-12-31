@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CIMA_DO_CORPO, LADOS, gira, ladoDoOsso } from './esqueleto.js';
 import { curva } from './gesto.js';
+import { Pendura } from './pendura.js';
 
 // Passar por cima de tronco caído, raiz alta ou pedra baixa. Três jeitos, escolhidos pela altura e pela velocidade:
 //  'corre'  mão apoiada e as duas pernas passando pelo lado livre, sem parar a corrida;
@@ -25,12 +26,12 @@ export function planeja(o, tornozelo, corpo) {
   const { modo, perto: a, longe: b, topo: T, chao0: g0, chao1: g1, fim, livre: l } = o, m = (a + b) / 2, c = Math.min(T, g0 + 0.9), h = o.coxa0, P = {};
   const passa = l > 0 ? 'Left' : 'Right', fica = l > 0 ? 'Right' : 'Left', p0 = o.pes[passa], f0 = o.pes[fica], x = 0.1 * l, no = (g) => g + tornozelo;
   if (modo === 'sobe') {
-    const H = T - g0, baixo = U.clamp((1.6 - H) / 0.7, 0, 1), mao = o.maos.Left.s, pula = Math.max(0, T - 1.97 * h), par = a - 0.2, y1 = Math.max(g0 + 0.22, T - 1.32), y2 = Math.max(g0 + 0.3, T - 1.1), sP = Math.min(fim - 0.04, mao + 0.12), tP = perfilEm(o.perfil, sP);
+    const H = T - g0, baixo = U.clamp((1.6 - H) / 0.7, 0, 1), mao = o.maos.Left.s, pula = Math.max(0, T - 1.97 * h), par = a - 0.2, y1 = Math.max(g0 + 0.22, T - 1.32), y2 = Math.max(g0 + 0.3, T - 1.1), sP = Math.min(fim - 0.04, mao + 0.12), tP = perfilEm(o.perfil, sP), C = o.corda ? 1 : 0; // vindo da corda: peito na beira e joelho alto, porque os pés não têm chão
     // um pé empurra a parede, o outro sobe mais alto, passa o joelho e pisa em cima; o primeiro vem por último
-    P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.13, f0.s, f0.x, f0.y, 0], [0.23, Math.min(f0.s + 0.05, par), -x, f0.y + 0.08 + pula, -30], [0.33, par, -x, y1, 28], [0.52, par, -x, y1, 22], [0.62, a - 0.27, -1.2 * x, T - 0.62, -30], [0.73, a - 0.29, -1.7 * x, T - 0.2, -48], [0.83, a + 0.02, -1.3 * x, T + 0.2, -34], [0.92, fim - 0.06, -x, no(T), 0], [1, fim - 0.02, -x, no(T), 0]]);
-    P[passa] = linha([[0, p0.s, p0.x, p0.y, 0], [0.15, p0.s, p0.x, p0.y, 0], [0.25, Math.min(p0.s + 0.05, par), x, p0.y + 0.1 + pula, -30], [0.31, par - 0.04, x, (y2 + g0 + pula) / 2 + 0.1, 0], [0.4, par, 1.2 * x, y2, 30], [0.5, par, 1.4 * x, y2, 18], [0.6, a - 0.26, 2.1 * x, T - 0.5, -20], [0.66, a - 0.2, 2.4 * x, T - 0.1, -16], [0.71, a - 0.08, 2.5 * x, T + 0.13, 0], [0.78, sP, 1.8 * x, tP + tornozelo, 0], [1, sP, 1.2 * x, tP + tornozelo, 0]]);
-    o.quadril = linha([[0, 0, h, 0], [0.13, 0, h - 0.1 - 0.12 * Math.min(1, pula * 3), -0.02], [0.24, 0, Math.max(h - 0.02 - 0.1 * baixo, T - 0.97 * h), -0.02], [0.36, 0.01 * l, Math.max(h - 0.04 - 0.08 * baixo, T - 0.84), -0.08 * (1 - baixo)], [0.5, 0.03 * l, Math.max(h, T - 0.4), -0.08 * (1 - baixo)], [0.6, 0.05 * l, Math.max(h, T + 0.1), -0.09], [0.7, 0.06 * l, T + 0.36, 0], [0.8, 0.04 * l, T + 0.62, 0], [1, 0, T + h - g0, 0]]);
-    o.tronco = linha([[0, 4, 0, 0, 2, 0, 0], [0.13, 16, 0, 0, 10, 0, 0], [0.24, -4 + 42 * baixo, 0, 0, 12 * baixo, 0, 0], [0.36, 4 + 40 * baixo, 4 * l, 2 * l, 2 + 14 * baixo, 0, 0], [0.5, 28 + 18 * baixo, 6 * l, 4 * l, 12, 2 * l, 2 * l], [0.6, 54, 4 * l, 6 * l, 26, 4 * l, 3 * l], [0.7, 58, -4 * l, 6 * l, 28, 0, 3 * l], [0.81, 38, -4 * l, 2 * l, 14, 0, 0], [0.92, 12, 0, 0, 4, 0, 0], [1, 3, 0, 0, 1, 0, 0]]);
+    P[fica] = linha([[0, f0.s, f0.x, f0.y, 0], [0.13, f0.s, f0.x, f0.y, 0], [0.23, Math.min(f0.s + 0.05, par), -x, f0.y + 0.08 + pula, -30], [0.33, par, -x, y1, 28], [0.52, par, -x, y1 + 0.1 * C, 22], [0.62, a - 0.27, -1.2 * x, T - 0.62, -30], [0.73, a - 0.29, -1.7 * x, T - 0.2, -48], [0.83, a + 0.02, -1.3 * x, T + 0.2, -34], [0.92, fim - 0.06, -x, no(T), 0], [1, fim - 0.02, -x, no(T), 0]]);
+    P[passa] = linha([[0, p0.s, p0.x, p0.y, 0], [0.15, p0.s, p0.x, p0.y, 0], [0.25, Math.min(p0.s + 0.05, par), x, p0.y + 0.1 + pula, -30], [0.31, par - 0.04, x, (y2 + g0 + pula) / 2 + 0.1, 0], [0.4, par, 1.2 * x, y2 + 0.14 * C, 30], [0.5, par, 1.5 * x, y2 + 0.24 * C, 18], [0.6, a - 0.26, 2.1 * x, T - 0.5, -20], [0.66, a - 0.2, 2.4 * x, T - 0.1, -16], [0.71, a - 0.08, 2.5 * x, T + 0.13, 0], [0.78, sP, 1.8 * x, tP + tornozelo, 0], [1, sP, 1.2 * x, tP + tornozelo, 0]]);
+    o.quadril = linha([[0, 0, h, 0], [0.13, 0, h - 0.1 - 0.12 * Math.min(1, pula * 3), -0.02], [0.24, 0, Math.max(h - 0.02 - 0.1 * baixo, T - 0.97 * h), -0.02], [0.36, 0.01 * l, Math.max(h - 0.04 - 0.08 * baixo, T - 0.84), -0.08 * (1 - baixo) + 0.02 * C], [0.5, 0.03 * l, Math.max(h, T - 0.4 - 0.06 * C), -0.08 * (1 - baixo) + 0.03 * C], [0.6, 0.05 * l, Math.max(h, T + 0.1), -0.09], [0.7, 0.06 * l, T + 0.36, 0], [0.8, 0.04 * l, T + 0.62, 0], [1, 0, T + h - g0, 0]]);
+    o.tronco = linha([[0, 4, 0, 0, 2, 0, 0], [0.13, 16, 0, 0, 10, 0, 0], [0.24, -4 + 42 * baixo, 0, 0, 12 * baixo, 0, 0], [0.36, 4 + 40 * baixo + 12 * C, 4 * l, 2 * l, 2 + 14 * baixo + 4 * C, 0, 0], [0.5, 28 + 18 * baixo + 16 * C, 6 * l, 4 * l, 12 + 8 * C, 2 * l, 2 * l], [0.6, 54, 4 * l, 6 * l, 26, 4 * l, 3 * l], [0.7, 58, -4 * l, 6 * l, 28, 0, 3 * l], [0.81, 38, -4 * l, 2 * l, 14, 0, 0], [0.92, 12, 0, 0, 4, 0, 0], [1, 3, 0, 0, 1, 0, 0]]);
   } else if (modo === 'anda') {
     // pé de cima: sobe, pisa no tronco, segura o corpo e desce por último
     P[passa] = linha([[0, p0.s, p0.x, p0.y, 0], [0.17, a - 0.3, 1.6 * x, g0 + 0.4, 10], [0.26, a - 0.34, 2.2 * x, T * 0.62 + g0 * 0.38 + 0.08, 12], [0.31, a - 0.18, 2.3 * x, T + tornozelo + 0.05, 24], [0.36, (a + m) / 2 - 0.06, 2.3 * x, T + tornozelo + 0.1, 16], [0.42, m, 2 * x, T + tornozelo, 0], [0.6, m, 2 * x, T + tornozelo, -8], [0.69, m + 0.16, 2.2 * x, T + tornozelo + 0.08, -24], [0.77, b - 0.06, 2.4 * x, T + tornozelo, -34], [0.85, b + 0.14, 2.2 * x, T * 0.6 + g1 * 0.4 + 0.14, -34], [0.92, b + 0.32, 1.8 * x, T * 0.12 + g1 * 0.88 + 0.2, -26], [1, fim + 0.12, x, no(g1) + 0.12, -4]]);
@@ -95,22 +96,39 @@ export class Salto {
   maosNaBeira(o, t, s, y, dt) {
     const e = this.e, vira = U.smootherstep(t, 0.42, 0.6);
     this.falta = 0;
+    const M = {}; for (const L of LADOS) {
+      const l = ladoDoOsso(L), m = o.maos[L], sai = l === o.livre ? 0.62 : 0.66, larga = 1 - U.smootherstep(t, sai, sai + 0.16);
+      const q = (M[L] = { l, k: U.smootherstep(t, 0.02, 0.24) * larga, larga, punho: new V(m.x, m.y - y + U.lerp(0.045, 0.115, vira), m.s - s - 0.09) }), d = o.maoDe?.[L];
+      if (d) { // vem da corda: uma mão de cada vez, por fora e por cima da beirada; a outra segura
+        const k = U.smootherstep(t, d.t, d.t + 0.12), arco = Math.sin(Math.PI * k), de = new V(d.x, d.y - 0.03 - y, d.s - 0.08 - s); q.k = k * larga; q.pega = 1 - U.smoothstep(k, 0, 0.25);
+        q.punho = new V(U.lerp(de.x, q.punho.x, U.smoothstep(k, 0.05, 0.75)), U.lerp(de.y, q.punho.y, U.smoothstep(k, 0, 0.7)) + 0.09 * arco, U.lerp(de.z, q.punho.z, U.smoothstep(k, 0.35, 1)) - 0.05 * arco);
+      } else q.punho.y += 0.1 * Math.sin(Math.PI * U.clamp((t - 0.02) / 0.22, 0, 1));
+    }
+    this.garra = o.maoDe ? { Left: M.Left.pega, Right: M.Right.pega } : null;
     // o braço não chega: o corpo vai até ele, porque o peso está na mão
     const puxa = new V(); let quem = 0;
     for (const L of LADOS) {
-      const m = o.maos[L], de = new V(m.x, m.y - y + U.lerp(0.045, 0.115, vira), m.s - s - 0.09).sub(e.P[L + 'Arm']), longe = de.length() - (e.desvio[L + 'ForeArm'].length() + e.desvio[L + 'Hand'].length()) * 0.95;
+      const de = M[L].punho.clone().sub(e.P[L + 'Arm']), longe = de.length() - (e.desvio[L + 'ForeArm'].length() + e.desvio[L + 'Hand'].length()) * 0.95;
       if (longe > quem) { quem = longe; puxa.copy(de).normalize(); }
     }
     e.posBacia.addScaledVector(puxa, Math.min(quem, 0.16) * U.smootherstep(t, 0.12, 0.24) * (1 - U.smootherstep(t, 0.58, 0.74))); e.anda();
     for (const L of LADOS) {
-      const l = ladoDoOsso(L), m = o.maos[L], sai = l === o.livre ? 0.62 : 0.66, k = U.smootherstep(t, 0.02, 0.24) * (1 - U.smootherstep(t, sai, sai + 0.16));
-      const punho = new V(m.x, m.y - y + U.lerp(0.045, 0.115, vira), m.s - s - 0.09);
-      punho.y += 0.1 * Math.sin(Math.PI * U.clamp((t - 0.02) / 0.22, 0, 1));
-      e.poe(L + 'Shoulder', e.D.Spine2.clone().multiply(gira(0, 0, l * 14 * k * (1 - vira)))); e.limita(L + 'Shoulder');
+      const { l, k, larga, punho } = M[L], kb = o.maoDe ? larga : k;
+      e.poe(L + 'Shoulder', e.D.Spine2.clone().multiply(gira(0, 0, l * 14 * kb * (1 - vira)))); e.limita(L + 'Shoulder');
       const solto = e.P[L + 'Arm'].clone().add(new V(l * 0.16, -0.46, 0.12));
-      const alvo = solto.lerp(punho, k);
-      e.braco(L, alvo, new V(l * 0.55, U.lerp(-0.8, 0.35, vira), U.lerp(-0.2, -0.75, vira)).normalize(), 60 * k);
+      const alvo = solto.lerp(punho, kb);
+      const C = o.maoDe, preso = C ? 1 - U.smootherstep(U.smootherstep(t, C[L].t, C[L].t + 0.12), 0, 0.5) : 0, outro = e.dobra[L];
+      if (C) { if (this.dobraC?.de !== o) this.dobraC = { de: o }; e.dobra[L] = this.dobraC[L]; }
+      e.braco(L, alvo, (C ? new V(l * 0.8, U.lerp(-0.6, -0.05, vira), U.lerp(-0.2, -0.6, vira)) : new V(l * 0.55, U.lerp(-0.8, 0.35, vira), U.lerp(-0.2, -0.75, vira))).normalize(), 60 * k);
       e.poe(L + 'Hand', e.D[L + 'ForeArm'].clone().slerp(gira(-80, l * 12, 0).multiply(gira(0, -l * 82, 0)), k)); e.limita(L + 'Hand');
+      if (C) { // enquanto não sai da corda, é a mesma pega de quem está pendurado
+        this.dobraC[L] = e.dobra[L]; e.dobra[L] = outro;
+        if (preso > 0) {
+          const nomes = ['Arm', 'ForeArm', 'Hand'].map((n) => L + n), palma = nomes.map((n) => e.local[n].clone()), d = C[L], pega = new V(d.x, d.y - y, d.s - s);
+          e.agarra(L, pega, d.dir, new V(l * 0.85, -0.75, -0.25).normalize(), null, 1); Pendura.prototype.encosta.call(this, L, pega);
+          nomes.forEach((n, i) => e.local[n].copy(palma[i].slerp(e.local[n], preso))); e.anda(nomes);
+        }
+      }
       // nenhuma junta do braço vira de estalo: no máximo 1500 graus por segundo
       if (this.bracos?.de !== o) this.bracos = { de: o };
       for (const n of ['Arm', 'ForeArm', 'Hand']) {

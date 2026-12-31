@@ -90,6 +90,8 @@ export function buildProps(world, ci, cj, lod = 0) {
     q.z ??= q.zBase ?? field.H(q.x, q.y);
     q.picked = world.picked.has(q.id);
   }
+  // mirantes: pedra e plantas de lugar marcado entram no pedaço do mapa em que estão (mirante.js)
+  for (const q of world.fixos || []) if (Math.floor(q.x / (T * B)) === ci && Math.floor(q.y / (T * B)) === cj && (!soDossel || q.kind !== 'planta')) { q.picked = world.picked.has(q.id); keep.push(q); }
   return { group: new THREE.Group(), list: keep, dispose() {} };
 }
 

@@ -6,6 +6,7 @@ import { Nado } from './nado.js';
 import { Salto, planeja } from './salto.js';
 import { Remada } from './remada.js';
 import { Montado } from './montado.js';
+import { Pendura } from './pendura.js';
 import { LADOS, LIMITES, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
 
 // Locomoção em cima do esqueleto: junta a ficha da marcha (marcha.js) com o chão de verdade.
@@ -29,7 +30,7 @@ export class Passo {
     this.u = new V(0, 0, 1); this.rumo = 0; // direção do passo, vista do corpo
     this.degrau = 0; // o que falta o corpo subir ou descer depois de um degrau (m)
     this.pes = LADOS.map((L) => ({ L, lado: ladoDoOsso(L), ancora: new V(), giro: 0, inclina: 0, cor: new V(), modo: 'novo', t: 0, rampa: 0, rampaDe: 0, de: new V(), giroDe: 0, onde: new V(), dedo: 0, noChao: false }));
-    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.montado = new Montado(esq); this.remada = new Remada(esq); this.contato = new Contato(esq); this.gesto = new Gesto(esq);
+    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.montado = new Montado(esq); this.remada = new Remada(esq); this.pendura = new Pendura(esq); this.contato = new Contato(esq); this.gesto = new Gesto(esq);
     this.solta = 0; this.ultima = {}; // no ar: quanto a perna já é a do clipe, e a última pose no chão
     for (const n of PERNAS) this.ultima[n] = new Q();
     this.passou = {}; // maior excesso de limite por junta, para o verificador
@@ -49,7 +50,7 @@ export class Passo {
     this.v = lerp(this.v, v, aprox(dt, 30));
     this.corre = lerp(this.corre, suave(TROCA - 0.15, TROCA + 0.15, this.v), aprox(dt, 9));
     const andava = this.andando;
-    this.andando = est.solo && !est.monta && this.v > (andava ? 0.12 : 0.25);
+    this.andando = est.solo && !est.monta && !est.escalada && this.v > (andava ? 0.12 : 0.25);
     const pulo = !est.solo && !est.agua; // pulando na corrida, o corpo leva a passada para o ar
     this.anda = lerp(this.anda, this.andando || pulo ? suave(0.1, 0.6, this.v) : 0, aprox(dt, 13));
     if (v > 0.05) {
@@ -83,7 +84,9 @@ export class Passo {
     if (emp) this.remada.abaixa(emp);
     if (this.montou) { this.montou = null; this.sai = { t: 0, molhado: est.agua }; for (const p of this.pes) p.modo = 'novo'; }
     this.montou = null;
+    if (est.escalada) { this.emEscalada(est, dt); return; }
     if (est.salta) { this.emSalto(est, dt); return; }
+    if (this.subiu) { this.subiu = null; this.sai = { t: 0, molhado: !est.solo }; for (const p of this.pes) p.modo = 'novo'; } // largou a corda
     this.plano = null;
     this.gesto.avanca(dt, est.ataque, est.armaNome, this.anda);
     this.gesto.cabo = 0;
@@ -120,12 +123,17 @@ export class Passo {
     if (this.plano?.de !== S.id) {
       const pes = {};
       for (const p of this.pes) { const c = this.paraCorpo(p.modo === 'novo' ? this.paraMundo(e.P[p.L + 'Foot']) : p.onde); pes[p.L] = { s: c.z + S.s, x: c.x, y: c.y + this.pos.y }; }
-      this.plano = planeja({ ...S, de: S.id, pes, coxa0: this.pos.y + e.P.LeftUpLeg.y }, e.tornozelo, e);
-      this.plano.saiu = Object.fromEntries(PERNAS.map((n) => [n, this.ultima[n].clone()])); this.faseSai = this.fase; e.dobra = {};
+      let coxa0 = this.pos.y + e.P.LeftUpLeg.y;
+      if (S.volta) { const H = S.volta, h = this.quadrilEm; for (const L of ['Left', 'Right']) { const q = this.pendura.pe(L + 'Foot', { ...H, h }).p; pes[L] = { s: H.s0 - q.z, x: q.x, y: q.y }; } coxa0 = S.chao0 + h + e.P.LeftUpLeg.y - e.posBacia.y; } // descendo, a conta toda parte de como ele vai ficar pendurado
+      let maoDe = null; // punhos na corda: a mão de baixo vai primeiro para a beirada
+      if (S.maoDe) { const H = S.maoDe, h = this.quadrilEm, q = {}; for (const L of ['Left', 'Right']) q[L] = this.pendura.mao(L + 'Hand', { ...H, h }).p; const um = q.Left.y < q.Right.y ? 'Left' : 'Right'; maoDe = Object.fromEntries(['Left', 'Right'].map((L) => [L, { x: q[L].x, y: q[L].y, s: H.s0 - q[L].z, dir: new V(0, 0.12, H.corda(q[L].y) - H.corda(q[L].y + 0.12)).normalize(), t: L === um ? 0.25 : 0.34 }])); }
+      this.plano = planeja({ ...S, de: S.id, pes, coxa0, maoDe }, e.tornozelo, e);
+      this.plano.saiu = Object.fromEntries(PERNAS.map((n) => [n, this.ultima[n].clone()])); this.faseSai = this.fase; e.dobra = {}; this.emendar(S.corda && this.subiu && this.ultimoSalto); this.subiu = null;
     }
     this.baixa = lerp(this.baixa, 0, aprox(dt, 14)); this.alta = 0; this.degrau = 0;
     e.posBacia.y -= this.baixa; e.anda();
     this.salto.aplica(this.plano, S.t, dt, S.s, this.pos.y);
+    this.emendado(dt, 0.3); if (S.corda) this.ultimoSalto = this.retrato();
     for (const n of PERNAS) this.ultima[n].copy(e.local[n]);
     this.guardaPes(); this.solta = 1; this.voa = 0;
     // sai com o primeiro pé já no chão e o outro passando
@@ -134,6 +142,33 @@ export class Passo {
     e.grava();
   }
 
+  /** Na corda ou no cipó. est.escalada (de escalada.js, em metros): { fase, L, base, topo, chao, s0, k, vai, olha, corda, parede, chegou }. */
+  emEscalada(est, dt) {
+    const e = this.e, E = est.escalada;
+    this.gesto.avanca(dt, null, est.armaNome, 1); this.gesto.cabo = 0;
+    this.baixa = lerp(this.baixa, 0, aprox(dt, 14)); this.alta = 0; this.degrau = 0;
+    if (!this.subiu) { this.subiu = { planta: E.k < 0.5 ? this.pes.map((p) => (p.modo === 'novo' ? this.paraMundo(e.P[p.L + 'Foot']) : p.onde.clone())) : null }; e.dobra = {}; this.emendar(this.plano && this.ultimoSalto); this.plano = null; }
+    if (E.k >= 1) this.subiu.planta = null;
+    // entrando, o pé sai de onde estava; voltando ao chão, desce para baixo do corpo
+    const planta = {}; this.pes.forEach((p, i) => { const w = this.subiu.planta ? this.subiu.planta[i] : this.paraMundo(e.P[p.L + 'Foot']); if (!this.subiu.planta) w.y = E.chao + e.tornozelo; planta[p.L] = { p: this.paraCorpo(w), D: e.D[p.L + 'Foot'].clone() }; });
+    this.pendura.pose(dt, { ...E, y0: this.pos.y, h: this.quadrilEm, planta });
+    this.emendado(dt, 0.3);
+    for (const n of CIMA) this.nota(n, e.limita(n));
+    for (const n of PERNAS) this.ultima[n].copy(e.local[n]);
+    this.guardaPes(); this.solta = 1; this.voa = 0;
+    this.ultimoSalto = this.retrato();
+    e.grava();
+  }
+  /** Altura do quadril pendurado, acima da raiz. */
+  get quadrilEm() { return this.e.pernaToda + this.e.tornozelo - 0.06; }
+  /** Da corda para a beirada e da beirada para a corda são duas contas diferentes: a pose passa de uma à outra sem salto. */
+  retrato() { const e = this.e, w = this.paraMundo(e.posBacia); return { bacia: w, local: Object.fromEntries(OSSOS.map((n) => [n, e.local[n].clone()])) }; }
+  emendar(de) { this.emenda = de ? { ...de, t: 0 } : null; }
+  emendado(dt, dura) {
+    const S = this.emenda, e = this.e; if (!S) return;
+    const k = U.smootherstep((S.t += dt), 0, dura); if (k >= 1) { this.emenda = null; return; }
+    e.posBacia.copy(this.paraCorpo(S.bacia).lerp(e.posBacia, k)); for (const n of OSSOS) e.local[n].copy(S.local[n].clone().slerp(e.local[n], k)); e.anda();
+  }
   /** Na canoa: entrando, sentado ou saindo. est.monta vem de canoa.js; a pose é de remada.js. */
   emCanoa(est, dt) {
     const e = this.e, m = est.monta, _w = new V(), M = this.METRO;
@@ -195,7 +230,7 @@ export class Passo {
       const S = this.sai, e = this.e, k = 1 - U.smootherstep((S.t += dt), 0, S.molhado ? 0.45 : 0.3);
       if (k > 0 && this.ultimaMonta) { for (const n of OSSOS) if (S.molhado || (!PERNAS.includes(n) && n !== 'Hips')) e.o[n].quaternion.slerp(this.ultimaMonta[n], k); } else this.sai = null;
     }
-    if (this.montou) { this.ultimaMonta ||= {}; for (const n of OSSOS) (this.ultimaMonta[n] ||= new Q()).copy(this.e.o[n].quaternion); }
+    if (this.montou || this.subiu) { this.ultimaMonta ||= {}; for (const n of OSSOS) (this.ultimaMonta[n] ||= new Q()).copy(this.e.o[n].quaternion); }
     const f = (this.finais ||= BRACOS.map((n) => this.e.o[n].quaternion.clone()));
     if (this.eraLivre && !livre) { this.troca = 1; this.deTroca = f.map((q) => q.clone()); } // acabou um gesto de mãos livres: os braços voltam à guarda da arma, sem estalo
     this.eraLivre = livre;
