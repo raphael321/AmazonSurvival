@@ -1,5 +1,6 @@
 import { CLIMA } from './clima.js';
 import { AVISO, arfa, rosna, urra } from './voz-onca.js';
+import { assobia, berra, bufa, chama, chia, pisa } from './voz-lendas.js';
 
 // Som: chuva criada na hora (Web Audio; o trovão está em trovao.js), mais gravações de mata, cachoeira e passos.
 // O navegador só libera áudio depois do primeiro clique ou tecla.
@@ -51,6 +52,9 @@ export class Som {
     this.buf.pedra = this.faz(0.4, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; a += 0.5 * (r() - a); d[i] = a * E(-t * 120) * 1.5 + S(6.283 * 1730 * t) * E(-t * 62) * 0.2 + S(6.283 * 2890 * t + 0.7) * E(-t * 95) * 0.13 + S(6.283 * 240 * t) * E(-t * 40) * 0.4 + (t > 0.06 && Math.random() < 0.02 * E(-t * 11) ? r() * 0.32 : 0); } });
     // a onça no ataque: rosnado do aviso, urro do salto e o ofegar de quem errou
     this.buf.rosnado = this.faz(AVISO, 1, rosna); this.buf.urro = this.faz(0.5, 1, urra); this.buf.arfa = this.faz(1.45, 1, arfa);
+    // as lendas: assobio do Curupira, grito, chamado, bufo e passo do Mapinguari, e o chiado do Boitatá
+    for (const [n, s, f] of [['assobio', 3.1, assobia], ['berro', 3, berra], ['chamado', 5.6, chama], ['bufo', 0.65, bufa], ['passada', 0.45, pisa]]) this.buf[n] = this.faz(s, 1, f);
+    this.chiadoDeCobra = this.laco(this.faz(5, 1, chia), [['highpass', 60]], 1, true);
     // latido de alarme da capivara: curto e rouco
     this.buf.latido = this.faz(0.16, 1, (d, sr) => { let a = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, f = 520 - 1500 * t; a += 0.35 * (r() - a); d[i] = Math.tanh((S(6.283 * f * t) + 0.5 * S(12.566 * f * t) + a * 1.6) * 1.6) * Math.min(1, t * 160) * E(-t * 24) * 0.8; } });
     // esturro da onça ao longe: uma série de urros curtos e roucos, que apressa e depois morre
@@ -133,6 +137,12 @@ export class Som {
     if (!this.ac || this.ac.state !== 'running') return;
     const t = this.ac.currentTime, r = Math.sqrt(k), bufa = 1 + 0.25 * Math.sin(t * 2.3) * Math.sin(t * 0.9 + 1);
     for (const [g, v] of [[this.estalos, 0.62 * r], [this.ronco, 0.85 * k * bufa], [this.sopro, 0.22 * k * bufa]]) { g.gain.setTargetAtTime(v, t, 0.25); g.pan.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, lado)), t, 0.2); }
+  }
+
+  /** Boitatá: quanto se ouve (0 a 1) e de que lado. */
+  cobra(k, lado) {
+    if (!this.ac || this.ac.state !== 'running' || (!k && !this.tinhaCobra)) return; this.tinhaCobra = k > 0;
+    const t = this.ac.currentTime, g = this.chiadoDeCobra; g.gain.setTargetAtTime(0.75 * k, t, 0.15); g.pan.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, lado)), t, 0.15);
   }
 
   /** o: { gruta 0..1, queda: [distância, lado -1..1], fase do passo, andando, correndo, piso } */
