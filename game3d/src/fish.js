@@ -92,7 +92,9 @@ export class Fish {
       const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 1100;
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
       if (H(x, y) > (f.big ? -44 : -16)) continue; // só na água funda
-      Object.assign(f, { alive: true, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 22 + Math.random() * 12, nado: undefined, seed: Math.random() * 100, jump: -1, ar: 4 + Math.random() * 25, puxou: false, size: f.big ? 42 + Math.random() * 12 : 8 + Math.random() * 5 });
+      const G = this.gente; if (G && Math.hypot(x - G.x, y - G.y) < G.r + 140) continue; // nem em cima de quem nada
+      if (f.jaNadou && this.cam && r < 1000 && this.vista.containsPoint(this.p.set(x, RIO.z - 12, y))) continue; // nem surge do nada diante da câmera
+      Object.assign(f, { alive: true, jaNadou: true, volta: 0, preso: 0, medo: 0, lado: 0, x, y, ang: Math.random() * Math.PI * 2, depth: f.big ? 24 : 22 + Math.random() * 12, nado: undefined, seed: Math.random() * 100, jump: -1, ar: 4 + Math.random() * 25, puxou: false, size: f.big ? 42 + Math.random() * 12 : 8 + Math.random() * 5 });
       return;
     }
   }
@@ -114,6 +116,7 @@ export class Fish {
       const medo = g0 ? Math.max(0, Math.min(1, (g0.r + f.size * 1.3 + 45 - gl) / 60)) : 0; f.medo = Math.max(medo, (f.medo || 0) - dt); // o susto passa em um segundo
       const want = G ? G.ang : medo > 0 ? Math.atan2(gy, gx) : Math.atan2(fy, fx) + noise.noise(f.seed, t * 0.25) * 1.4;
       let d = ((want - f.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const a0 = f.ang;
       f.ang += d * Math.min(1, dt * (G ? 4 : 1.5 + medo * 2.5));
       const sp = (f.big ? 45 : 70 + noise.noise(f.seed + 9, t) * 30) * (G ? G.pressa : 1 + f.medo * (f.big ? 2 : 0.8)); f.vel = sp;
       let nx = f.x + Math.cos(f.ang) * sp * dt, ny = f.y + Math.sin(f.ang) * sp * dt;
@@ -133,6 +136,7 @@ export class Fish {
         f.volta = 0.35;
       }
       if (f.volta > 0) { const g = Math.atan2(Math.sin(f.rumo - f.ang), Math.cos(f.rumo - f.ang)); f.ang += Math.sign(g) * Math.min(Math.abs(g), dt * (f.big ? 2.2 : 5)) - d * Math.min(1, dt * 1.5); nx = f.x + (nx - f.x) * 0.45; ny = f.y + (ny - f.y) * 0.45; }
+      f.ang = a0 + Math.max(-10 * dt, Math.min(10 * dt, f.ang - a0)); // susto e margem juntos não giram o corpo de estalo
       f.ang = Math.atan2(Math.sin(f.ang), Math.cos(f.ang));
       // um não nada por dentro do outro
       if (!f.big) for (const o of this.fish) {
@@ -144,9 +148,12 @@ export class Fish {
       if (g0 && gl < g0.r + f.size * 1.6) {
         const c = Math.cos(f.ang), n = Math.sin(f.ang), s = Math.max(-1.1, Math.min(1.1, ((g0.x - nx) * c + (g0.y - ny) * n) / f.size)) * f.size;
         const dx = nx + c * s - g0.x, dy = ny + n * s - g0.y, l = Math.hypot(dx, dy), falta = g0.r + f.size * 0.25 - l;
-        if (falta > 0 && l > 0.01) { const e = Math.min(110, falta * 6) * dt / l; nx += dx * e; ny += dy * e; }
+        if (falta > 0 && l > 0.01) { const e = Math.min(150, falta * 9) * dt / l; nx += dx * e; ny += dy * e; }
       }
-      if (H(nx, ny) > raso + (f.volta > 0 ? 3 : 0) && H(nx, ny) > H(f.x, f.y)) { nx = f.x; ny = f.y; f.preso = (f.preso || 0) + dt; if (medo > 0 && f.big && H(f.x + gx / gl * 60 * dt, f.y + gy / gl * 60 * dt) < -24) { nx += gx / gl * 60 * dt; ny += gy / gl * 60 * dt; } } else f.preso = 0;
+      if (H(nx, ny) > raso + (f.volta > 0 ? 3 : 0) && H(nx, ny) > H(f.x, f.y)) { nx = f.x; ny = f.y; f.preso = (f.preso || 0) + dt; if (medo > 0) { // encurralado entre quem nada e o raso: escorrega rente à margem, sem trocar de lado no caminho
+          const longe = Math.atan2(gy, gx), v = (f.big ? 150 : 90) * dt, fundo = f.big ? -19 : -9; f.lado ||= Math.sin(f.ang - longe) < 0 ? -1 : 1;
+          for (const k of [0, 0.5, 1, 1.5, -0.5, -1, -1.5]) { const a = longe + k * f.lado, c = Math.cos(a), n = Math.sin(a); if (H(f.x + c * 14, f.y + n * 14) < fundo && H(f.x + c * v, f.y + n * v) < fundo) { nx += c * v; ny += n * v; if (k < 0) f.lado = -f.lado; break; } }
+        } } else { f.preso = 0; if (!medo) f.lado = 0; }
       f.x = nx;
       f.y = ny;
       // salto de vez em quando (só os pequenos): arco acima da água e respingo
