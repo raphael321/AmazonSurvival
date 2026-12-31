@@ -642,6 +642,7 @@ O raphael aprovou o item "salvar o jogo: base e mochila continuam lá quando voc
 - **Cada parte cuida do seu estado**: `salvo.parte(nome, { guarda, volta })`, uma linha (explicado em `src/salvo.js`). Save antigo sem a parte vale como jogo novo só nela; parte desconhecida é mantida.
 - **Lugar salvo**: o jogador fica seguro ali até tudo carregar, porque antes o chão, a casa e a caverna ainda não existem. Se o mundo mudou e a gruta não está mais ali, acorda no acampamento. No painel há "Voltar ao acampamento".
 - **Provas**: `tools/estudio/salvo.mjs` (regras, sem navegador) e `salvo-jogo.mjs` (fecha o navegador, troca a versão, apaga o navegador). A conta, nas duas, é de mentira: a de verdade só existe na página publicada.
+- **A conta pode não abrir ou cair no meio do jogo** (visto num print de 2026-12-30: "só neste aparelho"). O jogo procura de novo depois de 20 s, dobrando até 5 minutos, e o canto da tela mostra o motivo entre parênteses. Se a conta recusou a gravação (cheia, sem permissão), não insiste.
 
 ### 2026-12-29 · Casa protege dos bichos
 

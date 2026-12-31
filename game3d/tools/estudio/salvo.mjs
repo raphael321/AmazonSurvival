@@ -44,4 +44,9 @@ ok(B.d === antes && a.perguntas === 1 && a.recarregou === 1 && lido().mochila ==
 loja.clear(); globalThis.claude = { use() {} }; B.atraso = 1e4; a = await abre(B); a.mochila = 2; a.s.grava(); B.atraso = 0; b = await abre(B); ok(b.perguntas === 1, 'sessão inteira sem resposta da conta: pergunta na abertura seguinte'); delete globalThis.claude;
 loja.clear(); B = banco(); a = await abre(B); B.erro = 'quota_exceeded'; a.mochila = 4; a.s.grava(true); await pausa(); ok(a.avisos.length === 1 && a.s.onde === 'só neste aparelho', 'conta cheia: avisa e segue no aparelho');
 B = banco(); a = await abre(B); B.erro = 'unavailable'; a.mochila = 8; a.s.grava(true); await pausa(); B.erro = null; a.s.update(21); await pausa(); ok(JSON.parse(B.d.jogo).mochila === 8, 'queda de rede: tenta de novo sozinho');
+// a conta não responde na abertura e aparece depois
+loja.clear(); B = banco(); let vezes = 0; const tardia = async () => (++vezes < 3 ? null : B.doc);
+const s2 = new Salvo(7, { aviso() {}, pergunta: async () => 'segue', recarrega() {}, conta: tardia }); s2.parte('mochila', { guarda: () => 12, volta() {} }); await s2.abre(5, 5); s2.volta(); s2.grava(true); await pausa();
+ok(s2.onde === 'só neste aparelho', 'conta não abre na primeira vez: joga no aparelho'); for (let i = 0; i < 70; i++) { s2.update(1); await pausa(1); } s2.grava(true); await pausa();
+ok(vezes === 3 && B.gravou > 0 && JSON.parse(B.d.jogo).mochila === 12 && s2.onde === 'no aparelho e na conta', 'e tenta de novo durante o jogo, até gravar na conta');
 console.log(ruim ? ruim + ' problema(s)' : 'tudo certo'); process.exit(ruim ? 1 : 0);

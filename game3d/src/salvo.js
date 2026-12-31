@@ -28,9 +28,11 @@ async function abreConta(semente) {
   if (!claude?.use) return null;
   try {
     const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), id = await user?.id();
+    motivo = !db ? 'banco' : !id ? 'usuário' : '';
     return db && id ? db.doc(`data/users/${id}/jogo-${semente}`) : null;
-  } catch { return null; }
+  } catch (e) { motivo = e?.code || 'erro'; return null; }
 }
+let motivo = ''; // por que a conta não abriu: aparece no canto da tela, para se ver numa foto
 const daConta = (snap) => { try { return snap.exists ? valido(JSON.parse(snap.data().jogo)) : null; } catch { return null; } };
 
 export class Salvo {
@@ -43,7 +45,7 @@ export class Salvo {
     this.pronto = false; this.parado = false; this.achou = false; this.ultimo = this.ultimoTudo = '';
     this.t = 0; this.tConta = 0; this.falta = null; this.enviando = false;
     this.aqui = navegador(CHAVE(semente)); this.noAparelho = this.naConta = false;
-    this.conta = null; this.lida = conta(semente).then((doc) => doc && this.escuta(doc)).catch(() => null);
+    this.conta = null; this.fonte = conta; this.recusou = this.abrindo = false; this.tNova = 0; this.cada = 20; this.porque = ''; this.procura();
     addEventListener('pagehide', () => this.grava(true));
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.grava(true); });
     try { globalThis.claude?.hot?.snapshot?.(() => (this.pronto && !this.parado ? this.junta() : null)); } catch { /* só existe na página publicada */ }
@@ -56,18 +58,23 @@ export class Salvo {
   }
 
   // ---------- ler ----------
+  /** Procura a conta. Na abertura a página está ocupada e ela pode não responder; a ligação também cai no meio do jogo: update() tenta de novo. */
+  procura() {
+    this.abrindo = true; motivo = '';
+    this.lida = this.fonte(this.semente).then((doc) => { this.porque = motivo; return doc && this.escuta(doc); }).catch(() => null).finally(() => { this.abrindo = false; });
+  }
   /** Só considera a conta lida depois da primeira resposta de verdade: cópia velha ou "nada" sem confirmação não valem. */
   escuta(doc) {
     return new Promise((resolve) => {
       doc.onSnapshot((snap) => {
         if (snap.metadata?.fromCache || snap.metadata?.hasPendingWrites) return;
         const d = daConta(snap), limite = this.respondeu ? this.base : this.origem;
-        this.conta = doc; this.naConta ||= !this.respondeu; this.respondeu = true;
+        this.naConta ||= !this.conta; this.conta = doc; this.respondeu = true; this.porque = ''; this.cada = 20;
         if (this.pronto) this.incerto = false;
         resolve(d);
         // chegou tarde, ou outro aparelho gravou depois desta sessão começar: quem joga escolhe
         if (this.pronto && d && d.sessao !== this.sessao && quando(d) > limite) this.conflito(d);
-      }, (e) => { console.warn('jogo salvo na conta', e?.code); this.conta = null; this.naConta = false; resolve(null); });
+      }, (e) => { console.warn('jogo salvo na conta', e?.code); this.porque = e?.code || 'erro'; this.conta = null; this.naConta = false; resolve(null); });
     });
   }
 
@@ -121,7 +128,7 @@ export class Salvo {
     try { await this.conta.set({ jogo }); this.naConta = true; } catch (e) {
       console.warn('jogo salvo na conta', e?.code, e?.message); this.naConta = false;
       if (['unavailable', 'resource_exhausted'].includes(e?.code)) this.falta ??= jogo; // passa sozinho: tenta de novo na próxima vez
-      else { this.conta = null; this.aviso(this.noAparelho ? 'A conta não aceitou o jogo salvo: guardando só neste aparelho' : 'O progresso não está sendo salvo', true); }
+      else { this.conta = null; this.recusou = true; this.porque = e?.code || 'erro'; this.aviso(this.noAparelho ? 'A conta não aceitou o jogo salvo: guardando só neste aparelho' : 'O progresso não está sendo salvo', true); }
     }
     this.enviando = false;
   }
@@ -129,6 +136,7 @@ export class Salvo {
     this.tConta += dt;
     if ((this.t += dt) > 3) { this.t = 0; this.grava(); } // se o aplicativo cair, perde-se mais ou menos isto
     if (this.tConta > 20) this.envia();
+    if (!this.conta && !this.recusou && !this.abrindo && this.pronto && (this.tNova += dt) > this.cada) { this.tNova = 0; this.cada = Math.min(300, this.cada * 2); this.procura(); }
   }
 
   /** Há outro jogo na conta que esta sessão não conhecia. Nada é gravado até a escolha, para não apagar nenhum dos dois. */
@@ -139,7 +147,7 @@ export class Salvo {
     this.base = quando(d); this.parado = false; this.ultimo = ''; this.grava(true);
   }
 
-  get onde() { return this.noAparelho && this.naConta ? 'no aparelho e na conta' : this.naConta ? 'na conta' : this.noAparelho ? 'só neste aparelho' : ''; }
+  get onde() { return this.noAparelho && this.naConta ? 'no aparelho e na conta' : this.naConta ? 'na conta' : this.noAparelho ? 'só neste aparelho' + (globalThis.claude?.use ? ` (conta: ${this.porque || 'esperando'})` : '') : ''; }
 }
 
 /** Faixa com a pergunta do conflito. Solta o mouse para dar para clicar. */
