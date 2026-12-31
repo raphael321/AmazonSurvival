@@ -232,6 +232,10 @@ export class RigBody {
     let leapPitch = d.jz > 0 ? clamp((d.vz || 0) / 1400, -0.35, 0.35) : 0;
     if (this.quatro) leapPitch = this.empina = (this.empina || 0) + (leapPitch - (this.empina || 0)) * (1 - Math.exp(-dt * (d.proprioZ ? 11 : 20))); // ninguém vira de estalo ao sair do chão e ao pousar
     // aviso do bote: peito no chão e anca alta; sem fôlego: a frente cede. O ofegar sobe e desce o corpo
+    // golpe recebido: o corpo cede para longe de quem bateu, com as patas no lugar, e volta
+    const R = d.recuo, kR = 1 - Math.exp(-dt * 30); this.susto = (this.susto || 0) + ((R && !d.dead ? 1.25 * (d.fisgada || 0) * R[2] : 0) - (this.susto || 0)) * kR; // duas vezes amaciado: arranca sem estalo
+    const cede = this.cede = (this.cede || 0) + (this.susto - (this.cede || 0)) * kR, deLado = R ? fx * R[1] - fy * R[0] : 0;
+    if (cede > 0.002) { const m = Math.min(8, L * 0.075) * cede; this.group.position.x += R[0] * m; this.group.position.z += R[1] * m; this.group.position.y -= m * 0.35; }
     const arma = d.dead ? 0 : d.prepara || 0, arfa = d.dead ? 0 : d.arfa || 0, treme = d.dead ? 0 : d.treme || 0, sapateia = Math.sin((d.passinho || 0) * Math.PI * 2) * treme, sopro = Math.sin(d.t * 17) * arfa;
     leapPitch += -0.2 * arma - 0.05 * arfa;
     this.group.position.y += (sopro * 0.016 - 0.09 * (d.baque || 0)) * this.height * k;
@@ -259,9 +263,10 @@ export class RigBody {
       if (sp.aviso) {
         // lombo: recolhido antes do salto, esticado na subida, recolhido outra vez no baque
         const dobra = 1.1 * arma + 0.8 * (d.baque || 0) - 2.2 * (this.estica = (this.estica || 0) + ((d.jz > 0 ? clamp((d.vz || 0) / 160 + 0.4, 0, 1) : 0) - (this.estica || 0)) * (1 - Math.exp(-dt * 18)));
-        this.costas.forEach((b, i) => { this.rot(b, 'sideAxis', (i < 2 ? 1 : -1) * dobra * 0.1 + (i === 3 ? sopro * 0.03 : 0)); this.rot(b, 'frenteAxis', (d.fisgada || 0) * 0.07); if (i) this.rot(b, 'upAxis', this.vira * 0.3 * arfa / 3); });
+        this.costas.forEach((b, i) => { this.rot(b, 'sideAxis', (i < 2 ? 1 : -1) * dobra * 0.1 + (i === 3 ? sopro * 0.03 : 0)); if (i) this.rot(b, 'upAxis', this.vira * 0.3 * arfa / 3); });
         this.rot(this.costas[0], 'upAxis', sapateia * 0.1); this.rot(this.costas[0], 'frenteAxis', sapateia * 0.07); this.rot(this.costas[2], 'upAxis', -sapateia * 0.12); this.rot(this.costas[2], 'frenteAxis', -sapateia * 0.07);
       }
+      if (cede > 0.002) this.costas.forEach((b, i) => { if (!i) return; this.rot(b, 'frenteAxis', deLado * cede * 0.12); this.rot(b, 'upAxis', -deLado * cede * 0.09); });
       if (senta) this.costas.forEach((b, i) => this.rot(b, 'sideAxis', [0.34, -0.3, -0.3][i] * senta - [0, 0.13, 0.13][i] * (d.fareja || 0))); // lombo arredondado: a bacia tomba para trás, o peito volta para a frente
       if (d.dead && this.ultima) for (const [b, q] of this.ultima) b.quaternion.slerp(q, 1 - mole * 0.65);
       // tombado: as pernas de cima caem para o chão, as de baixo sobem até ele
@@ -298,7 +303,7 @@ export class RigBody {
     const shake = roar && d.timer < 1.3 && d.timer > 0.2 ? Math.sin(d.t * 34) * 0.06 : 0;
     this.neck.forEach((b) => {
       this.rot(b, 'sideAxis', (this.look + sopro * 0.045) / this.neck.length);
-      this.rot(b, 'upAxis', (this.vira + shake) / this.neck.length);
+      this.rot(b, 'upAxis', (this.vira + shake - deLado * cede * 0.62) / this.neck.length); if (cede > 0.002) this.rot(b, 'sideAxis', (-0.4 * cede) / this.neck.length);
       if (roll && sp.tomba) this.rot(b, 'upAxis', (sp.tomba * roll) / 1.4 / this.neck.length); // abatido: o pescoço cede e a cabeça encosta no chão
     });
     if (this.quatro && !d.dead) {

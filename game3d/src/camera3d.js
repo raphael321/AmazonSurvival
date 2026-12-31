@@ -19,6 +19,7 @@ export class GameCamera {
     this.locked = false;
     this.dragging = false;
     this.sens = 0.0026;
+    this.tremor = 1; // quanto as pancadas mexem a câmera (0 a 1, no painel)
     this.peso = 0; this.fov = 55; this.vy = 0; this.baixa = 0; this.giro = 0; this.t = 0;
     this.idle = 9; // segundos sem mexer o mouse (a câmera volta para trás do personagem)
     dom.addEventListener('mousedown', (e) => {
@@ -54,7 +55,7 @@ export class GameCamera {
   }
 
   // pancada: empurrão curto que volta sozinho
-  tranco(forca) { this.vy -= 46 * forca; this.sacode = Math.min(1, (this.sacode || 0) + forca); }
+  tranco(forca) { forca *= this.tremor; if (!(forca > 0)) return; this.vy -= 46 * forca; this.sacode = Math.min(1, (this.sacode || 0) + forca); }
 
   // andando para frente, sem mexer o mouse: a câmera volta devagar para trás do personagem
   follow(dt, heading, moving) {
