@@ -78,6 +78,16 @@ export class Escalada {
   assenta(g, L, onde) { const f = new THREE.Vector3(L.n[0], 0.05, L.n[1]).normalize(); g.position.copy(onde).addScaledVector(f, -6); g.position.y += 1.2; noGancho(g, f); }
   tira(L) { L.fio.tira(); if (L.gancho) this.scene.remove(L.gancho); this.linhas.splice(this.linhas.indexOf(L), 1); this.mudou = true; }
 
+  /** As pedras mudaram de lugar por causa do jogo salvo. eram: as que ele já tinha visto no lugar antigo (vazio quando nunca viu, ou quando o salvo já guarda o lugar novo). */
+  pedrasNovas(eram) {
+    this.solta(); for (const L of [...this.linhas]) if (L.fixa) this.tira(L);
+    for (const M of eram) {
+      this.vistos.delete(M.nome); const perto = (x, y) => Math.hypot(x - M.x, y - M.y) < M.R * 1.4;
+      this.guardadas = this.guardadas.filter(([x, y]) => { if (!perto(x, y)) return true; const sobra = recebe(ITEM, 1); if (sobra) this.coleta.larga(ITEM, sobra, x, y); return false; });
+      for (const q of this.world.obras.filter((q) => q.item && perto(q.x, q.y) && q.z > M.topo - 60)) { this.coleta.some(q); this.coleta.poe(q.item, q.qtd, q.sp, q.x, q.y, undefined, q.rot, q.s); } // o que estava em cima dela desce para o chão
+    }
+    this._p = null; this.world.marcas = []; const v = [...this.vistos]; this.vistos = new Set(v.filter((k) => k.startsWith('alto-'))); for (const k of v) this.marca(k); this.cipos();
+  }
   /** O cipó da Pedra do Cipó, na face de quem chega pela trilha, com a raiz da árvore do topo. */
   cipos() {
     for (const m of this.world.mirantes || []) if (m.cipo) for (const g of [0, 0.12, -0.12, 0.25, -0.25, 0.4, -0.4]) {
@@ -276,7 +286,7 @@ export class Escalada {
   marca(n) { if (this.vistos.has(n) || !this.pontos()[n]) return false; this.vistos.add(n); this.world.marcas = Object.entries(this.pontos()).filter(([k]) => this.vistos.has(k)).map(([, q]) => q); return true; }
 
   // ---------- jogo salvo ----------
-  guarda() { return { cordas: [...[...this.linhas, ...(this.voo ? [this.voo.L] : [])].filter((L) => L.tipo === 'corda').map((L) => [L.x, L.y, L.n[0], L.n[1], L.topo].map((v) => Math.round(v * 1000) / 1000)), ...this.guardadas], postos: [...this.postos], vistos: [...this.vistos] }; }
+  guarda() { return { pedras: Object.fromEntries(['cipo', 'mata', 'alta'].map((n) => { const m = (this.world.mirantes || []).find((q) => q.nome === n); return [n, m ? [m.x, m.y] : null]; })), cordas: [...[...this.linhas, ...(this.voo ? [this.voo.L] : [])].filter((L) => L.tipo === 'corda').map((L) => [L.x, L.y, L.n[0], L.n[1], L.topo].map((v) => Math.round(v * 1000) / 1000)), ...this.guardadas], postos: [...this.postos], vistos: [...this.vistos] }; }
   volta(d) { this.guardadas = (d.cordas || []).filter((c) => Array.isArray(c) && c.length === 5 && c.every(Number.isFinite)); this._g = 0; this.postos = new Set(d.postos || []); const v = d.vistos || []; this.vistos = new Set(v.filter((k) => k.startsWith('alto-'))); for (const k of v) this.marca(k); }
   /** As cordas do jogo salvo voltam quando a pedra delas já existe por perto. */
   acorda(dt) {
