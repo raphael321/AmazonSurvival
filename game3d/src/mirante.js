@@ -142,15 +142,15 @@ export function poeMirantes(world, o) {
     for (const [ax, ay, r] of [[...M.chega, 64], ...(M.nome === 'mata' ? [[...o.inicio, 84]] : [])]) for (let k = 0; k <= 8; k++) world.clearZones.push({ x: ax + (M.x - ax) * (k / 8), y: ay + (M.y - ay) * (k / 8), r, vista: true });
     // e do alto se vê longe: da Pedra da Mata, a cachoeira; da Pedra Alta, a Pedra do Cipó lá embaixo
     const alvo = M.nome === 'mata' ? o.olhar : M.nome === 'alta' ? L.find((q) => q.cipo) && [L.find((q) => q.cipo).x, L.find((q) => q.cipo).y] : null;
-    if (alvo) { const l = Math.hypot(alvo[0] - M.x, alvo[1] - M.y) || 1, ate = Math.min(l, 1050); for (let k = 1; k <= 12; k++) { const s = M.R * 0.6 + (ate - M.R * 0.6) * (k / 12); world.clearZones.push({ x: M.x + ((alvo[0] - M.x) / l) * s, y: M.y + ((alvo[1] - M.y) / l) * s, r: 74 + k * 6, vista: true }); } }
-    M.avista = alvo || o.olhar;
+    if (alvo) { const l = Math.hypot(alvo[0] - M.x, alvo[1] - M.y) || 1, ate = M.nome === 'mata' ? l : Math.min(l, 1050); for (let k = 1; k <= 12; k++) { const s = M.R * 0.6 + (ate - M.R * 0.6) * (k / 12); world.clearZones.push({ x: M.x + ((alvo[0] - M.x) / l) * s, y: M.y + ((alvo[1] - M.y) / l) * s, r: 74 + k * (M.nome === 'mata' ? 11 : 6), vista: true }); } }
+    M.avista = alvo || o.olhar; const rumo = Math.atan2(M.avista[1] - M.y, M.avista[0] - M.x), desvio = (a) => Math.abs(Math.atan2(Math.sin(a - rumo), Math.cos(a - rumo)));
     // o que cresce no topo: uma árvore baixa e mato nas bordas; o lado de quem chega e o miolo ficam livres
     const noAlto = (a, r) => { const x = Math.cos(a) * r, z = Math.sin(a) * r; return [M.x + x, M.y + z, M.z + P.F.topo(x, z)]; }, poe = (kind, sp, a, r, s, mais) => { const [x, y, z] = noAlto(a, r); props.push({ id: `${M.prop.id}-${props.length}`, kind, sp, x, y, z: z - 3, s, rot: R() * 6.283, ...mais }); };
-    poe('tree', M.cipo ? 'arvoreta3' : 'arvoreta2', M.frente + Math.PI, M.R * 0.34, M.cipo ? 0.62 : 0.86, { collider: 5 });
+    poe('tree', M.cipo ? 'arvoreta3' : 'arvoreta2', M.cipo || desvio(M.frente + Math.PI) > 1 ? M.frente + Math.PI : rumo + (Math.sin(M.frente + Math.PI - rumo) > 0 ? 1.15 : -1.15), M.R * 0.34, M.cipo ? 0.62 : 0.86, { collider: 5 });
     if (M.R > 170) poe('tree', 'arvoreta', M.frente + 2.1, M.R * 0.55, 0.7, { collider: 5 });
     const mato = ['ubim', 'filodendro', 'feto', 'capim', 'filodendro2', 'anturio', 'capim', 'feto2'];
     // boa parte na beira, debruçada: quebra a linha do topo
-    for (let i = 0; i < M.R / 4.5; i++) { const beira = i % 3 > 0, a = M.frente + (beira ? 0.36 + R() * 5.56 : 0.6 + R() * 5.08), rb = P.F.parede(a, M.H - 15)[0] - 17, r = beira ? rb - 9 * R() : Math.min(rb, M.R * (0.42 + 0.44 * Math.sqrt(R()))); poe('planta', mato[(R() * mato.length) | 0], a, r, 0.55 + 0.45 * R()); }
+    for (let i = 0; i < M.R / 4.5; i++) { const beira = i % 3 > 0, a = M.frente + (beira ? 0.36 + R() * 5.56 : 0.6 + R() * 5.08), tapa = desvio(a) < 0.5, rb = P.F.parede(a, M.H - 15)[0] - 17, r = beira ? rb - 9 * R() : Math.min(rb, M.R * (0.42 + 0.44 * Math.sqrt(R()))); poe('planta', tapa ? 'capim' : mato[(R() * mato.length) | 0], a, r, (tapa ? 0.4 : 0.55) + 0.45 * R() * (tapa ? 0.4 : 1)); }
   }
   world.pool.dirty = true;
   return L;
