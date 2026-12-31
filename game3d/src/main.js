@@ -686,7 +686,7 @@ function update(dt) {
   escalada.mundo(dt); if (escalada.ativo && obras.modo) obras.escolhe(null);
   const noLombo = montaria.update(dt, { quer, corre: controles.segura('corre'), pula: pediuPulo }) // no lombo, quem leva o jogador é a capivara
   const montado = canoas.update(dt, { quer, corre: controles.segura('corre') && vida.corre() }) || noLombo
-    || escalada.update(dt, { frente: -controles.eixo()[1], corre: controles.segura('corre'), larga: pediuPulo, quer }); // e na corda, a escalada
+    || escalada.update(dt, { frente: -controles.eixo()[1], corre: controles.segura('corre'), larga: pediuPulo }); // e na corda, a escalada
   if (montado) { /* nada de salto nem escalada */ }
   else if (!player.salta && !view.fly && !vida.ocupado) tenta(world, player, dt, quer, pediuPulo);
   // alto ou largo demais para passar por cima: agarra a beirada e sobe (E sobe também no que é baixo)

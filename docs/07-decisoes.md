@@ -744,6 +744,7 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Tecla E.** Corda e cipó ganham da planta ao lado (há mato em volta de toda pedra) e perdem do que está solto no chão. O aviso e a ação seguem a mesma ordem.
 - **Cheia.** A frente das pedras, onde se lança e se sobe, só nasce em chão que a cheia não alcança (4 unidades acima dela). As costas da Pedra da Mata ficam no rio, de propósito.
 - **Interromper.** Mordida, desmaio, voo livre e a volta ao acampamento soltam a corda em qualquer momento da subida. Corda em pleno voo também entra no jogo salvo.
+- **E e logo W.** Quem aperta E na corda, no cipó ou na canoa costuma já segurar W: isso não desiste mais do caminho até ela (`firme` em `chega`, `src/sobrevive.js`). Na canoa, andar para o outro lado ainda desiste.
 - **Bicho na várzea alagada** (junção dos dois trabalhos): só a paca pisava o fundo no raso; a onça andava por cima da água. Agora todo bicho que não nada pisa o fundo, até 63 cm (caça pequena, 17 cm). `leito` em `src/dinos.js`.
 
 ## 2026-12-30 · Bote da onça anunciado e guarda aberta

@@ -171,7 +171,7 @@ export class Canoas {
   pega(c) {
     const { s } = this.longe(c), ponta = s >= 0 ? 1 : -1; this.c = c; // vai para a ponta mais perto
     const [x, y] = this.em(c, ponta * (G + 17));
-    this.vida.chega(x, y, { x: c.x, y: c.y }, () => { if (!this.lista.includes(c)) return; this.estado = 'empurra'; this.ponta = ponta; this.t = 0; this.v = 0; this.volta0 = null; this.som('madeira', 0.16, 0.9); });
+    this.vida.chega(x, y, { x: c.x, y: c.y }, () => { if (!this.lista.includes(c)) return; this.estado = 'empurra'; this.ponta = ponta; this.t = 0; this.v = 0; this.volta0 = null; this.som('madeira', 0.16, 0.9); }, 'rumo');
     this.estado = 'vai'; this.t = 0;
   }
   solta() { this.estado = null; if (this.c) { this.c.phys && (this.c.prop.phys = this.c.phys); this.c = null; } this.player.empurraCanoa = null; }
@@ -215,7 +215,7 @@ export class Canoas {
     const lat = this.ladoEntra * (meiaBoca(CASCO.banco / CASCO.meio) * M + 17), [x, y] = this.em(c, CASCO.banco * M + 4, lat);
     const vai = () => { if (!this.lista.includes(c) || c.boia < 0) { this.estado = null; this.c = null; return; } this.estado = 'entra'; this.u = 0; this.t = 0; this.de = { s: (p.x - c.x) * Math.cos(c.ang) + (p.y - c.y) * Math.sin(c.ang), l: (p.x - c.x) * Math.sin(c.ang) - (p.y - c.y) * Math.cos(c.ang), z: p.z, nada: p.swimming, ang: p.angle }; c.prop.phys = null; this.fase = 0.8; this.rema = 0; this.k = this.lado = 1; };
     if (p.swimming || Math.hypot(p.x - x, p.y - y) < 26 || this.world.field.A(x, y) < -40) vai();
-    else { this.estado = 'vai'; this.t = 0; this.vida.chega(x, y, { x: c.x, y: c.y }, vai); }
+    else { this.estado = 'vai'; this.t = 0; this.vida.chega(x, y, { x: c.x, y: c.y }, vai, 'rumo'); }
   }
   /** Já sentado: jogo salvo a bordo. */
   jaDentro(c) { this.c = c; c.prop.phys = null; this.player.naCanoa = true; this.estado = 'dentro'; this.u = 1; this.desde = 0; this.de = null; this.corpo(0); }

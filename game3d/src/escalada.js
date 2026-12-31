@@ -137,8 +137,8 @@ export class Escalada {
   recolhe(L) { if (!this.pode()) return; const sobra = recebe(ITEM, 1); if (sobra) { this.avisa('Mochila cheia', '#f29a4b'); return; } this.tira(L); this.som('coleta', 0.4, 0.9); this.vida.playerMesh.faz('coletar'); }
 
   // ---------- subir e descer ----------
-  sobe(L) { this.estado = 'vai'; this.L = L; this.vida.chega(L.pe[0], L.pe[1], { x: L.x, y: L.y }, () => this.comeca('entra')); }
-  desce(L) { this.estado = 'vai'; this.L = L; const c = L.cima; this.vida.chega(c[0], c[1], { x: c[0] - L.n[0] * 40, y: c[1] - L.n[1] * 40 }, () => this.comeca('vira')); }
+  sobe(L) { this.estado = 'vai'; this.L = L; this.vida.chega(L.pe[0], L.pe[1], { x: L.x, y: L.y }, () => this.comeca('entra'), true); }
+  desce(L) { this.estado = 'vai'; this.L = L; const c = L.cima; this.vida.chega(c[0], c[1], { x: c[0] - L.n[0] * 40, y: c[1] - L.n[1] * 40 }, () => this.comeca('vira'), true); }
   comeca(e) { if (!this.L) return; this.estado = e; this.t = 0; const p = this.player; p.vx = p.vy = 0; p.running = false; if (e === 'entra') { this.k = 0; this.fase = this.L.f0; this.v = 0; this.de = [p.x, p.y, p.z]; } if (e === 'vira') this.de = [p.x, p.y, p.z]; }
   /** Larga agora: Espaço, mordida, desmaio. */
   solta(empurra = 0) {
@@ -151,7 +151,7 @@ export class Escalada {
   /** O que anda sempre, mesmo montado: cordas balançando ou no ar, as do jogo salvo, trouxas e marcas no mapa. */
   mundo(dt) { this._t -= dt; this.cordas(dt); if (this.pronto()) { this.acorda(dt); this.lugares(dt); } }
   /** Antes do passo do jogador. frente: -1 a 1; larga: apertou Espaço. Devolve true se quem move o jogador é a escalada. */
-  update(dt, { frente = 0, corre = false, larga = false, quer = [0, 0] }) {
+  update(dt, { frente = 0, corre = false, larga = false }) {
     this.t += dt;
     if (!this.estado) return false;
     const p = this.player, L = this.L;
@@ -165,7 +165,6 @@ export class Escalada {
     }
     if (this.estado === 'vira') { // de costas para o vazio, no lugar certo
       const k = suave(this.t / 0.35), c = L.cima; p.x = this.de[0] + (c[0] - this.de[0]) * k; p.y = this.de[1] + (c[1] - this.de[1]) * k; p.z += (L.virtual.z + L.beira.topo - p.z) * Math.min(1, dt * 12); p.grounded = true;
-      if (Math.hypot(...quer) > 0.4) { this.estado = null; this.L = null; return true; }
       if (vira(6) < 0.03 && this.t > 0.35) { const S = (p.salta = planoDeSubir(L.virtual, L.beira, -L.n[0], -L.n[1], true)); S.t = 1; S.s = S.fim; S.volta = S.maoDe = this.pose(L, L.fT, L.raiz(L.zT)); this.estado = 'desceBeira'; this.som('baque', 0.18, 1.4); }
       return true;
     }

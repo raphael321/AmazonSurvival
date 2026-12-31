@@ -62,14 +62,16 @@ export class Sobrevive {
   faz(nome, o) { this.age(gesto(nome, this.inv.id), o); }
 
   /** Anda até o lugar certo e só então começa: a mão tem de chegar de verdade no que vai pegar. */
-  chega(x, y, ponto, comeca) { this.vai = { x, y, ponto, comeca, t: 0 }; }
+  // firme: a tecla de andar já vale para o que vem depois (W na corda, na canoa) e não desiste do caminho; 'rumo' = só se for na direção da coisa
+  chega(x, y, ponto, comeca, firme = false) { this.vai = { x, y, ponto, comeca, firme, t: 0 }; }
 
   /** O jogo pergunta para onde andar; indo para um lugar, quem responde é a gente. */
   ordem(quer) {
     const a = this.vai, p = this.player;
     if (!a) return quer;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (Math.hypot(...quer) > 0.3 || (a.t > 3 && d > 20) || p.attack || p.swimming) { this.vai = null; return quer; }
+    const m = Math.hypot(...quer), segue = a.firme === true || (a.firme && (quer[0] * (a.ponto.x - p.x) + quer[1] * (a.ponto.y - p.y)) > 0.5 * m * Math.hypot(a.ponto.x - p.x, a.ponto.y - p.y));
+    if ((m > 0.3 && !segue) || (a.t > 3 && d > 20) || p.attack || p.swimming) { this.vai = null; return quer; }
     // chegou, ou algo barrou bem perto: o braço alcança
     if (d < 5 || (a.t > 0.9 && d < 14 && Math.hypot(p.vx, p.vy) < 12) || a.t > 3) { this.vai = null; if (Math.hypot(p.vx, p.vy) > 60) { p.vx *= 0.5; p.vy *= 0.5; } a.comeca(Math.atan2(a.ponto.y - p.y, a.ponto.x - p.x)); return [0, 0]; }
     const k = Math.min(0.9, 0.25 + d / 40);
