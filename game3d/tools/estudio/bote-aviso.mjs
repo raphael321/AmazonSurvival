@@ -4,7 +4,7 @@
 import { abre, modelo } from './cru.mjs';
 const M = await abre("export { RigBody } from './rigs.js'; export { Dino, SPECIES } from './dinos.js'; export * from './voz-onca.js';"), { THREE, RigBody, Dino, SPECIES } = M, DT = 1 / 60;
 let semente = 7; Math.random = () => { semente = (semente * 1664525 + 1013904223) >>> 0; return semente / 4294967296; };
-const gltf = await modelo(M, 'assets/bicho-onca.glb'), W = { floorAt: () => 0, groundZ: () => 0, field: { H: () => 50, slope: () => 0 } };
+const gltf = await modelo(M, 'assets/bicho-onca.glb'), W = { floorAt: () => 0, groundZ: () => 0, field: { H: () => 50, A: () => 50, slope: () => 0 } };
 let erros = 0; const ok = (v, t) => { if (!v) erros++; console.log(v ? 'ok    ' : 'FALHOU', t); };
 const verbo = process.argv[2] === 'v', graus = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * 57.3;
 

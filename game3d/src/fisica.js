@@ -1,3 +1,4 @@
+import { RIO } from './nivel.js';
 import * as THREE from 'three';
 import RAPIER, { init } from './vendor/rapier.js';
 import { formaDoTronco } from './world3d.js';
@@ -62,6 +63,12 @@ export class Fisica {
       if (T && !this.fixos.has(c) && !this.fila.some((f) => f.k === c)) this.fila.push({ k: c, x: grande ? cx : b.m.elements[12], y: grande ? cy : b.m.elements[14], faz: () => this.malha(b, c, grande && [x0, y0]) });
     }
     return true;
+  }
+  /** Madeira e trouxa boiam. Altura (no jogo) da peça parada na água de agora; null se ela afunda. */
+  static flor(p) {
+    const s = p.s ?? 1, [raio, dens, meio] = p.sp === 'tora' ? [0.155 * s, 0.62, 0.15 * s] : p.sp === 'trouxa' ? [0.14, 0.7, 0.13 * s] : []; if (!raio) return null;
+    const alto = p.m.elements[5] / Math.hypot(p.m.elements[4], p.m.elements[5], p.m.elements[6]); // a origem fica na base da peça: conta o quanto ela rolou
+    return { boia: RIO.z - M * (raio * (2 * dens - 1) + meio * alto), seco: M * (raio - meio * alto) };
   }
   /** Um pouco da fila, do mais perto do que se move para o mais longe. */
   andaFila(teto = 1.5) {
@@ -152,14 +159,15 @@ export class Fisica {
     const nucleo = Math.min(copa.r * 0.22, alt * 0.12); this.mundo.createCollider(RAPIER.ColliderDesc.ball(nucleo).setTranslation(0, Math.min(copa.y, alt * 0.85), 0).setDensity(120).setFriction(1).setCollisionGroups(grupo(TORA, 0)), c.b);
     this.mundo.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, eixo), toco, c.b, true).setLimits(-0.05, 2.1);
     const m = new THREE.Matrix4(), p0 = pe.clone(), F = this.world.field, meio = new THREE.Vector3(); c.raio = 0;
+    const piso = (p) => Math.max(F.H(p.x * M, p.z * M), RIO.z - 14) / M; // no rio, o tronco boia
     const gira = (w) => { const g = c.b.worldCom(), v = _v.copy(eixo).multiplyScalar(w).cross(_p.set(g.x - pe.x, g.y - pe.y, g.z - pe.z)); c.b.setAngvel({ x: eixo.x * w, y: 0, z: eixo.z * w }, true); c.b.setLinvel(v, true); }; // em volta da dobradiça, não do meio do tronco
     C.antes = () => {
       // o tronco encosta no terreno: conta direta, porque o contato do motor cuspia tronco comprido de volta para o alto
-      let fundo = 0; for (const [d, r] of [[0.35, 0.7], [0.55, 0.6], [0.75, 0.45], [0.95, 0.3]]) { _v.set(0, alt * d, 0).applyQuaternion(c.q1).add(c.p1); fundo = Math.max(fundo, (F.H(_v.x * M, _v.z * M) / M + r0 * r - _v.y) / (alt * d)); }
+      let fundo = 0; for (const [d, r] of [[0.35, 0.7], [0.55, 0.6], [0.75, 0.45], [0.95, 0.3]]) { _v.set(0, alt * d, 0).applyQuaternion(c.q1).add(c.p1); fundo = Math.max(fundo, (piso(_v) + r0 * r - _v.y) / (alt * d)); }
       if (fundo > 0) { const a = c.b.angvel(), w = a.x * eixo.x + a.z * eixo.z, n = Math.min(-Math.min(0.5, fundo * 6), w > 0.25 ? -w * 0.14 : 0); if (w > n) gira(n); }
       // a copa amassa no chão e segura a queda
       meio.set(0, copa.y, 0).applyQuaternion(c.q1).add(c.p1);
-      const e = F.H(meio.x * M, meio.z * M) / M + copa.r * 0.75 - meio.y; if (e <= 0) return;
+      const e = piso(meio) + copa.r * 0.75 - meio.y; if (e <= 0) return;
       const a = c.b.angvel(); gira((a.x * eixo.x + a.z * eixo.z) * Math.exp(-PASSO * 3 * Math.min(1, e / copa.r)));
       if (!C.folhas) { C.folhas = true; for (let i = 0; i < 4; i++) this.o.impactos?.solta('folha', _p.copy(meio).multiplyScalar(M).add(_v.set((Math.random() - 0.5) * copa.r * M, 0, (Math.random() - 0.5) * copa.r * M)), Y, Y, 9, 1.3); }
     };
@@ -221,7 +229,7 @@ export class Fisica {
       for (const c of C.corpos) {
         this.cerca(c);
         if (player && Math.hypot(player.x / M - c.p1.x, player.y / M - c.p1.z) < 6) perto = true;
-        if (c.raio && c.p1.y < c.raio + 0.1) this.agua(c, F);
+        if (c.raio && c.p1.y < RIO.z / M + c.raio + 0.1) this.agua(c, F);
         if (c.raio) { // pequeno e rápido, passou do chão: volta para cima dele
           const e = F.H(c.p1.x * M, c.p1.z * M) / M - c.p1.y; if (e > 0.02 && e < 3 && C.t > 0.05) { const v = c.b.linvel(); c.b.setLinvel({ x: v.x * 0.8, y: Math.max(v.y, Math.min(1.2, 0.2 + e * 8)), z: v.z * 0.8 }, true); }
         }
@@ -255,8 +263,8 @@ export class Fisica {
   }
   /** Empuxo, arrasto e a correnteza que devolve à margem: na água a madeira boia. */
   agua(c, F) {
-    const H = F.H(c.p1.x * M, c.p1.z * M); if (H >= 0) return;
-    const m = c.b.mass(), f = Math.max(0, Math.min(1, (c.raio - c.p1.y) / (2 * c.raio))), v = c.b.linvel(), a = c.b.angvel(), k = m * PASSO * f; if (!f) return;
+    const H = F.A(c.p1.x * M, c.p1.z * M); if (H >= 0) return;
+    const m = c.b.mass(), f = Math.max(0, Math.min(1, (c.raio + RIO.z / M - c.b.worldCom().y) / (2 * c.raio))), v = c.b.linvel(), a = c.b.angvel(), k = m * PASSO * f; if (!f) return;
     let gx = 0, gz = 0; if (H < -6) { gx = F.H(c.p1.x * M + 60, c.p1.z * M) - F.H(c.p1.x * M - 60, c.p1.z * M); gz = F.H(c.p1.x * M, c.p1.z * M + 60) - F.H(c.p1.x * M, c.p1.z * M - 60); const l = Math.hypot(gx, gz) || 1; gx *= 1.1 / l; gz *= 1.1 / l; }
     c.b.applyImpulse({ x: k * (gx - v.x * 1.4), y: k * ((1000 / c.dens) * G - v.y * 4), z: k * (gz - v.z * 1.4) }, true);
     const e = Math.exp(-PASSO * 2 * f); c.b.setAngvel({ x: a.x * e, y: a.y * e, z: a.z * e }, true);

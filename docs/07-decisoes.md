@@ -729,6 +729,24 @@ Item 3 da lista aprovada pelo raphael ("prossiga"). Tudo o que muda a dificuldad
 - **Provas:** `tools/estudio/montar.mjs` (contato, alcance e trancos, sem navegador), `montado.mjs` (fotos) e `cavalga.mjs` (o jogo de verdade, quadro a quadro).
 - **Na caverna** ela entra com gente no lombo, na velocidade de fora, e dá para descer lá dentro (a profundidade da caverna contava como água).
 
+## 2026-12-30: subir com corda e cipó
+
+- **Para que serve.** O jogador vê cedo um lugar alto que não alcança e volta depois com a ferramenta. São três pedras altas (`src/mirante.js`): a **Pedra do Cipó**, 3,5 m, tem um cipó pendurado e ensina a subir; a **Pedra da Mata**, perto do começo e da cachoeira, cerca de 6 m, e a **Pedra Alta**, longe, cerca de 8 m, pedem a corda com gancho. O lugar de cada uma é procurado no relevo, longe da trilha o bastante para não fechar o caminho e fora da vista da queda; vale para qualquer semente.
+- **Corda com gancho.** Feita na mão com 4 cordas, 2 madeiras e 1 pedra. De frente para qualquer paredão de pedra de 2,4 a 9,7 m, E lança, inclusive fora das três pedras, se a beirada em cima servir. Ela fica no lugar, entra no jogo salvo e X recolhe.
+- **Subir.** W sobe, S desce, Shift vai mais depressa, Espaço solta. Subir gasta fôlego (3,2 por segundo; correr gasta 5,5); sem fôlego, ele para e descansa pendurado. Mordida derruba. Na corda não se usa arma.
+- **No alto.** Trouxas de material, uma vez só, e a vista: caverna, cachoeira e as outras pedras passam a aparecer no mapa (M). Chegar perto de uma pedra já a marca, para saber aonde voltar.
+- **Pose.** Mão sobre mão, pés na pedra e corpo para trás, como em descida e subida com corda em parede. Um modo só; o de enrolar o pé numa corda solta no ar ficou de fora. Detalhes em `docs/13-locomocao.md`.
+- **Gancho.** Três forquilhas de galho amarradas numa haste. Objeto genérico de sobrevivência, sem copiar artefato de nenhum povo.
+- **Peças.** `src/escalada.js` (regras e estados), `src/linha.js` (por onde a corda passa e o desenho dela), `src/pendura.js` (pose), `src/gancho.js`. A passagem pela beirada é a de subir em pedra (`transpor.js` e `salto.js`), e descer por ela é a mesma conta ao contrário.
+- **Provas:** `node tools/estudio/escalada.mjs` (contato, escorregão, limites e trancos nas duas pessoas, em quatro paredes).
+- **Falta:** subir em tronco de árvore; corda pendurada em galho; cair não machuca (o jogo ainda não tem dano de queda); sons da corda são provisórios.
+- **Vista do alto.** Da Pedra da Mata abre-se um corredor sem copas altas na direção da cachoeira (nas fotos de prova se vê o rio e a mata aberta; a queda em si ficou escondida na névoa) e, da Pedra Alta, na direção da Pedra do Cipó. Na primeira chegada ao alto a câmera se vira devagar para lá; quem mexe no mouse manda.
+- **Tecla E.** Corda e cipó ganham da planta ao lado (há mato em volta de toda pedra) e perdem do que está solto no chão. O aviso e a ação seguem a mesma ordem.
+- **Cheia.** A frente das pedras, onde se lança e se sobe, só nasce em chão que a cheia não alcança (4 unidades acima dela). As costas da Pedra da Mata ficam no rio, de propósito.
+- **Interromper.** Mordida, desmaio, voo livre e a volta ao acampamento soltam a corda em qualquer momento da subida. Corda em pleno voo também entra no jogo salvo.
+- **E e logo W.** Quem aperta E na corda, no cipó ou na canoa costuma já segurar W: isso não desiste mais do caminho até ela (`firme` em `chega`, `src/sobrevive.js`). Na canoa, andar para o outro lado ainda desiste.
+- **Bicho na várzea alagada** (junção dos dois trabalhos): só a paca pisava o fundo no raso; a onça andava por cima da água. Agora todo bicho que não nada pisa o fundo, até 63 cm (caça pequena, 17 cm). `leito` em `src/dinos.js`.
+
 ## 2026-12-30 · Bote da onça anunciado e guarda aberta
 
 A onça já parava e rosnava por 0,55 s antes de saltar, mas quase na mesma pose de quando rodeia, e de perto (menos de 2 m) mordia sem aviso nenhum.
@@ -745,12 +763,44 @@ A onça já parava e rosnava por 0,55 s antes de saltar, mas quase na mesma pose
 - **Provas:** `tools/estudio/bote-aviso.mjs` (sem navegador, segundos), `bote.mjs` (muitos lugares do mapa) e `bote-jogo.mjs` (o jogo de verdade, com teclado).
 - **Árvore derrubada sem travar** (`Combat.ensaia`): a que tomba é malha comum, com outra sombra; a primeira derrubada compilava um programa depois da abertura. Agora a abertura já prepara: 134 programas, iguais depois de derrubar as 16 espécies perto do acampamento.
 
+## 2026-12-30: fogo, chuva e vento se misturam
+
+- **Fogo no mato** (`fogo-mato.js` a regra, `incendio.js` a tela, `queima.js` o mapa do queimado): células de 0,67 m que acendem as vizinhas conforme secura, vento, ladeira e carga. Capim seco anda 0,2 a 0,6 m/s com o vento; a mata em pé só arde no folhiço, com chama baixa, e só em seca forte. Barro, praia, várzea e água não queimam. Motivo: Pedido do raphael (fogo queima mato seco, chuva apaga, vento espalha, bichos fogem). Medidas de campo: capim perto de 0,25 m/s e mata madura perto de 0,001 a 0,01 m/s; o folhiço da mata só pega abaixo de uns 23% de umidade. Descartado: Fogo por área de efeito, sem regra de espalhar.
+- **Nada some no fogo**: o capim encolhe até um toco preto à vista do jogador, as plantas chamuscam e murcham inteiras, os troncos ficam marcados, o chão fica preto com cinza e depois brota verde-claro (16 a 70 h de jogo). Motivo: O que mais incomoda o raphael é planta que some. Descartado: Apagar a planta queimada.
+- **Construção não queima**: em volta de tudo o que foi construído (1,25 m) e da fogueira do acampamento (2 m) o terreiro é limpo e segura as chamas; quando o fogo se aproxima da base, um aviso diz isso. Fogo aceso num jogo salvo volta já apagado, só com o chão queimado. Motivo: Um incêndio não pode destruir sem aviso a base de um jogo salvo. Descartado: Casa de madeira que pega fogo (fica como ideia, se ele pedir).
+- **Tocha** (1 madeira e 3 fibras, 4 minutos): acende em fogueira ou no próprio mato em chamas; o clique encosta a ponta no chão; apaga na chuva e na água. Raio em tempestade ainda seca também pode acender o mato. Motivo: Quem joga precisa de um jeito de usar o sistema, e a tocha é o mais natural. Descartado: Pôr fogo por menu.
+- Bicho que foge do fogo não culpa o jogador, nem perde a confiança (capivara). A secura do capim vem do sol, da chuva e de `CLIMA.estiagem` (0 cheia, 1 seca; 0,5 enquanto não houver estações). Motivo: Encaixe com as estações, feitas em outra frente.
+- A tocha acesa afasta quem teme fogo até uns 3,5 m, menos que a fogueira: a onça ronda, mas não chega andando; o bote continua valendo. Trocar de arma não apaga a tocha na hora (25 s guardada).
+- Do queimado não se colhe fibra nem fruta até a mata cobrir. Mato queimado há mais de 104 h de jogo sai da conta.
+- **Provas:** `tools/estudio/incendio.mjs` (a regra, sem navegador) e `incendio-jogo.mjs` (cenas `tocha`, `bichos`, `base` e `chuva` no jogo de verdade). Ao adiantar o jogo sem desenhar, `renderer.render` precisa ficar mudo, senão o céu enche a fila da placa simulada e cada foto leva minutos.
+
+## 2026-12-30: canoa, cheia e seca
+
+- **O rio tem um ano de três dias** (72 horas do relógio do jogo; `HORAS` em `src/nivel.js`). Ele sobe 54 cm e desce 56 cm em volta do nível em que o mapa foi feito. Dormir também conta. Num jogo novo ou salvo antes disto, começa no nível de sempre, subindo. Na Amazônia a variação real é de 4 a 15 m (aguasamazonicas.org); aqui é menor para o mapa de 1 km continuar jogável.
+- **O chão não muda, só a água.** `field.H(x, y)` é a altura fixa do chão; `field.A(x, y)` é a altura contada a partir da água de agora; `RIO.z` é o nível. **Código novo que pergunta "é água?" usa `A` ou `RIO.z`, nunca `H < 0`.** Os shaders leem o mesmo número em `uNivel`. Nenhuma planta, pedra ou construção some por causa do rio.
+- **Na cheia** a várzea alaga, a fogueira no baixo apaga e a canoa entra na mata. **Na seca** aparecem praias. O canal ficou mais fundo para continuar havendo rio. Oito das 23 pontes ficam com água por cima do tabuleiro na cheia, e ainda dá para atravessá-las a pé.
+- **Casa de palafita:** a fundação sempre nasceu 75 cm acima da água, então o piso fica seco no auge da cheia. Quem põe móvel ou fogueira em lugar baixo recebe o aviso "Na cheia a água chega até aqui".
+- **A boca da caverna** ganhou um terraço 13 unidades acima da cheia, e a primeira descida ficou um pouco mais íngreme para o interior continuar quase igual.
+- **`CLIMA.estiagem`** vai de 0 (cheia) a 1 (seca). É para o fogo no mato.
+- **A canoa** é de um tronco só, aberto a fogo, como descreveu o padre João Daniel no século 18 (periodicos.ufpa.br, Amazônica, 16595). Tem 4,2 m por 74 cm; as medidas são estimativa nossa. Custa 20 madeiras, 4 carvões e 2 cordas, e se faz perto da água. Não copia o casco de nenhum povo em particular.
+- **Como se usa:** E na ponta empurra pela areia; boiando, E entra. W rema para onde a câmera olha, A e D viram, S volta, Shift força e cansa. E sai: no raso, de pé; no fundo, nadando. Largada, ela fica onde está e sobe e desce com o rio. Não se usa arma a bordo.
+- **Remada:** um lado por vez, com troca de lado no alto; para virar, rema-se por fora da curva. Tempos da puxada e giro do tronco partem de medidas de canoagem (PMC3737920), suavizados para um passeio. 1,8 m/s no calmo e cerca de 3 m/s forçando (nadar: 1 a 1,6).
+- **Planta debaixo do casco** se deita inteira para fora, presa ao pé, e se levanta quando a canoa passa (`deitaCasco` em `src/vista.js`; o capim se amassa). Nenhuma some.
+- **Pontes** ficam baixas demais para a canoa passar por baixo com alguém sentado. O jogo avisa; dá para descer e empurrar pela margem.
+- **Fogo no mato e rio:** onde a cheia chegou nada pega, e o que ardia ali se apaga. O leito que aparece na seca é barro e também não queima. A tocha guardada na canoa se apaga em 25 s, como na bolsa.
+- **Fogueira alagada** devolve a cuia e o assado que estavam nela, e não se usa até secar.
+- **Canoa guardada debaixo da casa ou da ponte:** quando o rio sobe, ela não atravessa as tábuas; escorrega para fora.
+- **Arquivos:** `src/canoa.js` (contas e teclas), `canoa-corpo.js` (forma), `remada.js` (corpo de quem rema, entra, sai e empurra). O shader da água não desenha dentro das duas canoas mais perto.
+- **Provas:** `paredes.mjs rio.js`, `paredes.mjs canoa-jogo.js`, `paredes.mjs canoa-cantos.js` (casa, ponte, capivara, fogueira, tecla E), `canoa-foto.mjs` (provador) e `aberto.mjs` (deixa o jogo de verdade aberto e roda cenas nele).
+- **Falta:** FPS na RTX; ninguém ouviu ainda os sons do remo e do casco na areia (feitos por código); bicho não sobe nem vira a canoa; não dá para pescar a bordo.
+
 ## 2026-12-30: teste do Rapier (física só para o que cai)
 
 - **O que entra:** árvore derrubada, toras, coisas largadas da mochila, peças de casa que caem e, só em teste, bichos abatidos. A colisão do jogador continua a de sempre (`physics3d.js`); para o Rapier ele é só uma cápsula que empurra o que está solto.
 - **Versão 0.19.3**, em dois arquivos (`src/vendor/rapier.js` e `www/assets/rapier.wasm`, feitos por `tools/fisica/separa.mjs`): 1,57 MB, ou 0,61 MB comprimida. A 0.21 tem o dobro do tamanho por causa de corpos moles, que não usamos.
 - **Custo:** o mundo da física só existe em volta do que está caindo e é desfeito 5 s depois de tudo parar. Parado, custa zero. O chão entra na hora; troncos, pedras e construções entram por uma fila de 1,5 ms por quadro, e malha com mais de 4 mil triângulos (a boca da caverna tem 36 mil) entra recortada no ladrilho. Antes, montar um ladrilho desses levava de 23 a 41 ms num quadro só. Medida: `jogo.mjs <pasta> custo`.
 - **Árvore:** gira numa dobradiça na altura do corte e encosta no terreno por conta direta. Com o contato do motor, tronco comprido era cuspido de volta para o alto, e na mata fechada ficava preso nas vizinhas.
+- **Rio que sobe e desce:** a física lê o nível em `RIO.z`. Madeira e trouxa boiam e derivam para a margem; pedra afunda; tronco que tomba no rio fica na flor da água. Parado, o que boia acompanha o rio (`boiam` em `src/coleta.js`), a cheia levanta a madeira da margem e a seca a devolve ao chão. Nada some. Prova: `quedas.mjs agua`.
 - **Bicho abatido:** corpo de peças ligadas por juntas, tiradas da malha na pose da morte (`src/tombo.js`). Joelho dobra para um lado só; o resto volta por mola. O golpe empurra. Vale para onça, cutia e paca. O Amazonssauro foi testado e não convenceu (as pernas de coluna seguram o corpo de joelhos), então ele, morcego, sucuri, bicho da caverna e bicho nadando seguem com a queda antiga.
 - **Bichos ficam desligados por padrão:** comparando as tiras lado a lado, a queda de hoje termina melhor (patas esticadas); a nova termina com as patas encolhidas debaixo do corpo. E a paca abatida correndo às vezes dobra demais a coxa (106 graus numa de duas rodadas). Liga com `?fisica=bichos`.
 - **Pesos da malha:** depois do amaciado da virilha (`pesos.js`), os pesos em 8 bits não somam exatamente 1. A placa compensa; conta de vértice em JavaScript (`getVertexPosition`) precisa dividir pela soma, senão erra mais de um metro longe do centro do mapa.

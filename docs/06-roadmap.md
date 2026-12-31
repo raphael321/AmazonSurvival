@@ -50,7 +50,7 @@ Prompt: `prompts/01-piloto.md`
 
 ## Etapa 2 — Floresta viva (v2)
 
-- [ ] Ciclo **cheia/seca** transformando o mapa; canoa
+- [x] Ciclo **cheia/seca** transformando o mapa; canoa (navegador, 2026-12-30)
 - [ ] Terra firme e igapó como novas regiões
 - [ ] Primeira megafauna: **preguiça-gigante** (carga)
 - [ ] Harpia (ovo → montaria aérea curta)

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { ITENS, mochila, recebe } from './itens.js';
 import { deita } from './catados.js';
+import { RIO } from './nivel.js';
+import { Fisica } from './fisica.js';
 
 // O que se pega do mundo com E: galhos e pedras do chão, folha e fibra das plantas, ouriços de castanha, as toras que
 // ficam da árvore derrubada e o que foi largado. O que não cabe na mochila fica onde está.
@@ -25,7 +27,7 @@ export class Coleta {
       return q.sp === 'pedrinha' ? { id: 'pedra', n: 2, volta: 600, texto: 'E — pegar pedras' } : { id: 'madeira', n: 1, volta: 600, texto: 'E — pegar galho' };
     }
     if (q.kind === 'deco' && q.variant === 1) return { id: 'castanha', n: 5, volta: 500, texto: 'E — abrir os ouriços de castanha' };
-    if (q.kind !== 'planta') return null;
+    if (q.kind !== 'planta' || this.world.queimado?.(q.x, q.y)) return null; // do queimado não se tira fibra até a mata cobrir
     const sp = q.sp.replace(/2$/, ''), P = PLANTAS[sp];
     return P ? { id: P[0], n: P[1], volta: P[2], planta: true, texto: `E — colher ${NOMES[sp]} (${ITENS[P[0]].nome.toLowerCase()})` } : null;
   }
@@ -96,7 +98,7 @@ export class Coleta {
         p.m.compose(new THREE.Vector3(pos.x, p.z, pos.z), quat, new THREE.Vector3(M * s, M * s, M * s));
         if (this.world.fisica.solta(p, { pos: { x: pos.x, y: p.z, z: pos.z }, quat, vel: { x: -dy * R() * 1.4, y: 0.3, z: dx * R() * 1.4 }, giro: { x: R(), y: R() * 0.8, z: R() } })) continue;
       }
-      if (this.world.field.H(x, y) < -4) { this.poe('madeira', k, 'tora', q.x + dx * 60, q.y + dy * 60, undefined, 0, s); continue; } // caiu no rio: a tora fica na margem
+      if (this.world.field.A(x, y) < -4) { this.poe('madeira', k, 'tora', q.x + dx * 60, q.y + dy * 60, undefined, 0, s); continue; } // caiu no rio: a tora fica na margem
       this.poe('madeira', k, 'tora', x, y, undefined, Math.atan2(-dy, dx) + (Math.random() - 0.5) * 0.5, s);
     }
   }
@@ -109,7 +111,18 @@ export class Coleta {
     this.world.obras.push(p); this.world.pool.velho = true; this.mudou = true;
   }
 
-  update(dt) { this.espera -= dt; }
+  update(dt) { this.espera -= dt; if (!(Math.abs(RIO.z - this.nivel) < 1)) this.boiam(); }
+  /** O rio subiu ou desceu: o que boia vai junto, e o que a cheia alcança na margem se levanta. */
+  boiam() {
+    const antes = this.nivel; this.nivel = RIO.z;
+    for (const p of this.world.obras) {
+      if (!p.item || p.solta || p.z < this.world.field.H(p.x, p.y) - 20) continue; const f = Fisica.flor(p); if (!f) continue;
+      const chao = this.world.groundAt(p.x, p.y, p.z + 8) + f.seco, desde = antes === undefined ? f.boia : f.boia - RIO.z + antes;
+      if (p.z > f.boia + 0.5 && !(p.z > chao + 3 && Math.abs(p.z - desde) < 9)) continue; // debaixo da terra (caverna) nem se olha; em terra ou em cima de alguma coisa
+      const z = Math.max(chao, f.boia); if (Math.abs(z - p.z) < 0.5) continue;
+      p.z = z; p.m.elements[13] = z; p.parts = null; this.world.pool.velho = true; this.mudou = true;
+    }
+  }
 
   guarda() { return { tocos: this.tocos, soltos: this.world.obras.filter((q) => q.item).map((q) => [q.item, q.qtd, q.sp, Math.round(q.x), Math.round(q.y), Math.round(q.solta ? this.world.groundAt(q.x, q.y, q.z) : q.z), /* gravou no meio da queda: volta no chão */ +q.rot.toFixed(2), +q.s.toFixed(2), ...(q.solta || !q.quat ? [] : [q.quat])]) }; }
   volta({ tocos = [], soltos = [] }) {

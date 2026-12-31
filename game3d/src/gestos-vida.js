@@ -23,7 +23,7 @@ export function gesto(nome, arma) {
   const desloca = (q) => ({ ...q, t: q.t + S });
   const volta = {}; for (const k of ['b', 'p', 'c', 'd', 'l', 'g', 'q', 'e', 'fe', 'fd', 'm', 'n', 'f', 'a']) volta[k] = base[k];
   const quadros = [{ t: GUARDA, ...C }, ...F.quadros.map(desloca), { t: fim, ...volta }, { t: fim + GUARDA, ...C }];
-  const g = { nome, livre: true, anima: true, passo: F.passo ?? 0, toca: 1e9, solta: 1e9, guardou: GUARDA, saca: fim + GUARDA, dura: fim + GUARDA + 0.3, comeco: S, quadros, boca: F.boca, separa: F.separa, baixo: F.baixo, alcanca: F.alcanca, solto: fim };
+  const g = { nome, livre: true, anima: true, passo: F.passo ?? 0, toca: 1e9, solta: 1e9, guardou: GUARDA, saca: fim + GUARDA, dura: fim + GUARDA + 0.3, comeco: S, quadros, boca: F.boca, vista: F.vista, separa: F.separa, baixo: F.baixo, alcanca: F.alcanca, solto: fim };
   feitos.set(chave, g);
   return g;
 }
@@ -32,6 +32,18 @@ const AGACHA = { b: [0, -0.5, 0.0, 34, 0, 0], p: [74, 0, 0], c: [42, 0], fe: [0.
 const CONCHA = { l: [-0.95, 0.1, 0.25], g: [0.1, -0.25, 0.95], m: [0.95, 0.1, 0.25], n: [-0.1, -0.25, 0.95], f: [0.34, 0.34] };
 
 export const GESTOS = {
+  // corda com gancho: dois balanços ao lado do corpo, o lançamento por baixo e a mão que segue a corda; depois um puxão para firmar
+  lancarCorda: { dura: 3.3, vista: [0.5, -0.1], marcos: { solta: [1.62] }, quadros: [
+    { t: 0.4, d: [-0.26, -0.42, 0.06], l: [0.75, -0.35, 0.5], g: [0.3, -0.8, 0.5], f: [0.9, 0.7], e: [0.1, -0.3, 0.3], b: [0, -0.06, 0, 4, -10, 0], p: [8, -14, 0], c: [-6, 8], fe: [0.1, 0.2, 8], fd: [-0.13, -0.16, 20], q: [-0.5, -0.4, -0.7] },
+    { t: 0.68, d: [-0.27, -0.42, -0.14], p: [12, -20, 0], b: [0, -0.09, -0.03, 6, -12, 0] },
+    { t: 0.95, d: [-0.22, -0.32, 0.26], p: [4, -4, 0], b: [0, -0.05, 0.02, 2, -4, 0], c: [-14, 4] },
+    { t: 1.28, d: [-0.28, -0.42, -0.2], p: [18, -26, 0], b: [0, -0.13, -0.05, 9, -16, 0], c: [-18, 14] },
+    { t: 1.62, d: [-0.12, 0.3, 0.36], l: [0.6, 0.4, 0.65], g: [-0.2, 0.9, 0.35], p: [-10, 14, 0], b: [0, 0.0, 0.05, -4, 8, 0], c: [-22, -4], f: [0.15, 0.7], e: [0.14, -0.16, 0.34] },
+    { t: 1.95, d: [-0.12, 0.38, 0.3], p: [-8, 10, 0], c: [-26, -2], f: [0.2, 0.8] },
+    { t: 2.45, d: [-0.03, 0.16, 0.38], e: [0.04, -0.06, 0.34], p: [0, 2, 0], b: [0, -0.03, 0, 0, 0, 0], c: [-20, 0], f: [1, 1], l: [0.95, 0.2, 0], g: [-0.1, 0.9, 0.4], m: [-0.95, 0.2, 0], n: [0.1, 0.9, 0.4] },
+    { t: 2.75, d: [-0.03, -0.06, 0.3], e: [0.04, -0.26, 0.26], b: [0, -0.1, -0.08, -4, 0, 0], p: [-8, 0, 0], c: [-14, 0] },
+    { t: 3.0, d: [-0.05, 0.0, 0.32], e: [0.06, -0.2, 0.28], b: [0, -0.04, -0.03, 0, 0, 0], p: [-2, 0, 0], c: [-8, 0] },
+  ] },
   // duas conchas de água: as mãos entram no rio, sobem juntas, a cabeça vai atrás ao virar
   beber: { baixo: 22, alcanca: true, dura: 4.9, separa: [0.042, 0, 0], boca: [-0.035, -0.03, 0.15], marcos: { pega: [0.85, 2.85], bebe: [1.95, 3.95] }, quadros: [
     { t: 0.6, ...AGACHA, ...CONCHA, d: [-0.05, -0.45, 0.38], e: [0.05, -0.45, 0.38], a: [0, 0.75, 0, 0.75], q: [-0.8, -0.5, 0] },

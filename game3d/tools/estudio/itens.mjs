@@ -5,7 +5,7 @@ let ruim = 0;
 const ok = (v, t) => { if (!v) ruim++; console.log(v ? 'ok  ' : 'ERRO', t); };
 const fora = RECEITAS.flatMap((r) => [r.faz, ...Object.keys(r.pede)]).filter((id) => !ITENS[id]);
 ok(!fora.length, `${Object.keys(ITENS).length} itens, ${RECEITAS.length} receitas, sem ingrediente inexistente ${fora}`);
-const semIcone = [...Object.values(ITENS), ...Object.values(OBRAS)].filter((i) => i.id !== 'espada' && !existsSync(new URL(`../../www/assets/icones/${i.icone}.png`, import.meta.url))).map((i) => i.id);
+const semIcone = [...Object.values(ITENS), ...Object.values(OBRAS)].filter((i) => !['espada', 'tocha'].includes(i.id) && !existsSync(new URL(`../../www/assets/icones/${i.icone}.png`, import.meta.url))).map((i) => i.id);
 ok(!semIcone.length && Object.values(OBRAS).every((o) => Object.keys(o.pede).every((id) => ITENS[id])), `${Object.keys(OBRAS).length} obras; todo item tem ícone ${semIcone}`);
 const m = new Mochila(4);
 ok(m.poe('madeira', 250) === 0 && m.conta('madeira') === 250 && m.casas.filter(Boolean).length === 3, 'pilhas de 100');

@@ -12,6 +12,7 @@ import { Controles } from './controles.js';
 import { dentroDoMapa, paraOMundo, tempoDoQuadro } from './andar.js';
 import { Player } from '../../game/src/entities/player.js';
 import { Capybara } from '../../game/src/entities/capybara.js';
+import { Canoas } from './canoa.js';
 import { Montaria, TEXTO as MONTAR } from './montaria.js';
 import { drawHud } from '../../game/src/systems/hud.js';
 import { Popups, drawHeart } from '../../game/src/art/fx.js';
@@ -25,6 +26,8 @@ import { Waterfall } from './waterfall.js';
 import { Inventory, Combat } from './combat.js';
 import { Cave } from './cave.js';
 import { Trilha, criaPocas, pocas } from './trilha.js';
+import { poeMirantes } from './mirante.js';
+import { Escalada } from './escalada.js';
 import { populateCave } from './cavelife.js';
 import { loadRigs } from './rigs.js';
 import { loadModels } from './assets.js';
@@ -62,8 +65,11 @@ import { Bolsa } from './bolsa.js';
 import { Avisos } from './avisos.js';
 import { Regias } from './regia.js';
 import { Noite } from './noite.js';
+import { Incendio } from './incendio.js';
+import { Tocha } from './tocha.js';
 import { Salvo, perguntaNaTela } from './salvo.js';
 import { Destrava } from './destrava.js';
+import { RIO, AnoDoRio, poeNivel } from './nivel.js';
 
 // Piloto 3D do Amazon Survival (Three.js). Reaproveita do 2D: gerador Perlin, esqueleto
 // com IK, lógica do jogador e da capivara, HUD. Coordenadas do jogo -> three: (x, z, y).
@@ -171,6 +177,7 @@ if (wfSite) {
   for (let k = 1; k <= 16; k++) world.clearZones.push({ x: spawn[0] + (tx - spawn[0]) * (k / 16), y: spawn[1] + (ty - spawn[1]) * (k / 16), r: 70 + k * 5, vista: true });
   world.setTrilha(new Trilha(world.field, { inicio: spawn, olhar: [tx, ty], queda: waterfall.base, caverna: caveSite, fogueira: fireSpot }));
 }
+if (world.field.trilha) poeMirantes(world, { inicio: spawn, olhar: waterfall.top, trilha: world.field.trilha, evita: [...world.clearZones.filter((z) => !z.vista), { x: fireSpot[0], y: fireSpot[1], r: 150 }] }); // pedras altas para subir com cipó ou corda
 const pocasMesh = criaPocas(scene, world, materialPoca); // água das poças da trilha
 // começa olhando para a cachoeira
 if (waterfall.top) gameCam.yaw = Math.atan2(waterfall.top[1] - spawn[1], waterfall.top[0] - spawn[0]);
@@ -212,7 +219,7 @@ const popups = new Popups();
 const chuva = new Chuva(scene, world);
 const som = new Som(window.__ASSET_BASE || '');
 // altura da água se o ponto está numa poça (respingos e som do passo)
-world.nivelPoca = (x, y) => { for (const p of pocas) if (Math.abs(x - p.x) < p.r * 2 && Math.abs(y - p.y) < p.r * 2 && world.field.H(x, y) < p.nivel) return p.nivel + 1.3; };
+world.nivelPoca = (x, y) => { for (const p of pocas) if (p.nivel > RIO.z && Math.abs(x - p.x) < p.r * 2 && Math.abs(y - p.y) < p.r * 2 && world.field.H(x, y) < p.nivel) return p.nivel + 1.3; };
 // o jogo abre logo depois da chuva: sol baixo entrando pela mata, chão molhado, ar úmido. T muda o tempo, que também muda sozinho
 params.chuva = false;
 if (!new URLSearchParams(location.search).has('clima')) tempo.pula('abrindo');
@@ -285,12 +292,14 @@ salvo.parte('capivara', { passivo: true, guarda: () => ({ x: _r(capy.x), y: _r(c
   capy.trust = d.confianca || 0; capy.tamed = !!d.domada;
   if (capy.tamed && Number.isFinite(d.x) && Number.isFinite(d.y)) { capy.x = d.x; capy.y = d.y; capy.z = world.groundZ(d.x, d.y); capy.home = [d.x, d.y]; montaVolta = !!d.montada; }
 } });
+const rio = new AnoDoRio({ hora: () => CLIMA.hora, avisa: (...x) => vida.avisa(...x), perto: () => !player.subsolo && world.field.H(player.x, player.y) < 60 });
+salvo.parte('rio', { passivo: true, guarda: () => rio.guarda(), volta: (d) => rio.volta(d) }); // antes da hora do dia: o ano do rio conta a partir dela
 salvo.parte('tempo', { passivo: true, guarda: () => ({ hora: Math.round(CLIMA.hora * 100) / 100, estado: CLIMA.estado }), volta: (d) => {
   if (Number.isFinite(d.hora) && TEMPOS[d.estado] && !/[?&](clima|hora)=/.test(location.search)) tempo.pula(d.estado, d.hora);
 } });
 let montaVolta = false; // salvou no lombo: volta no lombo
 function segura() { Object.assign(player, { x: chegada.x, y: chegada.y, z: chegada.z, subsolo: chegada.gruta, vx: 0, vy: 0, vz: 0 }); }
-const acampa = () => { [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]); player.z = world.groundZ(player.x, player.y); player.vx = player.vy = player.vz = 0; player.salta = null; };
+const acampa = () => { escalada.solta(); player.escalada = null; [player.x, player.y] = world.findSpawn(fireSpot[0] + 80, fireSpot[1]); player.z = world.groundZ(player.x, player.y); player.vx = player.vy = player.vz = 0; player.salta = null; };
 /** Tudo carregado: solta o jogador no lugar salvo. Se o mundo mudou ali numa versão nova, procura chão. */
 function chega() {
   if (!chegada) return;
@@ -299,8 +308,9 @@ function chega() {
   if (chegada.gruta && !cave.inside(chegada.x, chegada.y, chegada.z)) acampa();
   else if (!chegada.gruta && chegada.z < H - 10) player.z = world.groundZ(player.x, player.y); // o terreno subiu
   chegada = null;
-  if (montaVolta && capy.tamed && !player.subsolo && world.field.H(player.x, player.y) > -30) montaria.jaMontado();
+  if (montaVolta && capy.tamed && !player.subsolo && world.field.A(player.x, player.y) > -30) montaria.jaMontado();
   montaVolta = false;
+  canoas.chega();
 }
 cargas.push(Promise.all([obras.carrega(window.__ASSET_BASE || '').catch((e) => console.error('construções não carregaram', e)), salvo.abre()]).then(async () => {
   salvo.volta();
@@ -311,13 +321,29 @@ cargas.push(Promise.all([obras.carrega(window.__ASSET_BASE || '').catch((e) => c
 // animais com esqueleto (onça, amazonssauro): trocam o corpo assim que o arquivo chega
 cargas.push(loadRigs(window.__ASSET_BASE || '', GUARDADOS).then((r) => { dinos.rigs = r; }));
 // fome, sede, cansaço e febre; caça, pesca e cozinha
-const vida = new Sobrevive({ scene, world, player, playerMesh, inv, combat, fish, campfire, som, tempo, dinos, obras, mira: () => { const [x, y] = gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(); return Math.atan2(y - player.y, x - player.x); }, desmaia: (de) => desmaia('Você desmaiou ' + de), fecha: () => bolsa.fecha(), livre: () => !obras.modo && !bolsa.aberta && !montaria.ativo,
+const vida = new Sobrevive({ scene, world, player, playerMesh, inv, combat, fish, campfire, som, tempo, dinos, obras, mira: () => { const [x, y] = gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(); return Math.atan2(y - player.y, x - player.x); }, desmaia: (de) => desmaia('Você desmaiou ' + de), fecha: () => bolsa.fecha(), livre: () => !obras.modo && !bolsa.aberta && !semMaos(),
   avisa: (texto, color, life) => { const [x, y] = toScreen(player.x, player.y, player.z + 100); popups.add(x, y - vida.pilha++ * 20, texto, { color, life }); } });
 vida.pilha = 0;
 const montaria = new Montaria({ world, player, capy, mesh: capyMesh, vida, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f) });
+// corda com gancho e cipó: subir nas pedras altas (escalada.js)
+const escalada = new Escalada({ scene, world, player, vida, coleta, pronto: () => salvo.pronto && !chegada, vistas: { ...(caveSite ? { gruta: { x: caveSite.x ?? fireSpot[0], y: caveSite.y ?? fireSpot[1], nome: 'Caverna', tipo: 'gruta' } } : {}), ...(waterfall.top ? { queda: { x: waterfall.top[0], y: waterfall.top[1], nome: 'Cachoeira', tipo: 'queda' } } : {}) }, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f), mao: (l = 'd') => playerMesh.maos.pega[l].getWorldPosition(new THREE.Vector3()) });
+salvo.parte('escalada', { guarda: () => escalada.guarda(), volta: (d) => escalada.volta(d) });
+escalada.cipos();
 // noite perigosa: ronda das onças, lenha das fogueiras e onde é seguro (noite.js)
 const noite = new Noite({ scene, world, player, dinos, obras, campfire, som, camera, avisa: (...x) => vida.avisa(...x) });
 vida.noite = noite;
+// fogo no mato: o que pega, o que apaga, quem foge (incendio.js)
+const incendio = new Incendio({ scene, world, player, dinos, capy, harpia, campfire, som, camera, luz: cave.torch, avisa: (...x) => vida.avisa(...x),
+  base: () => (obras.lar ? { x: obras.lar.x, y: obras.lar.y } : obras.moveis[0] || obras.casas?.[0] || null),
+  feriu: (n, F) => {
+    const s = toScreen(player.x, player.y, player.z + 95), dx = player.x - F.mx, dy = player.y - F.my, l = Math.hypot(dx, dy) || 1;
+    popups.add(s[0], s[1], `-${n} queimadura`, { color: '#e2703d' }); som.toca('carne', 0.35, 1.3); gameCam.tranco(0.35); player.dor = { x: dx / l, y: dy / l, forca: 0.5 };
+    if (player.hp <= 0) desmaia('Você desmaiou na fumaça');
+  } });
+const tocha = new Tocha({ player, inv, playerMesh, incendio, fogos: () => obras.fogos, som, avisa: (...x) => vida.avisa(...x) });
+vida.tocha = tocha;
+salvo.parte('tocha', { passivo: true, guarda: () => tocha.guarda(), volta: (d) => tocha.volta(d) });
+salvo.parte('incendio', { passivo: true, guarda: () => incendio.guarda(), volta: (d) => incendio.volta(d) });
 salvo.parte('noite', { passivo: true, guarda: () => noite.guarda(), volta: (d) => noite.volta(d) });
 salvo.parte('vida', { passivo: true, guarda: () => vida.guarda(), volta: (d) => vida.volta(d) });
 const view = { distance: 1150, pitch: 38, fly: false, shadows: true };
@@ -444,7 +470,7 @@ function onStrike(p) {
   // golpe com a arma da mão: animal à frente ou árvore (o machado derruba rápido)
   if (p.attack && p.attack.fisga) { vida.pesca.bate(p.attack); return; }
   if (p.attack && p.attack.golpe === ARREMESSO) { combat.arremessa(p, camera, playerMesh.armas.lanca); return; }
-  combat.strike(p);
+  if (!combat.strike(p) && inv.id === 'tocha') { tocha.encosta(p); return; }
   const dx = capy.x - p.x, dy = capy.y - p.y, d = Math.hypot(dx, dy);
   if (d < 75 && (dx * fx + dy * fy) / (d || 1) > 0.2) {
     capy.hitBy(p);
@@ -460,15 +486,18 @@ function inCaveHint() {
 /** Pedaço de minério solto ao alcance da mão. */
 const minerioPerto = () => (player.subsolo && cave.ready ? cave.minerios.solto(player.x, player.y, player.z) : null);
 // há bicho ou fruta ao alcance do E? Eles vêm antes de subir
+const canoas = new Canoas({ scene, world, player, obras, vida, avisa: (...x) => vida.avisa(...x), som: (n, v, t) => som.toca(n, v, t), tranco: (f) => gameCam.tranco(f) });
+salvo.parte('canoas', { guarda: () => canoas.guarda(), volta: (d) => canoas.volta(d) });
+const levado = () => montaria.ativo || canoas.ativo, semMaos = () => levado() || canoas.empurra || escalada.ativo; // o corpo é do bicho ou da canoa; mãos ocupadas
 // porta, baú, bancada e rede vêm antes; ao pé do fogo, assar e ferver vêm antes do menu da fogueira
 const movel = () => { const u = obras.usa(player, gameCam.yaw, abreMovel); return u && u.texto.includes('fogueira') && vida.acao() ? null : u; };
-const temComQuem = () => !!minerioPerto() || (!capy.tamed ? Math.hypot(capy.x - player.x, capy.y - player.y) < 85 : montaria.pode()) || (!player.subsolo && !!world.nearestFruitBush(player.x, player.y, 80)) || !!obras.usa(player, gameCam.yaw, abreMovel) || !!coleta.usa(player, gameCam.yaw);
+const temComQuem = () => canoas.empurra || !!canoas.oferta() || !!minerioPerto() || (!capy.tamed ? Math.hypot(capy.x - player.x, capy.y - player.y) < 85 : montaria.pode()) || (!player.subsolo && !!world.nearestFruitBush(player.x, player.y, 80)) || !!obras.usa(player, gameCam.yaw, abreMovel) || !!coleta.usa(player, gameCam.yaw);
 // aviso de que dá para subir: olha à frente do corpo quatro vezes por segundo
 let beira = null, beiraOnde = null, _beiraT = 0;
 function procuraBeira(dt) {
   if ((_beiraT -= dt) > 0) return;
   _beiraT = 0.25;
-  const c = Math.cos(player.angle), s = Math.sin(player.angle), livre = !montaria.ativo && !player.salta && !player.swimming && player.grounded !== false && !player.attack && !view.fly;
+  const c = Math.cos(player.angle), s = Math.sin(player.angle), livre = !semMaos() && !player.salta && !player.swimming && player.grounded !== false && !player.attack && !view.fly;
   const b = livre && beiraDeSubir(world, player, c, s, 48), t = b && sonda(world, player, c, s, 48);
   beira = b ? (t ? 'Espaço — passar por cima · E — subir' : 'Espaço ou E — subir') : null;
   if (b) beiraOnde = { x: player.x + c * (b.perto + 6), y: player.y + s * (b.perto + 6), z: player.z + b.topo + 12 };
@@ -481,11 +510,15 @@ function aoAlcance() {
 }
 
 // com a capivara ao lado, o E é dela quando se olha para ela; de costas para ela, é do que está à mão. Beber sempre pode esperar
+/** Corda, cipó ou paredão à frente. */
+const naCorda = () => (view.fly || obras.modo || semMaos() ? null : escalada.oferta(player.angle));
+const construindoJa = () => !!obras.modo || bolsa.aberta;
 const olhaCapy = () => { const dx = capy.x - player.x, dy = capy.y - player.y; return dx * Math.cos(gameCam.yaw) + dy * Math.sin(gameCam.yaw) > 0.7 * Math.hypot(dx, dy); };
 const semPressa = (a) => a && (!montaria.pode() || (!a.fraco && !olhaCapy()));
 function interact() {
   if (montaria.ativo) { if (montaria.montado) montaria.apeia(); return; }
-  if (vida.ocupado) return;
+  if (escalada.ativo || vida.ocupado) return;
+  if (canoas.aperta()) return;
   const m = minerioPerto();
   if (m) {
     if (cave.minerios.recolhe(m) > 0) { player.angle = Math.atan2(m.pos.z - player.y, m.pos.x - player.x); playerMesh.faz('coletar'); }
@@ -503,7 +536,7 @@ function interact() {
     });
     return;
   }
-  const uso = movel();
+  const uso = canoas.oferta(gameCam.yaw) || movel();
   if (uso) { uso.faz(); return; }
   const bush = !player.subsolo && world.nearestFruitBush(player.x, player.y, 80); // de dentro da caverna não se colhe a moita lá de cima
   if (bush) {
@@ -513,7 +546,7 @@ function interact() {
     playerMesh.faz('coletar');
     return;
   }
-  const a = aoAlcance();
+  const a = aoAlcance(), l = !a?.solto && naCorda(); if (l?.faz) { l.faz(); return; }
   if (!semPressa(a) && montaria.pode()) { montaria.monta(); return; }
   a?.faz(inv.vazia ? null : inv.id);
 }
@@ -559,7 +592,7 @@ const abreMovel = (tipo, movel) => bolsa.abre(tipo === 'bau' ? 'mochila' : 'fabr
 let _apT = 0;
 function apoiaMao(dt) {
   const v = Math.hypot(player.vx, player.vy), l = player.weapon === 'arco' ? 1 : -1, c = Math.cos(player.angle), s = Math.sin(player.angle);
-  if (montaria.ativo || player.attack || player.salta || player.swimming || player.grounded === false || v > 150 || caveLight > 0.4) { player.apoio = null; return; }
+  if (semMaos() || player.attack || player.salta || player.swimming || player.grounded === false || v > 150 || caveLight > 0.4) { player.apoio = null; return; }
   const ox = player.x - s * l * 10, oy = player.y + c * l * 10, oz = player.z + 66; // ombro livre
   if (player.apoio) {
     const p = player.apoio.ponto, dx = p.x * 48 - ox, dy = p.z * 48 - oy;
@@ -585,7 +618,7 @@ let hint = '', fps = 60, fpsAcc = 0, fpsN = 0, last = performance.now(), last0 =
 let quer = [0, 0];
 const ordens = {
   // o clique só vira golpe com arma de mão; com o arco ele atira (veja update)
-  get clicked() { return controles.aperta('golpe') && !obras.modo && inv.atual.melee && !vida.ocupado && !montaria.ativo && !player.semArma && !player.swimming && !player.salta; },
+  get clicked() { return controles.aperta('golpe') && !obras.modo && inv.atual.melee && !vida.ocupado && !semMaos() && !player.semArma && !player.swimming && !player.salta; },
   ordem: () => ({ dir: quer, corre: !tiro.mirando && controles.segura('corre') && vida.corre(), pula: controles.aperta('pula') && !vida.ato }),
 };
 let avisoLimite = 0, zoomArco = 0;
@@ -602,7 +635,7 @@ function troncoNaFrente(alvo, dir, d) {
     const bate = t - Math.sqrt(raio * raio - lado * lado) - 14;
     if (bate > 0) livre = Math.min(livre, bate);
   }
-  livre = Math.max(110, livre / h);
+  livre = Math.min(Math.max(110, livre / h), escalada.vista(alvo, dir, d)); // o paredão se mede pela malha, inclusive de cima e de baixo
   const parede = world.obras.length ? obras.raio(alvo, dir, Math.min(d, livre), (p) => p.tipo !== 'toco') : null; // dentro de casa a câmera encosta na parede
   return parede ? Math.max(38, parede.d - 12) : livre;
 }
@@ -611,7 +644,7 @@ function troncoNaFrente(alvo, dir, d) {
 const tiro = (player.tiro = new Tiro()); player.mira = new THREE.Vector3(1, 0, 0);
 const _olha = new THREE.Vector3();
 function puxaArco(dt, construindo) {
-  const pede = controles.aperta('golpe'), naMao = !montaria.ativo && inv.id === 'arco' && !inv.vazia && !construindo && !vida.ocupado && !controles.calado && !player.swimming && !player.salta && !player.attack && player.hp > 0;
+  const pede = controles.aperta('golpe'), naMao = !semMaos() && inv.id === 'arco' && !inv.vazia && !construindo && !vida.ocupado && !controles.calado && !player.swimming && !player.salta && !player.attack && player.hp > 0;
   if (pede && naMao && inv.flechas <= 0) combat.say('Sem flechas', player.x, player.y, player.z + 100);
   const saiu = tiro.passo(dt, { segura: controles.segura('golpe'), aperta: pede, pode: naMao && (inv.flechas > 0) && !(tiro.mirando && controles.segura('arremessa')) });
   if (saiu) {
@@ -645,7 +678,7 @@ function update(dt) {
   if (controles.aperta('construir')) bolsa.abre('constroi');
   player.noclip = view.fly;
   // na água o passo pesa: teto de velocidade pela profundidade (medido em piscina: com água no peito, metade do passo em terra)
-  const agua = view.fly || player.subsolo || (player.z || 0) > 0 ? 0 : -player.z, // a caverna fica abaixo do nível do rio, e ali não há água
+  const agua = view.fly || player.subsolo || (player.z || 0) > RIO.z ? 0 : RIO.z - player.z, // a caverna fica abaixo do nível do rio, e ali não há água
      solta = controles.segura('corre') && !player.attack ? 230 : 115;
   const teto = player.swimming ? (solta > 200 ? 77 : 46) : agua > 4 ? THREE.MathUtils.lerp(230, solta > 200 ? 52 : 36, THREE.MathUtils.smoothstep(agua, 4, 50)) : 1e9;
   player.speedMul = view.fly ? 4 : Math.min(vida.v.ritmo, teto / solta) * (tiro.mirando ? 0.55 : 1);
@@ -653,12 +686,15 @@ function update(dt) {
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
   // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
   const pediuPulo = controles.aperta('pula');
-  if (montaria.ativo && view.fly) montaria.larga();
-  const montado = montaria.update(dt, { quer, corre: controles.segura('corre'), pula: pediuPulo }); // no lombo, quem leva o jogador é a capivara
+  if (view.fly) { if (montaria.ativo) montaria.larga(); if (canoas.estado) canoas.larga(); if (escalada.estado) escalada.solta(); }
+  escalada.mundo(dt); if (escalada.ativo && obras.modo) obras.escolhe(null);
+  const noLombo = montaria.update(dt, { quer, corre: controles.segura('corre'), pula: pediuPulo }) // no lombo, quem leva o jogador é a capivara
+  const montado = canoas.update(dt, { quer, corre: controles.segura('corre') && vida.corre() }) || noLombo
+    || escalada.update(dt, { frente: -controles.eixo()[1], corre: controles.segura('corre'), larga: pediuPulo }); // e na corda, a escalada
   if (montado) { /* nada de salto nem escalada */ }
   else if (!player.salta && !view.fly && !vida.ocupado) tenta(world, player, dt, quer, pediuPulo);
   // alto ou largo demais para passar por cima: agarra a beirada e sobe (E sobe também no que é baixo)
-  if (!montado && !player.salta && !view.fly && !vida.ocupado && (pediuPulo || (controles.aperta('interage') && !temComQuem() && !vida.acao()))) escala(world, player, quer);
+  if (!montado && !player.salta && !view.fly && !vida.ocupado && (pediuPulo || (controles.aperta('interage') && !temComQuem() && !vida.acao() && !naCorda()?.faz))) escala(world, player, quer);
   procuraBeira(dt);
   if (montado) { /* já andou */ } else if (player.salta) {
     player.time += dt; if (player.running) player.lastRun = player.time;
@@ -667,14 +703,15 @@ function update(dt) {
     if (fez === 'pousa') { som.toca('baque', 0.42, 1.05); gameCam.tranco(0.3); }
   } else player.update(dt, ordens, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
   destrava.update(dt, player, quer);
-  if (!montaria.ativo) { viraParaAMira(dt); capy.update(dt, world, player); montaria.separa(); }
+  if (!montaria.ativo) { if (!escalada.ativo) viraParaAMira(dt); capy.update(dt, world, player); montaria.separa(); }
   montaria.segueBoca();
   noite.update(dt);
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);
   // por último, depois de tudo que move o jogador (passo, salto, empurrão de bicho)
-  montaria.acerta();
-  avisoLimite = dentroDoMapa(player) | (montado && dentroDoMapa(capy)) ? 2 : Math.max(0, avisoLimite - dt);
+  montaria.acerta(); escalada.acerta();
+  avisoLimite = dentroDoMapa(player) | (montaria.ativo && dentroDoMapa(capy)) ? 2 : Math.max(0, avisoLimite - dt);
+  canoas.acerta();
   if (avisoLimite === 2 && player.salta) player.salta = null;
   vozDaOnca();
   for (const ev of dinoEvents) {
@@ -683,7 +720,7 @@ function update(dt) {
     player.hp = Math.max(0, player.hp - d.sp.bite);
     const kx = player.x - d.x, ky = player.y - d.y, kl = Math.hypot(kx, ky) || 1;
     player.vx += (kx / kl) * 620; player.vy += (ky / kl) * 620; player.attack = null; // empurrão com o corpo cedendo, em vez de aparecer mais longe
-    montaria.apanha(kx / kl, ky / kl);
+    montaria.apanha(kx / kl, ky / kl); canoas.apanha(kx / kl, ky / kl); escalada.solta(60);
     player.dor = { x: kx / kl, y: ky / kl, forca: Math.min(1.3, 0.6 + d.sp.bite / 40) };
     som.toca('carne', 0.7, 0.8); gameCam.tranco(0.9);
     popups.add(s[0], s[1], `-${d.sp.bite} ${d.sp.nome}!`, { color: '#e2553d' });
@@ -696,13 +733,14 @@ function update(dt) {
   }
   vida.update(dt, world.time); // gestos, fogo, peixes e o estado do corpo; a vida só volta com ele alimentado
   if (controles.aperta('interage')) interact();
+  if (controles.aperta('desmonta') && !construindoJa() && !semMaos()) naCorda()?.recolhe?.();
   const construindo = !!obras.modo; // vale o quadro inteiro: o clique que sai do modo não arremessa a lança
   if (construindo) {
     if (controles.aperta('golpe')) obras.coloca();
     if (controles.aperta('gira')) obras.gira(1);
     if (input.clicked2 || player.swimming || player.subsolo) obras.escolhe(null);
   }
-  const desmonta = controles.segura('desmonta') && !vida.ocupado ? obras.desmonta(dt, camera, player, (id, n) => { const sobra = recebe(id, n); if (sobra) coleta.larga(id, sobra); }) : ((obras.tDesmonta = 0), null);
+  const desmonta = controles.segura('desmonta') && !vida.ocupado && !semMaos() ? obras.desmonta(dt, camera, player, (id, n) => { const sobra = recebe(id, n); if (sobra) coleta.larga(id, sobra); }) : ((obras.tDesmonta = 0), null);
   bolsa.modo(obras.modo, obras.alvo.motivo, desmonta);
   bolsa.update(dt); coleta.update(dt);
   if (aberto && !chegada && !player.salta && !view.fly && (player.swimming || player.grounded !== false)) { firme.x = player.x; firme.y = player.y; firme.z = player.z; firme.gruta = !!player.subsolo; }
@@ -712,7 +750,7 @@ function update(dt) {
   puxaArco(dt, construindo);
   // lança: botão direito (com o mouse preso) ou F arremessa; quem fica sem ela faz outra com madeira ou vai buscar
   player.semArma = inv.vazia && !(player.attack && player.attack.golpe === ARREMESSO && !player.attack.hit);
-  if (inv.id === 'lanca' && inv.lancas > 0 && !construindo && !montaria.ativo && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
+  if (inv.id === 'lanca' && inv.lancas > 0 && !construindo && !semMaos() && !player.attack && !player.swimming && controles.aperta('arremessa')) player.attack = { t: 0, hit: false, aim: gameCam.yaw, golpe: ARREMESSO, anda: ARREMESSO.avanca * 48 };
   const at = player.attack;
   if (at && at.golpe && !at.zuniu && at.t > at.golpe.toca - 0.13) { at.zuniu = true; som.toca('vento', 0.34, inv.id === 'machado' ? 0.75 : inv.id === 'facao' ? 1.15 : 0.95); }
   apoiaMao(dt);
@@ -724,21 +762,23 @@ function update(dt) {
   popups.update(dt);
 
   // o que se faz com a tecla aparece no próprio lugar da coisa; o pé da tela fica para os recados
-  let uso;
+  let uso, linha;
   avisos.limpa();
   const dCapy = Math.hypot(capy.x - player.x, capy.y - player.y);
-  hint = montaria.ativo ? montaria.dica() : player.semArma ? (inv.id === 'lanca' ? 'Recolha a lança (chegue perto) ou faça outra (C)' : 'Mãos vazias') : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : inv.id === 'arco' && inv.flechas > 0 && !tiro.ativo ? 'Segure o clique para puxar o arco, solte para lançar' : '';
-  if (montaria.ativo) uso = null;
+  hint = montaria.ativo ? montaria.dica() : escalada.ativo ? escalada.dica() : semMaos() ? canoas.dica() : player.semArma ? (inv.id === 'lanca' ? 'Recolha a lança (chegue perto) ou faça outra (C)' : 'Mãos vazias') : inv.id === 'lanca' && !player.attack ? 'Clique — estocada · botão direito ou F — arremessar' : inv.id === 'tocha' ? tocha.dica : inv.id === 'arco' && inv.flechas > 0 && !tiro.ativo ? 'Segure o clique para puxar o arco, solte para lançar' : '';
+  if (semMaos()) uso = null;
   else if (dCapy < 85 && !capy.tamed && capy.state !== 'flee') { if (!vida.ocupado) avisos.poe(player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)', { x: capy.x, y: capy.y, z: (capy.z || 0) + 44, anda: true }); }
   else if (!vida.ocupado && (uso = minerioPerto())) avisos.poe(`E — recolher ${ITENS[uso.tipo].nome.toLowerCase()}`, { x: uso.pos.x, y: uso.pos.z, z: uso.pos.y + 16 });
-  else if (!vida.ocupado && (uso = movel())) avisos.poe(uso.texto, uso.onde);
+  else if (!vida.ocupado && (uso = canoas.oferta(gameCam.yaw) || movel())) avisos.poe(uso.texto, uso.onde);
   else if (!player.subsolo && (uso = world.nearestFruitBush(player.x, player.y, 80))) avisos.poe('E — colher camu-camu', { x: uso.x, y: uso.y, z: (uso.z || 0) + 44 });
-  else if (!vida.ocupado && semPressa(uso = aoAlcance())) avisos.poe(uso.texto, uso.onde);
+  else if (!vida.ocupado && !(uso = aoAlcance())?.solto && (linha = naCorda())?.faz) avisos.poe(linha.texto, linha.onde); // mesma ordem de interact()
+  else if (!vida.ocupado && semPressa(uso)) avisos.poe(uso.texto, uso.onde);
+  else if (linha) avisos.poe(linha.texto, linha.onde);
   else if (montaria.pode()) avisos.poe(MONTAR, { x: capy.x, y: capy.y, z: (capy.z || 0) + 46, anda: true });
   else if (uso) avisos.poe(uso.texto, uso.onde);
-  const veio = !montaria.ativo && player.subsolo && cave.ready && !player.attack && !vida.ocupado && cave.minerios.naFrente(player.x, player.y, player.z, player.angle, 104);
+  const veio = !semMaos() && player.subsolo && cave.ready && !player.attack && !vida.ocupado && cave.minerios.naFrente(player.x, player.y, player.z, player.angle, 104);
   if (veio) { const nome = ITENS[veio.tipo].nome; avisos.poe(inv.id === 'picareta' && !inv.vazia ? `Clique — quebrar ${nome.toLowerCase()}` : mochila.conta('picareta') ? `${nome}: pegue a picareta na mão` : nome + ': precisa de uma picareta', { x: veio.pos.x + veio.n[0] * veio.r, y: veio.pos.z + veio.n[1] * veio.r, z: veio.pos.y + veio.r + 8 }); }
-  if (!montaria.ativo && inv.id === 'machado' && !inv.vazia && !player.attack && !player.swimming && !player.subsolo) { const q = arvoreAFrente(); if (q) avisos.poe('Clique — cortar', q); }
+  if (!semMaos() && inv.id === 'machado' && !inv.vazia && !player.attack && !player.swimming && !player.subsolo) { const q = arvoreAFrente(); if (q) avisos.poe('Clique — cortar', q); }
   // com algo para pegar ao lado, o E é dele e só o Espaço sobe
   if (beira && !player.salta && !vida.ocupado) avisos.poe(uso || (dCapy < 85 && !capy.tamed) || montaria.pode() ? beira.replace(' ou E', '').replace(' · E — subir', '') : beira, beiraOnde);
   const noBote = dinos.list.find((d) => !d.dead && ['arma', 'leap', 'cansa'].includes(d.state) && Math.abs((d.z || 0) - player.z) < 300 && Math.hypot(d.x - player.x, d.y - player.y) < 700); // passa na frente da cutia que está mais perto e do recado da caverna
@@ -759,7 +799,7 @@ function update(dt) {
   if (avisoLimite > 0) avisos.poe('Fim do mapa: daqui para a frente a mata não tem passagem');
 
   // câmera 3/4 a 45° (sudeste olhando para noroeste), segue suave
-  gameCam.corpo(dt, { fase: (montaria.ativo ? capyMesh.body?.quatro?.fase || 0 : playerMesh.fase || 0) + 0.15, veloc: player.swimming || (montaria.ativo && capy.swimming) ? 0 : Math.hypot(player.vx || 0, player.vy || 0) * (montaria.ativo ? 0.75 : 1), vz: player.vz || 0, chao: player.grounded !== false });
+  gameCam.corpo(dt, { fase: (montaria.ativo ? capyMesh.body?.quatro?.fase || 0 : playerMesh.fase || 0) + 0.15, veloc: player.swimming || (montaria.ativo && capy.swimming) || canoas.ativo ? 0 : Math.hypot(player.vx || 0, player.vy || 0) * (montaria.ativo ? 0.75 : 1), vz: player.vz || 0, chao: player.grounded !== false });
   zoomArco += ((tiro.mirando ? tiro.puxa : 0) - zoomArco) * (1 - Math.exp(-dt * 9));
   const fov = gameCam.mode === 'terceira' ? gameCam.fov * (1 - 0.13 * zoomArco) : 32;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -770,12 +810,13 @@ function update(dt) {
   const naBoca = cave.ready && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 1.6;
   gameCam.collide = inCave ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : naBoca ? (t, dir, d) => cave.rayFree(t, dir.normalize(), d) : troncoNaFrente;
   gameCam.duro = inCave || naBoca; // rocha não se atravessa nem por um instante
-  vida.camera(dt, gameCam);
+  vida.camera(dt, gameCam); escalada.camera(dt, gameCam);
   { const [a, b] = vida.tontura(); gameCam.yaw += a - (vida.gx || 0); gameCam.pitch += b - (vida.gy || 0); vida.gx = a; vida.gy = b; }
-  gameCam.update(dt, player.x, player.y, player.z + montaria.alto, inCave ? () => -1e9 : (x, y) => Math.max(0, world.groundZ(x, y))); // por cima do rio, a câmera fica fora d'água
+  gameCam.update(dt, player.x, player.y, player.z + montaria.alto + canoas.alto, inCave ? () => -1e9 : (x, y) => world.groundZ(x, y)); // por cima do rio, a câmera fica fora d'água
   camera.updateMatrixWorld(); obras.yaw = gameCam.yaw; obras.update(dt, player, camera);
   molha(CLIMA.molhado * (1 - caveLight));
   tempo.update(dt, player, camera, caveLight);
+  rio.update(); CLIMA.estiagem = rio.estiagem;
   caveLight = cave.update(dt, player, lightRefs);
   // dentro da caverna o céu não aparece por nenhuma fresta
   const mostra = caveLight < 0.5 || world.pool.ensaio > 0; // quem abre o jogo salvo lá dentro também prepara céu e água, senão a primeira saída travava
@@ -807,41 +848,45 @@ function update(dt) {
   {
     const pr = renderer.getPixelRatio(), v = _sx.set(player.x, player.z + 50, player.y), prof = v.distanceTo(camera.position);
     v.project(camera);
-    VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' && !view.semRecorte && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? prof - (montaria.ativo ? 82 : 45) : 0);
+    VISTA.uAlvo.value.set((v.x * 0.5 + 0.5) * sw * pr, (v.y * 0.5 + 0.5) * sh * pr, ((95 / prof) * sh * pr) / (2 * Math.tan((camera.fov * Math.PI) / 360)), gameCam.mode === 'terceira' && !view.semRecorte && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? prof - (canoas.ativo ? 110 : montaria.ativo ? 82 : 45) : 0);
     // mata fechada: o que está no caminho da vista se curva
     const quer = gameCam.mode === 'terceira' && !view.semRecorte && caveLight < 0.4 ? 1 : 0, V = VISTA.uVista.value;
     V.set(gameCam.target.x, gameCam.target.y + 6, gameCam.target.z, V.w + (quer - V.w) * (1 - Math.exp(-dt * 3)));
   }
   updateWind(world.time);
-  water.update(player.x, player.y, 2, player);
+  canoas.mascara(player.x, player.y);
+  water.update(player.x, player.y, 2, canoas.ativo ? null : player);
   waterfall.update(dt, water);
   // bichos também abrem a mata por onde passam
   if (Math.hypot(capy.x - player.x, capy.y - player.y) < 300) encosta(capy, capy.x, capy.y, capy.z, 16);
   for (const d of dinos.list) if (d.pelvis && Math.hypot(d.x - player.x, d.y - player.y) < 340) encosta(d, d.pelvis[0], d.pelvis[1], d.z, Math.min(44, (d.bodyR || 40) * 0.7));
   // na água, o corpo abre caminho entre as vitórias-régias
-  if (!player.subsolo && !view.fly && player.z < 8) {
+  if (!canoas.ativo && !player.subsolo && !view.fly && player.z < RIO.z + 8) {
     const c = Math.cos(player.angle) * 30, n = Math.sin(player.angle) * 30, [vx, vy] = [player.vx || 0, player.vy || 0], nada = player.swimming && Math.hypot(vx, vy) > 25;
     for (const k of nada ? [-1, 0, 1] : [0]) regias.corpo(player.x + c * k, player.y + n * k, nada ? 22 : player.swimming ? 30 : 20, vx, vy);
   }
-  if (capy.z < 8 && Math.hypot(capy.x - player.x, capy.y - player.y) < 400) regias.corpo(capy.x, capy.y, 18);
-  for (const d of dinos.list) if (d.z < 8 && Math.hypot(d.x - player.x, d.y - player.y) < 400) regias.corpo(d.x, d.y, Math.min(50, d.bodyR || 25));
+  if (capy.z < RIO.z + 8 && Math.hypot(capy.x - player.x, capy.y - player.y) < 400) regias.corpo(capy.x, capy.y, 18);
+  for (const d of dinos.list) if (d.z < RIO.z + 8 && Math.hypot(d.x - player.x, d.y - player.y) < 400) regias.corpo(d.x, d.y, Math.min(50, d.bodyR || 25));
+  for (const c of canoas.empurraFolhas(player.x, player.y)) regias.corpo(...c);
   regias.update(dt, player.x, player.y);
-  grass.update(player.x, player.y, player.z, player.swimming || player.subsolo || montaria.ativo ? null : playerMesh.passo);
+  grass.update(player.x, player.y, player.z, player.swimming || player.subsolo || levado() ? null : playerMesh.passo);
   trails.update(dt, world.time, player.x, player.y);
   fish.update(dt, world.time, player.x, player.y);
   if (!dinos.segura) harpia.update(dt, player, caveLight < 0.5, gameCam.yaw);
   for (const ev of harpia.eventos) if (ev.som && som.ac) som.toca(ev.som, 0.6 * Math.max(0, 1 - harpia.P.distanceTo(camera.position) / 4300), 0.96 + Math.random() * 0.08);
   campfire.update(dt, world.time, camera, sh);
+  tocha.update(dt);
+  incendio.update(dt, world.time, camera, sh, caveLight);
   capyMesh.update(capy, world, dt); // antes da pessoa: montada, ela se apoia no lombo deste quadro
-  montaria.pose();
+  montaria.pose(); canoas.pose(dt);
   playerMesh.update(player, dt);
   gameMap.update(dt, player);
   camera.updateMatrixWorld();
   chuva.update(dt, world.time, camera, sh, caveLight < 0.4, qualidade.detalhe);
   if (som.ac) {
     const w = waterfall.base || [1e6, 1e6], dx = w[0] - player.x, dy = w[1] - player.y, dq = Math.hypot(dx, dy) || 1, { right } = gameCam.basis();
-    som.update(dt, { gruta: caveLight, susto: Math.max(noite.perto, tensao), queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: montaria.ativo ? capyMesh.body?.quatro?.fase || 0 : playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming && !(montaria.ativo && (capy.swimming || capy.grounded === false)), correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
-      piso: world.nivelPoca(player.x, player.y) || world.field.H(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha' });
+    som.update(dt, { gruta: caveLight, susto: Math.max(noite.perto, tensao), queda: [dq, (dx * right[0] + dy * right[1]) / dq], fase: montaria.ativo ? capyMesh.body?.quatro?.fase || 0 : playerMesh.fase || 0, andando: Math.hypot(player.vx || 0, player.vy || 0) > 25 && player.grounded !== false && !player.swimming && !canoas.ativo && !(montaria.ativo && (capy.swimming || capy.grounded === false)), correndo: Math.hypot(player.vx || 0, player.vy || 0) > 180,
+      piso: world.nivelPoca(player.x, player.y) || world.field.A(player.x, player.y) < 3 ? 'agua' : world.field.ground(player.x, player.y, 0, {}).lama > 0.35 ? 'lama' : 'folha' });
   }
 }
 
@@ -885,7 +930,7 @@ function traCapivara() { [capy.x, capy.y] = world.findSpawn(player.x + 90, playe
 
 // caiu numa fenda sem saída: pisca e volta ao último lugar aberto (destrava.js)
 const destrava = new Destrava(world, (l) => {
-  const junto = montaria.ativo; montaria.larga();
+  const junto = montaria.ativo; montaria.larga(); canoas.larga(); escalada.solta(); player.escalada = null;
   Object.assign(player, { x: l.x, y: l.y, z: l.z, vx: 0, vy: 0, vz: 0, attack: null });
   if (junto) traCapivara();
   breu.getAnimations().forEach((a) => a.cancel());
@@ -894,7 +939,7 @@ const destrava = new Destrava(world, (l) => {
 });
 
 function desmaia(motivo) {
-  const junto = montaria.ativo; montaria.larga();
+  const junto = montaria.ativo; montaria.larga(); canoas.larga(); escalada.solta(); player.escalada = null;
   const lar = obras.lar; // a rede marcada como lar; sem ela, o acampamento
   if (lar) { const e = lar.m.elements; player.x = lar.x + (e[8] / 48) * 44; player.y = lar.y + (e[10] / 48) * 44; player.z = lar.z + 2; }
   else acampa();
@@ -948,5 +993,5 @@ abertura({
   Promise.race([Promise.allSettled(cargas), new Promise((r) => setTimeout(r, 90000))]).then(() => { chega(); if (salvo.achou) aviso('Seu jogo continua de onde parou'); });
 });
 
-window.__game = { destrava, montaria, harpia, noite, vida, avisos, regias, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
+window.__game = { escalada, canoas, rio, RIO, poeNivel, tocha, incendio, destrava, montaria, harpia, noite, vida, avisos, regias, get chegando() { return !!chegada; }, escala, mochila, obras, coleta, bolsa, salvo, controles, input, imagem, chuva, pos, som, tempo, CLIMA, tempoSettings, capyMesh, playerMesh, qualidade, cave, inv, combat, waterfall, dinos, fish, gameCam, sky, grass, grassSettings, windSettings, water, trails, campfire, gameMap, world, player, capy, camera, renderer, scene, view, params, get fps() { return fps; } };
 window.__game.ponto = criaPonto(window.__game); // pontos de foto fixos (antes e depois)

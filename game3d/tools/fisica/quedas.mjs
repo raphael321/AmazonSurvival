@@ -1,8 +1,8 @@
-// Prova das quedas (fisica.js, tombo.js) no mundo de verdade, sem navegador. Uso: node tools/fisica/quedas.mjs [arvore] [mata] [toras] [largar] [casa] [bichos [onca] [cutia] [paca]] [salvo] [custo]
+// Prova das quedas (fisica.js, tombo.js) no mundo de verdade, sem navegador. Uso: node tools/fisica/quedas.mjs [arvore] [mata] [toras] [largar] [casa] [agua] [bichos [onca] [cutia] [paca]] [salvo] [custo]
 import { readFileSync } from 'node:fs';
 import { abre, modelo, raiz } from '../estudio/cru.mjs';
-const J = await abre("export { World3D } from './world3d.js'; export { Fisica } from './fisica.js'; export { Coleta } from './coleta.js'; export { Dinos, SPECIES } from './dinos.js'; export { RigBody } from './rigs.js';");
-const { THREE, World3D, Fisica, Coleta, Dinos, RigBody, SPECIES } = J, DT = 1 / 60, M = 48;
+const J = await abre("export { World3D } from './world3d.js'; export { Fisica } from './fisica.js'; export { Coleta } from './coleta.js'; export { RIO, poeNivel } from './nivel.js'; export { Dinos, SPECIES } from './dinos.js'; export { RigBody } from './rigs.js';");
+const { THREE, World3D, Fisica, Coleta, Dinos, RigBody, SPECIES, RIO, poeNivel } = J, DT = 1 / 60, M = 48;
 let semente = 7; Math.random = () => { semente = (semente * 1664525 + 1013904223) >>> 0; return semente / 4294967296; };
 const pedidas = process.argv.slice(2), quer = (n) => !pedidas.length || pedidas.includes(n); let ruim = 0;
 const diz = (ok, t) => { if (!ok) ruim++; console.log(ok ? 'ok  ' : 'NÃO ', t); };
@@ -47,6 +47,21 @@ if (quer('casa')) {
     W.fisica.peca(o, m0, o.matrix, g.boundingBox, () => fins.push([nome, (o.matrix.elements[13] - H(o.matrix.elements[12], o.matrix.elements[14])) / M, Math.hypot(o.matrix.elements[12] - x, o.matrix.elements[14] - y) / M]));
   }
   const t = anda(12); diz(fins.length === 3 && fins.every((f) => f[1] > -0.2 && f[1] < 2 && f[2] < 5), `casa: ${fins.length} peças acabam em ${f1(t)} s: ${fins.map((f) => `${f[0]} a ${f2(f[1])} m do chão e ${f1(f[2])} m do lugar`).join(', ')}`);
+}
+if (quer('agua')) { // cai no rio com ele cheio e seco; parado, sobe e desce com a água
+  let A = null; for (let k = 0; k < 40000 && !A; k++) { const x = -3000 + (k % 200) * 40, y = -3000 + Math.floor(k / 200) * 40; if (H(x, y) < -75 && H(x + 60, y) < -75 && H(x - 60, y) < -75) A = [x, y]; }
+  for (const nivel of [0, 26, -27]) {
+    poeNivel(nivel); const [x, y] = A, C = novaColeta(); W.obras.length = 0; enche(x, y); C.boiam(); C.quem = { x, y, z: nivel, angle: 0.5 };
+    const p = C.poe('madeira', 3, 'tora', x, y, nivel + 40, 0.4, 1), t = C.poe('fibra', 3, 'trouxa', x + 30, y, nivel + 40, 0, 1), g = C.poe('pedra', 1, 'pedrinha', x - 30, y, nivel + 40, 0, 1);
+    for (const q of [p, t, g]) W.fisica.solta(q, { pos: { x: q.x, y: q.z, z: q.y }, quat: new THREE.Quaternion() }); const s = anda(16);
+    const erro = [p, t].map((q) => q.z - Fisica.flor(q).boia), fundo = g.z - H(g.x, g.y);
+    diz(!p.solta && erro.every((e) => Math.abs(e) < 5) && Math.abs(fundo) < 6, `água no nível ${nivel}: em ${f1(s)} s a tora e a trouxa boiam (erro ${erro.map(f1).join(' ')}), a pedra fica a ${f1(fundo)} do fundo`);
+    const volta = JSON.parse(JSON.stringify(C.guarda())); W.obras.length = 0; const D = novaColeta(); D.volta(volta); D.update(0); const q = W.obras.find((o) => o.sp === 'tora');
+    for (const n of [12, 26, 5, -14, -27]) { poeNivel(n); for (let i = 0; i < 3; i++) D.update(0); } const f = Fisica.flor(q); diz(Math.abs(q.z - Math.max(f.boia, H(q.x, q.y) + f.seco)) < 1, `reaberto, a tora acompanha o rio até a seca (${f1(q.z - f.boia)} da água)`);
+  }
+  let B = null; for (let k = 0; k < 40000 && !B; k++) { const x = -3000 + (k % 200) * 40, y = -3000 + Math.floor(k / 200) * 40, h = H(x, y); if (h > 4 && h < 12) B = [x, y]; }
+  poeNivel(0); W.obras.length = 0; enche(...B); const C = novaColeta(), p = C.poe('madeira', 3, 'tora', ...B), z0 = p.z; C.update(0); const parado = p.z === z0; poeNivel(26); C.update(0); const cheia = p.z - z0; poeNivel(-27); C.update(0);
+  diz(parado && cheia > 5 && Math.abs(p.z - z0) < 6, `tora na margem: a cheia levanta ${f1(cheia)}, a seca devolve ao chão (${f1(p.z - z0)})`); poeNivel(0);
 }
 if (quer('salvo')) {
   const [x, y] = acha(0.3, 0.42), C = novaColeta(); W.obras.length = 0; enche(x, y); const eixo = new THREE.Vector3(1, 0, 0), q = { id: 's', x, y, z: H(x, y), collider: 24 }; C.tombou(q, [1, 0], 9, { em: (d) => ({ pos: new THREE.Vector3(x + d, H(x + d, y) + 40, y), eixo }) });

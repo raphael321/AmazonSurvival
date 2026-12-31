@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RIO, MAPA } from './nivel.js';
 
 // Texturas e simulação da superfície da água.
 
@@ -63,7 +64,7 @@ export class Contato {
     this.ativo = 0.1; // segundos que ainda vale a pena simular; os primeiros são o ensaio na abertura
     this.mat = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false,
-      uniforms: { uAntes: { value: null }, uDesl: { value: new THREE.Vector2() }, uOrig: { value: this.origem }, uT: { value: this.toques }, uE: { value: this.espuma }, uN: { value: 0 }, uPerto: { value: null }, uPertoO: { value: null }, uFase: { value: 0 } },
+      uniforms: { uAntes: { value: null }, uDesl: { value: new THREE.Vector2() }, uOrig: { value: this.origem }, uT: { value: this.toques }, uE: { value: this.espuma }, uN: { value: 0 }, uPerto: { value: null }, uPertoO: { value: null }, uFase: { value: 0 }, uNivel: RIO.u },
       vertexShader: TELA_VERT,
       fragmentShader: /* glsl */ `
 varying vec2 vUv;
@@ -71,7 +72,7 @@ uniform sampler2D uAntes, uPerto;
 uniform vec2 uDesl;
 uniform vec3 uOrig, uPertoO;
 uniform vec4 uT[${TOQUES}];
-uniform float uE[${TOQUES}], uFase;
+uniform float uE[${TOQUES}], uFase, uNivel;
 uniform int uN;
 vec3 le(vec2 p) { return (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) ? vec3(0.0) : texture2D(uAntes, p).rgb; }
 void main() {
@@ -87,7 +88,7 @@ void main() {
     espuma = max(espuma, uE[i] * exp(-d * d * 1.6));
   }
   // a margem segura a onda; a borda da grade a apaga
-  float agua = smoothstep(0.02, 0.09, texture2D(uPerto, (xz - uPertoO.xy) / uPertoO.z).r);
+  float agua = smoothstep(-2.0, 1.4, uNivel - ${MAPA.topo}.0 + texture2D(uPerto, (xz - uPertoO.xy) / uPertoO.z).r * ${MAPA.faixa}.0);
   vec2 q = min(vUv, 1.0 - vUv);
   h *= agua * smoothstep(0.0, 0.06, min(q.x, q.y));
   gl_FragColor = vec4(clamp(h, -2.0, 2.0), c.r * agua, espuma * agua, 1.0);

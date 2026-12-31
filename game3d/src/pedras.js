@@ -12,9 +12,9 @@ function ruido(x, y, z) {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), w = s(z - k), m = (a, b, t) => a + (b - a) * t, q = (a, b, c) => hash(i + a, j + b, k + c);
   return m(m(m(q(0, 0, 0), q(1, 0, 0), u), m(q(0, 1, 0), q(1, 1, 0), u), v), m(m(q(0, 0, 1), q(1, 0, 1), u), m(q(0, 1, 1), q(1, 1, 1), u), v), w);
 }
-const fbm = (x, y, z) => 0.55 * ruido(x, y, z) + 0.29 * ruido(x * 2.1 + 7, y * 2.1, z * 2.1) + 0.16 * ruido(x * 4.3, y * 4.3 + 3, z * 4.3);
+export const fbm = (x, y, z) => 0.55 * ruido(x, y, z) + 0.29 * ruido(x * 2.1 + 7, y * 2.1, z * 2.1) + 0.16 * ruido(x * 4.3, y * 4.3 + 3, z * 4.3);
 // blocos e fendas: distância à parede entre duas células (0 na fenda) e um degrau por bloco
-function blocos(x, y, z) {
+export function blocos(x, y, z) {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let a = 9, b = 9, q = 0;
   for (let l = -1; l < 2; l++) for (let m = -1; m < 2; m++) for (let n = -1; n < 2; n++) {
     const X = i + l, Y = j + m, Z = k + n, d = Math.hypot(X + 0.15 + 0.7 * hash(X, Y, Z) - x, Y + 0.15 + 0.7 * hash(X + 31, Y, Z) - y, Z + 0.15 + 0.7 * hash(X, Y + 57, Z) - z);
@@ -22,11 +22,11 @@ function blocos(x, y, z) {
   }
   return [b - a, q];
 }
-const passo = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const marca = (g, dado) => { g.setAttribute('aPedra', new THREE.Float32BufferAttribute(dado, 2)); return g; };
+export const passo = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const marca = (g, dado) => { g.setAttribute('aPedra', new THREE.Float32BufferAttribute(dado, 2)); return g; };
 
 // um bloco de rocha: esfera cortada por planos, com camadas e desgaste. Tamanho em qualquer unidade
-function bloco(seed, c, r, detalhe) {
+export function bloco(seed, c, r, detalhe) {
   const R = sorteio(seed); let g = new THREE.IcosahedronGeometry(1, detalhe); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4);
   const P = g.attributes.position, dado = [], cortes = [], m = Math.max(...r), gira = R() * 6.283;
   for (let i = 0; i < 17; i++) { const y = R() * 2 - 1, a = R() * 6.283, q = Math.sqrt(1 - y * y); cortes.push([Math.cos(a) * q, y * (0.5 + 0.5 * R()), Math.sin(a) * q, 0.62 + 0.30 * R()]); }
@@ -42,13 +42,13 @@ function bloco(seed, c, r, detalhe) {
   return marca(g, dado);
 }
 // raízes agarradas na pedra: pontos dados em sequência
-function raiz(pts, r0, r1) { // um tubo só, em curva suave, que engrossa e afina
+export function raiz(pts, r0, r1) { // um tubo só, em curva suave, que engrossa e afina
   for (let v = 0; v < 2; v++) pts = pts.map((p, i) => i && i < pts.length - 1 ? p.clone().multiplyScalar(2).add(pts[i - 1]).add(pts[i + 1]).multiplyScalar(0.25) : p);
   const c = new THREE.CatmullRomCurve3(pts), N = pts.length * 2, g = new THREE.TubeGeometry(c, N, 1, 7, false), P = g.attributes.position, d = [];
   for (let i = 0; i <= N; i++) { const o = c.getPointAt(i / N), r = (r0 + (r1 - r0) * i / N) * (1 + 0.16 * Math.sin(i * 1.9 + r0)); for (let k = 0; k <= 7; k++) { const q = i * 8 + k; P.setXYZ(q, o.x + (P.getX(q) - o.x) * r, o.y + (P.getY(q) - o.y) * r, o.z + (P.getZ(q) - o.z) * r); d.push(1, 1); } }
   g.deleteAttribute('uv'); return marca(g, d);
 }
-function junta(partes) {
+export function junta(partes) {
   for (const g of partes) if (!g.attributes.normal) g.computeVertexNormals();
   const g = mergeGeometries(partes); g.computeBoundingBox(); return g;
 }
