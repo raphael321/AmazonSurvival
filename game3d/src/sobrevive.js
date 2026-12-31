@@ -127,11 +127,13 @@ export class Sobrevive {
       const livre = K.livre(ang, F), N = this.noite, falta = N && (F.lenha ?? 1) < (CLIMA.noite > 0.2 ? 0.8 : 0.45) && this.tem('madeira');
       const deitaLenha = { onde: sobre, texto: 'E — pôr lenha no fogo', faz: () => this.poeLenha(ang, F) };
       if (falta && F.lenha < 0.25) return deitaLenha;
+      const acende = this.tocha?.acao(); if (acende) return acende; // com a tocha apagada na mão, é isso que se quer do fogo
       if (livre !== null && this.temCuia && this.cuia.nivel > 0 && /barrenta|clara/.test(this.cuia.tipo)) return { onde: sobre, texto: this.tem('casca_ipe') && this.v.febre > 3 ? 'E — ferver o chá de casca de ipê' : 'E — ferver a água da cuia', faz: () => this.poePanela(livre) };
       const cru = this.tem('carne_crua') ? 'carne' : this.tem('peixe_cru') ? 'peixe' : null;
       if (cru && livre !== null) return { onde: sobre, texto: cru === 'carne' ? 'E — assar carne' : 'E — assar peixe', faz: () => this.assa(cru, livre) };
       if (falta) return deitaLenha;
     }
+    const mato = this.tocha?.acao(); if (mato) return mato;
     const a = this.agua();
     if (a && (this.v.sede < 92 || p.z < 0)) return { fraco: true, onde: { x: a.x, y: a.y, z: 10, anda: true }, texto: `E — beber do rio${this.temCuia && this.cuia.nivel < 1 ? ' · R — encher a cuia' : ''}`, faz: () => this.bebe(a) };
     const o = this.perto((q) => q.kind === 'deco' && q.variant === 1 && !q.picked, 60);
