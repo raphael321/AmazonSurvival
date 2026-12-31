@@ -175,7 +175,7 @@ export class Lendas {
     }
     if (!melhor || melhor.n < 12) return null;
     const fim = melhor.ate.at(-1), d = new Andante('curupira', ...fim, this.world, this.corpos.curupira), v = this.comeca('curupira', 'encanto', d); this.no.visible = false;
-    Object.assign(v, { fim: LENDAS.curupira.dura, toca: fim, rastro: [...melhor.ate.slice(0, -1).reverse(), melhor.meio, ...melhor.falso], tVulto: 7, vulto: null }); v.marcas = pegadasViradas(v.rastro); marcasPostas(v.marcas);
+    Object.assign(v, { fim: LENDAS.curupira.dura, toca: fim, rastro: [...melhor.ate.slice(0, -1).reverse(), melhor.meio, ...melhor.falso], tVulto: 7, vulto: null }); v.marcas = pegadasViradas(v.rastro).filter((m) => { const h = f.H(m.x, m.y); return this.world.groundAt(m.x, m.y, h + 70) < h + 1; }); /* embaixo de pedra ninguém pisa */ marcasPostas(v.marcas);
     this.assobia(0.85); this.tranco(0.15); this.avisa('Um assobio fino corta a mata, e o caminho se embaralha', '#d8e4d0', 5); return v;
   }
   /** Oferta do E enquanto a mata está encantada. */
