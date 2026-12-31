@@ -4,7 +4,7 @@
 const TAU = 6.283, r = () => Math.random() * 2 - 1, sobe = (t, a) => Math.min(1, t / a);
 
 /** nota(t) em Hz, forca(t), sopro(t) de 0 a 1; bocas: [frequência, largura, peso]; t em segundos. */
-function garganta(d, sr, { nota, forca, sopro, bocas, aspera }) {
+export function garganta(d, sr, { nota, forca, sopro, bocas, aspera }) {
   const R = bocas.map(([f, l, p]) => { const q = Math.exp((-Math.PI * l) / sr); return { a: 2 * q * Math.cos((TAU * f) / sr), b: -q * q, g: (1 - q) * p, y: 0, z: 0 }; });
   let fase = 0, sorte = 1, treme = 1, pico;
   for (let i = 0; i < d.length; i++) {

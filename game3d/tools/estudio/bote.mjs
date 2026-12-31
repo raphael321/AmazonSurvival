@@ -6,7 +6,7 @@ const { THREE, World3D, Dinos } = await abre("export { World3D } from './world3d
 let semente = 11; Math.random = () => { semente = (semente * 1664525 + 1013904223) >>> 0; return semente / 4294967296; };
 const N = +(process.argv[2] || 60), DT = 1 / 60, W = new World3D(new THREE.Scene(), {}), f = W.field;
 const D = new Dinos(new THREE.Scene(), W), dif = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), graus = (r) => Math.round(r * 57.3);
-const salao = { hall: { x: 0, y: 0, r: 700, floor: 0 }, walkable: (x, y) => Math.hypot(x, y) < 480, inside: () => true, ready: true };
+const salao = { near2D: () => false, hall: { x: 0, y: 0, r: 700, floor: 0 }, walkable: (x, y) => Math.hypot(x, y) < 480, inside: () => true, ready: true };
 W.floorAt = ((g) => function (x, y, z) { return W.cave === salao ? 0 : g.call(this, x, y, z); })(W.floorAt);
 // lugares: mata qualquer, e beira de água funda ou barranco com o jogador de um lado e o bicho do outro
 const mata = [], beira = [];

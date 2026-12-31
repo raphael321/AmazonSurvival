@@ -12,6 +12,18 @@ const PLANTAS = { ubim: ['palha', 4, 300], sororoca: ['palha', 4, 300], heliconi
 const NOMES = { ubim: 'ubim', sororoca: 'sororoca', heliconia: 'helicônia', filodendro: 'filodendro', capim: 'capim', feto: 'samambaia', anturio: 'antúrio' };
 const CIMA = new THREE.Vector3(0, 1, 0), EIXO = new THREE.Vector3(1, 0, 0);
 
+/** Altura do alto da tora cortada em (x, y), no jogo; -Infinity se não há. Ela não tem malha de colisão: quem rasteja pergunta aqui. */
+export function topoDaTora(world, x, y, folga = 6) {
+  let topo = -Infinity;
+  for (const p of world.obras || []) {
+    if (p.sp !== 'tora' || Math.abs(p.x - x) > 80 || Math.abs(p.y - y) > 80) continue;
+    const e = p.m.elements, k = M * p.s, r = 0.155 * k, ax = e[0] / k, ay = e[1] / k, az = e[2] / k, cx = e[12] + e[4] * 0.15, cy = e[13] + e[5] * 0.15, cz = e[14] + e[6] * 0.15, n = Math.hypot(ax, az); if (n < 0.3) continue; // em pé, caindo
+    const l = ((x - cx) * ax + (y - cz) * az) / n, d = Math.abs((x - cx) * az - (y - cz) * ax) / n; if (Math.abs(l) > 0.6 * k * n + folga || d > r + folga) continue;
+    topo = Math.max(topo, cy + (ay / n) * l + r);
+  }
+  return topo;
+}
+
 export class Coleta {
   constructor(world, { aviso, som, impactos, gesto }) {
     Object.assign(this, { world, aviso, som, impactos, gesto });

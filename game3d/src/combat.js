@@ -107,6 +107,9 @@ export class Combat {
     this.events = []; // { texto, x, y, z, cor } para os avisos na tela
   }
 
+  /** Tudo o que se pode acertar: os bichos e, quando há uma por perto, a lenda (lendas.js liga `outros`). */
+  get bichos() { const L = this.dinos.enabled === false ? [] : this.dinos.list, O = this.outros?.(); return O?.length ? [...L, ...O] : L; }
+
   say(texto, x, y, z, cor = '#f29a4b') {
     this.events.push({ texto, x, y, z, cor });
   }
@@ -118,7 +121,7 @@ export class Combat {
       const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, sup = d - r;
       if (sup < w.alcance + folga && (dx * fx + dy * fy) / d > 0.5 && (!melhor || sup < melhor.sup)) melhor = { tipo, quem, sup, ang: Math.atan2(dy, dx) };
     };
-    for (const d of this.dinos.list) {
+    for (const d of this.bichos) {
       if (d.dead || !d.pelvis || !d.mouth || Math.abs(d.pelvis[2] - (p.z + 40)) > 240) continue;
       const [ax, ay] = d.pelvis, [bx, by] = d.mouth, t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
       ve('bicho', d, ax + (bx - ax) * t, ay + (by - ay) * t, d.bodyR || 40);
@@ -175,7 +178,7 @@ export class Combat {
     if (this.inv.id === 'picareta' && this.pica(p)) return true;
     const w = this.inv.atual, fx = Math.cos(p.angle), fy = Math.sin(p.angle);
     let hitAnimal = false;
-    for (const d of this.dinos.list) {
+    for (const d of this.bichos) {
       if (d.dead || !d.pelvis || !d.mouth) continue;
       // mesma altura (não acerta o bicho da caverna pisando no chão lá em cima); morcego no ar pega com folga
       if (Math.abs(d.pelvis[2] - (p.z + 40)) > 240) continue;
@@ -236,6 +239,7 @@ export class Combat {
   }
 
   hitAnimal(d, dano, x, y, z) {
+    if (d.lenda) { d.apanha(dano, x, y, z); return; }
     const wasCalm = !d.sp.aggressive && !(d.angry > 0);
     const aberta = d.state === 'cansa'; if (aberta) dano = Math.round(dano * ABERTA); // pegou-a sem fôlego
     const morreu = d.damage(dano), P = this.quem;
@@ -304,7 +308,7 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
 
   // sai da pose que tinha na mão e cai no ponto que está sob a mira
   larga(player, camera, g, malha, tipo, lista, forca, dano) {
-    const T = TIPOS[tipo], gruta = !!player.subsolo, bichos = this.dinos.enabled === false ? [] : this.dinos.list;
+    const T = TIPOS[tipo], gruta = !!player.subsolo, bichos = this.bichos;
     malha.updateWorldMatrix(true, false);
     if (tipo === 'lanca') malha.matrixWorld.decompose(g.position, g.quaternion, g.scale); else malha.matrixWorld.decompose(g.position, g.quaternion, _v);
     const peito = new THREE.Vector3(player.x, (player.z || 0) + 62, player.y), alvo = pontoDaMira(this.world, camera, peito, { gruta, bichos });
@@ -322,11 +326,11 @@ if (name === 'longe' || name.endsWith('@lod')) continue; // só o modelo de pert
       acerta: (d, l, p) => this.hitAnimal(d, Math.round(l.dano), p.x, p.z, p.y + 40),
       impacto: (tipo, ponto, normal, dir, l) => { this.impactos.solta(tipo, ponto, normal, dir, l.tipo === 'lanca' ? 10 : 6, l.tipo === 'lanca' ? 0.8 : 0.6); this.aoBater?.(tipo, ponto); },
     };
-    ctx.bichos = this.dinos.enabled === false ? [] : this.dinos.list;
+    ctx.bichos = this.bichos;
     for (const lista of [this.arrows, this.lancas]) for (const l of lista) {
       voa(l, dt, ctx);
       const T = TIPOS[l.tipo], p = l.g.position;
-      if (l.bicho) { if (l.tipo === 'flecha' && !this.dinos.list.includes(l.bicho)) this.some(l); continue; } // o bicho saiu de cena com ela
+      if (l.bicho) { if (l.tipo === 'flecha' && !ctx.bichos.includes(l.bicho)) this.some(l); continue; } // o bicho saiu de cena com ela
       if (l.presa && l.t > 0.7 && Math.hypot(player.x - p.x, player.y - p.z) < 62 && Math.abs((player.z || 0) + 30 - p.y) < 130) {
         if (l.tipo === 'lanca') this.inv.lancas++; else if (mochila.cabe('flecha')) this.inv.flechas++; else continue;
         this.some(l); this.say(`+1 ${T.nome}`, player.x, player.y, player.z + 100, '#d8c9a0');

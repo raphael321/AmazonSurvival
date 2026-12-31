@@ -12,6 +12,7 @@ export function icone(id) {
   guardados.set(id, (c = document.createElement('canvas'))); c.width = c.height = 0;
   if (id === 'espada') { espada(c); return c; }
   if (id === 'tocha') { tocha(c); return c; }
+  if (id === 'garra_mapinguari') { garra(c); return c; }
   const I = ITENS[id] || OBRAS[id], f = `assets/icones/${I.icone}.png`, b64 = window.__EMBEDDED_ASSETS?.[f], im = new Image();
   im.onload = () => {
     c.width = c.height = 128;
@@ -29,6 +30,13 @@ export function iconeNaTela(id, tam) {
   c.style.cssText = `width:${tam}px;height:${tam}px;display:block`;
   if (de.width) pinta(); else de.addEventListener('pronto', pinta, { once: true });
   return c;
+}
+
+function garra(c) {
+  c.width = c.height = 128; const x = c.getContext('2d'), g = x.createLinearGradient(20, 30, 100, 110); g.addColorStop(0, '#2b211a'); g.addColorStop(0.45, '#8d7554'); g.addColorStop(1, '#e6d3a6'); x.lineJoin = 'round';
+  x.fillStyle = g; x.strokeStyle = 'rgba(20,14,9,0.8)'; x.lineWidth = 3; x.beginPath(); x.moveTo(18, 40); x.bezierCurveTo(52, 6, 112, 28, 112, 112); x.bezierCurveTo(98, 72, 72, 58, 40, 68); x.quadraticCurveTo(20, 62, 18, 40); x.fill(); x.stroke();
+  x.strokeStyle = 'rgba(255,240,205,0.45)'; x.lineWidth = 4; x.beginPath(); x.moveTo(42, 33); x.bezierCurveTo(74, 22, 98, 50, 105, 84); x.stroke();
+  x.fillStyle = '#3a281b'; for (let i = 0; i < 26; i++) { const a = 2.2 + (i / 26) * 2.1; x.beginPath(); x.moveTo(30 + 12 * Math.cos(a), 54 + 16 * Math.sin(a)); x.lineTo(30 + 24 * Math.cos(a + 0.1), 54 + 30 * Math.sin(a + 0.1)); x.lineTo(33 + 12 * Math.cos(a + 0.25), 55 + 16 * Math.sin(a + 0.25)); x.fill(); }
 }
 
 function tocha(c) {

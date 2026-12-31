@@ -70,3 +70,13 @@ Notas de pesquisa:
 - Primeiro piloto: **capivara** (dócil, Q). MVP: capivara, anta, jacaré (Q, Q, R) para validar os três esqueletos de chão.
 
 > **No jogo (3D):** Amazonssauro, Pycnonemosaurus e Oxalaia já estão no mundo (`game3d/src/dinos.js`). Ainda faltam domar, montar e o evento de chefe do Oxalaia na cheia.
+
+### Lendas no jogo do navegador (2026-12-31)
+
+Curupira, Boitatá e Mapinguari já existem em `game3d/` como encontros raros; regras e números em `docs/07-decisoes.md` e em `LENDAS` (`game3d/src/lendas.js`). Para vê-los na hora: painel (tecla `) > Lendas.
+
+Fontes consultadas:
+
+- Mapinguari: narrativas de seringueiros do Acre (periodicos.ufac.br) e o verbete "Mapinguari" da Wikipédia (umbigo como ponto fraco, hipótese da preguiça-gigante de David Oren).
+- Curupira: verbete da Wikipédia (pés virados, assobio, cipó trançado que ele para para desatar, punição a quem caça por gosto).
+- Boitatá: portalamazonia.com e todamateria.com.br (cobra de fogo, protege os campos de quem põe fogo, quem olha fica cego).

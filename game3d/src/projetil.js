@@ -164,8 +164,9 @@ export function voa(l, dt, ctx) {
   const a = l.origem || p.clone().addScaledVector(dir, T.ponta), b = p.clone().addScaledVector(l.vel, dt).addScaledVector(dir, T.ponta); l.origem = null;
   const h = noCaminho(w, a, b, { gruta: l.gruta, bichos: ctx.bichos });
   if (!h) { p.addScaledVector(l.vel, dt); if (mudaDeChao(w, b, l.gruta)) l.gruta = !l.gruta; if (l.t > 8) l.fim = true; return; }
+  const couro = h.tipo === 'carne' && !!h.quem.resiste?.(h.ponto, dir); if (couro) h.tipo = 'casca'; // o couro do Mapinguari não deixa entrar
   ctx.impacto(h.tipo, h.ponto, h.normal, dir, l);
-  if (h.tipo === 'pedra' || (h.tipo === 'terra' && dir.dot(h.normal) > -0.12)) { // na pedra não crava: bate, gira e cai
+  if (couro || h.tipo === 'pedra' || (h.tipo === 'terra' && dir.dot(h.normal) > -0.12)) { // na pedra não crava: bate, gira e cai
     l.solta = true; l.quica = 0; l.t = 0;
     l.vel.addScaledVector(h.normal, -1.5 * l.vel.dot(h.normal)).multiplyScalar(h.tipo === 'pedra' ? 0.1 : 0.3).addScaledVector(h.normal, 40); l.vel.y = Math.min(l.vel.y + 40, 160);
     l.eixo = new V().crossVectors(dir, h.normal); if (l.eixo.lengthSq() < 0.01) l.eixo.set(dir.z, 0, -dir.x); l.eixo.normalize(); l.gira = 9 + Math.random() * 6;

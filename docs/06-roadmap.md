@@ -54,7 +54,7 @@ Prompt: `prompts/01-piloto.md`
 - [ ] Terra firme e igapó como novas regiões
 - [ ] Primeira megafauna: **preguiça-gigante** (carga)
 - [ ] Harpia (ovo → montaria aérea curta)
-- [ ] Mecânica de **equilíbrio da floresta** + primeira aparição do **Curupira**
+- [x] Mecânica de **equilíbrio da floresta** + primeira aparição do **Curupira** (`game3d/src/lendas.js`)
 - [ ] Diário do Naturalista (catálogo das criaturas)
 - [ ] Save na nuvem (avaliar Supabase)
 - [ ] Publicação em CrazyGames/Poki

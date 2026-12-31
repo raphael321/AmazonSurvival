@@ -90,24 +90,29 @@ export function fazMirante(M, frente) {
 }
 
 // ---------- onde ficam ----------
-/** Procura o melhor lugar no relevo. nota(x, y) menor = melhor; null = não serve. */
-function acha(world, M, [cx, cy], raio, pts, nota) {
-  const f = world.field, G = 28, r3 = M.R * 1.15 + 50; let melhor = null, v = 1e9;
-  for (let y = cy - raio; y <= cy + raio; y += G) for (let x = cx - raio; x <= cx + raio; x += G) {
-    const n = nota(x, y); if (n === null || n >= v) continue;
-    let mi = f.H(x, y), ma = mi; const serve = () => mi >= M.fundo && ma - mi <= M.vao; if (!serve()) continue;
-    for (const r of [M.R * 0.6, M.R * 1.15, r3]) { for (let k = 0; k < 10; k++) { const h = f.H(x + Math.cos(k * 0.628) * r, y + Math.sin(k * 0.628) * r); mi = Math.min(mi, h); ma = Math.max(ma, h); } if (!serve()) break; }
-    if (!serve()) continue;
+/** O chão de (x, y) serve para M? Devolve as medidas do lugar, ou null. */
+function chao(world, M, x, y, pts) {
+    const f = world.field, r3 = M.R * 1.15 + 50;
+    let mi = f.H(x, y), ma = mi; const serve = () => mi >= M.fundo && ma - mi <= M.vao; if (!serve()) return null;
+    for (const r of [M.R * 0.6, M.R * 1.15, r3]) { for (let k = 0; k < 10; k++) { const h = f.H(x + Math.cos(k * 0.628) * r, y + Math.sin(k * 0.628) * r); mi = Math.min(mi, h); ma = Math.max(ma, h); } if (!serve()) return null; }
     // o lado de quem vem da trilha tem de ser o alto, e de chão que se pisa
     let b = pts[0], d = 1e9; for (const p of pts) { const q = Math.hypot(x - p[0], y - p[1]); if (q < d) { d = q; b = p; } }
-    const dx = (b[0] - x) / d, dy = (b[1] - y) / d, h1 = f.H(x + dx * M.R * 1.15, y + dy * M.R * 1.15), h2 = f.H(x + dx * r3, y + dy * r3); if (h1 < CHEIA + 4 || ma - Math.min(h1, h2) > 34 || Math.abs(h1 - h2) > 22) continue;
-    const q = n + (ma - mi) * (M.vao > 100 ? 0.1 : 1.6); if (q < v) { v = q; melhor = { x, y, z: mi, H: ma - mi + M.parede, longe: d, chega: b, frente: Math.atan2(dy, dx) }; }
+    const dx = (b[0] - x) / d, dy = (b[1] - y) / d, h1 = f.H(x + dx * M.R * 1.15, y + dy * M.R * 1.15), h2 = f.H(x + dx * r3, y + dy * r3); if (h1 < CHEIA + 4 || ma - Math.min(h1, h2) > 34 || Math.abs(h1 - h2) > 22) return null;
+    return { vao: ma - mi, x, y, z: mi, H: ma - mi + M.parede, longe: d, chega: b, frente: Math.atan2(dy, dx) };
+}
+/** Procura o melhor lugar no relevo. nota(x, y) menor = melhor; null = não serve. */
+function acha(world, M, [cx, cy], raio, pts, nota) {
+  const G = 28; let melhor = null, v = 1e9;
+  for (let y = cy - raio; y <= cy + raio; y += G) for (let x = cx - raio; x <= cx + raio; x += G) {
+    const n = nota(x, y); if (n === null || n >= v) continue;
+    const c = chao(world, M, x, y, pts); if (!c) continue;
+    const q = n + c.vao * (M.vao > 100 ? 0.1 : 1.6); if (q < v) { v = q; const { vao, ...onde } = c; melhor = onde; }
   }
   return melhor;
 }
 
-/** Acha os lugares e devolve cada mirante com { x, y, z (pé), H, frente (rumo de quem vem da trilha) }. Chamar depois da trilha e antes de o mundo nascer. */
-export function lugares(world, { inicio, olhar, trilha, evita }) {
+/** Acha os lugares e devolve cada mirante com { x, y, z (pé), H, frente (rumo de quem vem da trilha) }. Chamar depois da trilha e antes de o mundo nascer. presos: { nome: [x, y] ou null } do jogo salvo, que valem sobre a procura (null: não nasce nele). */
+export function lugares(world, { inicio, olhar, trilha, evita, presos = {} }) {
   const f = world.field, L = [], pts = trilha.ramos.flatMap((r) => r.p.map((q) => [q.x, q.y])), longeDe = (P, x, y) => { let d = 1e9; for (const [a, b] of P) d = Math.min(d, Math.hypot(x - a, y - b)); return d; };
   const [ix, iy] = inicio, ax = olhar[0] - ix, ay = olhar[1] - iy, al = Math.hypot(ax, ay) || 1;
   const livre = (M, x, y) => {
@@ -118,18 +123,19 @@ export function lugares(world, { inicio, olhar, trilha, evita }) {
     if (s > 0 && s < al && lado < M.R * 1.2 + 30 + s * 0.06) return null;
     return dT;
   };
-  const poe = (M, onde) => onde && L.push({ ...M, ...onde });
-  const [cipo, mata, alta] = MIRANTES;
+  const poe = (M, onde) => onde && L.push({ ...M, ...onde }), [cipo, mata, alta] = MIRANTES;
+  for (const M of MIRANTES) if (presos[M.nome]) { const c = chao(world, M, ...presos[M.nome], pts); if (c) { const { vao, ...onde } = c; poe(M, onde); } else presos = { ...presos, [M.nome]: undefined }; } // o relevo mudou numa versão nova: procura outro
+  const falta = (M) => presos[M.nome] === undefined;
   // a da mata se vê logo no começo, de lado; a do cipó fica à beira da trilha, um pouco adiante; a alta, longe
-  poe(mata, acha(world, mata, inicio, 900, pts, (x, y) => { const d = Math.hypot(x - ix, y - iy); if (d < 300) return null; const t = livre(mata, x, y); if (t === null) return null; const c = ((x - ix) * ax + (y - iy) * ay) / (d * al); return c < 0.2 ? null : Math.abs(d - 420) * 0.3 + t * 0.15 + (1 - c) * 320; }));
-  poe(cipo, acha(world, cipo, inicio, 1050, pts, (x, y) => { const d = Math.hypot(x - ix, y - iy); if (d < 420) return null; const t = livre(cipo, x, y); return t === null ? null : Math.max(0, t - 230) * 1.2 + Math.abs(d - 650) * 0.12; }));
-  poe(alta, acha(world, alta, inicio, 1900, pts, (x, y) => { const d = Math.hypot(x - ix, y - iy); if (d < 1050) return null; const t = livre(alta, x, y); return t === null ? null : Math.max(0, t - 260) * 0.12 + Math.abs(d - 1350) * 0.10; }));
+  if (falta(mata)) poe(mata, acha(world, mata, inicio, 900, pts, (x, y) => { const d = Math.hypot(x - ix, y - iy); if (d < 300) return null; const t = livre(mata, x, y); if (t === null) return null; const c = ((x - ix) * ax + (y - iy) * ay) / (d * al); return c < 0.2 ? null : Math.abs(d - 420) * 0.3 + t * 0.15 + (1 - c) * 320; }));
+  if (falta(cipo)) poe(cipo, acha(world, cipo, inicio, 1050, pts, (x, y) => { const d = Math.hypot(x - ix, y - iy); if (d < 420) return null; const t = livre(cipo, x, y); return t === null ? null : Math.max(0, t - 230) * 1.2 + Math.abs(d - 650) * 0.12; }));
+  if (falta(alta)) poe(alta, acha(world, alta, inicio, 1900, pts, (x, y) => { const d = Math.hypot(x - ix, y - iy); if (d < 1050) return null; const t = livre(alta, x, y); return t === null ? null : Math.max(0, t - 260) * 0.12 + Math.abs(d - 1350) * 0.10; }));
   return L;
 }
 
 /** Põe os mirantes no mundo: pedra, plantas do topo, clareiras em volta e a lista em world.mirantes. */
 export function poeMirantes(world, o) {
-  const L = (world.mirantes = lugares(world, o)), props = (world.fixos = []);
+  const L = (world.mirantes = lugares(world, o)), props = (world.fixos = []), antes = world.clearZones.length;
   for (const M of L) {
     const P = fazMirante(M, M.frente), nome = 'm:mirante_' + M.nome, m = new THREE.Matrix4().setPosition(M.x, M.z, M.y);
     world.pool.define(nome, { geo: P.geo, mat: P.material, cast: true, far: 1500 });
@@ -153,6 +159,17 @@ export function poeMirantes(world, o) {
     // boa parte na beira, debruçada: quebra a linha do topo
     for (let i = 0; i < M.R / 4.5; i++) { const beira = i % 3 > 0, a = M.frente + (beira ? 0.36 + R() * 5.56 : 0.6 + R() * 5.08), tapa = desvio(a) < 0.5, rb = P.F.parede(a, M.H - 15)[0] - 17, r = beira ? rb - 9 * R() : Math.min(rb, M.R * (0.42 + 0.44 * Math.sqrt(R()))); poe('planta', tapa ? 'capim' : mato[(R() * mato.length) | 0], a, r, (tapa ? 0.4 : 0.55) + 0.45 * R() * (tapa ? 0.4 : 1)); }
   }
+  world.zonasDosMirantes = new Set(world.clearZones.slice(antes));
   world.pool.dirty = true;
   return L;
+}
+
+/** O que já estava no mundo de um jogo salvo antes de a pedra existir manda nela. coisas: [{ x, y, z, r }]. Devolve as que caíram em cima de alguma coisa. jaHavia: o salvo já é de quando a pedra existia; encostar nela ou subir nela é do jogo, só conta o que está dentro. */
+export const ocupados = (world, coisas, jaHavia) => (world.mirantes || []).filter((M) => coisas.some((c) => Math.hypot(c.x - M.x, c.y - M.y) < (jaHavia ? M.R * 0.9 : c.r + M.raio) && !(jaHavia && c.z > M.topo - 60)));
+
+/** Põe tudo de novo com outros lugares (o jogo salvo só chega depois de o mundo começar a nascer). */
+export function mudaMirantes(world, o) {
+  const Z = world.zonasDosMirantes; world.clearZones = world.clearZones.filter((z) => !Z.has(z));
+  for (const M of world.mirantes) for (const n of ['m:mirante_' + M.nome, 'm:mirante_' + M.nome + '@lod']) { const e = world.pool.entries.get(n); if (e?.mesh) world.pool.scene.remove(e.mesh); world.pool.entries.delete(n); }
+  poeMirantes(world, o); world.streamer.clear(); // o pedaço de mapa já nascido refaz a mata
 }

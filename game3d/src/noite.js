@@ -116,7 +116,7 @@ export class Noite {
 
   // ---------- visitas ----------
   get rondas() { return this.dinos.list.filter((d) => d.ronda && !d.dead); }
-  nova(fim = NOITE.dura) { return { t: 0, fim, volta: Math.random() < 0.5 ? 1 : -1, pausa: 0, anda: 4, livre: 0, mordidas: 0, paciencia: NOITE.paciencia[this.grau] * (0.8 + 0.4 * Math.random()) }; }
+  nova(fim = NOITE.dura) { return { t: 0, fim, volta: Math.random() < 0.5 ? 1 : -1, pausa: 0, anda: 4, livre: 0, mordidas: 0, paciencia: NOITE.paciencia[this.grau] * (this.receio?.() || 1) * (0.8 + 0.4 * Math.random()) }; }
   /** De dia, as que vieram a mais somem longe e fora da vista. */
   recolhe(dt) {
     if ((this.tSobra = (this.tSobra ?? 5) - dt) > 0) return; this.tSobra = 5;

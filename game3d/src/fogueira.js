@@ -14,7 +14,7 @@ const noise = makePerlin(911), CAMADA = 2;
 // ---------- ruído 3D que se repete, uma textura para tudo daqui ----------
 // r, g, b: três campos lisos independentes (4 células por volta) · a: quatro oitavas somadas
 const N3 = 32;
-function fazGrao() {
+export function fazGrao() {
   const P = 16, tab = new Float32Array(P * P * P * 3 * 4);
   let s = 90210;
   const sorte = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };

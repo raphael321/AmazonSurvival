@@ -107,7 +107,7 @@ export class Tempo {
     if (a.nuvens > v.nuvens || CLIMA.chuva < 0.35) { anda('nuvens', a.nuvens, 0.014, 0.010); anda('espessura', a.espessura, 0.016, 0.014); }
     anda('escuro', a.escuro * sm(v.nuvens, 0.55, 0.95), 0.03, 0.016);
     anda('chuva', a.chuva * sm(v.nuvens, 0.78, 0.92), 0.035, 0.03);
-    anda('nevoa', a.nevoa, 0.016, 0.010);
+    anda('nevoa', Math.max(a.nevoa, CLIMA.encanto || 0), CLIMA.encanto ? 0.05 : 0.016, 0.010); // encanto: a névoa do Curupira (lendas.js)
     anda('raios', a.raios * sm(v.nuvens, 0.8, 0.98), 0.03, 0.05);
     CLIMA.chuva = v.chuva;
     CLIMA.molhado = Math.min(1, Math.max(0, CLIMA.molhado + (v.chuva > 0.03 ? (0.012 + 0.05 * v.chuva) * dt : -dt * (0.0035 + 0.007 * (1 - v.nuvens) * (1 - CLIMA.noite)))));
