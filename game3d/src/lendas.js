@@ -38,9 +38,9 @@ class Andante extends Dino {
     super(FICHA[quem], x, y, world); this.kind = quem; this.lenda = true; this.scale = 1; this.bodyR = this.sp.bodyW; this.corpo = corpo; this.body = { bones: corpo.b }; this.estado = 'parado'; this.te = 0; this.t = 0;
   }
   okGround(world, x, y) { if (this.voa) return true; const e = this.state; this.state = 'flee'; const r = super.okGround(world, x, y); this.state = e; return r; } // o fogo não segura nenhuma delas
-  /** Anda para o rumo dado e resolve troncos e pedras. */
-  anda(dt, rumo, veloc, world, acel = 260) {
-    if (rumo === null || !(veloc > 0)) this.want = 0; else this.steer(dt, rumo, veloc, world);
+  /** Anda para o rumo dado e resolve troncos e pedras. reto: vai direto, sem contornar tronco (de perto, contornar virava o corpo para longe de quem ele ataca). */
+  anda(dt, rumo, veloc, world, acel = 260, reto = false) {
+    if (rumo === null || !(veloc > 0)) this.want = 0; else if (reto) { this.a += clamp(dif(this.a, rumo), -2.6 * dt, 2.6 * dt); this.want = veloc; } else this.steer(dt, rumo, veloc, world);
     this.speed += clamp(this.want - this.speed, -acel * 1.6 * dt, acel * dt);
     const f = this.sp.swim ? 1 : clamp(1 - Math.max(0, world.field.H(this.x + Math.cos(this.a) * 20, this.y + Math.sin(this.a) * 20) - world.field.H(this.x, this.y)) / 40, 0.35, 1), p = this.speed * f * dt, ax = this.x, ay = this.y;
     this.x += Math.cos(this.a) * p; this.y += Math.sin(this.a) * p;
@@ -333,7 +333,7 @@ export class Lendas {
         if ((v.tMira = (v.tMira || 0) - dt) <= 0) { v.tMira = 0.25; v.mira = livre(d.x, d.y); if (!v.mira && !v.ladeia) { const n = rumo + Math.PI / 2; v.ladeia = Math.random() < 0.5 ? 1 : -1; for (const l of [60, 110, 170]) { const s = [v.ladeia, -v.ladeia].find((s) => livre(d.x + Math.cos(n) * l * s, d.y + Math.sin(n) * l * s)); if (s) { v.ladeia = s; break; } } } }
         v.procura = v.mira ? v.procura || 0 : (v.procura || 0) + dt; if (v.procura > 6) v.mira = true; if (!v.mira) passo = rumo + 1.25 * v.ladeia;
       }
-      d.estado = 'parado'; if (parado) { d.anda(dt, null, 0, W); d.a += clamp(dif(d.a, rumo), -1.3 * dt, 1.3 * dt); } else d.anda(dt, passo, dp > 520 ? K.apressa : K.anda, W);
+      d.estado = 'parado'; if (parado) { d.anda(dt, null, 0, W); d.a += clamp(dif(d.a, rumo), -1.3 * dt, 1.3 * dt); } else d.anda(dt, passo, dp > 520 ? K.apressa : K.anda, W, 260, dp < 150 && passo === rumo);
       if (dp < 112 && frente < 0.7 && v.cd <= 0 && !alto) { v.fase = 'golpe'; v.t = 0; v.bateu = false; d.lado = dif(d.a, rumo) > 0 ? 1 : -1; }
       else if (quer && v.mira && frente < 0.5) { v.fase = 'grito'; v.t = 0; v.ladeia = v.procura = v.tMira = 0; v.mira = false; v.gritou = v.berrou = false; }
     } else if (f === 'grito') {
@@ -341,7 +341,7 @@ export class Lendas {
       const g = sm(v.t, TEMPO.abre - 0.1, TEMPO.abre + 0.15) * (1 - sm(v.t, TEMPO.fecha - 0.3, TEMPO.fecha + 0.5)); if (g > 0) { const k = g * sm(K.grito * 1.3 - dp, 0, 160); this.ritmo = 1 - 0.55 * k; if (Math.random() < dt * 14) this.tranco(0.22 * k); }
       if (v.t > TEMPO.grito) { v.fase = 'caca'; v.t = 0; v.proximo = entre(...K.entre); d.estado = 'parado'; v.cd = Math.max(v.cd, 0.4); }
     } else if (f === 'golpe') {
-      d.estado = 'golpe'; d.te = v.t; d.anda(dt, v.t < 0.7 ? rumo : null, 40, W); if (!v.zuniu && v.t > 0.66) { v.zuniu = true; this.soa('vento', 0.9, d.x, d.y, 900, 0.6); this.soa('bufo', 0.6, d.x, d.y, 1200); }
+      d.estado = 'golpe'; d.te = v.t; d.anda(dt, v.t < 0.7 ? rumo : null, dp > 62 ? 40 : 1, W, 260, true); if (!v.zuniu && v.t > 0.66) { v.zuniu = true; this.soa('vento', 0.9, d.x, d.y, 900, 0.6); this.soa('bufo', 0.6, d.x, d.y, 1200); }
       if (!v.bateu && v.t > TEMPO.toca) { v.bateu = true; if (dp < 128 && frente < 0.95 && !alto && !this.tapado(d)) this.feriu(K.garra, 'Mapinguari', dx / (dp || 1), dy / (dp || 1), 1.3); }
       if (v.t > TEMPO.golpe) { v.fase = 'caca'; v.t = 0; v.zuniu = false; v.cd = 1.1; d.estado = 'parado'; }
     } else if (f === 'cai') {
