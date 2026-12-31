@@ -62,7 +62,7 @@ export class CorpoCurupira extends CorpoLenda {
     this.group.position.set(d.x, d.z, d.y); this.group.rotation.y = -d.a; this.group.updateMatrixWorld(true);
     const ag = S('ag', est === 'agacha' ? 1 : 0, 7), ass = S('ass', est === 'assobia' ? 1 : 0, 8), resp = Math.sin(t * 2.1), vigia = (1 - anda) * (1 - ag);
     // ---- passo: o calcanhar vai na frente e a ponta do pé fica para trás, sem escorregar ----
-    const larg = lerp(4.6, 3.2, corre) + 1.6 * ag, ciclo = lerp(38, 92, corre), apoio = lerp(0.60, 0.30, corre), cs = Math.cos(d.a), sn = Math.sin(d.a); this.pisou.length = 0;
+    const larg = lerp(4.6, 3.2, corre) + 1.6 * ag, solto = clamp((vel - 170) / 160, 0, 1), ciclo = lerp(38, 92, corre) + 48 * solto, apoio = lerp(0.60, 0.30, corre) - 0.10 * solto, cs = Math.cos(d.a), sn = Math.sin(d.a); this.pisou.length = 0;
     if (vel > 3) this.fase += (vel * dt) / ciclo; const F = this.fase, fu = (s) => (((F + (s > 0 ? 0 : 0.5)) % 1) + 1) % 1;
     const chao = (x, y) => { const g = world.floorAt ? world.floorAt(x, y, d.z + 20) : 0; return isFinite(g) ? g : d.z; }, lugar = (s, f) => { const x = d.x + cs * f - sn * s * larg, y = d.y + sn * f + cs * s * larg; return v3(x, chao(x, y), y); };
     if (!this.pes || Math.hypot(this.px - d.x, this.py - d.y) > 90) this.pes = [1, -1].map((s) => ({ s, p: lugar(s, s * 2.5), de: null, a: d.a, u: 1 })); this.px = d.x; this.py = d.y;
@@ -89,9 +89,9 @@ export class CorpoCurupira extends CorpoLenda {
     for (const o of this.pes) {
       const l = o.s > 0 ? 'D' : 'E', s = o.s, f = fu(s), torn = o.p.clone().applyMatrix4(inv), volta = vira(d.a - o.a), solta = vel > 3 && o.u === 1 ? sm(f, apoio * 0.55, apoio) : 0;
       // no fim do apoio o calcanhar, que vai na frente, sobe e a ponta do pé segura o chão
-      const rola = 0.75 * solta + (o.u < 1 && vel > 3 ? 0.95 * Math.sin(Math.PI * Math.min(1, o.u * 1.15 + 0.12)) * (1 - o.u) : 0) + 0.32 * ag; torn.y += P.Pe_E.y + o.alto + 5.2 * Math.sin(rola) * (o.u === 1 ? 1 : 1 - o.u);
+      const rola = (o.rola = lerp(o.rola ?? 0, 0.75 * solta + (o.u < 1 && vel > 3 ? 0.95 * Math.sin(Math.PI * Math.min(1, o.u * 1.15 + 0.12)) * (1 - o.u) : 0) + 0.32 * ag, 1 - Math.exp(-dt * lerp(16, 30, corre)))); torn.y += P.Pe_E.y + o.alto + 5.2 * Math.sin(rola);
       const q2 = this.alcanca('Quadril', `Coxa_${l}`, `Canela_${l}`, `Pe_${l}`, torn, v3(1, 0.1, s * lerp(0.22, 0.75, ag)), qQ);
-      const qp = new Q().setFromAxisAngle(Y, volta + s * (0.16 + 0.3 * ag)).multiply(_q2.setFromAxisAngle(Z, rola)); b[`Pe_${l}`].quaternion.copy(q2).invert().multiply(qp); this.giraOsso(`Dedos_${l}`, 0, 0, -rola * (o.u === 1 ? 0.95 : 0.4));
+      const qp = new Q().setFromAxisAngle(Y, volta + s * (0.16 + 0.3 * ag)).multiply(_q2.setFromAxisAngle(Z, rola)); b[`Pe_${l}`].quaternion.copy(q2).invert().multiply(qp); this.giraOsso(`Dedos_${l}`, 0, 0, -rola * 0.8);
     }
     // ---- cabeça: curiosa e parada no ar, como a de um bicho ----
     this.quando = (this.quando ?? 1) - dt; if (this.quando < 0) { this.quando = 1.2 + Math.random() * 2.6; this.tomba = (Math.random() - 0.5) * 0.7; }

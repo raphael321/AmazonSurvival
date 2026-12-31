@@ -21,6 +21,16 @@ const cam = new THREE.PerspectiveCamera(30, 1, 1, 9000), mundo = { floorAt: () =
 
 const grao = { value: fazGrao() }; cam.layers.enable(2);
 window.estudio = {
+  /** Anda seis segundos e mede, quadro a quadro, o giro mais brusco de cada junta (graus) e quanto o pé apoiado escorrega. */
+  async marcha(quem, veloc) {
+    const L = await fazLenda(quem, cena, '', grao), d = { x: 0, y: 0, z: 0, a: 0, speed: veloc, t: 0, estado: 'parado' }, antes = {}, giro = {}, pe = {}; let foge = 0;
+    for (let i = 0; i < 360; i++) {
+      d.t += 1 / 60; d.x += veloc / 60; L.update(d, mundo, 1 / 60); if (i < 60) continue;
+      for (const n in L.b) { const q = L.b[n].quaternion; if (antes[n]) giro[n] = Math.max(giro[n] || 0, antes[n].angleTo(q) * 57.3); antes[n] = q.clone(); }
+      for (const o of L.pes) { if (o.u === 1 && pe[o.s]?.u === 1) foge = Math.max(foge, Math.hypot(o.p.x - pe[o.s].x, o.p.z - pe[o.s].z)); pe[o.s] = { x: o.p.x, z: o.p.z, u: o.u }; }
+    }
+    L.dispose(); return { foge, giro: Object.entries(giro).sort((a, b) => b[1] - a[1]).slice(0, 5) };
+  },
   /** celulas: { quem, az, el, dist, alvo: [x, lado, alto], t, d: {estado}, noite } */
   async folha(celulas, col, w, h) {
     const lin = Math.ceil(celulas.length / col); r.setSize(col * w, lin * h); r.setScissorTest(true); const nota = [];

@@ -24,7 +24,7 @@ export class CorpoLenda {
 
   /** Dois ossos até o alvo (espaço do modelo). polo = para onde a dobra aponta. Devolve a rotação do último trecho. */
   alcanca(pai, a, b, c, alvo, polo, qPai) {
-    const P = this.P, A = this.onde(a), l1 = P[b].distanceTo(P[a]), l2 = P[c].distanceTo(P[b]), d = v3().subVectors(alvo, A), D = clamp(d.length(), Math.abs(l1 - l2) + 0.5, l1 + l2 - 0.15); d.normalize();
+    const P = this.P, A = this.onde(a), l1 = P[b].distanceTo(P[a]), l2 = P[c].distanceTo(P[b]), d = v3().subVectors(alvo, A), m = 0.09 * (l1 + l2), cheio = l1 + l2 - m, D = Math.max(d.length() > cheio ? cheio + (m - 0.15) * (1 - Math.exp((cheio - d.length()) / m)) : d.length(), Math.abs(l1 - l2) + 0.5); d.normalize(); // perto de esticar de todo, o membro chega aos poucos: sem isso o joelho estala
     const k = clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1), h = l1 * Math.sqrt(1 - k * k), n = v3().copy(polo).addScaledVector(d, -polo.dot(d)).normalize();
     const joelho = v3().copy(A).addScaledVector(d, l1 * k).addScaledVector(n, h), fim = v3().copy(A).addScaledVector(d, D);
     const r1 = v3().subVectors(P[b], P[a]), r2 = v3().subVectors(P[c], P[b]), eixo0 = v3().crossVectors(r1, r2).normalize(), eixo1 = v3().crossVectors(v3().subVectors(joelho, A), v3().subVectors(fim, joelho)).normalize();

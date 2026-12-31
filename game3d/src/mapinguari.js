@@ -106,9 +106,9 @@ export class CorpoMapinguari extends CorpoLenda {
     // ---- pernas ----
     const inv = _m.copy(this.group.matrixWorld).invert().clone(), qQ = this.gira('Quadril');
     for (const o of this.pes) {
-      const l = o.s > 0 ? 'D' : 'E', s = o.s, volta = Math.atan2(Math.sin(d.a - o.a), Math.cos(d.a - o.a)), tornoz = o.p.clone().applyMatrix4(inv), rola = o.u < 1 ? Math.sin(Math.PI * o.u) * 0.5 - sm(o.u, 0.6, 1) * 0.25 : 0; // z do modelo aponta para a direita
+      const l = o.s > 0 ? 'D' : 'E', s = o.s, volta = Math.atan2(Math.sin(d.a - o.a), Math.cos(d.a - o.a)), tornoz = o.p.clone().applyMatrix4(inv), rola = (o.rola = lerp(o.rola || 0, o.u < 1 ? Math.sin(Math.PI * o.u) * 0.5 - sm(o.u, 0.6, 1) * 0.25 : 0, 1 - Math.exp(-dt * 16))); // z do modelo aponta para a direita
       tornoz.y += P['Pe_E'].y + o.alto; tornoz.x -= 5 - 0; if (joelhos > 0.01) tornoz.x -= 12 * joelhos;
-      const calc = vel > 3 && o.u === 1 ? sm((((F + (s > 0 ? 0 : 0.5)) % 1) + 1) % 1, apoio * 0.72, apoio) : 0; tornoz.y += 4.5 * calc; tornoz.x += 3 * calc;
+      const calc = (o.calc = lerp(o.calc || 0, vel > 3 && o.u === 1 ? sm((((F + (s > 0 ? 0 : 0.5)) % 1) + 1) % 1, apoio * 0.66, apoio) : 0, 1 - Math.exp(-dt * 16))); tornoz.y += 4.5 * calc; tornoz.x += 3 * calc;
       const q2 = this.alcanca('Quadril', `Coxa_${l}`, `Canela_${l}`, `Pe_${l}`, tornoz, v3(1, 0.1, s * 0.42), qQ);
       const qp = new Q().setFromAxisAngle(Y, volta - s * 0.14).multiply(_q2.setFromAxisAngle(Z, -rola - 0.42 * calc - 0.7 * joelhos)); b[`Pe_${l}`].quaternion.copy(q2).invert().multiply(qp); b[`Dedos_${l}`].quaternion.setFromAxisAngle(Z, 0.42 * calc + 0.5 * joelhos);
     }

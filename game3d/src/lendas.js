@@ -214,7 +214,7 @@ export class Lendas {
       if (v.t > 2.0 && !v.apitou) { v.apitou = true; this.som.toca('assobio', 0.9, 1, this.lado(d.x, d.y) * 0.8); this.solta(v, 'Você andou contra as pegadas e achou o Curupira. Ele deixou um presente', 0); }
       if (v.t > 3.6 || (v.apitou && dp < 80)) { this.coleta.larga('castanha', 8, d.x + 14, d.y); this.coleta.larga('casca_ipe', 2, d.x - 16, d.y + 12); this.coleta.larga('corda', 2, d.x, d.y - 60); this.foge(v, d); return; }
     } else if (v.fase === 'foge') {
-      d.estado = 'parado'; d.olha = 0; const a = v.rumo + 0.35 * Math.sin(v.t * 2.1); d.anda(dt, a, 330, W, 900);
+      d.estado = 'parado'; d.olha = 0; const a = v.rumo + 0.35 * Math.sin(v.t * 2.1); d.anda(dt, a, 290, W, 900);
       if (v.t > 7 || dp > 1250 || (v.t > 1.5 && dp > 420 && !this.aVista(d.x, d.y, d.z + 45))) { this.mostra('curupira', false); if (v.solto) { v.fase = 'acaba'; v.t = 0; } else { v.fase = 'encanto'; v.t = v.antes || 0; v.vulto = null; v.tVulto = entre(12, 22); } }
     } else if (v.fase === 'acaba') { if (v.t > 6) { this.larga(); return; } }
     if (C.group.visible) C.update(d, W, dt);
