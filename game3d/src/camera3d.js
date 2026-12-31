@@ -54,6 +54,9 @@ export class GameCamera {
     this.pitch = THREE.MathUtils.clamp(this.pitch + dy, -0.35, 1.25);
   }
 
+  /** Câmera por cima do ombro (lado, em unidades): quem está na frente do personagem deixa de ficar atrás das costas dele. */
+  porOmbro(quer, dt) { this.ombro = (this.ombro || 0) + (quer - (this.ombro || 0)) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(this.ombro) < 0.05 && !quer) this.ombro = 0; }
+
   // pancada: empurrão curto que volta sozinho
   tranco(forca) { forca *= this.tremor; if (!(forca > 0)) return; this.vy -= 46 * forca; this.sacode = Math.min(1, (this.sacode || 0) + forca); }
 
@@ -124,7 +127,7 @@ export class GameCamera {
         if (ground(x, y) + 18 > z) { d = Math.max(90, t * 0.85); break; }
       }
       // caverna: a câmera encosta na parede em vez de atravessar a rocha
-      if (this.collide) d = this.collide(this.target, new THREE.Vector3(-f[0] * ch, sh, -f[1] * ch), d);
+      const om = this.ombro || 0; if (this.collide) d = this.collide(om ? new THREE.Vector3(this.target.x - f[1] * om, this.target.y, this.target.z + f[0] * om) : this.target, new THREE.Vector3(-f[0] * ch, sh, -f[1] * ch), d);
       // encosta depressa quando algo tapa a vista e volta devagar: sem isso a câmera pula a cada tronco
       this.dAgora = Math.min(this.dAgora ?? d, this.dist * 1.2);
       this.dAgora += (d - this.dAgora) * (1 - Math.exp(-dt * (d < this.dAgora ? (this.duro ? 1e3 : 12) : 2.2)));
@@ -133,9 +136,9 @@ export class GameCamera {
       const g = ground(pos.x, pos.z) + 22;
       if (pos.y < g) pos.y = g;
       this.base = (this.base || cam.position.clone()).lerp(pos, 1 - Math.exp(-dt * 18));
-      const b = this.bal || { x: 0, y: 0, r: 0 }, lx = -f[1] * b.x, lz = f[0] * b.x;
-      cam.position.set(this.base.x + lx, this.base.y + b.y, this.base.z + lz);
-      cam.lookAt(this.target.x + lx * 0.6, this.target.y + 10 + b.y * 0.6, this.target.z + lz * 0.6);
+      const b = this.bal || { x: 0, y: 0, r: 0 }, o = this.ombro || 0, lx = -f[1] * (b.x + o), lz = f[0] * (b.x + o), mx = -f[1] * (b.x * 0.6 + o), mz = f[0] * (b.x * 0.6 + o);
+      cam.position.set(this.base.x + lx, o ? Math.max(this.base.y + b.y, ground(this.base.x + lx, this.base.z + lz) + 20) : this.base.y + b.y, this.base.z + lz);
+      cam.lookAt(this.target.x + mx, this.target.y + 10 + b.y * 0.6, this.target.z + mz);
       cam.rotateZ(b.r);
     } else {
       const p = THREE.MathUtils.degToRad(this.tactical.pitch), D = this.tactical.dist;

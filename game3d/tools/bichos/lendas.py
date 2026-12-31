@@ -419,6 +419,46 @@ def recorta_malha(V, F, C, fica):
     return V[usa].copy(), novo[f], C[usa].copy()
 
 
+def afina(V, F, C):
+    """Divide cada triângulo em quatro; o ponto novo sobe até a curva que as normais das pontas pedem (Phong), sem quina."""
+    N = normais(V, F); E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); u, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.reshape(3, -1) + len(V)
+    a, b = V[u[:, 0]], V[u[:, 1]]; m = (a + b) / 2; na, nb = N[u[:, 0]], N[u[:, 1]]
+    pa, pb = m - na * np.sum((m - a) * na, 1, keepdims=True), m - nb * np.sum((m - b) * nb, 1, keepdims=True); m = m * 0.35 + (pa + pb) / 2 * 0.65
+    ab, bc, ca = inv; F2 = np.concatenate([np.stack(t, 1) for t in ((F[:, 0], ab, ca), (F[:, 1], bc, ab), (F[:, 2], ca, bc), (ab, bc, ca))])
+    return np.concatenate([V, m]), F2, np.concatenate([C, (C[u[:, 0]] + C[u[:, 1]]) / 2])
+
+
+def envelhece(a, f, olhos):
+    """Um velho da mata: o osso aparece, a pele cai e dobra. a em metros, no lugar da cabeça do corpo do jogo. Devolve a pele nova e quanto cada ponto está no fundo de uma dobra."""
+    x, y, z = a[:, 0].copy(), np.abs(a[:, 1]), a[:, 2].copy(); lado = np.sign(a[:, 1]); N = normais(a, f); face = suave(0.055, 0.095, x); g = lambda q, l: np.exp(-(q / l) ** 2)
+    ez, ey = np.mean([e[2] for e in olhos]), np.mean([abs(e[1]) for e in olhos]); torto = 0.0012 * np.sin(a[:, 1] * 95 + 1.3)  # nenhum rosto é igual dos dois lados
+    sobe, sulco = np.zeros(len(a)), np.zeros(len(a))
+    def dobra(k, fundo, beira=0.0, onde=1.0):  # k: distância à linha, em larguras; a pele se junta de um lado (beira) e afunda na linha
+        nonlocal sobe, sulco
+        v = np.exp(-k ** 2) * onde * face; sobe -= fundo * v; sulco = np.maximum(sulco, v * min(1, fundo / 0.0018)); sobe += beira * np.exp(-((k - 1.9) / 1.2) ** 2) * onde * face
+    # testa: três rugas fundas, desencontradas, e as duas do cenho
+    for zt, fundo, q in ((1.7055, 0.0016, 0.7), (1.7125, 0.0019, 2.1), (1.7195, 0.0015, 4.0)):
+        dobra((z - zt - 0.0022 * np.sin(a[:, 1] * 75 + q) + 0.10 * np.maximum(0, y - 0.022)) / 0.0019, fundo, 0.0009, suave(0.050, 0.034, y))
+    dobra((y - 0.0075 - 0.25 * np.maximum(0, z - 1.694)) / 0.0021, 0.0022, 0.0012, suave(1.679, 1.686, z) * suave(1.707, 1.700, z)); dobra((z - 1.6815) / 0.0018, 0.0015, 0.0006, suave(0.013, 0.008, y))
+    # olho: bolsa embaixo, pálpebra de cima caída no canto de fora, pés de galinha
+    q = np.hypot((y - ey) * 0.80, z - ez + 0.002); baixo = suave(0.000, -0.008, z - ez); sobe += 0.0026 * g(q - 0.0165, 0.0042) * baixo * face; dobra((q - 0.0225) / 0.0020, 0.0022, 0.0, baixo); dobra((q - 0.0290 - 0.10 * (y - ey)) / 0.0021, 0.0011, 0.0, baixo * suave(ey - 0.012, ey, y))
+    cai = g(z - ez - 0.0135, 0.0070) * suave(ey - 0.004, ey + 0.016, y) * suave(ey + 0.034, ey + 0.022, y) * face; a[:, 2] -= 0.0050 * cai; sobe += 0.0018 * cai
+    for k in (-1.1, -0.3, 0.5, 1.2):
+        dobra((z - ez + 0.001 - k * 0.0052 - k * (y - ey - 0.018) * 0.50) / 0.0014, 0.0012, 0.0004, suave(ey + 0.0185, ey + 0.022, y) * suave(ey + 0.036, ey + 0.028, y))
+    # osso da face alto, bochecha funda, têmpora funda
+    sobe += 0.0042 * g(y - 0.052, 0.013) * g(z - 1.6535, 0.0085) * face; sobe -= 0.0088 * g(y - 0.0475, 0.0125) * g(z - 1.6215, 0.0150) * suave(0.03, 0.07, x); sobe -= 0.0050 * g(y - 0.064, 0.012) * g(z - 1.7000, 0.014)
+    # do nariz ao canto da boca, e do canto da boca ao queixo; a pele pesa para fora da dobra
+    dobra(((y + torto - 0.0215) - (1.6385 - z) * 0.44) / 0.0026, 0.0034, 0.0024, suave(1.590, 1.600, z) * suave(1.643, 1.635, z)); dobra(((y + torto - 0.0300) - (1.598 - z) * 0.16) / 0.0022, 0.0026, 0.0016, suave(1.568, 1.576, z) * suave(1.601, 1.596, z))
+    dobra((y + torto - 0.0440 - (1.632 - z) * 0.25) / 0.0021, 0.0013, 0.0006, suave(1.594, 1.604, z) * suave(1.640, 1.628, z))
+    # boca murcha: lábio fino, para dentro, com risquinhos em volta; queixo pontudo e papada
+    boca = g(z - 1.6055, 0.0105) * suave(0.034, 0.022, y) * suave(0.10, 0.125, x); a[:, 0] -= 0.0052 * boca; a[:, 2] += (1.6055 - z) * 0.34 * g(z - 1.6055, 0.0090) * suave(0.034, 0.024, y) * face
+    dobra(np.sin(a[:, 1] * 720 + 0.6) * 1.6 + 1.6, 0.0008, 0.0, np.maximum(g(z - 1.6215, 0.0045), 0.8 * g(z - 1.5895, 0.0035)) * suave(0.024, 0.017, y))
+    sobe += 0.0046 * g(z - 1.5745, 0.0085) * suave(0.022, 0.006, y) * face; dobra((z - 1.5865 - 6.0 * y ** 2) / 0.0024, 0.0020, 0.0, suave(0.022, 0.012, y)); pap = g(y - 0.046, 0.013) * g(z - 1.5820, 0.012) * suave(0.03, 0.06, x); sobe += 0.0042 * pap; a[:, 2] -= 0.0040 * pap
+    # nariz que cresceu a vida toda: ponta caída, dorso ossudo
+    pn = suave(0.135, 0.155, x) * suave(0.022, 0.010, y) * suave(1.635, 1.645, z); a[:, 2] -= 0.0050 * pn; a[:, 0] += 0.0030 * pn; sobe += 0.0022 * g(z - 1.6695, 0.0050) * suave(0.010, 0.003, y) * face
+    return a + N * sobe[:, None], np.clip(sulco, 0, 1)
+
+
 def curupira():
     Vg, Fg, Cg, osso = gente()
     PELE = np.array([0.088, 0.034, 0.014])  # barro escuro
@@ -449,20 +489,23 @@ def curupira():
     # orelha comprida, de ponta para cima e para trás
     oy = np.abs(a[:, 1]); orel = suave(0.071, 0.083, oy) * suave(1.60, 1.63, a[:, 2]) * suave(0.055, 0.02, a[:, 0]); alto = suave(1.640, 1.700, a[:, 2])
     a[:, 2] += orel * alto * 0.040; a[:, 0] -= orel * alto * 0.022; a[:, 1] += np.sign(a[:, 1]) * orel * (0.016 + 0.050 * alto)
+    print('cabeça:', len(a), 'pontos,', len(f), 'triângulos; olho', olhos[0].round(4), 'nariz', a[np.argmax(a[:, 0])].round(4))
+    a, f, c = afina(*afina(a, f, np.column_stack([c, orel]))[:3]); c, orel = c[:, :3], c[:, 3]; a, sulco = envelhece(a, f, olhos)
     v = (a - piv) * K + CP['Cabeca'] + (0.4, 0, 1.0)
     # cor: barro, mais escuro em volta do olho, com a pele áspera e manchada
     lum = c.mean(1, keepdims=True) / 0.20; cor = PELE * (0.45 * lum + 0.55 * c / np.array([0.40, 0.185, 0.095]))
     nn1, nn2 = ruido(v, 0.8, 3.0), ruido(v, 2.6, 8.0); cor *= (1 + 0.16 * nn1 + 0.12 * nn2)[:, None]
     org = (v - CP['Cabeca'] - (0.4, 0, 1.0)) / K + piv
     perto = np.min([np.linalg.norm((org - e - (0.012, 0, 0)) * (0.7, 0.8, 1.15), axis=1) for e in olhos], axis=0); C = np.concatenate([cor * 1.35, np.zeros((len(v), 1))], 1)
-    ruga = lambda q, l: np.exp(-(q / l) ** 2)  # os anos: testa, pé de galinha e o vinco do nariz à boca
-    rx, ry, rz = org[:, 0], np.abs(org[:, 1]), org[:, 2]; anos = sum(ruga(rz - zt - 0.004 * np.sin(ry * 70 + zt * 900), 0.0016) for zt in (1.709, 1.7165, 1.724)) * suave(0.048, 0.030, ry)
-    anos = anos + ruga((ry - 0.021) - (1.637 - rz) * 0.42, 0.0024) * suave(1.594, 1.602, rz) * suave(1.641, 1.634, rz) * 1.2
-    anos = anos + sum(ruga(rz - 1.679 - k * (ry - 0.045) * 0.55, 0.0015) for k in (-1, 0, 1)) * suave(0.046, 0.050, ry) * suave(0.066, 0.060, ry)
-    mistura(C, (0.020, 0.009, 0.006), np.clip(anos, 0, 1) * suave(0.07, 0.11, rx) * 0.62)
+    rx, ry, rz = org[:, 0], np.abs(org[:, 1]), org[:, 2]; alto = suave(-0.2, 0.9, nn1) * suave(0.08, 0.12, rx)
+    mistura(C, (0.150, 0.072, 0.036), alto * 0.35); mancha = suave(0.55, 0.85, ruido(v, 1.7, 21.0)) * suave(0.04, 0.09, rx); mistura(C, (0.030, 0.012, 0.007), mancha * 0.55)  # pele gasta, com manchas da idade
+    mistura(C, (0.016, 0.007, 0.005), sulco * 0.80)
     mistura(C, (0.022, 0.010, 0.007), suave(0.034, 0.015, perto) * 0.8); mistura(C, (0.060, 0.022, 0.014), np.exp(-((org[:, 2] - 1.605) / 0.009) ** 2) * suave(0.125, 0.14, org[:, 0]) * suave(0.030, 0.020, np.abs(org[:, 1])) * 0.6)
     linha = 1.722 - 0.80 * (0.14 - org[:, 0]); dentro = suave(-0.026, 0.020, org[:, 2] - linha + 0.006 * nn1) * (1 - orel)  # onde nasce o cabelo
     nuca = suave(1.575, 1.545, org[:, 2]); C[:, 3] = dentro; mistura(C, (0.030, 0.010, 0.006), dentro); mistura(C, (0.070, 0.022, 0.008), nuca); C[:, 3] = np.maximum(dentro, 0.4 * nuca)
+    # onde nascem a sobrancelha e a barba rala, brancas: o alfa baixo diz a curupira.js que ali é pelo de velho
+    sobra = np.exp(-((rz - 1.6955 - 0.10 * (ry - 0.03)) / 0.0048) ** 2) * suave(0.010, 0.016, ry) * suave(0.058, 0.050, ry) * suave(0.07, 0.10, rx); barba = suave(1.582, 1.576, rz) * suave(1.553, 1.560, rz) * suave(0.022, 0.014, ry) * suave(0.095, 0.115, rx)
+    C[:, 3] = np.where(np.maximum(sobra, barba) > 0.3, 0.03, C[:, 3])
     Wc = np.zeros((len(v), len(COSSOS))); kp = suave(1.535, 1.585, org[:, 2]); Wc[:, CIX['Cabeca']] = kp; Wc[:, CIX['Pescoco']] = 1 - kp
     pecas.append(peca(v, f, C, Wc))
     # ---- mãos ----
@@ -479,7 +522,7 @@ def curupira():
         pecas.append(peca(v, f, C, rigido(len(v), COSSOS, f'Mao_{l}')))
     print('olhos:', [((e - piv) * K + CP['Cabeca'] + (0.4, 0, 1.0)).round(2).tolist() for e in olhos], 'raio', 0.0145 * K * 1.12)
     glb(f'{TMP}/bicho-curupira.glb', [('curupira', {'aspero': 0.62}, pecas[0]), ('rosto', {'aspero': 0.55}, junta(pecas[1:])), ('unha', {'aspero': 0.45}, junta(duro))], COSSOS)
-    fecha('bicho-curupira', 0.42, 0.0004)
+    fecha('bicho-curupira', 0.27, 0.0005)
 
 
 

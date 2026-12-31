@@ -337,7 +337,7 @@ void folhaLarga(vec2 uv, vec3 cor, float tom, inout vec4 c) {
 function vento(m, { folha = false, cor3 = false, fade = false, rigido = false, musgo = false, larga = false, regia = false, mole = 1 } = {}) {
   const solta = rigido && !m.normalMap && !!m.map; // pedra sem mapa próprio: relevo de rocha projetado do mundo
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, windUniforms, { uNivel: RIO.u }, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, queimaUniforms, { uMole: { value: mole }, uVista: VISTA.uVista, uCascos: VISTA.uCascos, uCascosZ: VISTA.uCascosZ }, { tNR: { value: CHAO_NR } });
+    Object.assign(sh.uniforms, windUniforms, { uNivel: RIO.u }, rastroUniforms, regia ? regiaUniforms : {}, uniformesReflexo, queimaUniforms, { uMole: { value: mole }, uVista: VISTA.uVista, uLenda: VISTA.uLenda, uCascos: VISTA.uCascos, uCascosZ: VISTA.uCascosZ }, { tNR: { value: CHAO_NR } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vQm;' + QUEIMA_GLSL + WIND_GLSL + RASTRO_GLSL + CURVA_GLSL + (regia ? REGIA_GLSL : '') + '\nuniform float uChuva, uMole;\nattribute vec3 aHaste, aMeio, aRumo;\nattribute vec2 aPega;\nvarying vec3 vTom;\nvarying float vCamD, vPe;\nvarying vec3 vNW, vPW;')
       .replace('#include <project_vertex>', /* glsl */ `

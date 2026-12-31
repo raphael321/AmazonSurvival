@@ -8,7 +8,8 @@ import { mexeMechas } from './mechas.js';
 import { mochila } from './itens.js';
 import { deita } from './catados.js';
 import { marcasPostas } from './pegadas.js';
-import { rochaEntre } from './rocha-bicho.js';
+import { malhaEntre, rochaEntre } from './rocha-bicho.js';
+import { VISTA } from './vista.js';
 
 // As lendas da mata como encontros raros. Nenhuma morre: cada uma tem um motivo para vir, um aviso antes e um jeito de
 // se resolver que sai da tradição (fontes em docs/04-bestiario.md). Uma de cada vez, nunca dentro da caverna.
@@ -23,7 +24,7 @@ const M = 48, { clamp, smoothstep: sm } = THREE.MathUtils, dif = (a, b) => Math.
 export const LENDAS = {
   curupira: { arvore: 10, bicho: { cutia: 6, paca: 6, onca: 12, amazon: 14 }, fogo: 0.25, perdoa: 40, limite: 100, avisa: 60, dura: 210, folga: 30 }, // perdoa: dívida que some por dia
   boitata: { celulas: 25, folga: 20, come: 95, caca: 70, veloc: 200, queima: 12, toques: 3, cega: 1.9 },
-  mapinguari: { dia: 2, folga: 72, chance: 1 / 300, longe: 1500, vida: 170, anda: 80, apressa: 125, desiste: 170, garra: 26, grito: 430, entre: [6.5, 9] },
+  mapinguari: { dia: 2, folga: 72, chance: 1 / 300, longe: 1500, vida: 170, anda: 80, apressa: 125, desiste: 170, garra: 26, grito: 310, entre: [6.5, 9] },
 };
 const FICHA = {
   mapinguari: { nome: 'Mapinguari', desvia: true, turn: 1.5, length: 130, run: 125, walk: 80, bodyW: 34, bodyH: 110, habitat: 'mata' },
@@ -37,9 +38,9 @@ class Andante extends Dino {
     super(FICHA[quem], x, y, world); this.kind = quem; this.lenda = true; this.scale = 1; this.bodyR = this.sp.bodyW; this.corpo = corpo; this.body = { bones: corpo.b }; this.estado = 'parado'; this.te = 0; this.t = 0;
   }
   okGround(world, x, y) { if (this.voa) return true; const e = this.state; this.state = 'flee'; const r = super.okGround(world, x, y); this.state = e; return r; } // o fogo não segura nenhuma delas
-  /** Anda para o rumo dado e resolve troncos e pedras. */
-  anda(dt, rumo, veloc, world, acel = 260) {
-    if (rumo === null || !(veloc > 0)) this.want = 0; else this.steer(dt, rumo, veloc, world);
+  /** Anda para o rumo dado e resolve troncos e pedras. reto: vai direto, sem contornar tronco (de perto, contornar virava o corpo para longe de quem ele ataca). */
+  anda(dt, rumo, veloc, world, acel = 260, reto = false) {
+    if (rumo === null || !(veloc > 0)) this.want = 0; else if (reto) { this.a += clamp(dif(this.a, rumo), -2.6 * dt, 2.6 * dt); this.want = veloc; } else this.steer(dt, rumo, veloc, world);
     this.speed += clamp(this.want - this.speed, -acel * 1.6 * dt, acel * dt);
     const f = this.sp.swim ? 1 : clamp(1 - Math.max(0, world.field.H(this.x + Math.cos(this.a) * 20, this.y + Math.sin(this.a) * 20) - world.field.H(this.x, this.y)) / 40, 0.35, 1), p = this.speed * f * dt, ax = this.x, ay = this.y;
     this.x += Math.cos(this.a) * p; this.y += Math.sin(this.a) * p;
@@ -132,6 +133,13 @@ export class Lendas {
   larga() {
     const v = this.vem; if (!v) return; this.conta.livre[v.quem] = this.horas + LENDAS[v.quem].folga * entre(0.8, 1.4); this.vem = null; this.esconde(); if (v.quem === 'curupira') marcasPostas([]); this.incendio.luzes.length = 0; this.incendio.corpoAceso = null; this.som.cobra?.(0, 0);
   }
+  /** A mata se curva entre a câmera e o Mapinguari (uLenda, em vista.js): um pouco quando ele chega perto, toda quando se ergue para gritar. */
+  abreMata(dt) {
+    const v = this.vem, A = VISTA.uLenda.value, d = v?.quem === 'mapinguari' ? v.d : null; let quer = 0;
+    if (d && v.fase !== 'longe') { const c = this.camera.position, dc = Math.hypot(d.x - c.x, d.y - c.z); quer = v.fase === 'vai' ? 0 : (v.fase === 'caca' ? 0.75 : 1) * (1 - sm(dc, 900, 1200)); A.set(d.x, d.z + 72, d.y, A.w); }
+    A.w += (quer - A.w) * (1 - Math.exp(-dt * (v?.fase === 'grito' ? 5 : 2))); if (A.w < 0.004 && !quer) A.w = 0;
+    this.zoom = v?.quem === 'mapinguari' && v.fase === 'grito' ? 1 : 0; this.ombro = quer > 0.05 ? 58 : 0; // a câmera sai de trás do personagem, que tapava o bicho inteiro (main.js)
+  }
   /** Parede, porta fechada ou pedra entre ele e quem joga: o golpe não passa, como o dos bichos. */
   tapado(d, x = d.x, y = d.y, z = (d.z || 0) + 60) { const p = this.player, w = this.world; return !!w.parede?.(p, { x, y, z: z - 30 }) || rochaEntre(w, [p.x, p.y, (p.z || 0) + 55], [x, y, z]); }
   mostra(quem, sim) { const c = this.corpos[quem]; if (c.group.visible !== sim) { c.group.visible = sim; c.pes = c.rastro = null; if (c.chamas) c.chamas.visible = sim; } }
@@ -151,7 +159,7 @@ export class Lendas {
       else if (v.quem === 'boitata') { this.boitata(v, dt); quieto = v.fase === 'caca' ? 0.9 : 0.6; }
       else { this.mapinguari(v, dt); quieto = v.fase === 'vai' ? 0.4 : 1; if (v.d) tonto = v.fase === 'vai' ? 0 : sm(1100 - Math.hypot(v.d.x - p.x, v.d.y - p.y), 0, 900); }
     }
-    const vai = (n, a, r) => { this[n] += (a - this[n]) * (1 - Math.exp(-dt * r)); };
+    this.abreMata(dt); const vai = (n, a, r) => { this[n] += (a - this[n]) * (1 - Math.exp(-dt * r)); };
     vai('quieto', quieto, 0.8); vai('tonto', tonto, 0.7); CLIMA.encanto = encanto ? 0.95 : 0; this.mapa.perdido = clamp((this.mapa.perdido || 0) + (encanto ? dt / 4 : -dt / 3), 0, 1);
     // cegueira: sobe olhando nos olhos do Boitatá; cega de vez, passa em seis segundos
     if (this.cega > 0) { this.cega -= dt; this.cegueira = Math.min(1, this.cega / 3.2); } else if (!v || v.quem !== 'boitata') this.cegueira = Math.max(0, this.cegueira - dt * 0.8);
@@ -232,9 +240,9 @@ export class Lendas {
   poeEm(d, x, y) { d.x = x; d.y = y; d.z = this.world.field.H(x, y); d.speed = d.want = 0; d.voa = false; const C = d.corpo; C.pes = null; }
   pertoDe([x, y], rumo, r0, r1) { const f = this.world.field; for (let k = 0; k < 60; k++) { const a = rumo + (Math.random() - 0.5) * (1.6 + k * 0.08), r = entre(r0, r1), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r; if (f.A(X, Y) > 6 && f.slope(X, Y) < 0.8 && !solidos(this.world, X, Y, f.H(X, Y), 16).length && !(k < 40 && this.aVista(X, Y, f.H(X, Y) + 45))) return [X, Y]; } return null; }
   /** O ponto está na tela e sem tronco grosso no caminho? */
-  aVista(x, y, z) {
-    const c = this.camera.position, o = this.camera.getWorldDirection(_v), dx = x - c.x, dy = y - c.z, dz = z - c.y, l = Math.hypot(dx, dy, dz) || 1; if ((dx * o.x + dy * o.z + dz * o.y) / l < 0.72) return false;
-    const h = Math.hypot(dx, dy) || 1, ux = dx / h, uy = dy / h; for (const q of this.world.streamer.propsNear((x + c.x) / 2, (y + c.z) / 2, h / 2 + 40)) { if (!(q.collider > 12) || (q.kind !== 'tree' && q.kind !== 'cliff') || this.world.cut.has(q.id)) continue; const ex = q.x - c.x, ey = q.y - c.z, k = ex * ux + ey * uy; if (k > 20 && k < h - 20 && Math.abs(ex * uy - ey * ux) < (q.kind === 'cliff' ? q.foot * 0.7 : q.collider * 0.7)) return false; }
+  aVista(x, y, z, { folga = 0, olhando = true } = {}) {
+    const c = this.camera.position, o = this.camera.getWorldDirection(_v), dx = x - c.x, dy = y - c.z, dz = z - c.y, l = Math.hypot(dx, dy, dz) || 1; if (olhando && (dx * o.x + dy * o.z + dz * o.y) / l < 0.72) return false;
+    const h = Math.hypot(dx, dy) || 1, ux = dx / h, uy = dy / h; for (const q of this.world.streamer.propsNear((x + c.x) / 2, (y + c.z) / 2, h / 2 + 40)) { if (!(q.collider > (folga ? 3 : 12)) || (q.kind !== 'tree' && q.kind !== 'cliff') || this.world.cut.has(q.id)) continue; const ex = q.x - c.x, ey = q.y - c.z, k = ex * ux + ey * uy; if (k > 20 && k < h - 20 && Math.abs(ex * uy - ey * ux) < (q.kind === 'cliff' ? q.foot * 0.7 : q.collider * 0.7) + folga) return false; }
     for (let k = 0.15; k < 0.95; k += 0.1) if (this.world.field.H(c.x + dx * k, c.z + dy * k) > c.y + dz * k + 8) return false; return true;
   }
 
@@ -318,15 +326,22 @@ export class Lendas {
       v.cansa = (v.cansa || 0) + dt * (dp > 900 ? 6 : 1); // quem abre distância cansa ele depressa
       if (dp > 2300 || v.cansa > K.desiste || abrigo || v.parou > 10) { v.fase = 'vai'; v.t = 0; this.avisa(abrigo ? 'O Mapinguari rodeou a cerca e voltou para a mata' : agua ? 'O Mapinguari não entra na água. Ele desistiu' : 'O Mapinguari ficou para trás', '#9fd16b', 5); return; }
       const parado = agua && !d.okGround(W, d.x + Math.cos(rumo) * 90, d.y + Math.sin(rumo) * 90) || (alto && dp < 260); v.parou = parado ? (v.parou || 0) + dt : 0;
-      d.estado = 'parado'; if (parado) { d.anda(dt, null, 0, W); d.a += clamp(dif(d.a, rumo), -1.3 * dt, 1.3 * dt); } else d.anda(dt, rumo, dp > 520 ? K.apressa : K.anda, W);
+      // só grita onde a boca aparece: com um tronco na frente, anda de lado até sair de trás dele
+      const quer = v.proximo <= 0 && dp < K.grito * 1.15 && dp > 100 && !parado; let passo = rumo;
+      if (quer) {
+        const c = this.camera.position, olho = [c.x, c.z, c.y], livre = (x, y) => { const h = W.field.H(x, y); return this.aVista(x, y, h + 72, { folga: 20, olhando: false }) && !malhaEntre(W, olho, [x, y, h + 84]) && !malhaEntre(W, olho, [x, y, h + 58]); };
+        if ((v.tMira = (v.tMira || 0) - dt) <= 0) { v.tMira = 0.25; v.mira = livre(d.x, d.y); if (!v.mira && !v.ladeia) { const n = rumo + Math.PI / 2; v.ladeia = Math.random() < 0.5 ? 1 : -1; for (const l of [60, 110, 170]) { const s = [v.ladeia, -v.ladeia].find((s) => livre(d.x + Math.cos(n) * l * s, d.y + Math.sin(n) * l * s)); if (s) { v.ladeia = s; break; } } } }
+        v.procura = v.mira ? v.procura || 0 : (v.procura || 0) + dt; if (v.procura > 6) v.mira = true; if (!v.mira) passo = rumo + 1.25 * v.ladeia;
+      }
+      d.estado = 'parado'; if (parado) { d.anda(dt, null, 0, W); d.a += clamp(dif(d.a, rumo), -1.3 * dt, 1.3 * dt); } else d.anda(dt, passo, dp > 520 ? K.apressa : K.anda, W, 260, dp < 150 && passo === rumo);
       if (dp < 112 && frente < 0.7 && v.cd <= 0 && !alto) { v.fase = 'golpe'; v.t = 0; v.bateu = false; d.lado = dif(d.a, rumo) > 0 ? 1 : -1; }
-      else if (v.proximo <= 0 && dp < K.grito * 1.15 && dp > 100 && frente < 0.5) { v.fase = 'grito'; v.t = 0; v.gritou = v.berrou = false; }
+      else if (quer && v.mira && frente < 0.5) { v.fase = 'grito'; v.t = 0; v.ladeia = v.procura = v.tMira = 0; v.mira = false; v.gritou = v.berrou = false; }
     } else if (f === 'grito') {
-      d.anda(dt, null, 0, W); d.a += clamp(dif(d.a, rumo), -0.8 * dt, 0.8 * dt); d.estado = 'grito'; d.te = v.t; if (!v.berrou) { v.berrou = true; this.soa('berro', 1, d.x, d.y, 3200); if (!v.dicaBoca) { v.dicaBoca = true; this.avisa('Ele se ergue para gritar: a boca da barriga se abre!', '#f2c14e', 3.5); } }
-      const g = sm(v.t, TEMPO.abre - 0.1, TEMPO.abre + 0.15) * (1 - sm(v.t, TEMPO.fecha - 0.3, TEMPO.fecha + 0.5)); if (g > 0) { const k = g * sm(K.grito - dp, 0, 200); this.ritmo = 1 - 0.55 * k; if (Math.random() < dt * 14) this.tranco(0.22 * k); }
+      d.anda(dt, null, 0, W); d.a += clamp(dif(d.a, rumo), -0.8 * dt, 0.8 * dt); d.estado = 'grito'; d.te = v.t; if (!v.berrou) { v.berrou = true; this.soa('berro', 1, d.x, d.y, 3200); }
+      const g = sm(v.t, TEMPO.abre - 0.1, TEMPO.abre + 0.15) * (1 - sm(v.t, TEMPO.fecha - 0.3, TEMPO.fecha + 0.5)); if (g > 0) { const k = g * sm(K.grito * 1.3 - dp, 0, 160); this.ritmo = 1 - 0.55 * k; if (Math.random() < dt * 14) this.tranco(0.22 * k); }
       if (v.t > TEMPO.grito) { v.fase = 'caca'; v.t = 0; v.proximo = entre(...K.entre); d.estado = 'parado'; v.cd = Math.max(v.cd, 0.4); }
     } else if (f === 'golpe') {
-      d.estado = 'golpe'; d.te = v.t; d.anda(dt, v.t < 0.7 ? rumo : null, 40, W); if (!v.zuniu && v.t > 0.66) { v.zuniu = true; this.soa('vento', 0.9, d.x, d.y, 900, 0.6); this.soa('bufo', 0.6, d.x, d.y, 1200); }
+      d.estado = 'golpe'; d.te = v.t; d.anda(dt, v.t < 0.7 ? rumo : null, dp > 62 ? 40 : 1, W, 260, true); if (!v.zuniu && v.t > 0.66) { v.zuniu = true; this.soa('vento', 0.9, d.x, d.y, 900, 0.6); this.soa('bufo', 0.6, d.x, d.y, 1200); }
       if (!v.bateu && v.t > TEMPO.toca) { v.bateu = true; if (dp < 128 && frente < 0.95 && !alto && !this.tapado(d)) this.feriu(K.garra, 'Mapinguari', dx / (dp || 1), dy / (dp || 1), 1.3); }
       if (v.t > TEMPO.golpe) { v.fase = 'caca'; v.t = 0; v.zuniu = false; v.cd = 1.1; d.estado = 'parado'; }
     } else if (f === 'cai') {
