@@ -1,11 +1,11 @@
-// A arma atravessa o corpo? node tools/estudio/arma.mjs [m|f] [--so=corrida] [--tudo]
+// A arma atravessa o corpo? node tools/estudio/arma.mjs [m|f] [--so=corrida] [--tudo] [--baixo=0.5]
 // Aproxima o corpo por cápsulas (uma por osso, com o raio medido na malha) e mede, quadro a quadro, quanto a lâmina
 // entra em cada uma. O braço que segura a arma não conta. Fora do golpe, mede também quanto a arma
 // gira de um quadro para o outro. Sai com erro se passar de TETO centímetros ou de TRANCO graus por quadro (60 por segundo).
 import { abre, modelo } from './cru.mjs';
 
-const M = await abre("export { PersonMesh } from './pessoa3d.js'; export { GOLPES, ARREMESSO } from './golpes.js';"), { THREE, PersonMesh } = M, V = THREE.Vector3;
-const METRO = 48, TETO = 1.5, TRANCO = 25, so = process.argv.find((a) => a.startsWith('--so='))?.slice(5), tudo = process.argv.includes('--tudo');
+const M = await abre("export { PersonMesh } from './pessoa3d.js'; export { GOLPES, ARREMESSO, golpeBaixo } from './golpes.js';"), { THREE, PersonMesh } = M, V = THREE.Vector3;
+const METRO = 48, TETO = 1.5, TRANCO = 25, so = process.argv.find((a) => a.startsWith('--so='))?.slice(5), tudo = process.argv.includes('--tudo'), BAIXO = +(process.argv.find((a) => a.startsWith('--baixo='))?.slice(8) || 0); // --baixo=0.5: os golpes mirados num bicho com o meio do corpo a 0,5 m
 const PARTES = [['Hips', 'Spine1', 'quadril'], ['Spine1', 'Neck', 'peito'], ['Neck', 'Head', 'pescoço'], ['Head', null, 'cabeça'],
   ...['Left', 'Right'].flatMap((L) => [[L + 'UpLeg', L + 'Leg', 'coxa'], [L + 'Leg', L + 'Foot', 'canela']]), ['LeftArm', 'LeftForeArm', 'braço esq.'], ['LeftForeArm', 'LeftHand', 'antebraço esq.'], ['LeftHand', null, 'mão esq.']];
 const COMP = { tocha: [-0.1, 0.5], facao: [-0.07, 0.57], machado: [-0.12, 0.62], picareta: [-0.12, 0.6], espada: [-0.13, 0.82], arco: [-0.75, 0.75], lanca: [-0.62, 1.38] }; // trecho da arma no eixo do cabo (m)
@@ -39,7 +39,7 @@ const _l = new THREE.Line3(), _q = new V(), _p = new V();
 function dist(a, b, c, d) { let m = 1e9; _l.set(c, d); const ponto = c.distanceToSquared(d) < 1e-6; for (let i = 0; i <= 12; i++) { _p.lerpVectors(a, b, i / 12); m = Math.min(m, ponto ? c.distanceTo(_p) : _l.closestPointToPoint(_p, true, _q).distanceTo(_p)); } return m; }
 
 const perto = (t, a) => Math.abs(t - a) < 1 / 121, golpe = (P, p, t) => { // todos os golpes da arma em seguida, emendados e com um respiro no fim
-  if (t < 1) { P.fila = [...M.GOLPES[p.weapon], ...(p.weapon === 'lanca' ? [M.ARREMESSO] : []), null, M.GOLPES[p.weapon][0]]; p.attack = null; return; }
+  if (t < 1) { P.fila = [...M.GOLPES[p.weapon].map((g) => (BAIXO ? M.golpeBaixo(g, p.weapon, BAIXO) : g)), ...(p.weapon === 'lanca' ? [M.ARREMESSO] : []), null, M.GOLPES[p.weapon][0]]; p.attack = null; return; }
   if (p.attack && (p.attack.t += 1 / 60) > (P.fila[0] ? p.attack.golpe.solta : p.attack.golpe.dura)) p.attack = null;
   if (!p.attack && P.fila.length) { const g = P.fila.shift(); if (g) p.attack = { t: 0, golpe: g }; }
 };

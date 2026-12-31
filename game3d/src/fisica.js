@@ -9,7 +9,7 @@ import { monta } from './tombo.js';
 // entra como um corpo que empurra o que está solto.
 // Nada disso existe enquanto nada cai: o chão, os troncos e as pedras viram corpos em ladrilhos de 16 m só em volta
 // do que se move, e o que para sai da conta e volta a ser peça comum do mundo. Em metros; o jogo usa 48 por metro.
-const M = 48, PASSO = 1 / 60, G = 11, LADO = 16, CELULAS = 24;
+const M = 48, PASSO = 1 / 60, G = 11, LADO = 16, CELULAS = 24, RANGER = 1.75;
 export const CHAO = 1, SOLTO = 2, GENTE = 4, BICHO = 8, ESQ = 16, DIR = 32, TORA = 64;
 /** quem sou, em quem bato */
 export const grupo = (sou, bato) => ((sou << 16) | bato) >>> 0;
@@ -157,7 +157,7 @@ export class Fisica {
     // a dobradiça fica na altura do corte: rente ao chão, o tronco deitado nascia enterrado e era cuspido de volta
     const r0 = Math.min(0.9, raioDoTronco(q)), corte = Math.min(alt * 0.12, r0 * 1.1 + 0.1), C = this.entra({ tipo: 'arvore', max: 11, sossego: 0.2 }), pe = new THREE.Vector3(q.x, (q.z || 0) + corte * M, q.y).divideScalar(M), eixo = new THREE.Vector3(dy, 0, -dx);
     const toco = this.mundo.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pe.x, pe.y, pe.z)); C.presos = [toco];
-    const w = 0.5, c = this.corpo(RAPIER.RigidBodyDesc.dynamic().setTranslation(pe.x, pe.y, pe.z).setAngvel({ x: eixo.x * w, y: 0, z: eixo.z * w }).setAngularDamping(0.04).setCcdEnabled(true).setCanSleep(false), C);
+    const c = this.corpo(RAPIER.RigidBodyDesc.dynamic().setTranslation(pe.x, pe.y, pe.z).setAngularDamping(0.04).setCcdEnabled(true).setCanSleep(false), C);
     const cil = (a, b, r) => this.mundo.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, (b - a) / 2 - r), r).setTranslation(0, (a + b) / 2, 0).setDensity(750).setFriction(0.8).setRestitution(0.05).setCollisionGroups(grupo(TORA, SOLTO)), c.b);
     alt -= corte; copa = { y: copa.y - corte, r: copa.r }; cil(Math.min(alt * 0.3, 2.2), alt * 0.6, r0 * 0.7); cil(alt * 0.5, alt * 0.88, r0 * 0.45);
     const nucleo = Math.min(copa.r * 0.22, alt * 0.12); this.mundo.createCollider(RAPIER.ColliderDesc.ball(nucleo).setTranslation(0, Math.min(copa.y, alt * 0.85), 0).setDensity(120).setFriction(1).setCollisionGroups(grupo(TORA, 0)), c.b);
@@ -165,9 +165,15 @@ export class Fisica {
     const m = new THREE.Matrix4(), p0 = pe.clone(), F = this.world.field, meio = new THREE.Vector3(); c.raio = 0;
     const piso = (p) => Math.max(F.H(p.x * M, p.z * M), RIO.z - 14) / M; // no rio, o tronco boia
     const gira = (w) => { const g = c.b.worldCom(), v = _v.copy(eixo).multiplyScalar(w).cross(_p.set(g.x - pe.x, g.y - pe.y, g.z - pe.z)); c.b.setAngvel({ x: eixo.x * w, y: 0, z: eixo.z * w }, true); c.b.setLinvel(v, true); }; // em volta da dobradiça, não do meio do tronco
+    c.b.recomputeMassPropertiesFromColliders(); gira(0.32); // o último golpe empurra: ela começa a ceder na hora
+    // o ranger dura 1,75 s e acaba no tombo: adianta a queda na conta para saber quando começar
+    let k = (1.35 * G) / alt, antesW = 0.32; const vira = () => 2 * Math.atan2(Math.hypot(c.q1.x, c.q1.z), c.q1.w), fim = 1.5 - Math.atan2(piso(_v.set(pe.x + dx * alt * 0.8, 0, pe.z + dy * alt * 0.8)) - pe.y, alt * 0.8);
+    const falta = (o, w) => { let t = 0; for (; t < 4 && o < fim; t += 0.04) { w += k * Math.sin(o) * 0.04; o += w * 0.04; } return t; };
     C.antes = () => {
+      if (!S.range) { const a = c.b.angvel(), w = a.x * eixo.x + a.z * eixo.z, o = vira(); if (o > 0.06 && w > antesW) k += ((w - antesW) / PASSO / Math.sin(o) - k) * 0.1; antesW = w; if (falta(o, Math.max(0, w)) <= RANGER) S.range = true; }
       // o tronco encosta no terreno: conta direta, porque o contato do motor cuspia tronco comprido de volta para o alto
       let fundo = 0; for (const [d, r] of [[0.35, 0.7], [0.55, 0.6], [0.75, 0.45], [0.95, 0.3]]) { _v.set(0, alt * d, 0).applyQuaternion(c.q1).add(c.p1); fundo = Math.max(fundo, (piso(_v) + r0 * r - _v.y) / (alt * d)); }
+      if (fundo > 0) S.bateu = true;
       if (fundo > 0) { const a = c.b.angvel(), w = a.x * eixo.x + a.z * eixo.z, n = Math.min(-Math.min(0.5, fundo * 6), w > 0.25 ? -w * 0.14 : 0); if (w > n) gira(n); }
       // a copa amassa no chão e segura a queda
       meio.set(0, copa.y, 0).applyQuaternion(c.q1).add(c.p1);
@@ -176,9 +182,9 @@ export class Fisica {
       if (!C.folhas) { C.folhas = true; for (let i = 0; i < 4; i++) this.o.impactos?.solta('folha', _p.copy(meio).multiplyScalar(M).add(_v.set((Math.random() - 0.5) * copa.r * M, 0, (Math.random() - 0.5) * copa.r * M)), Y, Y, 9, 1.3); }
     };
     C.desenha = () => { this.pose(c, _p, _q); m.compose(_p.multiplyScalar(M), _q, _s.setScalar(1)).multiply(_m.makeTranslation(-p0.x * M, -p0.y * M, -p0.z * M)); };
-    C.som = ['baque', 1, 0.6]; C.forte = true; C.nemCaiu = () => c.q1.w > 0.94; // até 40 graus ainda está começando a cair, por mais devagar que seja
-    const S = { matriz: m, parou: false, em: (d) => { const v = _v.set(0, d / M - corte, 0).applyQuaternion(c.q1).add(c.p1).multiplyScalar(M).clone(); return { pos: v, eixo: Y.clone().applyQuaternion(c.q1) }; } };
-    C.para = () => { C.desenha(); S.parou = true; this.sai(C); };
+    C.nemCaiu = () => c.q1.w > 0.94; // até 40 graus ainda está começando a cair, por mais devagar que seja
+    const S = { matriz: m, parou: false, range: false, bateu: false, /* a hora do ranger e do tombo: quem toca é combat.js */ em: (d) => { const v = _v.set(0, d / M - corte, 0).applyQuaternion(c.q1).add(c.p1).multiplyScalar(M).clone(); return { pos: v, eixo: Y.clone().applyQuaternion(c.q1) }; } };
+    C.para = () => { C.desenha(); S.parou = S.range = S.bateu = true; this.sai(C); };
     C.desenha(); return S;
   }
 

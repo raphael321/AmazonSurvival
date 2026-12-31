@@ -154,9 +154,12 @@ vec3 deLado(sampler2D t, float k, float m) { return mix(texture2D(t, vW.xy / k).
   gAgua = uMolhado * barroso * plano * smoothstep(0.112, 0.088, alt + 0.45 * (manchaA - 0.075));
   // pegadas: só ficam no barro e na areia molhada; afundam, escurecem e juntam água na chuva
   gMarca = marcaChao(P, dist) * max(clamp(vSolo.y * 1.5 + 0.8 * vSolo.z - 0.15, 0.0, 1.0) * plano, uMarcaForte * smoothstep(0.55, 0.80, an.y)); // no folhiço, só com o Curupira por perto
-  solo = mix(solo, vec3(0.40, 0.205, 0.095), smoothstep(0.12, 0.5, gMarca.z) * uMarcaForte); // o pé afasta a folha e mostra o barro claro de baixo
-  solo *= (1.0 - 0.60 * gMarca.z) * (1.0 + 0.45 * gMarca.w);
-  gAgua = max(gAgua, uMolhado * smoothstep(0.30, 0.60, gMarca.z));
+  // com o Curupira por perto o pé afasta a folha: fundo de lama escura com um dedo d'água, que espelha o céu, e em volta o
+  // barro claro que ele empurrou. É esse contraste que se lê na sombra; só barro claro se confundia com a folha seca
+  solo = mix(solo, vec3(0.115, 0.060, 0.032) * (0.7 + 1.6 * torrao), smoothstep(0.12, 0.5, gMarca.z) * uMarcaForte);
+  solo = mix(solo, vec3(0.54, 0.34, 0.19) * (0.8 + 1.0 * torrao), smoothstep(0.03, 0.26, gMarca.w) * uMarcaForte);
+  solo *= (1.0 - 0.60 * gMarca.z * (1.0 - 0.8 * uMarcaForte)) * (1.0 + 0.45 * gMarca.w);
+  gAgua = max(gAgua, max(uMolhado, 0.30 * uMarcaForte) * smoothstep(0.30, 0.60, gMarca.z));
   vec3 encharca = mix(vec3(0.66, 0.64, 0.62), vec3(0.52, 0.48, 0.44), max(barroso, 0.8 * vSolo.z)); // a areia escurece quase como o barro
   solo *= mix(vec3(1.0), encharca, uMolhado * (1.0 - 0.7 * molhado));
   // sob o dossel, além do alcance da sombra em tempo real

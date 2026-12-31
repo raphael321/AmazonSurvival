@@ -22,8 +22,19 @@ function cabelo({ p, n, pelo, sorte }) {
   const dir = v3(-1.0 - 0.3 * frente, lerp(0.75, -0.9, Math.max(nuca, sm(z, 2.2, 4.4) * 0.8)), l * (0.25 + 0.35 * sm(z, 1, 4)));
   // uma parte dos fios da frente cai sobre a testa e esconde a risca
   const franja = frente > 0.25 && sm(pelo, 0.05, 0.9) < 0.95 && sorte() < 0.55; if (franja) dir.set(0.35, -0.75, l * (1.4 * sorte()));
-  const f = 0.8 + 0.5 * sorte();
-  return { compr: lerp(9.5, 15, sorte()) * lerp(1, 0.7, frente) * (franja ? 0.16 + 0.2 * sorte() : lerp(0.16, 1, sm(pelo, 0.05, 0.75))), larg: lerp(0.22 + 0.7 * frente, 1.05 + 0.35 * frente, sm(pelo, 0.05, 0.7)), dir, levanta: franja ? 0.45 : lerp(0.75, 0.32, nuca), cai: 0.62, peso: 1, cor: [[0.030, 0.009, 0.005], [0.27 * f, 0.040 * f, 0.007]] };
+  const f = 0.8 + 0.5 * sorte(), cinza = sorte() < 0.10 + 0.32 * sm(z, 1.6, 4.2) * sm(p.x, -1, 4);
+  return { compr: lerp(9.5, 15, sorte()) * lerp(1, 0.7, frente) * (franja ? 0.16 + 0.2 * sorte() : lerp(0.16, 1, sm(pelo, 0.05, 0.75))), larg: (cinza ? 0.5 : 1) * lerp(0.22 + 0.7 * frente, 1.05 + 0.35 * frente, sm(pelo, 0.05, 0.7)), dir, levanta: franja ? 0.45 : lerp(0.75, 0.32, nuca), cai: 0.62, peso: 1, cor: cinza ? [[0.045, 0.03, 0.022], [0.21 * f, 0.135 * f, 0.085 * f]] : [[0.030, 0.009, 0.005], [0.27 * f, 0.040 * f, 0.007]] };
+}
+
+/** Reforço no alto da testa, onde o cabelo se abre para os dois lados e a pele aparecia. */
+const risca = (q) => { const { p, pelo } = q; if (pelo < 0.1 || p.x < -0.5 || Math.abs(p.z) > 2.2) return null; const r = cabelo(q); if (r && q.sorte() < 0.45) r.dir.set(0.9, 0.5, (q.sorte() - 0.5) * 2.4), (r.compr = 1.7); return r && { ...r, larg: Math.max(r.larg, 0.9), compr: r.compr < 4.5 ? Math.min(r.compr, 1.7) : r.compr, levanta: 0.3 }; };
+
+/** Sobrancelha de velho, comprida e desgrenhada, e uns fios brancos no queixo: nascem onde o alfa da cor é baixinho (lendas.py). */
+function branca({ p, pelo, sorte }) {
+  if (pelo < 0.02 || pelo > 0.05 || p.x < 3) return null;
+  const l = Math.sign(p.z) || 1, z = Math.abs(p.z), c = 0.5 + 0.7 * sorte(), cor = [[0.10, 0.085, 0.07], [0.42 * c, 0.37 * c, 0.30 * c]];
+  if (p.y > 48) return { compr: lerp(1.0, 1.9, sm(z, 1.2, 2.7)) * (0.6 + 0.7 * sorte()), larg: 0.17, dir: v3(0.1, lerp(0.35, -0.12, sm(z, 1, 2.6)), l), levanta: 0.5, cai: 0.55, peso: 0.5, cor };
+  return { compr: lerp(1.2, 3.6, sorte() ** 1.5), larg: 0.13, dir: v3(0.25, -1, -l * 0.25), levanta: 0.12, cai: 1.4, peso: 0.13, cor };
 }
 
 function pelagem({ p, n, pelo, sorte, base: cor, osso }) {
@@ -51,7 +62,7 @@ export class CorpoCurupira extends CorpoLenda {
       if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
       o.castShadow = o.receiveShadow = o.userData.move = true; o.frustumCulled = false;
       if (o.material.name === 'curupira') { this.mechas.push(mechas(o, 1, X, { n: 26000, passos: 2, receita: pelagem, fios: 5, balanco: 0.08 })); sombreia(o, 0.5, 0.1, 0.5); pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 2.2, forca: 0.45, rugas: 0.4 }); }
-      if (o.material.name === 'rosto') { this.mechas.push(mechas(o, 1, X, { n: 11500, passos: 6, receita: cabelo, fios: 6, balanco: 0.5, semente: 5, brasa: 0.3 })); sombreia(o, 0.2, 0.03, 0.4); pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 1.1, forca: 0.6, rugas: 0.8 }); }
+      if (o.material.name === 'rosto') { this.mechas.push(mechas(o, 1, X, { n: 11500, passos: 6, receita: cabelo, fios: 6, balanco: 0.5, semente: 5, brasa: 0.3 }), mechas(o, 1, X, { n: 16000, passos: 5, receita: risca, fios: 6, balanco: 0.4, semente: 23, brasa: 0.3 }), mechas(o, 1, X, { n: 70000, passos: 4, receita: branca, fios: 3, balanco: 0.12, semente: 11 })); sombreia(o, 0.2, 0.03, 0.4); pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 1.1, forca: 0.6, rugas: 0.8 }); }
     }
     this.olhos = [1, -1].map((s) => globo(this.b.Cabeca, v3(6.69, 50.01, s * 1.73), v3(1, 0, s * 0.06), 1.08, { cor: '#7d4614' }));
   }

@@ -17,10 +17,10 @@ const acha = (mi, ma, x0 = 2000) => { for (let k = 0; k < 4000; k++) { const x =
 
 if (quer('arvore')) for (const [nome, mi, ma, alt, copa] of [['plano', 0, 0.06, 13, { y: 12, r: 7 }], ['ladeira', 0.35, 0.5, 11, { y: 10, r: 5 }], ['palmeira', 0, 0.06, 9, { y: 8, r: 3 }]]) {
   const [x, y] = acha(mi, ma); enche(x, y); const q = { id: 'prova' + nome, x, y, z: H(x, y), sp: nome === 'palmeira' ? 'acai' : 'angelim', collider: 24, s: 1, rot: 0, kind: 'tree' };
-  const S = W.fisica.arvore(q, [1, 0], alt, copa); let bate = 0, vmax = 0, ant = 1; const e = new THREE.Vector3();
-  const t = anda(14, (t) => { e.setFromMatrixColumn(S.matriz, 1).normalize(); const a = Math.acos(Math.min(1, e.y)); vmax = Math.max(vmax, (a - bate) / DT); bate = a; if (S.parou) return false; });
+  const S = W.fisica.arvore(q, [1, 0], alt, copa); let bate = 0, vmax = 0, ant = 1, tR = 0, tB = 0; const e = new THREE.Vector3();
+  const t = anda(14, (t) => { if (S.range) tR ||= t + 1e-6; if (S.bateu) tB ||= t; e.setFromMatrixColumn(S.matriz, 1).normalize(); const a = Math.acos(Math.min(1, e.y)); vmax = Math.max(vmax, (a - bate) / DT); bate = a; if (S.parou) return false; });
   const ang = bate * 57.3, P = S.em(alt * 0.8 * M), folga = (P.pos.y - H(P.pos.x, P.pos.z)) / M;
-  const para = S.matriz.elements[4]; diz(S.parou && para > 0.5 && t > 1.6 && t < 8 && vmax < 3 && folga > -0.3 && (ang > 60 || nome === 'ladeira'), `árvore ${nome}: parou em ${f1(t)} s, inclinação final ${f1(ang)} graus, ponta a ${f2(folga)} m do chão, giro máximo ${f1(vmax)} rad/s`);
+  const para = S.matriz.elements[4]; diz(S.parou && para > 0.5 && t > 1.6 && t < 8 && tB > 1.2 && Math.abs(tB - tR - 1.75) < 0.35 && vmax < 3 && folga > -0.3 && (ang > 60 || nome === 'ladeira'), `árvore ${nome}: parou em ${f1(t)} s, inclinação final ${f1(ang)} graus, ponta a ${f2(folga)} m do chão, giro máximo ${f1(vmax)} rad/s, range ${f2(tB - tR)} s antes de bater`);
 }
 if (quer('mata')) { // na mata de verdade, com as vizinhas em volta
   enche(-600, 200); const L = W.streamer.propsNear(-600, 200, 900).filter((q) => q.kind === 'tree').slice(0, 14), A = [];
