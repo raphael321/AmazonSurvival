@@ -7,6 +7,7 @@ import { materialDaCorda } from './linha.js';
 import { mexeMechas } from './mechas.js';
 import { mochila } from './itens.js';
 import { deita } from './catados.js';
+import { marcasPostas } from './pegadas.js';
 
 // As lendas da mata como encontros raros. Nenhuma morre: cada uma tem um motivo para vir, um aviso antes e um jeito de
 // se resolver que sai da tradição (fontes em docs/04-bestiario.md). Uma de cada vez, nunca dentro da caverna.
@@ -16,7 +17,7 @@ import { deita } from './catados.js';
 //               quem para e desvia o olhar deixa de ser visto.
 //   Mapinguari  dono da terra firme funda. Nada entra no couro; só a boca da barriga, quando ele grita, sente.
 
-const M = 48, { clamp, lerp, smoothstep: sm } = THREE.MathUtils, dif = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), entre = (a, b) => a + Math.random() * (b - a);
+const M = 48, { clamp, smoothstep: sm } = THREE.MathUtils, dif = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), entre = (a, b) => a + Math.random() * (b - a);
 /** Tudo o que se ajusta. Tempos em segundos de jogo; um dia inteiro tem 39 minutos (tempo3d.js). */
 export const LENDAS = {
   curupira: { arvore: 10, bicho: { cutia: 6, paca: 6, onca: 12, amazon: 14 }, fogo: 0.25, perdoa: 40, limite: 100, avisa: 60, dura: 210, folga: 30 }, // perdoa: dívida que some por dia
@@ -49,37 +50,23 @@ class Andante extends Dino {
 
 // ---------- pegadas viradas ----------
 const PEGADAS = 110;
-function folhaDePe() { // pé descalço de cinco dedos, escuro no meio e gasto na beira
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'); x.filter = 'blur(1.6px)'; x.fillStyle = '#000';
-  x.beginPath(); x.ellipse(32, 103, 11.5, 15, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(23, 100); x.bezierCurveTo(26, 74, 15, 62, 14, 46); x.bezierCurveTo(16, 32, 48, 30, 50, 48); x.bezierCurveTo(50, 64, 43, 78, 42, 100); x.fill();
-  for (const [a, b, r] of [[18, 22, 7.5], [29, 15, 5.2], [38, 17, 4.6], [45.5, 22, 4.2], [51, 30, 3.8]]) { x.beginPath(); x.ellipse(a, b, r, r * 1.25, 0, 0, 7); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
-}
-class Pegadas {
-  constructor(scene, world) {
-    this.world = world; const m = new THREE.MeshStandardMaterial({ name: 'pegada', color: '#120b06', map: null, alphaMap: null, roughness: 0.55, transparent: true, depthWrite: false, opacity: 0.86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    m.map = folhaDePe(); m.color.set('#ffffff'); // o próprio desenho é preto; só o alfa conta
-    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m, PEGADAS); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 1; scene.add(this.mesh);
+/** Pontos: caminho de onde ele está até onde os dedos fingem que foi. As marcas são do próprio barro (pegadas.js); os dedos apontam para o fim da lista. */
+function pegadasViradas(pontos) {
+  const L = []; let falta = 0, s = 1;
+  for (let i = 0; i + 1 < pontos.length; i++) {
+    const [x0, y0] = pontos[i], [x1, y1] = pontos[i + 1], l = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
+    for (; falta < l && L.length < PEGADAS; falta += 29) { L.push({ t: 'descalco', x: x0 + Math.cos(a) * falta - Math.sin(a) * 4.5 * s, y: y0 + Math.sin(a) * falta + Math.cos(a) * 4.5 * s, a: a + 0.12 * s, l: s, f: 1, k: 1 }); s = -s; }
+    falta -= l;
   }
-  /** pontos: caminho de onde ele está até onde os dedos fingem que foi. Os dedos apontam para o fim da lista. */
-  poe(pontos) {
-    let n = 0, falta = 0, s = 1; const _m = new THREE.Matrix4(), e = new THREE.Vector3(9.5 / M, 1 / M, 17 / M);
-    for (let i = 0; i + 1 < pontos.length && n < PEGADAS; i++) {
-      const [x0, y0] = pontos[i], [x1, y1] = pontos[i + 1], l = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
-      for (; falta < l && n < PEGADAS; falta += 29) { const x = x0 + Math.cos(a) * falta - Math.sin(a) * 4.5 * s, y = y0 + Math.sin(a) * falta + Math.cos(a) * 4.5 * s; s = -s; this.mesh.setMatrixAt(n++, _m.copy(deita(this.world.field, x, y, this.world.field.H(x, y) + 0.9, -a - Math.PI / 2 - 0.12 * s, 1)).scale(new THREE.Vector3(e.x * -s, 1, e.z))); }
-      falta -= l;
-    }
-    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.visible = n > 0;
-  }
-  limpa() { this.mesh.count = 0; this.mesh.visible = false; }
+  return L;
 }
 
 /** Roda de cipó trançado, do tamanho de um palmo. */
 function fazNo() {
   class Volta extends THREE.Curve { constructor(f) { super(); this.f = f; } getPoint(t, o = new THREE.Vector3()) { const a = t * Math.PI * 2, b = a * 5 + this.f; return o.set((7 + 1.3 * Math.cos(b)) * Math.cos(a), 1.7 + 1.3 * Math.sin(b), (7 + 1.3 * Math.cos(b)) * Math.sin(a)); } }
-  const g = new THREE.Group(), m = materialDaCorda(); for (const f of [0, 2.09, 4.19]) { const o = new THREE.Mesh(new THREE.TubeGeometry(new Volta(f), 90, 0.72, 6, true), m), u = o.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getY(i), u.getX(i) * 9); g.add(o); }
-  class Nó extends THREE.Curve { getPoint(t, o = new THREE.Vector3()) { const a = t * Math.PI * 2; return o.set(7 + 2.1 * Math.sin(2 * a), 2.4 + 1.6 * Math.cos(3 * a), 2.6 * Math.sin(a)); } }
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(new Nó(), 60, 0.62, 6, true), m)); for (const o of g.children) { o.castShadow = o.receiveShadow = true; } g.visible = false; return g;
+  const g = new THREE.Group(), m = materialDaCorda().clone(); m.color.set('#8c8258'); for (const f of [0, 2.09, 4.19]) { const o = new THREE.Mesh(new THREE.TubeGeometry(new Volta(f), 90, 0.72, 6, true), m), u = o.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getY(i), u.getX(i) * 9); g.add(o); }
+  class Nó extends THREE.Curve { getPoint(t, o = new THREE.Vector3()) { const a = t * Math.PI * 2; const r = 1.7 + 0.8 * Math.cos(3 * a); return o.set(7 + r * Math.cos(2 * a), 3.0 + 1.1 * Math.sin(3 * a), r * 1.35 * Math.sin(2 * a)); } }
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new Nó(), 120, 0.72, 7, true), m)); for (const o of g.children) { o.castShadow = o.receiveShadow = true; } g.visible = false; return g;
 }
 
 export class Lendas {
@@ -87,7 +74,7 @@ export class Lendas {
   constructor(j) {
     Object.assign(this, j); this.corpos = {}; this.vem = null; /* { quem, fase, t, d } */ this.horas = 0; this.horaAntes = null; this.conta = { divida: 0, avisou: false, livre: { curupira: 6, boitata: 0, mapinguari: 0 }, vistas: {} };
     this.quieto = 0; this.ritmo = 1; this.cegueira = 0; this.cega = 0; this.tonto = 0; this.ax = this.ay = 0;
-    this.pegadas = new Pegadas(this.scene, this.world); this.no = fazNo(); this.scene.add(this.no);
+    this.no = fazNo(); this.scene.add(this.no);
     this.veu = document.createElement('div'); this.veu.style.cssText = 'position:fixed;inset:0;z-index:3;opacity:0;pointer-events:none;background:radial-gradient(circle at 50% 46%,#fff8e2 0,#ffe2a0 34%,#ff9a36 78%,#c4470c 100%)'; document.body.append(this.veu);
     const C = this.combat, abate = C.aoAbater, tomba = C.aoTombar;
     C.aoAbater = (d) => { abate?.(d); if (!d.sp.cave) this.deve(LENDAS.curupira.bicho[d.kind] || 6); };
@@ -98,12 +85,12 @@ export class Lendas {
   }
 
   // ---------- abertura ----------
-  async carrega(base) { for (const q of ['mapinguari', 'curupira', 'boitata']) { this.corpos[q] = await fazLenda(q, this.scene, base, this.campfire.fogo.uGrao); this.corpos[q].group.visible = false; } this.esconde(); this.pegadas.poe([[this.player.x, this.player.y], [this.player.x + 60, this.player.y]]); this.pegadas.mesh.visible = false; }
+  async carrega(base) { for (const q of ['mapinguari', 'curupira', 'boitata']) { this.corpos[q] = await fazLenda(q, this.scene, base, this.campfire.fogo.uGrao); this.corpos[q].group.visible = false; } this.esconde(); }
   /** Os três desenhados uma vez atrás da tela de abertura: depois nada compila. */
   ensaia(n) {
     if (!this.corpos.boitata) return; const p = this.player, liga = n > 0; this.ensaiando = liga;
     for (const [q, c] of Object.entries(this.corpos)) { c.group.visible = liga; if (!liga) continue; c.update({ x: p.x + 160, y: p.y + (q === 'boitata' ? 60 : q === 'curupira' ? -40 : -140), z: p.z, a: 0, speed: 0, estado: 'parado', forca: 1 }, this.world, 0.016); }
-    this.pegadas.mesh.visible = liga; this.no.visible = liga; if (liga) this.no.position.set(p.x + 60, p.z, p.y); else { this.esconde(); this.pegadas.limpa(); }
+    this.no.visible = liga; if (liga) this.no.position.set(p.x + 60, p.z, p.y); else this.esconde();
   }
   esconde() { for (const c of Object.values(this.corpos)) { c.group.visible = false; if (c.chamas) { c.chamas.visible = false; c.chamas.geometry.instanceCount = 0; } } this.no.visible = false; }
 
@@ -142,7 +129,7 @@ export class Lendas {
   comeca(quem, fase, d) { this.vem = { quem, fase, t: 0, tt: 0, d }; this.conta.vistas[quem] = (this.conta.vistas[quem] || 0) + 1; return this.vem; }
   /** O encontro acabou: some tudo e conta a folga até o próximo. */
   larga() {
-    const v = this.vem; if (!v) return; this.conta.livre[v.quem] = this.horas + LENDAS[v.quem].folga * entre(0.8, 1.4); this.vem = null; this.esconde(); this.pegadas.limpa(); this.incendio.luzes.length = 0; this.incendio.corpoAceso = null; this.som.cobra?.(0, 0);
+    const v = this.vem; if (!v) return; this.conta.livre[v.quem] = this.horas + LENDAS[v.quem].folga * entre(0.8, 1.4); this.vem = null; this.esconde(); if (v.quem === 'curupira') marcasPostas([]); this.incendio.luzes.length = 0; this.incendio.corpoAceso = null; this.som.cobra?.(0, 0);
   }
   mostra(quem, sim) { const c = this.corpos[quem]; if (c.group.visible !== sim) { c.group.visible = sim; c.pes = c.rastro = null; if (c.chamas) c.chamas.visible = sim; } }
 
@@ -188,7 +175,7 @@ export class Lendas {
     }
     if (!melhor || melhor.n < 12) return null;
     const fim = melhor.ate.at(-1), d = new Andante('curupira', ...fim, this.world, this.corpos.curupira), v = this.comeca('curupira', 'encanto', d); this.no.visible = false;
-    Object.assign(v, { fim: LENDAS.curupira.dura, toca: fim, rastro: [...melhor.ate.slice(0, -1).reverse(), melhor.meio, ...melhor.falso], tVulto: 7, vulto: null }); this.pegadas.poe(v.rastro);
+    Object.assign(v, { fim: LENDAS.curupira.dura, toca: fim, rastro: [...melhor.ate.slice(0, -1).reverse(), melhor.meio, ...melhor.falso], tVulto: 7, vulto: null }); v.marcas = pegadasViradas(v.rastro); marcasPostas(v.marcas);
     this.assobia(0.85); this.tranco(0.15); this.avisa('Um assobio fino corta a mata, e o caminho se embaralha', '#d8e4d0', 5); return v;
   }
   /** Oferta do E enquanto a mata está encantada. */
@@ -234,10 +221,9 @@ export class Lendas {
   }
   /** Vulto entre as árvores: aparece longe, olha e corre. */
   vultos(v, d, dt, dp, paraMim) {
-    const C = this.corpos.curupira;
     if (!v.vulto) { if ((v.tVulto -= dt) > 0) return; const s = this.lugar(360, 620, { rumo: this.olhar(), vista: true, abre: 0.9 }); v.tVulto = 1.5; if (!s || !this.aVista(s[0], s[1], this.world.field.H(...s) + 45)) return; this.poeEm(d, ...s); d.a = Math.atan2(this.player.y - s[1], this.player.x - s[0]); v.vulto = { t: 0, dura: entre(2.6, 4.2) }; this.mostra('curupira', true); this.assobia(0.5); }
     v.vulto.t += dt; d.anda(dt, null, 0, this.world, 900); d.estado = v.vulto.t > 0.6 && v.vulto.t < 2.2 ? 'assobia' : 'parado'; d.a += dif(d.a, paraMim) * Math.min(1, dt * 6); d.olha = 0;
-    if (v.vulto.t > v.vulto.dura || dp < 250) { v.vulto = null; v.antes = v.t; this.foge(v, d); void C; }
+    if (v.vulto.t > v.vulto.dura || dp < 250) { v.vulto = null; v.antes = v.t; this.foge(v, d); }
   }
   foge(v, d) { v.fase = 'foge'; if (!v.antes || v.antes < v.t) v.antes = v.t; v.t = 0; const a = Math.atan2(d.y - this.player.y, d.x - this.player.x); v.rumo = a + (Math.random() < 0.5 ? 1 : -1) * entre(0.4, 1.0); d.a = d.a + clamp(dif(d.a, v.rumo), -1.2, 1.2); }
   poeEm(d, x, y) { d.x = x; d.y = y; d.z = this.world.field.H(x, y); d.speed = d.want = 0; d.voa = false; const C = d.corpo; C.pes = null; }
@@ -326,7 +312,8 @@ export class Lendas {
       d.estado = 'parado'; d.anda(dt, rumo, v.tt < 12 ? K.anda * 1.1 : K.apressa, W); if (!v.fedor && dp < 1050) { v.fedor = true; this.avisa('Um fedor azedo toma o ar. Ele está perto', '#c9b27a', 5); }
       if (v.t > 9 && !v.chamou2 && dp > 700) { v.chamou2 = true; this.soaLonge(v); } if (dp < 620) { v.fase = 'caca'; v.t = 0; v.proximo = 1.2; }
     } else if (f === 'caca') {
-      if (dp > 2300 || v.t > K.desiste || abrigo || v.parou > 10) { v.fase = 'vai'; v.t = 0; this.avisa(abrigo ? 'O Mapinguari rodeou a cerca e voltou para a mata' : agua ? 'O Mapinguari não entra na água. Ele desistiu' : 'O Mapinguari ficou para trás', '#9fd16b', 5); return; }
+      v.cansa = (v.cansa || 0) + dt * (dp > 900 ? 6 : 1); // quem abre distância cansa ele depressa
+      if (dp > 2300 || v.cansa > K.desiste || abrigo || v.parou > 10) { v.fase = 'vai'; v.t = 0; this.avisa(abrigo ? 'O Mapinguari rodeou a cerca e voltou para a mata' : agua ? 'O Mapinguari não entra na água. Ele desistiu' : 'O Mapinguari ficou para trás', '#9fd16b', 5); return; }
       const parado = agua && !d.okGround(W, d.x + Math.cos(rumo) * 90, d.y + Math.sin(rumo) * 90) || (alto && dp < 260); v.parou = parado ? (v.parou || 0) + dt : 0;
       d.estado = 'parado'; if (parado) { d.anda(dt, null, 0, W); d.a += clamp(dif(d.a, rumo), -1.3 * dt, 1.3 * dt); } else d.anda(dt, rumo, dp > 520 ? K.apressa : K.anda, W);
       if (dp < 112 && frente < 0.7 && v.cd <= 0 && !alto) { v.fase = 'golpe'; v.t = 0; v.bateu = false; d.lado = dif(d.a, rumo) > 0 ? 1 : -1; }
@@ -334,11 +321,11 @@ export class Lendas {
     } else if (f === 'grito') {
       d.anda(dt, null, 0, W); d.a += clamp(dif(d.a, rumo), -0.8 * dt, 0.8 * dt); d.estado = 'grito'; d.te = v.t; if (!v.berrou) { v.berrou = true; this.soa('berro', 1, d.x, d.y, 3200); if (!v.dicaBoca) { v.dicaBoca = true; this.avisa('Ele se ergue para gritar: a boca da barriga se abre!', '#f2c14e', 3.5); } }
       const g = sm(v.t, TEMPO.abre - 0.1, TEMPO.abre + 0.15) * (1 - sm(v.t, TEMPO.fecha - 0.3, TEMPO.fecha + 0.5)); if (g > 0) { const k = g * sm(K.grito - dp, 0, 200); this.ritmo = 1 - 0.55 * k; if (Math.random() < dt * 14) this.tranco(0.22 * k); }
-      if (v.t > TEMPO.grito) { v.fase = 'caca'; v.t = Math.min(v.t + 20, K.desiste - 30); v.proximo = entre(...K.entre); d.estado = 'parado'; v.cd = Math.max(v.cd, 0.4); }
+      if (v.t > TEMPO.grito) { v.fase = 'caca'; v.t = 0; v.proximo = entre(...K.entre); d.estado = 'parado'; v.cd = Math.max(v.cd, 0.4); }
     } else if (f === 'golpe') {
       d.estado = 'golpe'; d.te = v.t; d.anda(dt, v.t < 0.7 ? rumo : null, 40, W); if (!v.zuniu && v.t > 0.66) { v.zuniu = true; this.soa('vento', 0.9, d.x, d.y, 900, 0.6); this.soa('bufo', 0.6, d.x, d.y, 1200); }
       if (!v.bateu && v.t > TEMPO.toca) { v.bateu = true; if (dp < 128 && frente < 0.95 && !alto) this.feriu(K.garra, 'Mapinguari', dx / (dp || 1), dy / (dp || 1), 1.3); }
-      if (v.t > TEMPO.golpe) { v.fase = 'caca'; v.t = 40; v.zuniu = false; v.cd = 1.1; d.estado = 'parado'; }
+      if (v.t > TEMPO.golpe) { v.fase = 'caca'; v.t = 0; v.zuniu = false; v.cd = 1.1; d.estado = 'parado'; }
     } else if (f === 'cai') {
       d.anda(dt, null, 0, W); d.estado = 'cai'; d.te = v.t; if (!v.baque && v.t > 0.7) { v.baque = true; this.tranco(0.6); this.soa('passada', 1, d.x, d.y, 1600, 0.8); }
       if (!v.deu && v.t > 1.6) { v.deu = true; if (!mochila.conta('garra_mapinguari')) { this.coleta.larga('garra_mapinguari', 1, d.x + Math.cos(d.a) * 62, d.y + Math.sin(d.a) * 62); this.avisa('O Mapinguari caiu de joelhos. Uma garra ficou no chão', '#f2c14e', 5); } else this.avisa('O Mapinguari caiu de joelhos', '#f2c14e', 5); }
@@ -347,7 +334,7 @@ export class Lendas {
       v.saida ??= rumo + Math.PI + entre(-0.4, 0.4); d.estado = 'parado'; d.olha = 0; d.anda(dt, v.saida, 105, W); if (dp > 1900 || v.t > 45 || (v.t > 5 && dp > 700 && !this.aVista(d.x, d.y, d.z + 90))) { this.larga(); return; }
     }
     C.update(d, W, dt); const fx = Math.cos(d.a), fy = Math.sin(d.a); d.pelvis = [d.x, d.y, d.z + 55]; d.mouth = [d.x + fx * 8, d.y + fy * 8, d.z + 100]; d.chest = d.mouth;
-    for (const s of C.pisou) { const k = Math.max(0, 1 - dp / 900); if (k > 0) { this.soa('passada', 0.8, d.x, d.y, 1100, entre(0.85, 1.05)); this.tranco(0.2 * k * k); } void s; }
+    for (const s of C.pisou) { const k = Math.max(0, 1 - dp / 900); if (k > 0) { this.soa('passada', 0.8, d.x, d.y, 1100, entre(0.85, 1.05)); this.tranco(0.2 * k * k); } }
     // o corpo empurra quem encosta
     const r = 34 + 16; if (dp < r && dp > 0.01 && f !== 'longe') { p.x = d.x + (dx / dp) * r; p.y = d.y + (dy / dp) * r; }
   }
@@ -367,4 +354,4 @@ export class Lendas {
   guarda() { const c = this.conta; return { horas: Math.round(this.horas * 10) / 10, divida: Math.round(c.divida), livre: Object.fromEntries(Object.entries(c.livre).map(([k, v]) => [k, Math.round(v)])), vistas: c.vistas }; }
   volta(d) { if (!d) return; const n = (v, p) => (Number.isFinite(v) ? v : p); this.horas = Math.max(0, n(d.horas, 0)); this.horaAntes = null; const c = this.conta; c.divida = clamp(n(d.divida, 0), 0, 160); c.avisou = c.divida > LENDAS.curupira.avisa; for (const k in c.livre) c.livre[k] = n(d.livre?.[k], c.livre[k]); c.vistas = { ...d.vistas }; }
 }
-const _v = new THREE.Vector3(); void lerp;
+const _v = new THREE.Vector3();

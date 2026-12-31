@@ -25,7 +25,7 @@ function penteado({ p, n, pelo, sorte, base: cor, osso }) {
   const { x, y } = p, z = Math.abs(p.z), l = Math.sign(p.z), dir = v3(-0.35, -1, 0);
   let compr = 12, larg = 1.9, cai = 1.0, levanta = 0.4, peso = 0.8;
   if (/^(Braco|Antebraco|Mao|Unhas)/.test(osso)) { // o braço está aberto no modelo: o pelo é penteado ao longo dele
-    dir.set(-0.35, -0.85, l * 0.75); compr = osso.startsWith('Braco') ? 14 : osso.startsWith('Ante') ? 16 : 9; peso = 1; levanta = 0.34; if (n.y < -0.3 || n.x < -0.4) compr *= 1.3; cai = 0.45;
+    dir.set(-0.35, -0.85, l * 0.75); compr = osso.startsWith('Braco') ? 14 : osso.startsWith('Ante') ? 12 : 6; peso = 1; levanta = 0.34; if (n.y < -0.3 || n.x < -0.4) compr *= 1.3; cai = 0.45;
   } else if (/^(Cabeca|Queixo|Pescoco)/.test(osso) && z < 14) { compr = lerp(4.2, 10, sm(27 - x, 0, 13)); larg = lerp(0.9, 1.7, sm(27 - x, 0, 13)); dir.set(-1, -0.6, l * 0.45); peso = 1; levanta = 0.24; if (y < 105) { compr = Math.max(compr, 8); dir.set(-0.5, -1, l * 0.1); } }
   else if (/^(Coxa|Canela|Pe|Dedos)/.test(osso)) { compr = y < 14 ? 6.5 : 10; dir.set(-0.25, -1, 0); }
   else if (y > 88) { compr = 16; dir.set(-0.75, -0.8, l * 0.4); peso = 1; levanta = 0.32; }
@@ -53,7 +53,7 @@ export class CorpoMapinguari extends CorpoLenda {
       if (o.material.name === 'mapinguari') {
         // duas camadas: o subpelo curto e cerrado, que cobre a pele, e as mechas compridas por cima
         const curto = (q) => { const r = penteado(q); return r && { ...r, compr: Math.min(5.5, r.compr * 0.5), larg: r.larg * 1.5, peso: 1, levanta: r.levanta * 0.8, cor: [r.cor[0], r.cor[1].map((c) => c * 0.6)] }; };
-        this.mechas = [mechas(o, 1, X, { n: 17000, passos: 2, receita: curto, fios: 6, balanco: 0.08, semente: 3 }), mechas(o, 1, X, { n: 13500, passos: 4, receita: penteado, fios: 6, balanco: 0.35 })];
+        this.mechas = [mechas(o, 1, X, { n: 17000, passos: 2, receita: curto, fios: 6, balanco: 0.08, semente: 3 }), mechas(o, 1, X, { n: 13500, passos: 4, receita: penteado, fios: 6, balanco: 0.35, peso: 7 })];
         sombreia(o, 0.34, 0.25, 0.6);
         this.pele = o; pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 5.5, forca: 0.55, rugas: 0.5 });
       }
@@ -61,7 +61,7 @@ export class CorpoMapinguari extends CorpoLenda {
     // o olho: um só, fundo na testa, com a pálpebra que desce
     const c = v3(28.2, 116.6, 0);
     this.olho = globo(this.b.Cabeca, c, X, 2.85, { cor: '#5e2a08' });
-    const cap = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mp = new THREE.MeshStandardMaterial({ color: '#0c0807', roughness: 0.8, envMapIntensity: 0.2 }); recorta(mp);
+    const cap = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mp = new THREE.MeshStandardMaterial({ color: '#130b08', roughness: 1, envMapIntensity: 0.04 }); recorta(mp);
     this.palpebras = [1, -1].map((s) => { const g = new THREE.Group(), o = new THREE.Mesh(cap, mp); o.scale.setScalar(3.02); if (s < 0) o.rotation.x = Math.PI; g.add(o); g.position.copy(c).sub(this.b.Cabeca.userData.p0); this.b.Cabeca.add(g); o.userData.move = true; return g; });
   }
   /** d: { x, y, z, a, speed, t, estado, te (segundos no estado), lado (1 ou -1, braço do golpe), olha (rad), ferida } */
@@ -139,7 +139,7 @@ export class CorpoMapinguari extends CorpoLenda {
     b.Lingua.position.copy(this.pos0.Lingua).add(_a.set(-13 + 14 * Math.max(0, ab), 0.5 - 1.5 * Math.max(0, ab), 0)); this.giraOsso('Lingua', 0.14 * Math.sin(t * 5.3) * Math.max(0, ab), 0.16 * Math.sin(t * 3.7) * Math.max(0, ab), 0.10 * Math.sin(t * 6.1) * Math.max(0, ab));
     // ---- olho ----
     this.piscaEm = (this.piscaEm ?? 2) - dt; if (this.piscaEm < -0.18) this.piscaEm = 2 + Math.random() * 4; const pisca = this.piscaEm < 0 ? Math.sin((-this.piscaEm / 0.18) * Math.PI) : 0, fecha = S('palp', 0.42 - 0.36 * grito + 0.4 * joelhos + 0.5 * fer, 12) * (1 - pisca) + pisca;
-    this.palpebras[0].rotation.z = lerp(1.05, -0.06, fecha); this.palpebras[1].rotation.z = lerp(-0.95, -0.02, fecha);
-    this.boca = v3(24, 74, 0).applyMatrix4(this.group.matrixWorld);
+    this.palpebras[0].rotation.z = lerp(1.05, -0.06, fecha * 0.75); this.palpebras[1].rotation.z = lerp(-0.95, -0.02, fecha);
+    this.boca = v3(24, 72, 0).applyMatrix4(this.group.matrixWorld);
   }
 }

@@ -15,24 +15,28 @@ const X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1), v3 = (x, y, z)
 const vira = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function cabelo({ p, n, pelo, sorte }) {
-  if (pelo < 0.25 || p.y < 45.5) return null;
-  const l = Math.sign(p.z) || 1, z = Math.abs(p.z), frente = sm(p.x, 2, 7), nuca = sm(51, 46, p.y);
+  if (p.y < 45.5) { const f = sm(p.y, 41.5, 46); return pelo < 0.05 || p.x > 3 ? null : { compr: lerp(2.6, 1.1, f), larg: 0.45, dir: v3(-0.2, -1, 0), levanta: 0.22, cai: 0.7, peso: lerp(0.9, 0.25, f), cor: [[0.02, 0.01, 0.006], [0.05, 0.025, 0.013]] }; } // penugem do pescoço: o pelo do corpo sobe ralo, sem gola
+  if (pelo < 0.05) return null;
+  const z = Math.abs(p.z), l = (Math.sign(p.z) || 1) * (sorte() < 0.5 * (1 - sm(z, 0.3, 2.6)) ? -1 : 1), frente = sm(p.x, 2, 7), nuca = sm(51, 46, p.y);
   // labareda: sobe da testa e corre para trás; nos lados e na nuca desce até as costas
   const dir = v3(-1.0 - 0.3 * frente, lerp(0.75, -0.9, Math.max(nuca, sm(z, 2.2, 4.4) * 0.8)), l * (0.25 + 0.35 * sm(z, 1, 4)));
+  // uma parte dos fios da frente cai sobre a testa e esconde a risca
+  const franja = frente > 0.25 && sm(pelo, 0.05, 0.9) < 0.95 && sorte() < 0.55; if (franja) dir.set(0.35, -0.75, l * (1.4 * sorte()));
   const f = 0.8 + 0.5 * sorte();
-  return { compr: lerp(9.5, 15, sorte()) * lerp(1, 0.7, frente) * lerp(0.35, 1, sm(pelo, 0.25, 0.8)), larg: lerp(0.4, 1.25, sm(pelo, 0.25, 0.7)), dir, levanta: lerp(0.75, 0.32, nuca), cai: 0.62, peso: 1, cor: [[0.045, 0.008, 0.004], [0.46 * f, 0.045 * f, 0.004]] };
+  return { compr: lerp(9.5, 15, sorte()) * lerp(1, 0.7, frente) * (franja ? 0.16 + 0.2 * sorte() : lerp(0.16, 1, sm(pelo, 0.05, 0.75))), larg: lerp(0.22 + 0.7 * frente, 1.05 + 0.35 * frente, sm(pelo, 0.05, 0.7)), dir, levanta: franja ? 0.45 : lerp(0.75, 0.32, nuca), cai: 0.62, peso: 1, cor: [[0.030, 0.009, 0.005], [0.27 * f, 0.040 * f, 0.007]] };
 }
 
 function pelagem({ p, n, pelo, sorte, base: cor, osso }) {
   if (pelo < 0.12) return null;
-  const l = Math.sign(p.z) || 1, dir = v3(-0.3, -1, 0); let compr = 2.6, larg = 0.85, levanta = 0.26, peso = 1;
+  const l = Math.sign(p.z) || 1, dir = v3(-0.3, -1, 0); let compr = 2.6, larg = 0.95, levanta = 0.26, peso = 1;
   if (/^(Braco|Antebraco|Mao)/.test(osso)) { dir.set(-0.3, -0.85, l * 0.5); compr = osso.startsWith('Ante') ? 3.6 : 2.6; if (n.x < -0.2) compr *= 1.35; levanta = 0.24; }
   else if (/^(Pescoco|Cabeca)/.test(osso)) { compr = 3.4; dir.set(p.x > 1 ? 0.2 : -0.5, -1, l * 0.4); peso = 1; }
   else if (/^(Coxa|Canela|Pe)/.test(osso)) compr = osso.startsWith('Coxa') ? 2.8 : 2.4;
   // no peito e na barriga o pelo é ralo e a pele aparece; nos ombros e nas costas, cerrado
-  else if (n.x > 0.2) { const meio = sm(n.x, 0.2, 0.8); compr = lerp(3.4, 1.9, meio); peso = lerp(1, 0.75, meio); dir.set(0.1, -1, -l * 0.35); if (p.y > 40.5) { compr = 4; peso = 1; dir.set(0.15, -1, l * 0.15); } if (p.y < 28) { compr = 4.4; peso = 1; } }
+  else if (n.x > 0.2) { const meio = sm(n.x, 0.2, 0.8); compr = lerp(3.4, 1.9, meio); peso = 1; dir.set(0.1, -1, -l * 0.35); if (p.y > 40.5) { compr = 3.2; peso = 1; dir.set(0.15, -1, l * 0.15); } if (p.y < 28) { compr = 3.0; peso = 1; } }
   else if (p.y > 33) { compr = 4.2; dir.set(-0.45, -1, l * 0.3); }
   else compr = 3.4;
+  compr *= 0.6 + 0.8 * sorte(); // comprimentos desencontrados: nada de barra
   const claro = 0.5 + 0.9 * sorte() ** 1.8, cinza = (cor[0] + cor[1] + cor[2]) / 3; cor = cor.map((c) => lerp(c, cinza * 1.05, 0.4)); // cor de terra: o vermelho é só do cabelo
   return { compr: compr * (0.25 + 0.75 * pelo), larg: larg * lerp(0.45, 1, pelo), dir, levanta, cai: 0.7, peso: peso * (0.3 + 0.7 * pelo), cor: [cor.map((c) => c * 0.4), [cor[0] * claro * 1.05, cor[1] * claro, cor[2] * claro * 0.9]] };
 }
@@ -47,9 +51,9 @@ export class CorpoCurupira extends CorpoLenda {
       if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
       o.castShadow = o.receiveShadow = o.userData.move = true; o.frustumCulled = false;
       if (o.material.name === 'curupira') { this.mechas.push(mechas(o, 1, X, { n: 26000, passos: 2, receita: pelagem, fios: 5, balanco: 0.08 })); sombreia(o, 0.5, 0.1, 0.5); pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 2.2, forca: 0.45, rugas: 0.4 }); }
-      if (o.material.name === 'rosto') { this.mechas.push(mechas(o, 1, X, { n: 6500, passos: 6, receita: cabelo, fios: 6, balanco: 0.5, semente: 5, brasa: 0.55 })); pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 1.1, forca: 0.4, rugas: 0.35 }); }
+      if (o.material.name === 'rosto') { this.mechas.push(mechas(o, 1, X, { n: 11500, passos: 6, receita: cabelo, fios: 6, balanco: 0.5, semente: 5, brasa: 0.3 })); sombreia(o, 0.2, 0.03, 0.4); pele(o, { ...preparo(o, 1, X), len: 1 }, { tam: 1.1, forca: 0.6, rugas: 0.8 }); }
     }
-    this.olhos = [1, -1].map((s) => globo(this.b.Cabeca, v3(6.69, 50.01, s * 1.73), v3(1, 0, s * 0.06), 1.08, { cor: '#c8731c' }));
+    this.olhos = [1, -1].map((s) => globo(this.b.Cabeca, v3(6.69, 50.01, s * 1.73), v3(1, 0, s * 0.06), 1.08, { cor: '#7d4614' }));
   }
 
   /** d: { x, y, z, a, speed, t, estado: 'parado' | 'agacha' | 'assobia', te, olha, cima } */

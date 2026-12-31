@@ -12,11 +12,12 @@ const sorteio = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (
 
 /**
  * mesh: pele com ossos · escala: modelo → jogo · frente: para onde o bicho olha.
+ * peso: quanto a ponta desce, em unidades, quando o osso aponta a mecha para cima
  * n = quantas mechas · passos = trechos de cada fita · brasa = quanto a ponta acende (cabelo do Curupira)
  * receita({ p, n, pelo, sorte, base, osso }) devolve null (nada nasce ali) ou { compr, larg, dir, levanta, cai, cor, peso }, no espaço do modelo:
  *   dir = para onde o pelo é penteado · levanta = quanto nasce para fora · cai = quanto o peso vence até a ponta · cor = [raiz, ponta] · peso = chance de nascer
  */
-export function mechas(mesh, escala, frente, { n = 6000, passos = 4, receita, semente = 7, fios = 7, desfia = 1, balanco = 0.05, brasa = 0 }) {
+export function mechas(mesh, escala, frente, { n = 6000, passos = 4, receita, semente = 7, fios = 7, desfia = 1, balanco = 0.05, brasa = 0, peso = 0 }) {
   const { D } = preparo(mesh, escala, frente), inv = D.clone().invert(), g0 = mesh.geometry, P = g0.attributes.position, N = g0.attributes.normal, C = g0.attributes.color, I = g0.index, R = sorteio(semente);
   const ND = new THREE.Matrix3().getNormalMatrix(D), NI = new THREE.Matrix3().getNormalMatrix(inv);
   const pos = [], nor = [], nt = P.count, V = (i) => new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(D);
@@ -66,7 +67,7 @@ export function mechas(mesh, escala, frente, { n = 6000, passos = 4, receita, se
   const g = new THREE.BufferGeometry(), F = (L, t) => new THREE.Float32BufferAttribute(L, t);
   g.setAttribute('position', F(vp, 3)); g.setAttribute('normal', F(vn, 3)); g.setAttribute('aTan', F(vt, 3)); g.setAttribute('color', F(vc, 3)); g.setAttribute('aMecha', F(vm, 3));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', F(sw, 4)); g.setIndex(ix);
-  const o = new THREE.SkinnedMesh(g, material(fios, desfia, balanco / preparo(mesh, escala, frente).k * escala, brasa));
+  const o = new THREE.SkinnedMesh(g, material(fios, desfia, balanco / preparo(mesh, escala, frente).k * escala, brasa, peso));
   o.bind(mesh.skeleton, mesh.bindMatrix); o.bindMode = mesh.bindMode; o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale);
   o.castShadow = o.receiveShadow = true; o.userData.move = true; o.userData.mechas = feitas; o.boundingSphere = mesh.boundingSphere; o.frustumCulled = !!mesh.boundingSphere;
   mesh.parent.add(o);
@@ -83,14 +84,14 @@ export function sombreia(mesh, quanto, de, ate) {
 const uTempo = { value: 0 };
 export const mexeMechas = (t) => { uTempo.value = t; };
 
-function material(fios, desfia, balanco, brasa) {
+function material(fios, desfia, balanco, brasa, peso) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, envMapIntensity: 0.2, side: THREE.DoubleSide });
   Object.assign(m, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   m.name = 'mechas';
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uMolhado: uMolhadoBicho, uTempo, uFios: { value: fios }, uDesfia: { value: desfia }, uBalanco: { value: balanco }, uBrasa: { value: brasa } });
+    Object.assign(sh.uniforms, { uMolhado: uMolhadoBicho, uTempo, uFios: { value: fios }, uDesfia: { value: desfia }, uBalanco: { value: balanco }, uPeso: { value: peso }, uBrasa: { value: brasa } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aTan, aMecha;\nuniform float uTempo, uBalanco;\nvarying vec3 vFioT, vMecha;\nvarying float vAlt;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 aTan, aMecha;\nuniform float uTempo, uBalanco, uPeso;\nvarying vec3 vFioT, vMecha;\nvarying float vAlt;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
   vMecha = aMecha; vAlt = aMecha.y;
   { float s = aMecha.z * 40.0, f = aMecha.y * aMecha.y; transformed += vec3(sin(uTempo * 1.7 + s), 0.3 * sin(uTempo * 2.3 + s * 1.3), cos(uTempo * 1.4 + s * 0.7)) * f * uBalanco; }
@@ -98,7 +99,9 @@ function material(fios, desfia, balanco, brasa) {
 #ifdef USE_SKINNING
   fioT = (bindMatrixInverse * skinMatrix * bindMatrix * vec4(fioT, 0.0)).xyz;
 #endif
-  vFioT = normalMatrix * fioT;`);
+  vFioT = normalMatrix * fioT;`)
+      // com o osso virado para cima, o peso ainda puxa a ponta para o chão
+      .replace('#include <project_vertex>', '{ vec3 w = normalize((modelMatrix * vec4(fioT, 0.0)).xyz); float cai = clamp(w.y + 0.55, 0.0, 1.0); transformed += (inverse(modelMatrix) * vec4(0.0, -uPeso * cai * aMecha.y * aMecha.y, 0.0, 0.0)).xyz; }\n#include <project_vertex>');
     sh.fragmentShader = 'varying vec3 vFioT, vMecha;\nvarying float vAlt;\nuniform float uMolhado, uFios, uDesfia, uBrasa;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
   // a fita vira fios: cada coluna tem o seu tamanho e o seu tom, e o vão entre elas cresce até a ponta

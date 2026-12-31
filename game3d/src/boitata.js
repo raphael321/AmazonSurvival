@@ -47,6 +47,7 @@ function couroDeBrasa(m, D, U) {
     float fresta = mix(smoothstep(0.43 - 0.13 * calor, 0.50, d), 0.10 + 0.16 * calor, px); calor *= uForca; float dorso = 1.0 - smoothstep(0.05, 0.33, abs(ang));
     escama = vec4(relevo, fresta, h);
     diffuseColor.rgb *= (0.6 + 1.1 * h) * (1.0 - 0.6 * fresta); diffuseColor.rgb += vec3(0.05, 0.045, 0.04) * n2 * (1.0 - fresta) * dorso; // cinza no lombo
+    fresta *= 1.0 - smoothstep(0.15, 0.6, vFornalha); relevo *= 1.0 - 0.8 * smoothstep(0.15, 0.6, vFornalha); escama.xyz = vec3(relevo, fresta); // dentro da boca não há escama
     calor = max(calor * smoothstep(0.30, 0.62, texture(uGrao, vM * 0.085 + uTime * 0.02).r + 0.25 * calor), 0.012 * uForca) * (0.75 + 0.4 * dorso + 0.35 * barriga);
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(0.42 + 0.3 * escama.w, 0.95, escama.z);')
@@ -74,12 +75,12 @@ export class CorpoBoitata extends CorpoLenda {
     const bola = new THREE.SphereGeometry(1, 20, 14); this.matOlho = new THREE.ShaderMaterial({ uniforms: { uK: { value: 1 } },
       vertexShader: 'varying vec3 p, n, v; void main() { p = position; n = normalMatrix * normal; vec4 c = modelViewMatrix * vec4(position, 1.0); v = -c.xyz; gl_Position = projectionMatrix * c; }',
       // farol: miolo quase branco, borda de brasa e uma fenda de pé que mal aparece
-      fragmentShader: 'varying vec3 p, n, v; uniform float uK; void main() { float f = max(0.0, dot(normalize(n), normalize(v))), fenda = smoothstep(0.05, 0.16, abs(p.x) + 0.10 * p.y * p.y); vec3 c = mix(vec3(1.0, 0.10, 0.006), vec3(1.5, 0.78, 0.22), smoothstep(0.25, 0.8, f)); c = mix(c, vec3(2.6, 2.1, 1.2), smoothstep(0.80, 1.0, f)); gl_FragColor = vec4(c * mix(0.22, 1.0, fenda) * (0.06 + 1.1 * uK), 1.0); }' });
+      fragmentShader: 'varying vec3 p, n, v; uniform float uK; void main() { float f = max(0.0, dot(normalize(n), normalize(v))), fenda = smoothstep(0.07, 0.17, abs(p.x) + 0.12 * p.y * p.y); vec3 c = mix(vec3(1.0, 0.10, 0.006), vec3(1.5, 0.78, 0.22), smoothstep(0.25, 0.8, f)); c = mix(c, vec3(1.5, 0.95, 0.38), smoothstep(0.80, 1.0, f)); gl_FragColor = vec4(c * mix(0.03, 1.0, fenda) * (0.05 + 0.62 * uK), 1.0); }' });
     this.olhos = [1, -1].map((s) => { const o = new THREE.Mesh(bola, this.matOlho); o.scale.setScalar(2.6); o.position.set(14.2, 3.9, s * 6.9); o.userData.move = true; this.b.Cabeca.add(o); return o; });
     // o clarão em volta de cada olho; alfa 0 = só soma luz, porque a camada dos transparentes compõe pelo alfa
     this.matHalo = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uK: { value: 1 } },
-      vertexShader: 'varying vec2 q; uniform float uK; void main() { q = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * (8.0 + 6.0 * uK); c.z += 6.0; gl_Position = projectionMatrix * c; }',
-      fragmentShader: 'varying vec2 q; uniform float uK; void main() { float r = length(q); if (r > 1.0) discard; float g = pow(1.0 - r, 3.0) * 0.55 + 0.35 * pow(max(0.0, 1.0 - abs(q.y) * 14.0), 2.0) * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vec3(1.0, 0.50, 0.16) * g * uK * 0.42, 0.0); }' });
+      vertexShader: 'varying vec2 q; uniform float uK; void main() { q = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * (6.0 + 4.0 * uK); c.z += 6.0; gl_Position = projectionMatrix * c; }',
+      fragmentShader: 'varying vec2 q; uniform float uK; void main() { float r = length(q); if (r > 1.0) discard; float g = pow(1.0 - r, 3.0) * 0.55 + 0.35 * pow(max(0.0, 1.0 - abs(q.y) * 14.0), 2.0) * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vec3(1.0, 0.50, 0.16) * g * uK * 0.30, 0.0); }' });
     const cartao = new THREE.PlaneGeometry(2, 2); this.halos = this.olhos.map((o) => { const h = new THREE.Mesh(cartao, this.matHalo); h.layers.set(2); h.renderOrder = 5; h.position.copy(o.position).multiply(_x.set(1, 1, 1.25)); h.frustumCulled = false; this.b.Cabeca.add(h); return h; });
     this.chamas = cartoesDeChama(uGrao, LABAREDAS); scene.add(this.chamas); this.Pt = Array.from({ length: N + 1 }, () => v3()); this.rastro = null; this.S = 0;
   }
@@ -119,7 +120,7 @@ export class CorpoBoitata extends CorpoLenda {
     const { aF, aG } = this.chamas.geometry.attributes; let n = 0;
     for (let k = 0; k < LABAREDAS; k++) {
       const u = 1.2 + (k / LABAREDAS) * (N - 3), i = Math.floor(u), f = u - i, r = grosso(u), s = ((k * 0.61803) % 1), lado = ((k * 0.381966) % 1) - 0.5, o = b[`E${i}`], sobeH = lerp(0.55, 1.15, sm(u, 0, 14)) * lerp(1, 0.35, sm(u, 26, N)); if (forca < 0.03) break;
-      _x.lerpVectors(P[i], P[i + 1], f); _z.set(0, 0, 1).applyQuaternion(o.quaternion); _x.addScaledVector(_z, lado * r * 0.9); _x.y += r * (0.80 - 1.1 * lado * lado) - 2;
+      _x.lerpVectors(P[i], P[i + 1], f); _z.set(0, 0, 1).applyQuaternion(o.quaternion); _x.addScaledVector(_z, lado * r * 0.9); _x.addScaledVector(_z.set(0, 1, 0).applyQuaternion(o.quaternion), r * (0.80 - 1.1 * lado * lado)); _x.y -= 2;
       aF.array.set([_x.x, _x.y, _x.z, s], n * 4); aG.array.set([(21 + 24 * s) * sobeH * (0.4 + 0.6 * forca), (8 + 7 * ((k * 0.7548) % 1)) * lerp(1, 0.6, sm(u, 26, N)), forca * 0.95, 0], n * 4); n++;
     }
     aF.needsUpdate = aG.needsUpdate = true; this.chamas.geometry.instanceCount = n; this.chamas.visible = n > 0;

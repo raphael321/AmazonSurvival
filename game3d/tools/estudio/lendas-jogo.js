@@ -27,7 +27,7 @@ export default async ({ G, passa, foto, ok, args }) => {
       ok(await G(() => __game.world.obras.some((q) => q.item === 'garra_mapinguari')), 'a garra ficou no chão'); for (let k = 0; k < 60 && !(await onde()).nada; k++) await passa(1); ok((await onde()).nada, 'sumiu na mata');
     },
     async curupira() {
-      const cam = await G(() => { const v = __game.lendas.vem; return { n: __game.lendas.pegadas.mesh.count, toca: v.toca, meio: v.rastro[v.rastro.length - 20] || v.rastro[2] }; }); console.log('  pegadas', cam.n);
+      const cam = await G(() => { const v = __game.lendas.vem; return { n: v.marcas.length, toca: v.toca, meio: v.rastro[v.rastro.length - 20] || v.rastro[2] }; }); console.log('  pegadas', cam.n);
       if (comFoto) { const c = await G(() => { const v = __game.lendas.vem, g = __game, i = Math.floor(v.rastro.length / 2), a = v.rastro[i], b = v.rastro[i + 2] || v.rastro[i - 2], z = g.world.field.H(...a); return { de: [a[0] - (b[0] - a[0]) * 0.8, z + 62, a[1] - (b[1] - a[1]) * 0.8], para: [b[0], z, b[1]] }; }); await foto('cur-pegadas', { ...c, fov: 50 }); }
       let viu = 0; for (let k = 0; k < 120 && viu < 1; k++) { await passa(0.25); const o = await G(() => { const v = __game.lendas.vem; return v.vulto && v.vulto.t > 0.9; }); if (o) { viu++; console.log('  ', JSON.stringify(await onde())); if (comFoto) { await foto('cur-vulto-jogo', { painel: 1 }); await retrato('cur-vulto', 0.4, 0.05, 150, 34); } } } ok(viu, 'vulto apareceu na vista');
       for (let k = 0; k < 40; k++) { await passa(0.25); const o = await onde(); if (o.fase === 'foge' && o.t > 0.7) { await retrato('cur-corre', 1.3, 0.06, 170, 32); break; } }

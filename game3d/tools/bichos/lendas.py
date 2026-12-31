@@ -46,8 +46,8 @@ IX = {n: i for i, n in enumerate(NOMES)}
 P0 = {o['nome']: o['a'] for o in OSSOS}
 
 OLHO = V3(28.2, 0, 116.6)
-BOCA = V3(24, 0, 74)  # meio da boca, na pele da barriga
-MEIA = 21.0  # meia altura
+BOCA = V3(24, 0, 72)  # meio da boca, na pele da barriga
+MEIA = 18.5  # meia altura
 LARG = 6.2  # meia largura em repouso
 
 
@@ -98,8 +98,9 @@ def corpo(P0_):
     # cabeça: crânio baixo e comprido de preguiça, arcada pesada por cima do olho, focinho largo e caído
     d = une(d, elipse(P, (17, 0, 114.6), (12.0, 8.8, 8.2), 0.10), 4)
     d = une(d, elipse(P, (18, 6.6, 110.0), (7.4, 3.8, 6.4), 0.2), 3)  # queixada
-    d = une(d, elipse(P, (30, 0, 109.0), (10.4, 5.6, 5.0), 0.30), 3.0)
-    d = une(d, elipse(P, (37.8, 0, 106.0), (3.7, 5.0, 4.1), 0.15), 2)
+    d = une(d, elipse(P, (30, 0, 109.0), (10.4, 6.1, 5.2), 0.30), 3.5)
+    d = une(d, elipse(P, (36.6, 0, 105.9), (3.6, 5.2, 3.3), 0.30), 2.6)
+    d = une(d, elipse(P, (38.6, 2.4, 107.0), (1.9, 2.3, 2.1)), 0.9)  # abas do nariz
     d = une(d, elipse(P, (26.3, 0, 100.9), (10.5, 5.3, 3.7), 0.21), 1.8)  # queixo
     ab = np.stack((P[..., 0] - OLHO[0] - 0.5, P[..., 1], P[..., 2] - OLHO[2]), -1)
     anel = np.hypot(np.hypot(ab[..., 1] * 0.74, ab[..., 2] * 1.12) - 3.3, ab[..., 0] + 0.16 * ab[..., 1] ** 1.6) - 1.25
@@ -107,10 +108,11 @@ def corpo(P0_):
     for k, (rz, rr) in enumerate(((5.6, 0.85), (7.6, 0.7))):  # bolsas de pele embaixo do olho
         e = np.hypot(np.hypot(ab[..., 1] * 0.8, ab[..., 2]) - rz, ab[..., 0] + 0.10 * ab[..., 1] ** 1.6 - 1.2 - k * 1.4) - rr
         d = np.where(ab[..., 2] < 0.5, une(d, e, 1.4), d)
-    d = une(d, elipse(P, (26.2, 0, 120.6), (5.0, 7.4, 2.5), 0.42), 2.2)  # arcada saltada
+    d = une(d, elipse(P, (27.2, 0, 120.4), (5.2, 7.8, 2.7), 0.42), 2.2)  # arcada saltada
     d = une(d, elipse(P, (26.8, 4.6, 118.6), (3.0, 3.4, 2.2), 0.5), 1.6)
     d = np.maximum(d, -(np.linalg.norm(P - (OLHO[0] + 0.5, 0, OLHO[2]), axis=-1) - 3.05))
-    d = np.maximum(d, -elipse(P, (41.2, 2.35, 106.6), (2.4, 1.25, 1.7), -0.35))  # narinas
+    d = np.maximum(d, -elipse(P, (40.2, 2.5, 106.9), (2.9, 1.25, 1.35), -0.35))  # narinas
+    d = d + 0.24 * np.sin(P[..., 0] * 2.3 + 0.9 * P[..., 1] + 1.2 * ruido(P0_, 0.4, 5.0)) * suave(24, 28, P[..., 0]) * suave(38, 35, P[..., 0]) * suave(106, 109, P[..., 2]) * suave(119, 112, P[..., 2])  # rugas do focinho
     lb = 103.0 + 0.10 * (P[..., 0] - 28) * -1.6 + 0.02 * P[..., 1] ** 2
     d = np.maximum(d, -np.maximum(np.abs(P[..., 2] - lb) - 0.45, np.maximum(19.5 - P[..., 0], np.abs(P[..., 1]) - 9)))  # boca da cara, fechada
     # músculo e couro irregular por baixo do pelo
@@ -118,7 +120,7 @@ def corpo(P0_):
     # boca da barriga: beiço grosso em volta e a goela funda
     f = fenda(P0_)
     na_frente = suave(2, 10, P[..., 0])
-    beico = np.hypot(np.maximum(0, np.abs(f - 1.3) - 0.4), np.maximum(0, np.abs(d) - 0.6)) - 2.3
+    beico = np.hypot(np.maximum(0, np.abs(f - 1.3) - 0.4), np.maximum(0, np.abs(d) - 0.6)) - (2.2 + 0.8 * ruido(P0_, 0.33, 7.0) + 0.45 * np.sin(np.arctan2(P[..., 2] - BOCA[2], (P[..., 1] + 0.1) * 2.6) * 21))  # beiço de carne, em pregas
     tz = np.abs(P[..., 2] - BOCA[2]) < MEIA + 6
     d = np.where(tz & (P[..., 0] > 3), une(d, beico + 40 * (1 - na_frente), 2.6), d)
     fundo = suave(MEIA * 1.03, MEIA * 0.45, np.abs(P[..., 2] - BOCA[2]))
@@ -248,7 +250,8 @@ def mapinguari():
     sola = suave(5.5, 1.5, z); mistura(C, couro, sola); pelo *= 1 - sola
     # boca da barriga
     f = fenda(V); perto = (x > 4) & (np.abs(z - BOCA[2]) < MEIA + 9) & (ay < 24) & (z < 100)
-    lab = np.where(perto, suave(4.2, 1.8, f), 0)
+    mistura(C, (0.008, 0.005, 0.005), suave(1.0, 0.0, elipse(np.stack((x, ay, z), -1), (40.2, 2.5, 106.9), (2.9, 1.25, 1.35), -0.35)) * cab)
+    lab = np.where(perto, suave(3.0 + 0.9 * n2, 0.9, f), 0)
     mistura(C, (0.040, 0.017, 0.014), lab); pelo *= 1 - lab
     # dentro: a pele que olha para o eixo da boca ou está funda
     dentro = np.where(perto & (x < 34), np.maximum(suave(1.6, -0.6, f), suave(0.15, 0.5, -N[:, 1] * np.sign(y)) * suave(12, 8, ay) * suave(4.5, 2.0, f)), 0)
@@ -272,8 +275,8 @@ def mapinguari():
             # pele da barriga naquela altura
             perto_ = np.argsort(np.abs(z - zz) * 2 + np.abs(y - s * (w + 1.5)) * 2 + np.where(x > 8, 0, 99))[:12]
             xf = x[perto_].max()
-            comp = (5.0 + 6.0 * math.cos(t * 1.5)) * rs.uniform(0.5, 1.15)
-            duro.append(dente(V3(xf - 5.6, s * (w + 1.8), zz), V3(xf - 5.0 + rs.uniform(-1.6, 1.0), s * (w + 0.6 - comp), zz - t * 2.0 + rs.uniform(-1.6, 1.6)), rs.uniform(0.9, 1.5), f'Labio_{l}', curva=(1.0, 0, 0)))
+            comp = (5.0 + 6.0 * math.cos(t * 1.5)) * rs.uniform(0.42, 1.2)
+            duro.append(dente(V3(xf - 5.6, s * (w + 1.8), zz), V3(xf - 5.0 + rs.uniform(-1.6, 1.0), s * (w + 0.6 - comp), zz - t * 2.6 + rs.uniform(-0.5, 0.5)), rs.uniform(0.9, 1.5), f'Labio_{l}', curva=(1.0, 0, 0)))
         for i in range(11):
             t = -0.78 + 1.56 * (i + (0.7 if s > 0 else 0.2)) / 11; zz = BOCA[2] + t * MEIA; w = LARG * math.sqrt(1 - t * t) + 2.2
             duro.append(dente(V3(15.5 - 3 * t * t, s * (w + 1.6), zz), V3(16.5, s * (w - rs.uniform(3.0, 5.0)), zz + rs.uniform(-1, 1)), rs.uniform(0.7, 1.0), f'Labio_{l}'))
@@ -423,7 +426,7 @@ def curupira():
     # ---- corpo ----
     V, F = do_volume(corpo_c, (-11, -19, -1), (8, 19, 49), 0.30, 0.5); W = alisa(pesos_c(V), F, len(V), 6); x, y, z = V.T
     n1, n2 = ruido(V, 0.35, 1.0), ruido(V, 1.2, 5.0)
-    pelo = np.clip(suave(3.6, 6.4, z + 0.5 * n1), 0, 1); B = cabre(np.stack((x, np.abs(y), z), -1), -1); punho = suave(23.5, 25.5, B[:, 2]); pelo *= np.where(np.abs(y) > 9, punho, 1)
+    pelo = np.clip(suave(2.4, 8.5, z + 0.8 * n1), 0, 1); B = cabre(np.stack((x, np.abs(y), z), -1), -1); punho = suave(20.5, 27.0, B[:, 2] + 0.8 * n1); pelo *= np.where(np.abs(y) > 9, punho, 1)
     C = np.tile([*PELE, 1.0], (len(V), 1)); mistura(C, (0.088, 0.026, 0.009), pelo); mistura(C, (0.048, 0.016, 0.008), pelo * np.clip(0.4 + 0.7 * n1, 0, 1) * 0.8); mistura(C, (0.045, 0.024, 0.014), suave(2.2, 0.3, z) * 0.8); C[:, 3] = pelo
     C[:, :3] *= (1 + 0.12 * n2)[:, None]
     pecas.append(peca(V, F, C, W))
@@ -451,10 +454,15 @@ def curupira():
     lum = c.mean(1, keepdims=True) / 0.20; cor = PELE * (0.45 * lum + 0.55 * c / np.array([0.40, 0.185, 0.095]))
     nn1, nn2 = ruido(v, 0.8, 3.0), ruido(v, 2.6, 8.0); cor *= (1 + 0.16 * nn1 + 0.12 * nn2)[:, None]
     org = (v - CP['Cabeca'] - (0.4, 0, 1.0)) / K + piv
-    perto = np.min([np.linalg.norm((org - e - (0.012, 0, 0)) * (0.7, 0.8, 1.15), axis=1) for e in olhos], axis=0); C = np.concatenate([cor, np.zeros((len(v), 1))], 1)
+    perto = np.min([np.linalg.norm((org - e - (0.012, 0, 0)) * (0.7, 0.8, 1.15), axis=1) for e in olhos], axis=0); C = np.concatenate([cor * 1.35, np.zeros((len(v), 1))], 1)
+    ruga = lambda q, l: np.exp(-(q / l) ** 2)  # os anos: testa, pé de galinha e o vinco do nariz à boca
+    rx, ry, rz = org[:, 0], np.abs(org[:, 1]), org[:, 2]; anos = sum(ruga(rz - zt - 0.004 * np.sin(ry * 70 + zt * 900), 0.0016) for zt in (1.709, 1.7165, 1.724)) * suave(0.048, 0.030, ry)
+    anos = anos + ruga((ry - 0.021) - (1.637 - rz) * 0.42, 0.0024) * suave(1.594, 1.602, rz) * suave(1.641, 1.634, rz) * 1.2
+    anos = anos + sum(ruga(rz - 1.679 - k * (ry - 0.045) * 0.55, 0.0015) for k in (-1, 0, 1)) * suave(0.046, 0.050, ry) * suave(0.066, 0.060, ry)
+    mistura(C, (0.020, 0.009, 0.006), np.clip(anos, 0, 1) * suave(0.07, 0.11, rx) * 0.62)
     mistura(C, (0.022, 0.010, 0.007), suave(0.034, 0.015, perto) * 0.8); mistura(C, (0.060, 0.022, 0.014), np.exp(-((org[:, 2] - 1.605) / 0.009) ** 2) * suave(0.125, 0.14, org[:, 0]) * suave(0.030, 0.020, np.abs(org[:, 1])) * 0.6)
-    linha = 1.733 - 0.80 * (0.14 - org[:, 0]); dentro = suave(-0.016, 0.016, org[:, 2] - linha) * (1 - orel)  # onde nasce o cabelo
-    nuca = suave(1.575, 1.545, org[:, 2]); C[:, 3] = dentro; mistura(C, (0.040, 0.011, 0.005), dentro); mistura(C, (0.070, 0.022, 0.008), nuca); C[:, 3] = np.maximum(dentro, 0.4 * nuca)
+    linha = 1.722 - 0.80 * (0.14 - org[:, 0]); dentro = suave(-0.026, 0.020, org[:, 2] - linha + 0.006 * nn1) * (1 - orel)  # onde nasce o cabelo
+    nuca = suave(1.575, 1.545, org[:, 2]); C[:, 3] = dentro; mistura(C, (0.030, 0.010, 0.006), dentro); mistura(C, (0.070, 0.022, 0.008), nuca); C[:, 3] = np.maximum(dentro, 0.4 * nuca)
     Wc = np.zeros((len(v), len(COSSOS))); kp = suave(1.535, 1.585, org[:, 2]); Wc[:, CIX['Cabeca']] = kp; Wc[:, CIX['Pescoco']] = 1 - kp
     pecas.append(peca(v, f, C, Wc))
     # ---- mãos ----
@@ -495,7 +503,7 @@ def cranio(P):
     d = np.maximum(d, -elipse(P, (34.4, 2.5, 3.0), (1.1, 0.8, 0.7)))
     # céu da boca: tira tudo o que fica abaixo da linha dos beiços, na frente da articulação
     x, y, z = P[..., 0], P[..., 1], P[..., 2]; linha = -1.4 - 0.035 * (x - 4) + 0.9 * np.exp(-((x - 26) / 6) ** 2)
-    baixo = np.maximum(z - linha, 0.5 - x)  # o que está abaixo da linha e à frente da articulação
+    baixo = np.maximum(z - linha, 0.5 + 5.5 * suave(4.5, 7.5, y) - x)  # o que está abaixo da linha e à frente da articulação
     return np.maximum(np.maximum(d, -baixo), -elipse(P, (17, 0, -1.6), (16.5, 5.6, 3.4)))
 
 
@@ -545,6 +553,11 @@ def boitata():
                     gira = lambda v: V3(2 + (v[0] - 2) * math.cos(BQ) + (v[2] + 1.5) * math.sin(BQ), v[1], -1.5 - (v[0] - 2) * math.sin(BQ) + (v[2] + 1.5) * math.cos(BQ)); p, q_ = gira(p), gira(q_)
                 tt = np.linspace(0, 1, 5)[:, None]; pp = p * (1 - tt) + q_ * tt + np.array([0.5, 0, 0]) * (4 * tt * (1 - tt)); Vd, Fd, _ = tubo(pp, 0.55 * np.array([1, 0.9, 0.7, 0.42, 0.06]), 7)
                 duro.append(peca(Vd, Fd, (0.30, 0.22, 0.12, 0), rigido(len(Vd), BOSSOS, osso)))
+    # língua de duas pontas, deitada no queixo
+    gq = lambda v: V3(2 + (v[0] - 2) * math.cos(BQ) + (v[2] + 1.5) * math.sin(BQ), v[1], -1.5 - (v[0] - 2) * math.sin(BQ) + (v[2] + 1.5) * math.cos(BQ))
+    for s in (1, -1):
+        pp = np.array([gq(q) for q in ((12, 0.35 * s, -2.6), (22, 0.35 * s, -1.6), (30, 0.4 * s, -0.9), (35, 1.3 * s, -0.8), (39, 2.8 * s, -1.6))]); Vd, Fd, _ = tubo(pp, np.array([1.1, 1.0, 0.8, 0.45, 0.08]), 8)
+        duro.append(peca(Vd, Fd, (0.018, 0.006, 0.006, 0), rigido(len(Vd), BOSSOS, 'Queixo')))
     glb(f'{TMP}/bicho-boitata.glb', [('boitata', {'aspero': 0.5}, junta(pecas)), ('dente', {'aspero': 0.35}, junta(duro))], BOSSOS)
     fecha('bicho-boitata', 0.5, 0.0004)
 

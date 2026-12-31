@@ -12,11 +12,12 @@ tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
 tex.magFilter = tex.minFilter = THREE.LinearFilter;
 tex.needsUpdate = true;
 
-export const pegadasUniforms = { tPegada: { value: tex }, uPegada: { value: new THREE.Vector2(1e9, 1e9) } };
+export const pegadasUniforms = { tPegada: { value: tex }, uPegada: { value: new THREE.Vector2(1e9, 1e9) }, uMarcaForte: { value: 0 } }; // uMarcaForte: 1 = a marca aparece também no folhiço
 // marcaChao(posição, distância): x, y = inclinação que a marca dá ao chão; z = quanto afundou (0..1); w = borda erguida
 export const PEGADAS_GLSL = /* glsl */ `
 uniform sampler2D tPegada;
 uniform vec2 uPegada;
+uniform float uMarcaForte;
 float pegAlt(vec2 p) { return texture2D(tPegada, p / ${LADO.toFixed(1)}).r * 2.0 - 1.0039; }
 vec4 marcaChao(vec2 p, float dist) {
   vec2 q = abs(p - uPegada);
@@ -36,6 +37,12 @@ const FORMAS = {
     const c = v - l * 0.35 * Math.sin((u + 7) * 0.2), frente = elipse(u - 2.6, c, 5.0, 2.95), salto = elipse(u + 4.9, c, 2.7, 2.2), meio = elipse(u + 1.6, c, 3.4, 1.9);
     const s = junta(cova(frente), cova(salto)); let h = meio < 0.9 ? Math.min(s, -0.45) : s;
     if (h < -0.8) h += 0.24 * (Math.cos(u * 3.1) > 0.25 ? 1 : 0); // cravos da sola
+    return h;
+  } },
+  // pé descalço: calcanhar redondo, peito largo, arco raso por dentro e cinco dedos soltos (o Curupira, lendas.js)
+  descalco: { r: 11, f(u, v, l) {
+    const c = v * l, s = Math.min(cova(elipse(u + 5.2, c, 2.7, 2.35)), cova(elipse(u - 2.6, c - 0.25, 3.2, 3.3))), meio = elipse(u + 1.4, c + 0.9, 4.2, 1.7); let h = junta(cova(elipse(u + 5.2, c, 2.7, 2.35)), cova(elipse(u - 2.6, c - 0.25, 3.2, 3.3))); if (meio < 1) h = Math.min(s, -0.8);
+    for (const [a, b, q] of [[7.6, 2.5, 1.25], [8.3, 0.75, 0.95], [7.9, -0.75, 0.88], [7.1, -2.05, 0.82], [6.0, -3.2, 0.76]]) h = junta(h, cova(elipse(u - a, c - b, q * 1.15, q)));
     return h;
   } },
   onca: { r: 6, f(u, v) { let h = cova(elipse(u + 1.1, v, 1.9, 2.3)); for (const [a, b] of [[1.7, -2.3], [2.7, -0.8], [2.7, 0.9], [1.6, 2.3]]) h = junta(h, cova(elipse(u - a, v - b, 1.05, 0.8))); return h; } },
@@ -58,7 +65,9 @@ function carimba(m, x0, y0, x1, y1) {
   }
 }
 
-let fixas = [], dona = null, comTrilha = null, novas = [], ox = null, oy = 0;
+let fixas = [], dona = null, comTrilha = null, novas = [], postas = [], ox = null, oy = 0;
+/** Marcas postas de fora, no lugar das anteriores: [{ t: forma, x, y, a: rumo dos dedos, l: 1 | -1, f: fundo, k: tamanho }] */
+export function marcasPostas(L) { postas = L; ox = null; pegadasUniforms.uMarcaForte.value = L.length ? 1 : 0; }
 
 // pegadas antigas ao longo da trilha, sempre as mesmas para o mesmo mapa
 function antigas(tr) {
@@ -101,7 +110,7 @@ function antigas(tr) {
 function repoe(x0, y0, x1, y1) {
   for (let j = y0; j < y1; j++) { const l = volta(j) * N; for (let i = x0; i < x1; i++) dados[l + volta(i)] = 128; }
   const a = x0 * U - 12, b = x1 * U + 12, c = y0 * U - 12, d = y1 * U + 12;
-  for (const L of [fixas, novas]) for (const m of L) if (m.x > a && m.x < b && m.y > c && m.y < d) carimba(m, x0, y0, x1, y1);
+  for (const L of [fixas, novas, postas]) for (const m of L) if (m.x > a && m.x < b && m.y > c && m.y < d) carimba(m, x0, y0, x1, y1);
 }
 
 /** Por quadro. passo: a marcha do jogador (passo.js), de onde saem os pés que tocaram o chão. */
