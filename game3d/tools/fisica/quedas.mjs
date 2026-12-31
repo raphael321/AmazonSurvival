@@ -1,4 +1,4 @@
-// Prova das quedas (fisica.js, tombo.js) no mundo de verdade, sem navegador. Uso: node tools/fisica/quedas.mjs [arvore] [mata] [toras] [largar] [casa] [agua] [bichos [onca] [cutia] [paca]] [salvo] [custo]
+// Prova das quedas (fisica.js, tombo.js) no mundo de verdade, sem navegador. Uso: node tools/fisica/quedas.mjs [arvore] [mata] [toras] [largar] [casa] [pedra] [agua] [bichos [onca] [cutia] [paca]] [salvo] [custo]
 import { readFileSync } from 'node:fs';
 import { abre, modelo, raiz } from '../estudio/cru.mjs';
 const J = await abre("export { World3D } from './world3d.js'; export { Fisica } from './fisica.js'; export { Coleta } from './coleta.js'; export { RIO, poeNivel } from './nivel.js'; export { Dinos, SPECIES } from './dinos.js'; export { RigBody } from './rigs.js';");
@@ -47,6 +47,12 @@ if (quer('casa')) {
     W.fisica.peca(o, m0, o.matrix, g.boundingBox, () => fins.push([nome, (o.matrix.elements[13] - H(o.matrix.elements[12], o.matrix.elements[14])) / M, Math.hypot(o.matrix.elements[12] - x, o.matrix.elements[14] - y) / M]));
   }
   const t = anda(12); diz(fins.length === 3 && fins.every((f) => f[1] > -0.2 && f[1] < 2 && f[2] < 5), `casa: ${fins.length} peças acabam em ${f1(t)} s: ${fins.map((f) => `${f[0]} a ${f2(f[1])} m do chão e ${f1(f[2])} m do lugar`).join(', ')}`);
+}
+if (quer('pedra')) { // pedra grande (mais de 4 mil triângulos) montada em fatias: o que cai nela para em cima
+  W.fisica.limpa(); const [x, y] = acha(0, 0.06); enche(x, y); W.obras.length = 0; const g = new THREE.IcosahedronGeometry(2, 24), m = new THREE.Matrix4().makeScale(M, M, M).setPosition(x, H(x, y), y), velho = W.physics.bodiesNear;
+  W.physics.bodiesNear = () => [{ model: { geometry: g }, m }]; const C = novaColeta(), p = C.poe('pedra', 1, 'pedrinha', x + 10, y, H(x, y) + 3.2 * M, 0, 1);
+  W.fisica.solta(p, { pos: { x: p.x, y: p.z, z: p.y }, quat: new THREE.Quaternion() }); let em = 0, cheio = 0; const t = anda(6, (t) => { if (!W.fisica.fila.length && !cheio) cheio = t + DT; em = Math.max(em, W.fisica.ms); const r = Math.hypot(p.x - x, p.y - y, p.z - H(x, y)) / M; if (t > 0.45 && r < 1.9) { cheio = 99; return false; } });
+  diz(cheio > DT && cheio < 0.45, `pedra de ${g.attributes.position.count / 3} triângulos: pronta em ${f2(cheio)} s, em ${(W.fisica.fixos.get(m) || []).length} pedaços, quadro mais caro ${f1(em)} ms; a pedrinha não entra nela (${f1(t)} s)`); W.physics.bodiesNear = velho; W.fisica.limpa();
 }
 if (quer('agua')) { // cai no rio com ele cheio e seco; parado, sobe e desce com a água
   let A = null; for (let k = 0; k < 40000 && !A; k++) { const x = -3000 + (k % 200) * 40, y = -3000 + Math.floor(k / 200) * 40; if (H(x, y) < -75 && H(x + 60, y) < -75 && H(x - 60, y) < -75) A = [x, y]; }

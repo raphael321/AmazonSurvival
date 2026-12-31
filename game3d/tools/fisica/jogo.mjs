@@ -37,6 +37,18 @@ try {
       F.limpa(); return { ladr: ladr.map((q) => q[0]), filas, passo: S, pecas: pecas.sort((a, b) => b[0] - a[0]).slice(0, 14), n: pecas.length };
     });
     console.log(JSON.stringify(r));
+    // três árvores de verdade, uma depois da outra: que parte dos quadros lentos pesa
+    const L = await p.evaluate(async () => {
+      const g = __game, F = g.world.fisica, P = g.player, lentos = []; let pilha = {};
+      for (const n of ['novo', 'ladrilho', 'andaFila', 'passo', 'malha', 'tronco', 'solta', 'limpa']) { const u = F[n].bind(F); F[n] = (...a) => { const t = performance.now(), v = u(...a); pilha[n] = Math.round(((pilha[n] || 0) + performance.now() - t) * 10) / 10; return v; }; }
+      const T = g.combat.aoTombar; g.combat.aoTombar = (...a) => { const t = performance.now(); T(...a); lentos.push(['aoTombar', Math.round(performance.now() - t)]); };
+      const u = F.update.bind(F); F.update = (...a) => { u(...a); if (F.ms > 4) lentos.push([+F.ms.toFixed(1), F.coisas.map((C) => C.tipo + C.t.toFixed(2)).join(), pilha]); pilha = {}; };
+      g.dinos.todos.forEach((d) => { d.x += 1e5; });
+      const Q = g.world.streamer.propsNear(P.x, P.y, 1500).filter((q) => q.kind === 'tree' && ['angelim', 'matamata', 'ipe', 'embauba'].includes(q.sp.replace('2', '')) && g.world.field.A(q.x, q.y) > 15).slice(0, 3);
+      for (const q of Q) { lentos.push(q.sp); const t = performance.now(); g.combat.fell(q, P); lentos.push(['fell', Math.round(performance.now() - t)]); await new Promise((r) => { const t0 = Date.now(), k = setInterval(() => { if (Date.now() - t0 > 40000 || (Date.now() - t0 > 3000 && !F.coisas.length && !g.combat.falling.length)) { clearInterval(k); r(); } }, 100); }); }
+      return lentos;
+    });
+    for (const l of L) console.log('  ', JSON.stringify(l));
   }
   if (cena === 'arvore') {
   // a árvore mais perto do tamanho comum, com lugar para cair

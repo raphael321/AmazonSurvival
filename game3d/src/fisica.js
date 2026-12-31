@@ -58,10 +58,7 @@ export class Fisica {
     this.ladrilhos.set(k, true);
     const cx = (x0 + LADO / 2) * M, cy = (y0 + LADO / 2) * M, r = LADO * M * 0.75;
     for (const p of this.world.streamer.propsNear(cx, cy, r)) if (p.collider && (p.kind === 'tree') && !this.world.cut.has(p.id) && !this.fixos.has(p.id) && !this.fila.some((f) => f.k === p.id)) this.fila.push({ k: p.id, x: p.x, y: p.y, faz: () => this.tronco(p) });
-    for (const b of this.world.physics.bodiesNear(cx, cy, r)) {
-      const T = b.model.geometry, grande = T && (T.index || T.attributes.position).count > 12000, c = grande ? T.uuid + k : b.m; // a boca da caverna tem 36 mil triângulos: só entra o pedaço deste ladrilho
-      if (T && !this.fixos.has(c) && !this.fila.some((f) => f.k === c)) this.fila.push({ k: c, x: grande ? cx : b.m.elements[12], y: grande ? cy : b.m.elements[14], faz: () => this.malha(b, c, grande && [x0, y0]) });
-    }
+    for (const b of this.world.physics.bodiesNear(cx, cy, r)) if (b.model.geometry && !this.fixos.has(b.m) && !this.fila.some((f) => f.k === b.m)) this.fila.push({ k: b.m, x: b.m.elements[12], y: b.m.elements[14], faz: () => this.malha(b) }); // a matriz é de um corpo só: serve de chave
     return true;
   }
   /** Madeira e trouxa boiam. Altura (no jogo) da peça parada na água de agora; null se ela afunda. */
@@ -71,10 +68,12 @@ export class Fisica {
     return { boia: RIO.z - M * (raio * (2 * dens - 1) + meio * alto), seco: M * (raio - meio * alto) };
   }
   /** Um pouco da fila, do mais perto do que se move para o mais longe. */
-  andaFila(teto = 1.5) {
+  andaFila(teto = this.coisas.some((C) => C.tipo !== 'arvore') ? 3 : 1.5) { // coisa solta chega logo ao chão; a árvore dá tempo
     const F = this.fila, c = this.coisas[0]?.corpos[0]?.p1; if (!F.length) return; const t0 = performance.now();
     if (c) { const d = (f) => (f.x - c.x * M) ** 2 + (f.y - c.z * M) ** 2; F.sort((a, b) => d(b) - d(a)); }
-    do F.pop().faz(); while (F.length && performance.now() - t0 < teto);
+    do { // malha grande devolve o trabalho em fatias
+      const f = F[F.length - 1]; if (!f.resto) f.resto = f.faz(); if (!f.resto || f.resto.next().done) F.pop();
+    } while (F.length && performance.now() - t0 < teto);
   }
   tronco(p) {
     const L = []; this.fixos.set(p.id, L);
@@ -83,20 +82,25 @@ export class Fisica {
     C.sort((a, b) => b[2] - a[2]);
     for (const [x, y, r] of C.slice(0, 6)) L.push(this.mundo.createCollider(RAPIER.ColliderDesc.cylinder(4, r / M).setTranslation(x / M, p.z / M + 3, y / M).setFriction(0.7).setCollisionGroups(grupo(CHAO, 0xffff))));
   }
-  /** canto: só os triângulos do ladrilho que começa ali (metros), com folga. */
-  malha(b, k, canto) {
-    const g = b.model.geometry, a = g.attributes.position, v = new Float32Array(a.count * 3);
-    for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(b.m).divideScalar(M); v[i * 3] = _v.x; v[i * 3 + 1] = _v.y; v[i * 3 + 2] = _v.z; }
-    let t = g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: a.count }, (_, i) => i), V = v; this.fixos.set(k, []);
-    if (canto) {
-      const novo = new Int32Array(a.count).fill(-1), P = [], T = [], fora = (A, B, C, e, m) => { const n = Math.min(v[A + e], v[B + e], v[C + e]), x = Math.max(v[A + e], v[B + e], v[C + e]); return x < m - 1 || n > m + LADO + 1; };
-      for (let i = 0; i < t.length; i += 3) {
-        const A = t[i] * 3, B = t[i + 1] * 3, C = t[i + 2] * 3; if (fora(A, B, C, 0, canto[0]) || fora(A, B, C, 2, canto[1])) continue;
-        for (const q of [A, B, C]) { const n = q / 3; if (novo[n] < 0) { novo[n] = P.length / 3; P.push(v[q], v[q + 1], v[q + 2]); } T.push(novo[n]); }
+  /** Pedra, tronco caído ou construção, com a forma dela. As grandes (pedra de escalar: 42 mil triângulos) entram em pedaços de 3 m, um pouco por quadro. */
+  malha(b) {
+    const g = b.model.geometry, a = g.attributes.position, n = (g.index || a).count, L = [], poe = (v, t) => L.push(this.mundo.createCollider(RAPIER.ColliderDesc.trimesh(v, t).setFriction(0.8).setCollisionGroups(grupo(CHAO, 0xffff))));
+    this.fixos.set(b.m, L); const v = new Float32Array(a.count * 3), t = g.index?.array, no = (i) => (t ? t[i] : i);
+    const leva = (i) => { _v.fromBufferAttribute(a, i).applyMatrix4(b.m); v[i * 3] = _v.x / M; v[i * 3 + 1] = _v.y / M; v[i * 3 + 2] = _v.z / M; };
+    if (n <= 12000) { for (let i = 0; i < a.count; i++) leva(i); poe(v, Uint32Array.from({ length: n }, (_, i) => no(i))); return null; }
+    return (function* () {
+      const casas = new Map(), novo = new Int32Array(a.count).fill(-1);
+      for (let i = 0; i < a.count; i++) { leva(i); if (i % 4000 === 3999) yield; }
+      for (let i = 0; i < n; i += 3) {
+        const A = no(i) * 3, k = Math.floor(v[A] / 3) + ',' + Math.floor(v[A + 1] / 3) + ',' + Math.floor(v[A + 2] / 3); let c = casas.get(k); if (!c) casas.set(k, (c = []));
+        c.push(no(i), no(i + 1), no(i + 2)); if (i % 9000 === 8997) yield;
       }
-      if (!T.length) return; V = new Float32Array(P); t = new Uint32Array(T);
-    }
-    this.fixos.set(k, [this.mundo.createCollider(RAPIER.ColliderDesc.trimesh(V, t).setFriction(0.8).setCollisionGroups(grupo(CHAO, 0xffff)))]);
+      for (const c of casas.values()) for (let i = 0; i < c.length; i += 3000) {
+        const T = c.slice(i, i + 3000), P = []; for (let q = 0; q < T.length; q++) { const o = T[q]; if (novo[o] < 0) { novo[o] = P.length / 3; P.push(v[o * 3], v[o * 3 + 1], v[o * 3 + 2]); } T[q] = novo[o]; }
+        for (let q = i; q < Math.min(c.length, i + 3000); q++) novo[c[q]] = -1;
+        poe(new Float32Array(P), new Uint32Array(T)); yield;
+      }
+    })();
   }
   /** O que era fixo e vai cair deixa de ser parede. */
   arranca(k) { this.fila = this.fila.filter((f) => f.k !== k); for (const c of this.fixos.get(k) || []) this.mundo?.removeCollider(c, true); this.fixos.delete(k); }
