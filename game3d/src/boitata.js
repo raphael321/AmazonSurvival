@@ -89,7 +89,7 @@ export class CorpoBoitata extends CorpoLenda {
   /** Ponto do rastro a uma distância s do começo do caminho. */
   noRastro(s, out) {
     const L = this.rastro; let i = this.cursor; while (i > 0 && L[i].s > s) i--; this.cursor = i; const a = L[i], b = L[Math.min(i + 1, L.length - 1)], k = b.s > a.s ? clamp((s - a.s) / (b.s - a.s), 0, 1) : 0;
-    out.x = lerp(a.x, b.x, k); out.y = lerp(a.y, b.y, k); out.a = Math.atan2(b.y - a.y, b.x - a.x); return out;
+    out.x = lerp(a.x, b.x, k); out.y = lerp(a.y, b.y, k); out.a = Math.atan2(b.y - a.y, b.x - a.x); out.sobe = lerp(a.h || 0, b.h || 0, k); return out;
   }
 
   /** d: { x, y, z, a, speed, t, ergue 0..1, olha (rad), boca 0..1, forca 0..1 (some e aparece), encara 0..1 } */
@@ -97,14 +97,16 @@ export class CorpoBoitata extends CorpoLenda {
     this.t += dt; const t = this.t, S = (n, a, r) => this.vai(n, a, r, dt), b = this.b, forca = d.forca ?? 1;
     const chao = (x, y) => { const g = world.floorAt ? world.floorAt(x, y, d.z + 30) : 0; return isFinite(g) ? g : d.z; };
     // ---- rastro ----
-    if (!this.rastro || Math.hypot(d.x - this.hx, d.y - this.hy) > 200) { this.rastro = []; for (let i = 170; i >= 0; i--) { const w = 0.5 * Math.sin(i * 0.02), r = i * 5; this.rastro.push({ x: d.x - Math.cos(d.a + w * 0.5) * r, y: d.y - Math.sin(d.a + w * 0.5) * r, s: (170 - i) * 5 }); } this.S = 850; }
-    else { const l = Math.hypot(d.x - this.hx, d.y - this.hy); this.S += l; const u = this.rastro.at(-1), w = this.rastro.at(-2); if (this.S - w.s > 5) this.rastro.push({ x: d.x, y: d.y, s: this.S }); else { u.x = d.x; u.y = d.y; u.s = this.S; } if (this.rastro.length > 400) this.rastro.splice(0, 160); }
+    // tora ou pedra baixa no caminho: ela passa por cima. A altura se mede uma vez por ponto do rastro, olhando um pouco à frente para a subida ser rampa
+    const monte = () => { let m = 0; if (world.physics) for (const k of [0, 22, 44]) { const x = d.x + Math.cos(d.a) * k, y = d.y + Math.sin(d.a) * k, h = world.field.H(x, y), g = world.physics.groundAt(x, y, h + 60) - h; if (g > m && g < 90) m = g; } return m; };
+    if (!this.rastro || Math.hypot(d.x - this.hx, d.y - this.hy) > 200) { this.rastro = []; for (let i = 170; i >= 0; i--) { const w = 0.5 * Math.sin(i * 0.02), r = i * 5; this.rastro.push({ x: d.x - Math.cos(d.a + w * 0.5) * r, y: d.y - Math.sin(d.a + w * 0.5) * r, s: (170 - i) * 5 }); } this.S = 850; this.hs = this.hm = 0; }
+    else { const l = Math.hypot(d.x - this.hx, d.y - this.hy); this.S += l; const u = this.rastro.at(-1), w = this.rastro.at(-2); this.hs += clamp(this.hm - this.hs, -1.1 * l, 1.5 * l); if (this.S - w.s > 5) { this.hm = monte(); this.rastro.push({ x: d.x, y: d.y, s: this.S, h: this.hs }); } else { u.x = d.x; u.y = d.y; u.s = this.S; u.h = this.hs; } if (this.rastro.length > 400) this.rastro.splice(0, 160); }
     this.hx = d.x; this.hy = d.y;
     // ---- espinha: anda para trás pelo rastro, com o S da cobra preso ao chão ----
     const erg = S('ergue', d.ergue ?? 0.35, 3), alto = 62 * erg, P = this.Pt, q = {}; this.cursor = this.rastro.length - 1;
     const ponto = (D, out) => {
       const s = this.S - D; this.noRastro(s, q); const A = 21 * sm(D, 25, 150) * (1 - 0.45 * sm(D, 420, 620)), o = A * Math.sin(s * 0.0335) + 3 * Math.sin(t * 1.1 - D * 0.02) * sm(D, 20, 0) , x = q.x - Math.sin(q.a) * o, y = q.y + Math.cos(q.a) * o;
-      const i = Math.min(N - 1, D / PASSO), sobe = alto * (1 - sm(D, 10, 70 + 95 * erg)) + (D < 60 ? 1.6 * Math.sin(t * 1.7 + D * 0.05) * erg : 0); return out.set(x, chao(x, y) + grosso(i) * 0.86 + sobe, y);
+      const i = Math.min(N - 1, D / PASSO), sobe = alto * (1 - sm(D, 10, 70 + 95 * erg)) + (D < 60 ? 1.6 * Math.sin(t * 1.7 + D * 0.05) * erg : 0); return out.set(x, chao(x, y) + q.sobe + grosso(i) * 0.86 + sobe, y);
     };
     let D = 0; ponto(0, P[0]); const cand = v3(), ant = v3();
     for (let i = 1; i <= N; i++) { ant.copy(P[i - 1]); let n = 0; do { D += 2.6; ponto(D, cand); n++; } while (cand.distanceTo(P[i - 1]) < PASSO && n < 12); const l = cand.distanceTo(P[i - 1]) || 1; P[i].lerpVectors(P[i - 1], cand, Math.min(1.2, PASSO / l)); D -= 2.6 * clamp((l - PASSO) / 2.6, 0, 1); }
