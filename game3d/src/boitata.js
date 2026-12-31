@@ -40,13 +40,14 @@ function couroDeBrasa(m, D, U) {
       d = mix(d, 0.5 - 0.42 * smoothstep(0.0, 0.42, d2 - d1), cabeca); vec3 gr = -2.6 * (p - ce) / vec3(4.4, 3.4, 3.4 * sign(vM.z + 1e-4)); relevo = mix(relevo, vec2(dot(gr, dFdx(vM)), dot(gr, dFdy(vM))), cabeca); h = mix(h, fract(ce.x * 7.7 + ce.y * 3.1), cabeca);
     }
     relevo = clamp(relevo, -0.7, 0.7) * (1.0 - px);
+    // a brasa falha de fresta em fresta: acesa por igual, a escama vira uma rede
     // o calor corre por baixo do couro, em ondas que descem da cabeça para o rabo
     float n = texture(uGrao, vec3(vM.x * 0.010 + uTime * 0.16, vM.yz * 0.018)).r, n2 = texture(uGrao, vec3(vM.x * 0.045 + uTime * 0.05, vM.yz * 0.05)).a;
-    calor = smoothstep(0.42, 0.66, n + 0.45 * (n2 - 0.5));
+    calor = smoothstep(0.47, 0.72, n + 0.55 * (n2 - 0.5));
     float fresta = mix(smoothstep(0.43 - 0.13 * calor, 0.50, d), 0.10 + 0.16 * calor, px); calor *= uForca; float dorso = 1.0 - smoothstep(0.05, 0.33, abs(ang));
     escama = vec4(relevo, fresta, h);
     diffuseColor.rgb *= (0.6 + 1.1 * h) * (1.0 - 0.6 * fresta); diffuseColor.rgb += vec3(0.05, 0.045, 0.04) * n2 * (1.0 - fresta) * dorso; // cinza no lombo
-    calor = max(calor, 0.10 * uForca) * (0.75 + 0.4 * dorso + 0.35 * barriga);
+    calor = max(calor * smoothstep(0.30, 0.62, texture(uGrao, vM * 0.085 + uTime * 0.02).r + 0.25 * calor), 0.012 * uForca) * (0.75 + 0.4 * dorso + 0.35 * barriga);
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(0.42 + 0.3 * escama.w, 0.95, escama.z);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -57,7 +58,7 @@ function couroDeBrasa(m, D, U) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   {
     float g = escama.z * calor, tr = texture(uGrao, vec3(vM.xy * 0.045, uTime * 0.30)).r, fundo = smoothstep(33.0, 4.0, vM.x), forn = vFornalha * uForca * (0.10 + 0.9 * fundo) * smoothstep(0.22, 0.75, tr + 0.25 * fundo);
-    totalEmissiveRadiance += mix(vec3(0.55, 0.018, 0.0008), vec3(1.0, 0.16, 0.008), smoothstep(0.15, 0.9, g)) * (g * 0.62 + 0.012 * calor) + mix(vec3(0.7, 0.03, 0.001), vec3(1.0, 0.26, 0.018), forn) * forn * 0.75;
+    totalEmissiveRadiance += mix(vec3(0.55, 0.018, 0.0008), vec3(1.0, 0.16, 0.008), smoothstep(0.15, 0.9, g)) * (g * 0.46 + 0.008 * calor) + mix(vec3(0.7, 0.03, 0.001), vec3(1.0, 0.26, 0.018), forn) * forn * 0.75;
   }`);
   };
   m.customProgramCacheKey = () => 'boitata'; recorta(m);
@@ -75,10 +76,10 @@ export class CorpoBoitata extends CorpoLenda {
       // farol: miolo quase branco, borda de brasa e uma fenda de pé que mal aparece
       fragmentShader: 'varying vec3 p, n, v; uniform float uK; void main() { float f = max(0.0, dot(normalize(n), normalize(v))), fenda = smoothstep(0.05, 0.16, abs(p.x) + 0.10 * p.y * p.y); vec3 c = mix(vec3(1.0, 0.10, 0.006), vec3(1.5, 0.78, 0.22), smoothstep(0.25, 0.8, f)); c = mix(c, vec3(2.6, 2.1, 1.2), smoothstep(0.80, 1.0, f)); gl_FragColor = vec4(c * mix(0.22, 1.0, fenda) * (0.06 + 1.1 * uK), 1.0); }' });
     this.olhos = [1, -1].map((s) => { const o = new THREE.Mesh(bola, this.matOlho); o.scale.setScalar(2.6); o.position.set(14.2, 3.9, s * 6.9); o.userData.move = true; this.b.Cabeca.add(o); return o; });
-    // o clarão em volta de cada olho
-    this.matHalo = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 1 } },
-      vertexShader: 'varying vec2 q; uniform float uK; void main() { q = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * (9.0 + 9.0 * uK); c.z += 6.0; gl_Position = projectionMatrix * c; }',
-      fragmentShader: 'varying vec2 q; uniform float uK; void main() { float r = length(q); if (r > 1.0) discard; float g = pow(1.0 - r, 3.0) * 0.55 + 0.35 * pow(max(0.0, 1.0 - abs(q.y) * 14.0), 2.0) * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vec3(1.0, 0.56, 0.20) * g * uK, 1.0); }' });
+    // o clarão em volta de cada olho; alfa 0 = só soma luz, porque a camada dos transparentes compõe pelo alfa
+    this.matHalo = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uK: { value: 1 } },
+      vertexShader: 'varying vec2 q; uniform float uK; void main() { q = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * (8.0 + 6.0 * uK); c.z += 6.0; gl_Position = projectionMatrix * c; }',
+      fragmentShader: 'varying vec2 q; uniform float uK; void main() { float r = length(q); if (r > 1.0) discard; float g = pow(1.0 - r, 3.0) * 0.55 + 0.35 * pow(max(0.0, 1.0 - abs(q.y) * 14.0), 2.0) * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vec3(1.0, 0.50, 0.16) * g * uK * 0.42, 0.0); }' });
     const cartao = new THREE.PlaneGeometry(2, 2); this.halos = this.olhos.map((o) => { const h = new THREE.Mesh(cartao, this.matHalo); h.layers.set(2); h.renderOrder = 5; h.position.copy(o.position).multiply(_x.set(1, 1, 1.25)); h.frustumCulled = false; this.b.Cabeca.add(h); return h; });
     this.chamas = cartoesDeChama(uGrao, LABAREDAS); scene.add(this.chamas); this.Pt = Array.from({ length: N + 1 }, () => v3()); this.rastro = null; this.S = 0;
   }

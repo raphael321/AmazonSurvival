@@ -33,8 +33,8 @@ function pelagem({ p, n, pelo, sorte, base: cor, osso }) {
   else if (n.x > 0.2) { const meio = sm(n.x, 0.2, 0.8); compr = lerp(3.4, 1.9, meio); peso = lerp(1, 0.75, meio); dir.set(0.1, -1, -l * 0.35); if (p.y > 40.5) { compr = 4; peso = 1; dir.set(0.15, -1, l * 0.15); } if (p.y < 28) { compr = 4.4; peso = 1; } }
   else if (p.y > 33) { compr = 4.2; dir.set(-0.45, -1, l * 0.3); }
   else compr = 3.4;
-  const claro = 0.7 + 1.1 * sorte() ** 1.8;
-  return { compr: compr * (0.25 + 0.75 * pelo), larg: larg * lerp(0.45, 1, pelo), dir, levanta, cai: 0.7, peso: peso * (0.3 + 0.7 * pelo), cor: [cor.map((c) => c * 0.4), [cor[0] * claro * 1.15, cor[1] * claro * 1.05, cor[2] * claro * 0.9]] };
+  const claro = 0.5 + 0.9 * sorte() ** 1.8, cinza = (cor[0] + cor[1] + cor[2]) / 3; cor = cor.map((c) => lerp(c, cinza * 1.05, 0.4)); // cor de terra: o vermelho é só do cabelo
+  return { compr: compr * (0.25 + 0.75 * pelo), larg: larg * lerp(0.45, 1, pelo), dir, levanta, cai: 0.7, peso: peso * (0.3 + 0.7 * pelo), cor: [cor.map((c) => c * 0.4), [cor[0] * claro * 1.05, cor[1] * claro, cor[2] * claro * 0.9]] };
 }
 
 let pronto = null;
