@@ -1,3 +1,4 @@
+import { topoDaTora } from './coleta.js';
 import * as THREE from 'three';
 import { loadGlb } from './assets.js';
 import { recorta } from './vista.js';
@@ -98,7 +99,7 @@ export class CorpoBoitata extends CorpoLenda {
     const chao = (x, y) => { const g = world.floorAt ? world.floorAt(x, y, d.z + 30) : 0; return isFinite(g) ? g : d.z; };
     // ---- rastro ----
     // tora ou pedra baixa no caminho: ela passa por cima. A altura se mede uma vez por ponto do rastro, olhando um pouco à frente para a subida ser rampa
-    const monte = () => { let m = 0; if (world.physics) for (const k of [0, 22, 44]) { const x = d.x + Math.cos(d.a) * k, y = d.y + Math.sin(d.a) * k, h = world.field.H(x, y), g = world.physics.groundAt(x, y, h + 60) - h; if (g > m && g < 90) m = g; } return m; };
+    const monte = () => { let m = 0; if (world.physics) for (const k of [0, 22, 44]) { const x = d.x + Math.cos(d.a) * k, y = d.y + Math.sin(d.a) * k, h = world.field.H(x, y), g = Math.max(world.physics.groundAt(x, y, h + 60), topoDaTora(world, x, y)) - h; if (g > m && g < 90) m = g; } return m; };
     if (!this.rastro || Math.hypot(d.x - this.hx, d.y - this.hy) > 200) { this.rastro = []; for (let i = 170; i >= 0; i--) { const w = 0.5 * Math.sin(i * 0.02), r = i * 5; this.rastro.push({ x: d.x - Math.cos(d.a + w * 0.5) * r, y: d.y - Math.sin(d.a + w * 0.5) * r, s: (170 - i) * 5 }); } this.S = 850; this.hs = this.hm = 0; }
     else { const l = Math.hypot(d.x - this.hx, d.y - this.hy); this.S += l; const u = this.rastro.at(-1), w = this.rastro.at(-2); this.hs += clamp(this.hm - this.hs, -1.1 * l, 1.5 * l); if (this.S - w.s > 5) { this.hm = monte(); this.rastro.push({ x: d.x, y: d.y, s: this.S, h: this.hs }); } else { u.x = d.x; u.y = d.y; u.s = this.S; u.h = this.hs; } if (this.rastro.length > 400) this.rastro.splice(0, 160); }
     this.hx = d.x; this.hy = d.y;

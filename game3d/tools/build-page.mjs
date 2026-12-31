@@ -17,7 +17,7 @@ const out = process.argv[2] || 'dist/amazon-survival-3d.html';
 const r = await build({ entryPoints: ['src/main.js'], bundle: true, format: 'iife', minify: true, write: false });
 const js = r.outputFiles[0].text.replaceAll('</script', '<\\/script');
 const assets = {};
-for (const f of readdirSync('www/assets').filter((f) => f.endsWith('.glb'))) assets['assets/' + f] = readFileSync('www/assets/' + f).toString('base64');
+for (const f of readdirSync('www/assets').filter((f) => /\.(glb|wasm)$/.test(f))) assets['assets/' + f] = readFileSync('www/assets/' + f).toString('base64');
 for (const f of readdirSync('www/assets/tex')) assets['assets/tex/' + f] = readFileSync('www/assets/tex/' + f).toString('base64'); // texturas (texturas.js)
 for (const f of readdirSync('www/assets/icones')) assets['assets/icones/' + f] = readFileSync('www/assets/icones/' + f).toString('base64'); // ícones da mochila (bolsa.js)
 const game = `<script>\nwindow.__EMBEDDED_ASSETS = ${JSON.stringify(assets)};\nwindow.__ASSET_BASE = "";\n${js}\n</script>`;
