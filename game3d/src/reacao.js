@@ -132,6 +132,15 @@ export class Reacao {
     e.posBacia.y += y * b; e.anda();
     this.mistura(D, (n) => (n === 'Hips' ? b : /Arm|Hand|Shoulder/.test(n) ? b * 0.6 : w * Math.max(fundo, 0.45)));
     for (const c of pes) { const q = this.pe(c.L, D); c.c.pos.lerp(q.p.setY(Math.max(q.p.y, e.tornozelo)), b); c.c.D.slerp(q.D, b); }
+    // o braço não chega: as costas dobram mais (o joelho já está no fim do curso)
+    const onde = _v.copy(ponto); onde.y += 0.08;
+    const braco = (e.desvio.RightForeArm.length() + e.desvio.RightHand.length()) * 0.97, longe = U.clamp(e.P.RightArm.distanceTo(onde) - braco, 0, 0.45) * (1 - anda);
+    this.longe = w < 0.05 ? longe / 0.45 : U.lerp(this.longe ?? 0, 1, 0.12 * Math.min(1, longe * 8));
+    const mais = w * this.longe * (1 - anda);
+    if (mais > 0) {
+      for (const [n, g] of [['Spine', 12], ['Spine1', 20], ['Spine2', 26]]) e.poe(n, gira(g * 1.7 * mais).multiply(e.D[n]));
+      for (const n of ['Spine', 'Spine1', 'Spine2']) e.limita(n); e.anda();
+    }
     // a mão vai até onde o braço alcança, com a palma para baixo, e volta trazendo
     const k = U.smoothstep(w, 0.2, 1), nomes = ['RightArm', 'RightForeArm', 'RightHand'], antes = nomes.map((n) => e.local[n].clone());
     const alvo = ponto.clone(); alvo.y += 0.1; alvo.x = U.clamp(alvo.x, -0.55, 0.3);
