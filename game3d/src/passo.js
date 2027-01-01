@@ -349,7 +349,7 @@ export class Passo {
       p.onde.copy(r.pos);
       alvo[i] = r;
     });
-    if (!est.solo) { this.emVoo(est, dt); return; }
+    if (!est.solo) { this.emVoo(est, dt); this.noSolo = 0; return; }
     this.solta = 0;
     // bacia desce o que faltar para os dois pés alcançarem o chão
     const alcance = e.pernaToda * lerp(0.9945, 0.985, this.corre);
@@ -396,6 +396,10 @@ export class Passo {
       } else p.erguido = 0;
       for (const n of ['UpLeg', 'Leg', 'Foot', 'ToeBase']) this.nota(p.L + n, e.limita(p.L + n));
     });
+    // barranco a pique e pedra alta: o chão foge do pé mais depressa do que uma perna se mexe. A junta gira até 28 graus por quadro de 1/60 s e o resto vem nos seguintes
+    const max = 28 * G * 60 * Math.min(dt, 0.05);
+    if (this.noSolo > 0.25) for (const n of PERNAS) { const d = this.ultima[n].angleTo(e.local[n]); if (d > max) { e.local[n].copy(_qa.copy(this.ultima[n]).slerp(e.local[n], max / d)); } }
+    e.anda(); this.noSolo = (this.noSolo || 0) + dt; // no pouso as pernas dobram mesmo de uma vez
     for (const n of PERNAS) this.ultima[n].copy(e.local[n]);
   }
 
@@ -647,4 +651,4 @@ export class Passo {
     return { pos, giro: p.giro, inclina: p.inclina + p.rampa, dedo: p.dedo, ergue };
   }
 }
-const V_Y = new V(0, 1, 0), _polo = new V(0.55, -0.45, -0.7).normalize();
+const V_Y = new V(0, 1, 0), _qa = new Q(), _polo = new V(0.55, -0.45, -0.7).normalize();
