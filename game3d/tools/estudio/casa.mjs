@@ -21,4 +21,9 @@ ok(t.poe('empena', [0, 0, 1, 1]).giro === 3 && t.poe('empena', [0, 1, 1, 1]).gir
 const p2 = new Casa(); p2.poe('fundacao', [0, 0, 0, -1]);
 ok(String(p2.procura('parede', 0.2, 1.2, -1.3)) === '0,0,0,0' && String(p2.procura('fundacao', 2.4, 0, 0)) === '1,0,0,-1' && !p2.procura('fundacao', 9, 0, 9), 'a mira acha a vaga certa');
 const s = Casa.volta(JSON.parse(JSON.stringify(t.guarda()))); ok(JSON.stringify(s.guarda()) === JSON.stringify(t.guarda()) && s.em([0, 1, 1, -1], 'telhado'), 'salvar e voltar dá a mesma casa');
+const e = new Casa(); for (const i of [0, 1]) e.poe('fundacao', [i, 0, 0, -1]); for (const v of [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1]]) e.poe('parede', v);
+ok(!e.cabe('escada', [1, 0, 1, 1]) && e.poe('piso', [0, 0, 1, -1]) && e.cabe('escada', [1, 0, 1, 1]) && !e.cabe('escada', [0, 0, 1, 1]), 'do piso de cima desce escada só para onde há assoalho');
+ok(String(e.procura('escada', 1.5, 2.75, 0, 1.7)) === '1,0,1,1' && e.procura('escada', 4.5, -0.1, 0, 1.7)[2] === 0, 'a mira na beira de cima dá a escada de dentro; na de baixo, a de fora');
+ok(e.poe('escada', [1, 0, 1, 1]).giro === 1 && !e.cabe('piso', [1, 0, 1, -1]) && !e.cabe('telhado', [1, 0, 1, -1]), 'a escada de dentro desce para o vão, e o vão fica aberto');
+ok(e.tira(e.em([1, 0, 0, -1], 'chao')).map((p) => p.tipo).join() === 'escada', 'sem o assoalho de baixo a escada de dentro cai');
 process.exit(ruim ? 1 : 0);

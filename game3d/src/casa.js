@@ -13,6 +13,7 @@ const chave = (v, camada) => v.join() + camada;
 const bordas = (i, j, a) => [[i, j, a, 0], [i, j, a, 1], [i, j + 1, a, 0], [i + 1, j, a, 1]];
 const vizinhas = (i, j) => [[i, j - 1], [i - 1, j], [i, j + 1], [i + 1, j]];
 const lados = ([i, j, , l]) => (l === 0 ? [[i, j], [i, j - 1]] : [[i, j], [i - 1, j]]); // as duas células que dividem a borda
+const cobre = (t, v) => v[2] > 0 && (t === 'piso' || t === 'telhado');
 const quarto = (g) => ((g % 4) + 4) % 4;
 
 export class Casa {
@@ -33,7 +34,10 @@ export class Casa {
         return a >= 1 && (sobreParede(i, j) || vizinhas(i, j).some((c) => F(this.chao(...c, a)) && sobreParede(...c)));
       case 'telhado': return a >= 1 && (sobreParede(i, j) || vizinhas(i, j).some((c) => F(this.em([...c, a, -1], 'telhado')) && sobreParede(...c)));
       case 'porta': { const p = this.em(v, 'borda'); return !!p && p.tipo === 'parede_porta' && F(p); }
-      case 'escada': return a === 0 && lados(v).filter((c) => F(this.chao(...c, 0))).length === 1;
+      case 'escada': { // desce do único lado com assoalho: até o mato, no térreo; até o assoalho de baixo, no andar de cima
+        const [de, outra] = lados(v).sort((p, q) => !!this.chao(...q, a) - !!this.chao(...p, a));
+        return !!F(this.chao(...de, a)) && !this.chao(...outra, a) && (a === 0 || !!F(this.chao(...outra, a - 1)));
+      }
       default:
         if (lados(v).some((c) => F(this.chao(...c, a)))) return true;
         return t !== 'cerca' && a >= 1 && !!F(this.parede([i, j, a - 1, l]));
@@ -44,6 +48,9 @@ export class Casa {
     if (deBorda(t) !== v[3] >= 0 || this.em(v, camadaDe(t))) return false;
     if (t === 'telhado' && this.em(v, 'chao')) return false;
     if (t === 'piso' && this.em(v, 'telhado')) return false;
+    // o vão por onde a escada de dentro passa fica aberto
+    if (cobre(t, v) && bordas(v[0], v[1], v[2]).some((b) => this.em(b, 'escada'))) return false;
+    if (t === 'escada' && v[2] > 0 && lados(v).some((c) => this.em([...c, v[2], -1], 'telhado'))) return false;
     // a escada e a cerca fechariam a mesma passagem
     if (t === 'escada' && this.em(v, 'borda')?.tipo === 'cerca') return false;
     if (t === 'cerca' && this.em(v, 'escada')) return false;
@@ -83,7 +90,7 @@ export class Casa {
         if (d) return d > 0 ? g : quarto(g + 2);
       }
     }
-    if (deBorda(t)) { const dentro = this.baseDe(i, j, a); return l === 0 ? (dentro ? 2 : 0) : dentro ? 3 : 1; }
+    if (deBorda(t)) { const dentro = t === 'escada' ? !!this.chao(i, j, a) : this.baseDe(i, j, a); return l === 0 ? (dentro ? 2 : 0) : dentro ? 3 : 1; }
     if (t !== 'telhado') return 0;
     const tem = (di, dj) => !!(this.em([i + di, j + dj, a, -1], 'telhado') || this.baseDe(i + di, j + dj, a));
     for (const [g, di, dj] of [[0, 0, -1], [2, 0, 1], [1, -1, 0], [3, 1, 0]]) if (tem(di, dj) && !tem(-di, -dj)) return g;
@@ -112,8 +119,8 @@ export class Casa {
   static lugar([i, j, a, l]) { return [i * LADO - (l === 1 ? LADO / 2 : 0), a * ALTO, j * LADO - (l === 0 ? LADO / 2 : 0)]; }
 
   /** A melhor vaga para a peça perto do ponto mirado, ou null. */
-  procura(t, x, y, z, alcance = 2.6) {
-    const B = deBorda(t), meio = B ? ALTO / 2 : 0, ci = Math.round(x / LADO), cj = Math.round(z / LADO), ca = Math.round((y - meio) / ALTO);
+  procura(t, x, y, z, alcance = 2.6) { // a escada se mira na beira do assoalho de onde ela desce
+    const B = deBorda(t), meio = B && t !== 'escada' ? ALTO / 2 : 0, ci = Math.round(x / LADO), cj = Math.round(z / LADO), ca = Math.round((y - meio) / ALTO);
     let dm = alcance * alcance, melhor = null;
     for (let a = Math.max(0, ca - 1); a <= ca + 1; a++) for (let i = ci - 1; i <= ci + 2; i++) for (let j = cj - 1; j <= cj + 2; j++) for (let l = B ? 0 : -1; l <= (B ? 1 : -1); l++) {
       const v = [i, j, a, l], c = Casa.lugar(v), d = (c[0] - x) ** 2 + (c[1] + meio - y) ** 2 * 0.6 + (c[2] - z) ** 2;
