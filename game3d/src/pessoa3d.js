@@ -155,15 +155,15 @@ export class PersonMesh {
   }
 
   // dedos: a pose do modelo é de mão solta; segurando um cabo eles fecham em volta dele
-  fecha(L, quanto, dt) {
+  fecha(L, quanto, dt, pelo = false) {
     const d = (this.dedos ||= {}), m = (d[L] ||= { k: 0, ossos: ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'].flatMap((f, i) => [1, 2, 3].map((j) => {
       const o = this.raiz.getObjectByName(`${L}Hand${f}${j}`);
-      return o && { o, base: o.quaternion.clone(), ang: (f === 'Thumb' ? [14, 30, 38] : [50 - i * 2, 66, 46])[j - 1] };
+      return o && { o, base: o.quaternion.clone(), ang: (f === 'Thumb' ? [14, 30, 38] : [50 - i * 2, 66, 46])[j - 1], pelo: (f === 'Thumb' ? [6, 16, 26] : [36 + i * 2, 62, 44])[j - 1] }; // no cabo a mão fecha mais do que no pelo da capivara, que é fofo e largo
     }).filter(Boolean)) });
     const k = lerp(m.k, quanto, 1 - Math.exp(-dt * 14));
     if (Math.abs(k - m.k) < 1e-4) return;
     m.k = k;
-    for (const { o, base, ang } of m.ossos) o.quaternion.copy(base).multiply(_dobra.setFromAxisAngle(_X, (ang * k * Math.PI) / 180));
+    for (const { o, base, ang, pelo: a } of m.ossos) o.quaternion.copy(base).multiply(_dobra.setFromAxisAngle(_X, ((pelo ? a : ang) * k * Math.PI) / 180));
   }
 
   // gesto avulso: 'coletar'
@@ -237,6 +237,6 @@ export class PersonMesh {
     const livre = p.attack?.golpe?.livre && this.passo.gesto; // mãos livres: quem fecha os dedos é o gesto
     const N = this.passo.pendura, corda = (L) => (p.escalada ? 1.25 * N.pega * (1 - 0.8 * N.solta[L]) : p.salta?.corda ? Math.max(0.2, 1.25 * (this.passo.salto.garra?.[L] ?? 0)) : 0);
     const garra = (L) => (p.empurraCanoa || p.monta?.pose?.canoa ? 1.04 * this.passo.remada.pega : p.monta?.pose ? 1.08 * this.passo.montado.pega : corda(L)); // punhos no pelo da nuca ou na corda
-    this.fecha('Right', arma === 'arco' ? 0.55 * (this.corpoArco.segura || 0) * wArco : arma ? 1 : livre ? livre.pega('f') : garra('Right'), dt); this.fecha('Left', arma === 'arco' ? 1 : livre ? livre.pega('f', 1) : cabo || garra('Left'), dt);
+    this.fecha('Right', arma === 'arco' ? 0.55 * (this.corpoArco.segura || 0) * wArco : arma ? 1 : livre ? livre.pega('f') : garra('Right'), dt, !!p.monta?.pose); this.fecha('Left', arma === 'arco' ? 1 : livre ? livre.pega('f', 1) : cabo || garra('Left'), dt, !!p.monta?.pose);
   }
 }
