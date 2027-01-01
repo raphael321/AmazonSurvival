@@ -10,7 +10,7 @@ GUARDAS.maos = { b: [0, -0.015, 0, 1, 0, 0], p: [3, 0, 0], c: [2, 0], d: [-0.22,
 // a mão no cabo da arma guardada: cintura (do lado esquerdo) ou por cima do ombro direito
 const COLDRE = {
   cintura: { d: [0.17, -0.4, 0.13], l: [0.05, -0.85, -0.5], g: [0.6, 0.4, -0.65], q: [-0.75, -0.3, 0.4], p: [7, 14, 0], c: [12, 14], f: [1, 0.25] },
-  costas: { d: [-0.17, 0.05, -0.07], l: [0.1, -0.9, 0.4], g: [0.25, -0.4, -0.88], q: [-0.45, 0.6, 0.65], p: [2, -12, 0], c: [2, -10], f: [1, 0.25] },
+  costas: { d: [-0.24, -0.3, 0.2], l: [0.1, 0.34, 0.93], g: [0.2, -0.9, 0.3], q: [-0.7, -0.5, -0.4], p: [2, -12, 0], c: [2, -10], f: [1, 0.25] }, // quem leva a mão por cima do ombro é gesto.js, junta por junta
 };
 const onde = (arma) => (arma === 'facao' || arma === 'espada' ? 'cintura' : 'costas');
 
@@ -23,7 +23,7 @@ export function gesto(nome, arma) {
   const desloca = (q) => ({ ...q, t: q.t + S });
   const volta = {}; for (const k of ['b', 'p', 'c', 'd', 'l', 'g', 'q', 'e', 'fe', 'fd', 'm', 'n', 'f', 'a']) volta[k] = base[k];
   const quadros = [{ t: GUARDA, ...C }, ...F.quadros.map(desloca), { t: fim, ...volta }, { t: fim + GUARDA, ...C }];
-  const g = { nome, livre: true, anima: true, passo: F.passo ?? 0, toca: 1e9, solta: 1e9, guardou: GUARDA, saca: fim + GUARDA, dura: fim + GUARDA + 0.3, comeco: S, quadros, boca: F.boca, vista: F.vista, separa: F.separa, baixo: F.baixo, alcanca: F.alcanca, solto: fim };
+  const g = { nome, livre: true, anima: true, passo: F.passo ?? 0, toca: 1e9, solta: 1e9, guardou: GUARDA, saca: fim + GUARDA, dura: fim + GUARDA + 0.3, comeco: S, quadros, boca: F.boca, vista: F.vista, separa: F.separa, baixo: F.baixo, alcanca: F.alcanca, solto: fim, costas: O === 'costas' ? [GUARDA, fim + GUARDA] : null };
   feitos.set(chave, g);
   return g;
 }

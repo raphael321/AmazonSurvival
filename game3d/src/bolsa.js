@@ -1,3 +1,4 @@
+import { MAOS } from './controles.js';
 import { ITENS, OBRAS, RECEITAS, mochila } from './itens.js';
 import { iconeNaTela } from './icones.js';
 
@@ -24,6 +25,7 @@ const CSS = `
 .bolsa .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:5px;max-width:600px}
 .bolsa .casa{position:relative;aspect-ratio:1;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .bolsa .casa:hover{background:rgba(255,255,255,.075)}
+.bolsa .foco{outline:2px solid #f2e3b0;outline-offset:1px}
 .bolsa .casa.eu{border-color:#c9b27a;background:rgba(201,178,122,.12)}
 .bolsa .casa.alvo{background:rgba(201,178,122,.24)}
 .bolsa .casa b{position:absolute;right:5px;bottom:2px;font-size:12px;font-weight:600;color:#efe9d2;text-shadow:0 1px 3px #000}
@@ -94,13 +96,13 @@ export class Bolsa {
 
   /** Faixa do alto no modo de construir. */
   modo(id, motivo, desmonta) {
-    const k = `${id}|${motivo}|${id && Object.keys(OBRAS[id].pede).map((i) => mochila.conta(i))}|${desmonta === null}`;
+    const k = `${MAOS.controle}|${id}|${motivo}|${id && Object.keys(OBRAS[id].pede).map((i) => mochila.conta(i))}|${desmonta === null}`;
     if (k !== this.kModo) {
       this.kModo = k; const d = this.dica; d.replaceChildren(); d.style.display = id || desmonta !== null ? 'block' : 'none';
       if (id) {
         const O = OBRAS[id]; d.append(el('b', '', O.nome), document.createTextNode('  '));
         for (const [i, n] of Object.entries(O.pede)) d.append(el(mochila.conta(i) < n ? 'em' : 'span', '', `  ${ITENS[i].nome} ${mochila.conta(i)}/${n}`));
-        d.append(el('div', '', motivo || 'Clique coloca · R ou roda gira · X segurado desmonta · B troca · botão direito sai'));
+        d.append(el('div', '', motivo || (MAOS.controle ? 'RT coloca · ▶ gira · ▼ segurado desmonta · ▲ troca · B sai' : 'Clique coloca · R ou roda gira · X segurado desmonta · B troca · botão direito sai')));
       } else if (desmonta !== null) d.append(el('div', '', 'Desmontando…'));
       this.barra = el('div', 'barra'); d.append(this.barra);
     }
@@ -122,11 +124,11 @@ export class Bolsa {
 
   desenha() {
     this.suja = false;
-    for (const [id, b] of Object.entries(this.abas)) b.classList.toggle('eu', id === this.aba);
+    for (const [id, b] of Object.entries(this.abas)) { b.classList.toggle('eu', id === this.aba); b.lastChild.textContent = MAOS.tecla({ mochila: 'Tab', fabrica: 'C', constroi: 'B' }[id]); }
     const rola = this.meio.scrollTop;
     this.meio.replaceChildren(); this.lado.replaceChildren(); this.botao = null;
     this[{ mochila: 'desenhaMochila', fabrica: 'desenhaFabrica', constroi: 'desenhaConstroi' }[this.aba]]();
-    this.meio.scrollTop = rola;
+    this.meio.scrollTop = rola; this.marca();
   }
 
   grade(m, dona) {
@@ -210,6 +212,35 @@ export class Bolsa {
     b.onclick = () => this.vai(o.id); fim.append(b); this.lado.append(iconeNaTela(o.id, 96), el('h3', '', o.nome), el('p', '', o.sobre), this.custo(o.pede), fim);
   }
   vai(id) { this.fecha(); this.constroi(id); }
+
+  // ---------- com o controle ----------
+  get focaveis() { return [...this.meio.querySelectorAll('.casa, .peca')].map((e) => ['meio', e]).concat([...this.lado.querySelectorAll('button')].map((e) => ['lado', e])); }
+  get focado() { const f = this.foco, L = this.focaveis.filter(([q]) => q === (f?.onde || 'meio')); return L[Math.min(f?.i || 0, L.length - 1)]?.[1] || this.focaveis[0]?.[1]; }
+  /** A tela se refaz a cada escolha: o lugar marcado é guardado por posição, não pelo elemento. */
+  marca() { if (!MAOS.controle) return; const e = this.focado; for (const q of this.raiz.querySelectorAll('.foco')) q.classList.remove('foco'); if (e) { e.classList.add('foco'); e.scrollIntoView?.({ block: 'nearest' }); } }
+  vaiPara(e) { for (const onde of ['meio', 'lado']) { const i = this.focaveis.filter(([q]) => q === onde).findIndex(([, q]) => q === e); if (i >= 0) this.foco = { onde, i }; } this.marca(); }
+  /** Direcional move a marca, A escolhe, B volta, LB e RB trocam de aba, X passa de um lado do baú para o outro. */
+  comControle(c, dt) {
+    if (!this.aberta || !MAOS.controle) { this.repete = 0; return; }
+    const N = c.novos, B = c.botoes, D = Math.hypot(...c.anda) > 0.45 ? c.anda : [(B.has(15) ? 1 : 0) - (B.has(14) ? 1 : 0), (B.has(13) ? 1 : 0) - (B.has(12) ? 1 : 0)];
+    if (!this.raiz.querySelector('.foco')) this.marca();
+    if (!D[0] && !D[1]) this.repete = 0;
+    else if ((this.repete -= dt) <= 0) {
+      this.repete = this.andou ? 0.13 : 0.32; const e = this.focado, a = e?.getBoundingClientRect(); let m = null, nota = 1e9;
+      const h = Math.abs(D[0]) > Math.abs(D[1]), s = Math.sign(h ? D[0] : D[1]);
+      if (a) for (const [, q] of this.focaveis) { if (q === e) continue; const b = q.getBoundingClientRect(), dx = b.x + b.width / 2 - a.x - a.width / 2, dy = b.y + b.height / 2 - a.y - a.height / 2, f = (h ? dx : dy) * s, l = Math.abs(h ? dy : dx); if (f > 6 && f + l * 2.2 < nota) { nota = f + l * 2.2; m = q; } }
+      if (m) this.vaiPara(m);
+      this.andou = true;
+    }
+    if (!D[0] && !D[1]) this.andou = false;
+    const aba = (N.has(5) ? 1 : 0) - (N.has(4) ? 1 : 0), escolheu = N.delete(0), voltou = N.delete(1); // gastos aqui: o A que fecha a tela não pode virar pulo
+    if (aba) { const A = Object.keys(this.abas); this.aba = A[(A.indexOf(this.aba) + aba + A.length) % A.length]; this.bau = null; this.foco = null; this.desenha(); } else if (voltou) { if (this.foco?.onde === 'lado') { this.foco = this.volta; this.marca(); } else this.fecha(); } else if (escolheu) {
+      const e = this.focado; if (!e || e.disabled) return;
+      const noMeio = this.foco?.onde !== 'lado'; if (noMeio) this.volta = this.foco;
+      e.click(); if (!this.aberta) return;
+      const b = this.lado.querySelector('button:not(:disabled)'); if (noMeio && b) this.vaiPara(b); else if (!this.lado.querySelector('button')) { this.foco = this.volta; this.marca(); }
+    } else if (N.has(2) && this.bau && this.foco?.onde !== 'lado') this.focado?.ondblclick?.();
+  }
 
   update(dt) {
     if (!this.aberta) return;

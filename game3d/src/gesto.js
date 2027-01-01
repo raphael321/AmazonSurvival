@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LADOS, OSSOS, gira, ladoDoOsso } from './esqueleto.js';
+import { LADOS, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
 import { CAMPOS, GUARDAS } from './golpes.js';
 
 // Toca os quadros de golpes.js no esqueleto: bacia, tronco, cabeça, as duas mãos no cabo e o lugar de cada pé.
@@ -8,7 +8,10 @@ import { CAMPOS, GUARDAS } from './golpes.js';
 const { Vector3: V, Quaternion: Q, MathUtils: U } = THREE;
 const N = Object.values(CAMPOS).reduce((a, b) => a + b, 0), ONDE = {};
 { let i = 0; for (const [k, n] of Object.entries(CAMPOS)) { ONDE[k] = i; i += n; } }
+const _e = new THREE.Euler();
 const BOCA = [-0.01, 0.03, 0.13]; // da junta da cabeça, no espaço dela (m)
+// a mão direita no cabo da arma guardada nas costas: braço erguido, cotovelo à frente e para fora, antebraço caído para trás
+const NAS_COSTAS = { Shoulder: gira(0, 0, -14), Arm: gira(-142, 0, 0).multiply(gira(0, 0, -16)), ForeArm: -132, Hand: 0 }; // cotovelo e punho: só a dobra, em graus
 const lista = (q, base) => { const v = base ? base.slice() : new Array(N).fill(0); for (const k in CAMPOS) if (q[k]) q[k].forEach((x, i) => (v[ONDE[k] + i] = x)); return v; };
 
 /** Curva por todas as poses, sem quina e sem passar do ponto. quadros: [[t, números]] */
@@ -111,6 +114,16 @@ export class Gesto {
     if (alvo && g('a', 1) > 0.001) ponto.lerp(alvo, U.clamp(g('a', 1), 0, 1));
     e.agarra('Right', ponto, dir, this.v3('q').normalize(), this.v3('g'));
     this.mira.copy(dir);
+    // arma nas costas: por posição a mão passaria colada no ombro, onde o cotovelo não tem lado certo e o braço estala; aqui cada junta vai direto ao ângulo dela
+    for (const c of G?.costas || []) {
+      const t = this.atual.t, k = U.smootherstep(t, c - 0.33, c) * (1 - U.smootherstep(t, c, c + 0.3)); if (k < 0.001) continue;
+      const era = Object.keys(NAS_COSTAS).map((n) => [n, e.junta('Right' + n)]);
+      for (const [n, j] of era) {
+        const o = 'Right' + n, fim = NAS_COSTAS[n];
+        if (fim.isQuaternion) j.slerp(fim, k); else { const a = angulos(j, -1); _e.set(U.lerp(a.x, fim, k) * U.DEG2RAD, -a.y * (1 - k) * U.DEG2RAD, -a.z * (1 - k) * U.DEG2RAD, 'XZY'); j.setFromEuler(_e); } // por ângulo: cotovelo e palma virados juntos dariam a volta pelo outro lado
+        e.poe(o, e.D[PAI[o]].clone().multiply(j)); e.limita(o);
+      }
+    }
     const s = U.smoothstep(g('k'), 0, 1); // mão no cabo: quem leva é passo.seguraCabo(), depois que a arma assenta
     const pol = this.v3('m');
     if (pol.lengthSq() > 0.2) { // mão esquerda com gesto próprio

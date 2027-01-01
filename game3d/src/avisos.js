@@ -4,6 +4,7 @@
 // Sem lugar, o texto vai para o pé da tela. Texto: 'Tecla — ação', com ' · ' entre duas ações; sem ' — ' é só um recado.
 const FONTE = '"Segoe UI", system-ui, sans-serif', ALTURA = 30, GIRO = 9;
 
+import { MAOS } from './controles.js';
 const TECLA = /^(.|Espaço|Tab|Esc|Shift|clique|botão direito)$/i; // 'Onça — carnívoro' não tem tecla
 const partes = (texto) => texto.split(' · ').map((p) => { const i = p.indexOf(' — '), t = i > 0 ? p.slice(0, i).split(' ou ') : []; return t.length && t.every((k) => TECLA.test(k)) ? [t, p.slice(i + 3)] : [[], p]; });
 
@@ -12,7 +13,7 @@ function pinta(texto, dpr) {
   const c = document.createElement('canvas'), x = c.getContext('2d'), L = [];
   let w = 8;
   for (const [teclas, acao] of partes(texto)) {
-    for (const t of teclas) { x.font = `600 12px ${FONTE}`; const l = Math.max(20, x.measureText(t).width + 11); L.push([t, w, l]); w += l + 5; }
+    for (const k of teclas) { const t = MAOS.tecla(k); x.font = `600 12px ${FONTE}`; const l = Math.max(20, x.measureText(t).width + 11); L.push([t, w, l]); w += l + 5; }
     x.font = `600 14px ${FONTE}`; L.push([acao, w, 0]); w += x.measureText(acao).width + 14;
   }
   w = Math.ceil(w - 6); c.width = Math.ceil(w * dpr); c.height = Math.ceil(ALTURA * dpr); c.larg = w;
@@ -42,7 +43,7 @@ export class Avisos {
 
   /** naTela(x, y, z) -> [px, py, à frente da câmera?]; corpo: retângulo [x0, x1, y0, y1] do personagem na tela, que o aviso não cobre. */
   desenha(ctx, sw, sh, dt, dpr, naTela, corpo) {
-    if (dpr !== this.dpr) { this.fotos.clear(); this.dpr = dpr; }
+    if (dpr !== this.dpr || MAOS.controle !== this.pad) { this.fotos.clear(); this.dpr = dpr; this.pad = MAOS.controle; }
     for (const v of this.vistos.values()) v.quer = 0;
     for (const a of this.agora) {
       const k = a.texto + (a.onde ? `|${Math.round(a.onde.x / 8)},${Math.round(a.onde.y / 8)}` : ''), chave = a.onde?.anda ? a.texto : k;

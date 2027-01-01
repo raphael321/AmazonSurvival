@@ -340,6 +340,8 @@ export class Passo {
       const segue = this.reacao.pernas > 0 && this.reacao.tipo === 'cai';
       if (!segue && p.segue) this.soltaPe(p);
       const r = segue ? this.segue(est, p, i, dt) : this.andando ? this.marcha(est, p, perna(f, this.fase, { ...c0, lado: p.lado }), f, dt) : this.parado(est, p, c, giroClipe, pes[1 - i], dt);
+      // saindo de uma pose agachada (pegar, levantar) a marcha pede a ponta do pé já dobrada: os dedos chegam lá em alguns quadros
+      const max = lerp(900, 4000, this.corre) * dt; if (p.dedoAntes !== undefined) r.dedo = p.dedo = clamp(r.dedo, p.dedoAntes - max, p.dedoAntes + max); p.dedoAntes = r.dedo;
       p.onde.copy(r.pos);
       alvo[i] = r;
     });
@@ -423,7 +425,7 @@ export class Passo {
       const z = new V(0, 0, 1).applyQuaternion(e.D[p.L + 'Foot']), h = new V(0, 1, 0).applyQuaternion(e.D[p.L + 'Foot']).multiplyScalar(Math.max(0, -z.y)).add(z).setY(0).normalize();
       p.onde.copy(this.paraMundo(e.P[p.L + 'Foot']));
       p.giro = this.giro + Math.atan2(h.x, h.z) - p.lado * PARA_FORA;
-      p.inclina = Math.atan2(z.y, z.dot(h)) / G; p.dedo = clamp(-angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x, -20, 60);
+      p.inclina = Math.atan2(z.y, z.dot(h)) / G; p.dedo = clamp(-angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x, -20, 60); p.dedoAntes = undefined;
     }
   }
   /** Tocou o chão: o pé sai de onde estava no ar e vai para o lugar dele. */
