@@ -95,6 +95,15 @@ export function buildProps(world, ci, cj, lod = 0) {
   return { group: new THREE.Group(), list: keep, dispose() {} };
 }
 
+/** A madeira da ponte veio laranja de brinquedo; anos de chuva e sombra a deixam cinza-parda. Mexe na própria imagem: nenhum programa novo. */
+function envelhece(tex) {
+  const im = tex.image; if (!im?.width || typeof document === 'undefined') return;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+  x.filter = 'saturate(0.42) brightness(0.66) contrast(1.12)'; x.drawImage(im, 0, 0); x.filter = 'none';
+  x.globalCompositeOperation = 'multiply'; x.fillStyle = '#dfe2cf'; x.fillRect(0, 0, c.width, c.height);
+  tex.image = c; tex.needsUpdate = true;
+}
+
 export class PropPool {
   constructor(scene) {
     this.scene = scene;
@@ -119,6 +128,7 @@ export class PropPool {
   }
 
   setModels(models) {
+    for (const m of [models.ponte, models.ponte?.lod]) if (m?.material.map) envelhece(m.material.map);
     Object.assign(models, kitPedras(), { ouricos_castanha: ouricos() }); // penhascos, falésias e blocos feitos por código no lugar do kit de desenho
     this.models = models;
     for (const [name, m] of Object.entries(models)) {
