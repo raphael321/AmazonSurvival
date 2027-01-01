@@ -133,14 +133,26 @@ export class Montaria {
     }
   }
 
-  /** Árvore na linha do galope: quanto a capivara torce o rumo pedido (rad) para passar ao lado. 0 = caminho livre, ou nada livre perto. */
+  /** Árvore, pedra ou tora na linha do galope: quanto a capivara torce o rumo pedido (rad) para passar ao lado. 0 = caminho livre, ou nada livre perto. */
   desvio(dt, rumo) {
-    const c = this.capy, W = this.world, z = Math.max(RIO.z, c.z) + 20, longe = FRENTE + 60 + this.v * 0.7;
-    if (this.v < 60 || c.swimming || this.naGruta()) { this.esquiva = 0; return 0; }
-    const livre = (o) => { const a = rumo + o, x = Math.cos(a), y = Math.sin(a); for (let s = 16; s < longe; s += 22) if (W.noTronco(c.x + x * s, c.y + y * s, z, PEITO + 5)) return false; return true; };
-    let quer = 0;
-    if (!livre(0)) { const l = Math.sign(this.esquiva) || 1; for (const o of [0.2, 0.4, 0.6, 0.85, 1.1]) { if (livre(o * l)) { quer = o * l; break; } if (livre(-o * l)) { quer = -o * l; break; } } }
-    this.esquiva += (quer - this.esquiva) * aprox(dt, quer ? 14 : 5);
+    const c = this.capy, W = this.world, longe = FRENTE + 40 + this.v * 0.75;
+    if ( c.swimming || this.naGruta()) { this.esquiva = this.quer = 0; return 0; }
+    if ((this.sonda = (this.sonda || 0) - dt) <= 0) { // vinte vezes por segundo bastam
+      this.sonda = 0.05;
+      // um corpo de mentira anda na frente dela: o que o segura ou o empurra para o lado vai segurar a capivara
+      const livre = (o) => {
+        const a = rumo + o, x = Math.cos(a), y = Math.sin(a), e = { x: c.x, y: c.y, z: c.z, height: 62, grounded: true, swimming: false };
+        for (let s = 22; s < longe; s += 22) {
+          const px = e.x, py = e.y; e.x = c.x + x * s; e.y = c.y + y * s; W.resolve(e, PEITO + 3, px, py);
+          if (Math.hypot(e.x - c.x - x * s, e.y - c.y - y * s) > 3) return false;
+          e.z = Math.max(RIO.z, W.groundAt(e.x, e.y, e.z));
+        }
+        return true;
+      };
+      this.quer = 0;
+      if (!livre(0)) { const l = Math.sign(this.esquiva) || 1; for (const o of [0.2, 0.4, 0.6, 0.85, 1.1, 1.4]) { if (livre(o * l)) { this.quer = o * l; break; } if (livre(-o * l)) { this.quer = -o * l; break; } } }
+    }
+    this.esquiva += (this.quer - this.esquiva) * aprox(dt, this.quer ? 14 : 5);
     return this.esquiva;
   }
 
