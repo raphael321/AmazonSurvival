@@ -47,21 +47,27 @@ export class Contato {
     if (alvo) {
       const l = ladoDoOsso(L), o = e.P[L + 'Arm'], d = alvo.ponto.clone().sub(o), longe = d.length();
       quer = longe < 0.6 && d.z > -0.2 && d.x * l > -0.16 && alvo.normal.dot(d) < 0 ? 1 : 0;
-      if (quer) this.apoio = { L, ponto: alvo.ponto.clone(), normal: alvo.normal.clone(), id: alvo.id };
-      else if (this.apoio && this.apoio.L === L) this.apoio.ponto.copy(alvo.ponto);
+      // outra árvore só depois de o braço descer da primeira: trocar no meio fazia a mão saltar de um tronco para o outro
+      if (quer && this.apoio && this.k > 0 && (this.apoio.id !== alvo.id || this.apoio.L !== L)) quer = 0;
+      else if (quer) this.apoio = { braco: this.apoio?.braco, L, ponto: alvo.ponto.clone(), normal: alvo.normal.clone(), id: alvo.id };
+      else if (this.apoio && this.apoio.L === L && this.apoio.id === alvo.id) this.apoio.ponto.copy(alvo.ponto);
     }
     this.k = U.clamp(this.k + (quer ? dt / 0.24 : -dt / 0.3), 0, 1);
     if (this.k <= 0 || !this.apoio) { this.apoio = null; return 0; }
     const w = U.smootherstep(this.k, 0, 1), a = this.apoio, l = ladoDoOsso(a.L), nomes = [a.L + 'Arm', a.L + 'ForeArm', a.L + 'Hand'], antes = nomes.map((n) => e.local[n].clone());
     // palma na casca, dedos para cima e um pouco para fora; o punho fica atrás da palma
     const nx = a.normal, cima = new V(l * 0.35, 1, 0).addScaledVector(nx, -new V(l * 0.35, 1, 0).dot(nx)).normalize(), punho = a.ponto.clone().addScaledVector(cima, -0.085).addScaledVector(nx, 0.045);
+    if (this.apoio.id !== alvo?.id) alvo = null;
     // largou (abaixou para pegar, por exemplo): o braço sai de onde estava, sem seguir um ponto que o corpo já deixou
     if (!alvo && a.braco) { nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(a.braco[i], w)); e.anda([n]); }); return w; }
     e.braco(a.L, punho, new V(l * 0.75, -0.65, -0.25).normalize(), 60);
     // osso da mão: -Y aponta para os dedos; a palma (lado de dentro na pose neutra) olha para a casca
     const y = cima.clone().negate(), x = nx.clone().multiplyScalar(l), z = new V().crossVectors(x, y).normalize();
     e.poe(a.L + 'Hand', new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V().crossVectors(y, z), y, z))); e.limita(a.L + 'Hand');
-    a.braco = nomes.map((n) => e.local[n].clone());
+    // quem vira o corpo rente ao tronco leva o ponto para trás do ombro: o braço vai atrás dele a 600 graus/s, sem virar do avesso num quadro
+    const max = 600 * G * Math.min(dt, 0.05);
+    a.braco = nomes.map((n, i) => { const q = e.local[n].clone(), b = a.braco?.[i], d = b ? b.angleTo(q) : 0; return d > max ? b.clone().slerp(q, max / d) : q; });
+    nomes.forEach((n, i) => e.local[n].copy(a.braco[i]));
     nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], w)); e.anda([n]); });
     return w;
   }
