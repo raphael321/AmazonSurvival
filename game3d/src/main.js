@@ -714,6 +714,10 @@ function viraParaAMira(dt) {
 }
 const _mira = new THREE.Vector3();
 
+// quem é cada bicho se diz nos primeiros encontros; depois disso o pé da tela fica para o que muda
+const lido = {};
+function apresenta(d, texto, dt) { const t = (lido[d.kind] = (lido[d.kind] || 0) + dt); return t < (d.sp.aggressive ? 24 : 14) ? `${d.sp.nome} — ${texto}` : hint; }
+
 function update(dt) {
   controles.le();
   gameCam.gira(controles.olha[0] * Math.abs(controles.olha[0]) * 3.2 * dt, controles.olha[1] * Math.abs(controles.olha[1]) * 2 * dt);
@@ -837,7 +841,7 @@ function update(dt) {
   if (!noBote && cave.ready && !inCaveHint() && Math.hypot(player.x - cave.mouth.x, player.y - cave.mouth.y) < cave.size * 0.9) hint = 'Caverna — entre pelo arco (a tocha acende sozinha)';
   else {
     const d = noBote || vivoPerto(700);
-    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar${deOnde(d)} — ${montaria.ativo ? 'galope' : 'corra'} para o lado!` : d.state === 'cansa' ? `${d.sp.nome} errou o bote e está sem fôlego — ${montaria.ativo ? 'fuja' : 'ataque'} agora!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'ronda' ? noite.recado(d, Math.hypot(d.x - player.x, d.y - player.y)) : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.sp.presa ? `${d.sp.nome} — caça arisca, ouve longe quem corre. Chegue andando.` : d.sp.aggressive ? `${d.sp.nome} — carnívoro, fique longe.` : d.angry > 0 ? `${d.sp.nome} está furioso!` : `${d.sp.nome} — herbívoro, só ataca se for atacado.`;
+    if (d) hint = d.state === 'arma' || d.state === 'leap' ? `${d.sp.nome} vai saltar${deOnde(d)} — ${montaria.ativo ? 'galope' : 'corra'} para o lado!` : d.state === 'cansa' ? `${d.sp.nome} errou o bote e está sem fôlego — ${montaria.ativo ? 'fuja' : 'ataque'} agora!` : d.state === 'charge' ? `${d.sp.nome} vem para cima de você!` : d.state === 'ronda' ? noite.recado(d, Math.hypot(d.x - player.x, d.y - player.y)) : d.state === 'stalk' || d.state === 'retreat' ? `${d.sp.nome} está te rodeando...` : d.angry > 0 && !d.sp.presa ? `${d.sp.nome} está ${d.sp.ele ? 'furioso' : 'furiosa'}!` : apresenta(d, d.sp.presa ? 'caça arisca, ouve longe quem corre. Chegue andando.' : d.sp.aggressive ? 'carnívoro, fique longe.' : 'herbívoro, só ataca se for atacado.', dt);
   }
 
   // pescar, descansar e comer: o que tem lugar aparece nele; o recado sem lugar cede a vez ao predador

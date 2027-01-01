@@ -41,7 +41,7 @@ export const SPECIES = {
     walk: 64, run: 240, aggressive: true, habitat: 'rio', swim: true, bite: 28, ring: 520, hp: 240, carne: 10,
   },
   amazon: {
-    nome: 'Amazonssauro', ele: true, biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
+    nome: 'Amazonssauro', ele: true, desvia: true, biped: false, rig: 'amazon', length: 600, bodyW: 56, bodyH: 62,
     walk: 55, run: 130, marcha: 'amazon', aggressive: false, habitat: 'aberto', herd: 2, bite: 18, ring: 420, hp: 260, carne: 12, grazer: true, onda: 60, escamas: { tam: 1.5, forca: 0.7, estica: 1, vinco: 0.3, roseta: { passo: 4.2, quantos: 0.5, lama: 34 }, cabeca: [26, 2] }, unhas: { T: [-38, 0, 38] }, pele: { tam: 30, forca: 0.7, rugas: 0.5 },
     olhos: { raio: 0.0068, fundo: 0.62, cor: '#4a2f12', em: OLHO_AMAZON },
   },
@@ -803,6 +803,8 @@ export class Dinos {
     // o empurrão vem aos poucos: quem esbarrava num tronco ou noutro bicho aparecia mais de meio metro adiante de um quadro para o outro
     L.forEach((d, i) => { const [x, y] = era[i], l = Math.hypot(d.x - x, d.y - y), m = (EMPURRA + 1.05 * (d.speed || 0)) * dt; if (l > m) { d.x = x + ((d.x - x) / l) * m; d.y = y + ((d.y - y) / l) * m; } });
     for (const d of L) if (d.antes && barrado(w, d.x, d.y, d.bodyR)) [d.x, d.y] = d.antes; // um empurrão não põe ninguém dentro do paredão
+    // as patas vão junto com o chão do lugar novo
+    L.forEach((d, i) => { const [x, y] = era[i]; if (!d.sp.cave && !(d.swim > 0.05) && !(d.jz > 0) && (d.x !== x || d.y !== y)) d.z += w.field.H(d.x, d.y) - w.field.H(x, y); });
   }
 
   // quem importa para o jogador: abatido não conta, e a caça pequena só aparece se não houver bicho perigoso no raio
