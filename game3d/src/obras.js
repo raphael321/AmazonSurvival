@@ -325,11 +325,14 @@ export class Obras {
     }
   }
 
+  /** Pontos do corpo de cada bicho por perto: { x, y, z, r }. main.js troca. */
+  bichos() { return []; }
+
   /** A peça mirada prenderia o jogador dentro dela? */
-  prende(player) {
+  prende(player, raio = 15) {
     const A = this.alvo, b = this.corpos[this.modo].geometry.boundingBox;
     _v.set(player.x, player.z + 44, player.y).applyMatrix4(_m.copy(A.m).invert());
-    const f = this.modo === 'fogueira' ? 1 : M, r = 15 / f, h = 40 / f, y0 = this.modo === 'fundacao' ? -0.22 : b.min.y;
+    const f = this.modo === 'fogueira' ? 1 : M, r = raio / f, h = 40 / f, y0 = this.modo === 'fundacao' ? -0.22 : b.min.y;
     return _v.x > b.min.x - r && _v.x < b.max.x + r && _v.z > b.min.z - r && _v.z < b.max.z + r && _v.y > y0 - h && _v.y < b.max.y + h;
   }
 
@@ -510,6 +513,7 @@ export class Obras {
     if (!this.modo) { f.visible = false; return; }
     this.encaixa(camera, player, this.yaw);
     if (this.alvo.pode && this.modo !== 'telhado' && this.modo !== 'escada' && this.prende(player)) { this.alvo.pode = false; this.alvo.motivo = 'Você está no caminho da peça'; }
+    if (this.alvo.pode && this.modo !== 'telhado' && this.bichos().some((b) => this.prende(b, b.r))) { this.alvo.pode = false; this.alvo.motivo = 'Tem um bicho no caminho'; }
     f.visible = true; f.matrix.copy(this.alvo.m); f.matrixWorldNeedsUpdate = true;
     f.material.uniforms.uT.value += dt;
     f.material.uniforms.uCor.value.set(this.alvo.pode && mochila.tem(OBRAS[this.modo].pede) ? '#b9d98a' : '#e07a55');

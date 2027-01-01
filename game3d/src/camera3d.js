@@ -55,7 +55,7 @@ export class GameCamera {
   }
 
   /** Câmera por cima do ombro (lado, em unidades): quem está na frente do personagem deixa de ficar atrás das costas dele. */
-  porOmbro(quer, dt) { this.ombro = (this.ombro || 0) + (quer - (this.ombro || 0)) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(this.ombro) < 0.05 && !quer) this.ombro = 0; }
+  porOmbro(quer, dt, pressa = 1.8) { this.ombro = (this.ombro || 0) + (quer - (this.ombro || 0)) * (1 - Math.exp(-dt * pressa)); if (Math.abs(this.ombro) < 0.05 && !quer) this.ombro = 0; }
 
   // pancada: empurrão curto que volta sozinho
   tranco(forca) { forca *= this.tremor; if (!(forca > 0)) return; this.vy -= 46 * forca; this.sacode = Math.min(1, (this.sacode || 0) + forca); }
