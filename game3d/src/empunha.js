@@ -10,7 +10,7 @@ const FOLGA = 0.035; // ar entre a lâmina e a roupa (m)
 const CORPO = [['Hips', 'Spine1', 0.155], ['Spine1', 'Neck', 0.17], ['Neck', 'Head', 0.075], ['Head', 0.16, 0.105], ['LeftUpLeg', 'LeftLeg', 0.107], ['RightUpLeg', 'RightLeg', 0.107], ['LeftLeg', 'LeftFoot', 0.076], ['RightLeg', 'RightFoot', 0.076]];
 const OUTRO = [['Arm', 'ForeArm', 0.068], ['ForeArm', 'Hand', 0.045], ['Hand', 0, 0.045]];
 const LAMINA = { facao: [-0.07, 0.57], machado: [-0.12, 0.62], picareta: [-0.12, 0.6], espada: [-0.13, 0.82], arco: [-0.75, 0.75], lanca: [-0.62, 1.38], tocha: [-0.1, 0.5] }; // trecho no eixo do cabo, a partir da mão (m)
-const TORCE = 65 * G, PUNHO = 22 * G, RITMO = 7; // quanto antebraço e punho cedem e a pressa deles (1/s)
+const TORCE = 65 * G, PUNHO = 38 * G, RITMO = 7; // quanto antebraço e punho cedem e a pressa deles (1/s)
 
 const pondo = new V(), ea = new V(), eb = new V(), dir = new V(), quer = new V(), t1 = new V(), t2 = new V(), n1 = new V(), n2 = new V();
 const q1 = new Q(), q2 = new Q(), q3 = new Q(), inv = new THREE.Matrix4(), UM = new Q(), Y = new V(0, 1, 0);
@@ -51,6 +51,9 @@ export class Empunha {
     const sobra = nome === 'machado' || nome === 'picareta' ? 0.08 * guarda : 0, y0 = LAMINA[nome][0] + sobra, y1 = LAMINA[nome][1] + sobra;
     grupo.position.y = sobra;
     if (guarda > 0.001) this.gira(o[lado + 'Arm'], q1.setFromAxisAngle(t1.set(0, 0, 1), fora * lerp(7, this.abre, corre) * G * guarda).clone()); // cotovelo um pouco aberto
+    // lança e tocha vão em pé: com o braço caído a mão não fecharia nelas, então o cotovelo dobra e leva o punho à frente
+    const dobra = (nome === 'lanca' ? 52 * (1 - corre) : nome === 'tocha' ? 50 : 0) * guarda;
+    if (dobra > 0.1) this.gira(ante, q1.setFromAxisAngle(t1.set(1, 0, 0), -dobra * G).clone());
     // guarda: ponta à frente e aberta para fora, subindo e descendo com o balanço do antebraço; parada no ar, a arma parece colada
     this.eixo(pega, dir);
     const braco = this.ponto(mao, new V()).sub(this.ponto(ante, new V())).normalize(), sobe = Math.asin(clamp(braco.y, -1, 1)) / G + 55;
@@ -66,7 +69,7 @@ export class Empunha {
     this.eixo(pega, dir);
     q1.setFromUnitVectors(dir, alvo);
     const ang = 2 * Math.acos(clamp(Math.abs(q1.w), 0, 1));
-    this.punho.slerp(UM.clone().slerp(q1, Math.min(0.6, PUNHO / Math.max(ang, 1e-6)) * guarda), k);
+    this.punho.slerp(UM.clone().slerp(q1, Math.min(0.92, PUNHO / Math.max(ang, 1e-6)) * guarda), k);
     this.gira(mao, this.punho);
     if (gesto && gesto.peso > 0 && nome !== 'arco') alvo.lerp(gesto.mira, gesto.peso).normalize();
     // afasta a lâmina do corpo

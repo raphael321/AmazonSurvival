@@ -14,7 +14,7 @@ export const TEXTO = 'E — montar';
 
 export class Montaria {
   /** j: { world, player, capy, mesh, vida, livre(), avisa(texto, cor), som(nome, volume, tom), tranco(forca) } */
-  constructor(j) { Object.assign(this, j); this.estado = null; this.u = 0; this.lado = 1; this.v = 0; this.gira = 0; this.galope = 0; this.t = 0; this.desde = 0; }
+  constructor(j) { Object.assign(this, j); this.estado = null; this.u = 0; this.lado = 1; this.v = 0; this.gira = 0; this.galope = 0; this.esquiva = 0; this.t = 0; this.desde = 0; }
 
   /** O corpo do jogador é da montaria (alinhando, subindo, no lombo ou descendo). */
   get ativo() { return this.estado !== null && this.estado !== 'vai'; }
@@ -133,10 +133,35 @@ export class Montaria {
     }
   }
 
+  /** Árvore, pedra ou tora na linha do galope: quanto a capivara torce o rumo pedido (rad) para passar ao lado. 0 = caminho livre, ou nada livre perto. */
+  desvio(dt, rumo) {
+    const c = this.capy, W = this.world, longe = FRENTE + 40 + this.v * 0.75;
+    if ( c.swimming || this.naGruta()) { this.esquiva = this.quer = 0; return 0; }
+    if ((this.sonda = (this.sonda || 0) - dt) <= 0) { // vinte vezes por segundo bastam
+      this.sonda = 0.05;
+      // um corpo de mentira anda na frente dela: o que o segura ou o empurra para o lado vai segurar a capivara
+      const livre = (o) => {
+        const a = rumo + o, x = Math.cos(a), y = Math.sin(a), e = { x: c.x, y: c.y, z: c.z, height: 62, grounded: true, swimming: false };
+        for (let s = 22; s < longe; s += 22) {
+          const px = e.x, py = e.y; e.x = c.x + x * s; e.y = c.y + y * s; W.resolve(e, PEITO + 3, px, py);
+          const ex = e.x - c.x - x * s, ey = e.y - c.y - y * s, atras = -(ex * x + ey * y); // encostada, o primeiro passo ainda raspa de lado; o que empurra para trás é parede
+          if (atras > 4 || Math.hypot(ex, ey) > (s < 50 ? 14 : 3)) return false;
+          e.z = Math.max(RIO.z, W.groundAt(e.x, e.y, e.z));
+        }
+        return true;
+      };
+      this.quer = 0; if ((this.firme = (this.firme || 0) - 0.05) < 0) this.lado0 = 0; // escolheu um lado: fica nele por um segundo, para não ir e vir diante de um canto
+      if (!livre(0)) { const l = this.lado0 || 1; for (const o of [0.2, 0.4, 0.6, 0.85, 1.1, 1.4]) { if (livre(o * l)) { this.quer = o * l; break; } if (!this.lado0 && livre(-o * l)) { this.quer = -o * l; break; } } if (this.quer) { this.lado0 = Math.sign(this.quer); this.firme = 1; } }
+    }
+    this.esquiva += (this.quer - this.esquiva) * aprox(dt, this.quer ? 14 : 5);
+    return this.esquiva;
+  }
+
   /** O bicho levado por quem monta: vira aos poucos, acelera e freia, salta, nada. */
   bicho(dt, qx, qy, corre, pula) {
     const c = this.capy, W = this.world, mag = Math.min(1, Math.hypot(qx, qy)), nada = c.swimming, anda = this.montado;
-    const d = mag > 0.05 ? dif(Math.atan2(qy, qx), c.angle) : 0, fundo = nada || c.z > RIO.z - 4 || this.naGruta() ? 0 : RIO.z - c.z;
+    let d = mag > 0.05 ? dif(Math.atan2(qy, qx), c.angle) : 0; const fundo = nada || c.z > RIO.z - 4 || this.naGruta() ? 0 : RIO.z - c.z;
+    if (anda && mag > 0.3 && Math.abs(d) < (Math.abs(this.esquiva) > 0.5 ? 2.4 : 1.5)) { const r = Math.atan2(qy, qx), e = this.desvio(dt, r); if (Math.abs(e) > 0.02) d = dif(r + e, c.angle); } else this.esquiva = 0;
     let alvo = mag * (nada ? (corre ? RITMO.nadoForte : RITMO.nado) : (corre ? RITMO.galope : RITMO.trote) * (1 - 0.58 * suave(4, 32, fundo)));
     alvo *= prende(0.3 + 0.75 * Math.cos(d), 0.26, 1); // para virar muito, primeiro diminui
     // na ladeira forte ela perde o embalo

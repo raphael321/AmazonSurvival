@@ -32,7 +32,9 @@ export class Pesca {
     const p = this.j.player, dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy);
     if (this.susto > 0 && d < 260) return { ang: Math.atan2(dy, dx) + Math.sin(f.seed) * 0.5, pressa: 2.4 };
     if (f.big || d > Math.min(1000, 520 + 16 * Math.max(0, this.quieto - 6)) || this.quieto < 2.5 || f.seed % 3 > 2) return null; // um terço não quer saber; quem espera mais chama os de mais longe
-    this.vindo = 3; // segundos: há peixe a caminho
+    // há peixe a caminho enquanto ele de fato se aproxima; o que dá voltas do outro lado de um banco de areia não conta
+    if (f.espera !== this.vez) { f.espera = this.vez; f.melhor = 1e9; }
+    if (d < 170 || d < f.melhor - 12) { f.melhor = Math.min(f.melhor, d); this.vindo = 4; }
     // roda devagar em volta de um ponto à frente de quem pesca, dentro da água funda
     const olha = this.j.mira(), c = Math.cos(olha), s = Math.sin(olha), H = this.j.world.field.A.bind(this.j.world.field);
     let ax = p.x + c * 66, ay = p.y + s * 66;
@@ -91,7 +93,7 @@ export class Pesca {
     this.beira = this.naBeira();
     this.susto = Math.max(0, (this.susto || 0) - dt);
     if (v > 70 && p.z < RIO.z + 2) this.susto = 0.6;
-    this.quieto = this.beira && v < 22 && !this.susto ? this.quieto + dt : 0; this.vindo = Math.max(0, (this.vindo || 0) - dt);
+    this.quieto = this.beira && v < 22 && !this.susto ? this.quieto + dt : 0; if (!this.quieto) this.vez = (this.vez || 0) + 1; this.vindo = Math.max(0, (this.vindo || 0) - dt);
     // lança arremessada: pega o peixe que estiver no caminho da ponta
     for (const l of combat.lancas) if (!l.presa && !l.solta && !this.longe) {
       const d = l.vel.clone().normalize(), t = l.g.position.clone().addScaledVector(d, PONTA);

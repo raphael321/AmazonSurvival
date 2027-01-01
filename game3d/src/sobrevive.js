@@ -380,6 +380,7 @@ export class Sobrevive {
     if (this.ocupado || (this.livre && !this.livre())) return null;
     const a = this.acao(); if (a && !a.fraco) return null;
     if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) {
+      if (this.pesca.na || this.player.attack) return null; // com o peixe na ponta ou no meio da fisgada não há o que ensinar
       const m = this.pesca.alvo(this.mira());
       return m ? { texto: 'Clique — fisgar o peixe', onde: { x: m.x, y: m.y, z: 14, anda: true }, fisga: true } : { texto: this.pesca.vazio ? 'Nenhum peixe por aqui: tente outro ponto da margem' : this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem' };
     }

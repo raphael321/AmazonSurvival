@@ -52,6 +52,7 @@ export class RigBody {
     this.root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       if (!o.material.userData.afinado) recorta(afinaMaterial(o.material));
+      if (sp.length > 300) o.material.side = THREE.FrontSide; // a câmera às vezes entra um palmo na pele do gigante: por dentro ele não se desenha
       if (sp.tinta) o.material.color.setRGB(...sp.tinta); // acerta o tom sem refazer a textura
       o.castShadow = true;
       o.userData.move = true; // velocidade para o antisserrilhado temporal (movimento.js)

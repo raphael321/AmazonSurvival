@@ -339,8 +339,11 @@ function acertaPedras() {
   mudaMirantes(world, { ...lugarDasPedras, evita, presos });
   escalada.pedrasNovas(novo && jaHavia ? eram.filter((m) => !world.mirantes.some((q) => q.nome === m.nome && Math.hypot(q.x - m.x, q.y - m.y) < 1)) : []);
 }
+// jogo novo: segundos em que nenhum bicho de cima da terra parte para o ataque, para dar tempo de olhar em volta e fazer a primeira ferramenta
+const CALMA = 240;
 cargas.push(Promise.all([obras.carrega(window.__ASSET_BASE || '').catch((e) => console.error('construções não carregaram', e)), salvo.abre()]).then(async () => {
   salvo.volta(); acertaPedras();
+  world.calma = salvo.achou ? 0 : CALMA; // só no começo de jogo novo
   bolsa.mudo = false;
   // o lugar salvo pode ser longe do começo: espera a mata dali nascer atrás da tela de abertura
   if (chegada) for (let i = 0, vazia = 0; i < 100 && vazia < 3; i++) { await new Promise((r) => setTimeout(r, 100)); vazia = i > 4 && !world.streamer.stats.queue ? vazia + 1 : 0; }
@@ -676,6 +679,19 @@ const ordens = {
 let avisoLimite = 0, zoomArco = 0, zoomGrito = 0, luta = 0;
 
 // Tronco grosso ou penhasco entre a câmera e o personagem: a câmera chega mais perto. Nada some.
+/** Bicho grande no meio: a câmera para antes do corpo dele. Encostado nele, ela não tem para onde ir e segue livre. */
+function bichoNaFrente(alvo, dir, d) {
+  for (const b of dinos.list) {
+    if (!b.pelvis || !b.chest || b.sp.cave || !(b.bodyR > 45) || Math.abs(b.x - alvo.x) > d + 400 || Math.abs(b.y - alvo.z) > d + 400) continue;
+    for (const k of [-0.9, -0.45, 0, 0.25, 0.5, 0.75, 1, 1.4]) { // da base do rabo ao pescoço, mais finos nas pontas
+      const r = b.bodyR * (k < -0.6 ? 0.55 : k < 0 || k > 1 ? 0.8 : 1) + 12;
+      const x = b.pelvis[0] + (b.chest[0] - b.pelvis[0]) * k - alvo.x, y = b.pelvis[2] + (b.chest[2] - b.pelvis[2]) * k - alvo.y, z = b.pelvis[1] + (b.chest[1] - b.pelvis[1]) * k - alvo.z;
+      const t = x * dir.x + y * dir.y + z * dir.z, fora = x * x + y * y + z * z - t * t;
+      if (t > 0 && fora < r * r) d = Math.min(d, Math.max(56, t - Math.sqrt(r * r - fora))); // encostado nele, um palmo de pele fica para trás da câmera, e pele vista por dentro não se desenha
+    }
+  }
+  return d;
+}
 function troncoNaFrente(alvo, dir, d) {
   const h = Math.hypot(dir.x, dir.z) || 1, ux = dir.x / h, uy = dir.z / h, L = d * h;
   let livre = L;
@@ -688,6 +704,7 @@ function troncoNaFrente(alvo, dir, d) {
     if (bate > 0) livre = Math.min(livre, bate);
   }
   livre = Math.min(Math.max(110, livre / h), escalada.vista(alvo, dir, d)); // o paredão se mede pela malha, inclusive de cima e de baixo
+  livre = bichoNaFrente(alvo, dir, livre);
   const parede = world.obras.length ? obras.raio(alvo, dir, Math.min(d, livre), (p) => p.tipo !== 'toco') : null; // dentro de casa a câmera encosta na parede
   return parede ? Math.max(38, parede.d - 12) : livre;
 }
@@ -761,6 +778,7 @@ function update(dt) {
   destrava.update(dt, player, quer);
   if (!montaria.ativo) { if (!escalada.ativo) viraParaAMira(dt); capy.update(dt, world, player); montaria.separa(); }
   montaria.segueBoca();
+  if (world.calma > 0) world.calma -= dt;
   noite.update(dt);
   const dinoEvents = [];
   dinos.update(dt, player, dinoEvents);

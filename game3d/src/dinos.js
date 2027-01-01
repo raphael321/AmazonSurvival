@@ -183,7 +183,7 @@ export class Dino {
     this.medo = Math.max(0, (this.medo || 0) - Math.max(0, dt));
     this.contorna = Math.max(0, (this.contorna || 0) - dt);
     if (sp.presa) { this.pensaPresa(dt, world, player); return; }
-    const hostile = (sp.aggressive && !this.medo) || this.angry > 0.5;
+    const hostile = (sp.aggressive && !this.medo && (sp.cave || !(world.calma > 0))) || this.angry > 0.5;
     const hunting = ['roar', 'stalk', 'charge', 'arma', 'leap', 'cansa', 'retreat'].includes(this.state);
     // chuva forte abafa cheiro e som; de noite a onça enxerga melhor que você
     const sentido = (1 - 0.3 * tempo.chuva) * (sp.crouch && !sp.cave ? 1 + 0.35 * tempo.noite : 1);
@@ -749,7 +749,7 @@ export class Dinos {
       if (d.pelvis && dist < 600 && !d.sp.cave === !embaixo) for (const c of [d.pelvis, d.chest]) {
         const r = (d.bodyR || d.sp.bodyW * d.scale) + 26;
         const dx = player.x - c[0], dy = player.y - c[1], dd = Math.hypot(dx, dy);
-        if (dd < r && dd > 0.01 && (player.z || 0) < c[2] + d.sp.bodyH * d.scale) { player.x = c[0] + (dx / dd) * r; player.y = c[1] + (dy / dd) * r; }
+        if (dd < r && dd > 0.01 && (player.z || 0) < c[2] + d.sp.bodyH * d.scale) { const e = Math.min(r - dd, 480 * dt); player.x += (dx / dd) * e; player.y += (dy / dd) * e; } // aos poucos: a onça que cai em cima não joga ninguém 1 m para o lado num quadro só
       }
     }
     this.separate(dt);
