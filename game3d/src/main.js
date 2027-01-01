@@ -19,6 +19,7 @@ import { World3D } from './world3d.js';
 import { DEFAULTS3D } from './field.js';
 import { CapybaraMesh, PORTE } from './capivara3d.js';
 import { PersonMesh } from './pessoa3d.js';
+import { Cambaleio } from './reacao.js';
 import { molha } from './real.js';
 import { GUARDADOS, Dinos } from './dinos.js';
 import { Waterfall } from './waterfall.js';
@@ -265,7 +266,12 @@ baseDosIcones(window.__ASSET_BASE || '');
 const toca = (n, v, t) => som.toca(n, v, t), aviso = (t, ruim) => bolsa.diz(t, ruim);
 const obras = new Obras(scene, world, { aviso, som: toca, relva: grass, impactos: combat.impactos, fogo: campfire });
 const regias = new Regias(world);
-const coleta = new Coleta(world, { aviso, som: toca, impactos: combat.impactos, gesto: () => playerMesh.faz('coletar') });
+const coleta = new Coleta(world, { aviso, som: toca, impactos: combat.impactos, gesto: (o) => pega(o) });
+/** A mão vai até a coisa; parado, o corpo também se vira para ela. */
+function pega(o) {
+  if (!player.attack && Math.hypot(player.vx, player.vy) < 30) player.angle = Math.atan2(o.y - player.y, o.x - player.x);
+  playerMesh.faz('coletar', o);
+}
 coleta.quem = player; coleta.corpoDoToco = obras.corpos.toco;
 combat.aoTombar = (q, rumo) => coleta.tombou(q, rumo, ARVORES[q.sp].madeira);
 Object.defineProperty(player, 'fruits', { get: () => mochila.conta('camucamu'), set: (v) => { const d = v - mochila.conta('camucamu'); if (d > 0) recebe('camucamu', d); else if (d < 0) mochila.tira('camucamu', -d); } });
@@ -376,11 +382,19 @@ const tocha = new Tocha({ player, inv, playerMesh, incendio, fogos: () => obras.
 vida.tocha = tocha;
 salvo.parte('tocha', { passivo: true, guarda: () => tocha.guarda(), volta: (d) => tocha.volta(d) });
 salvo.parte('incendio', { passivo: true, guarda: () => incendio.guarda(), volta: (d) => incendio.volta(d) });
+// mordida ou pancada: em pé no chão firme o corpo cambaleia e dá os passos que o seguram (reacao.js); no resto, só é empurrado
+const cambaleio = (player.cambaleia = new Cambaleio());
+function empurrado(kx, ky, longe, dor) {
+  const cai = player.hp > 0 && !view.fly && !semMaos() && !player.salta && !player.swimming && player.grounded !== false && !vida.ocupado;
+  if (cai) cambaleio.comeca(player, kx, ky, longe);
+  else { player.vx += kx * 620 * longe; player.vy += ky * 620 * longe; }
+  player.dor = { x: kx, y: ky, forca: dor, cai, firme: cambaleio.firme, soltaEm: cambaleio.soltaEm };
+}
 // as lendas da mata: Curupira, Boitatá e Mapinguari, encontros raros (lendas.js)
 const lendas = new Lendas({ scene, world, player, dinos, combat, incendio, noite, som, mapa: gameMap, camera, coleta, obras, campfire, avisa: (...x) => vida.avisa(...x), tranco: (f) => gameCam.tranco(f), base: () => obras.lar || obras.moveis[0] || obras.casas?.[0] || null,
   feriu: (n, nome, kx, ky, forca) => {
-    player.hp = Math.max(0, player.hp - n); player.vx += kx * 620 * forca; player.vy += ky * 620 * forca; player.attack = null;
-    montaria.apanha(kx, ky); canoas.apanha(kx, ky); escalada.solta(60); player.dor = { x: kx, y: ky, forca }; som.toca('carne', 0.7, 0.75); gameCam.tranco(0.9);
+    player.hp = Math.max(0, player.hp - n); player.attack = null;
+    montaria.apanha(kx, ky); canoas.apanha(kx, ky); escalada.solta(60); empurrado(kx, ky, forca, forca); som.toca('carne', 0.7, 0.75); gameCam.tranco(0.9);
     const s = toScreen(player.x, player.y, player.z + 95); popups.add(s[0], s[1], `-${n} ${nome}!`, { color: '#e2553d' }); if (player.hp <= 0) { lendas.larga(); desmaia('Você desmaiou'); }
   } });
 cargas.push(lendas.carrega(window.__ASSET_BASE || '').catch((e) => console.error('lendas não carregaram', e)));
@@ -569,7 +583,7 @@ function interact() {
   if (canoas.aperta()) return;
   const m = minerioPerto();
   if (m) {
-    if (cave.minerios.recolhe(m) > 0) { player.angle = Math.atan2(m.pos.z - player.y, m.pos.x - player.x); playerMesh.faz('coletar'); }
+    if (cave.minerios.recolhe(m) > 0) { pega({ x: m.pos.x, y: m.pos.z, z: m.pos.y }); }
     else aviso('Mochila cheia', true);
     return;
   }
@@ -590,7 +604,7 @@ function interact() {
     if (!mochila.cabe('camucamu')) { aviso('Mochila cheia', true); return; }
     world.pick(bush);
     player.fruits++;
-    playerMesh.faz('coletar');
+    pega({ x: bush.x, y: bush.y, z: (bush.z || 0) + 46 });
     return;
   }
   const a = aoAlcance(), l = !a?.solto && naCorda(); if (l?.faz) { l.faz(); return; }
@@ -754,7 +768,7 @@ function update(dt) {
   const agua = view.fly || player.subsolo || (player.z || 0) > RIO.z ? 0 : RIO.z - player.z, // a caverna fica abaixo do nível do rio, e ali não há água
      solta = controles.segura('corre') && !player.attack ? 230 : 115;
   const teto = player.swimming ? (solta > 200 ? 77 : 46) : agua > 4 ? THREE.MathUtils.lerp(230, solta > 200 ? 52 : 36, THREE.MathUtils.smoothstep(agua, 4, 50)) : 1e9;
-  player.speedMul = view.fly ? 4 : lendas.ritmo * Math.min(vida.v.ritmo, teto / solta) * (tiro.mirando ? 0.55 : 1);
+  player.speedMul = view.fly ? 4 : lendas.ritmo * Math.min(vida.v.ritmo, teto / solta) * (tiro.mirando ? 0.55 : 1) * cambaleio.trava;
   world.update(dt, player.x, player.y);
   // golpe: na 3ª pessoa vai para onde a câmera olha; na tática, para o mouse
   // tronco ou pedra baixa no caminho: passa por cima com a mão apoiada (sozinho na corrida, insistindo ou com espaço)
@@ -774,7 +788,13 @@ function update(dt) {
     const fez = avanca(player, dt);
     if (fez === 'mao') { som.toca('baque', 0.3, 1.5); gameCam.tranco(0.12); }
     if (fez === 'pousa') { som.toca('baque', 0.42, 1.05); gameCam.tranco(0.3); }
-  } else player.update(dt, ordens, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
+  } else {
+    const olhava = player.angle; cambaleio.passo(player, dt);
+    player.update(dt, ordens, world, gameCam.mode === 'terceira' ? gameCam.aim(player.x, player.y) : aimAtMouse(), onStrike);
+    // cambaleando sem pedir para andar, ele não dá as costas para quem mordeu
+    if (cambaleio.movendo && !player.attack && Math.hypot(player.vx - cambaleio.sobra[0], player.vy - cambaleio.sobra[1]) < 25) player.angle = olhava;
+  }
+  if (montado || player.salta || view.fly) cambaleio.para();
   destrava.update(dt, player, quer);
   if (!montaria.ativo) { if (!escalada.ativo) viraParaAMira(dt); capy.update(dt, world, player); montaria.separa(); }
   montaria.segueBoca();
@@ -793,9 +813,9 @@ function update(dt) {
     const d = ev.dino, s = toScreen(player.x, player.y, player.z + 95);
     player.hp = Math.max(0, player.hp - d.sp.bite);
     const kx = player.x - d.x, ky = player.y - d.y, kl = Math.hypot(kx, ky) || 1;
-    player.vx += (kx / kl) * 620; player.vy += (ky / kl) * 620; player.attack = null; // empurrão com o corpo cedendo, em vez de aparecer mais longe
+    player.attack = null;
     montaria.apanha(kx / kl, ky / kl); canoas.apanha(kx / kl, ky / kl); escalada.solta(60);
-    player.dor = { x: kx / kl, y: ky / kl, forca: Math.min(1.3, 0.6 + d.sp.bite / 40) };
+    empurrado(kx / kl, ky / kl, 1, Math.min(1.3, 0.6 + d.sp.bite / 40));
     som.toca('carne', 0.7, 0.8); gameCam.tranco(0.9);
     popups.add(s[0], s[1], `-${d.sp.bite} ${d.sp.nome}!`, { color: '#e2553d' });
     noite.mordeu(d);
@@ -1012,7 +1032,7 @@ function traCapivara() { [capy.x, capy.y] = world.findSpawn(player.x + 90, playe
 // caiu numa fenda sem saída: pisca e volta ao último lugar aberto (destrava.js)
 const destrava = new Destrava(world, (l) => {
   const junto = montaria.ativo; montaria.larga(); canoas.larga(); escalada.solta(); player.escalada = null;
-  Object.assign(player, { x: l.x, y: l.y, z: l.z, vx: 0, vy: 0, vz: 0, attack: null });
+  Object.assign(player, { x: l.x, y: l.y, z: l.z, vx: 0, vy: 0, vz: 0, attack: null }); cambaleio.para();
   if (junto) traCapivara();
   breu.getAnimations().forEach((a) => a.cancel());
   breu.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
@@ -1026,7 +1046,7 @@ function desmaia(motivo) {
   else acampa();
   if (junto) traCapivara();
   player.hp = player.maxHp; bolsa.fecha(); obras.escolhe(null);
-  player.vx = player.vy = 0; player.dor = null; player.attack = player.salta = null; // acorda parado: o empurrão da mordida ainda o arrastava
+  player.vx = player.vy = 0; player.dor = null; player.attack = player.salta = null; cambaleio.para(); // acorda parado: o empurrão da mordida ainda o arrastava
   vida.aoDesmaiar();
   for (const o of noite.rondas) noite.vaiEmbora(o);
   desmaio();

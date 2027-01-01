@@ -9,7 +9,7 @@ import path from 'node:path';
 import { deslize, tranco, emenda } from './verifica.mjs';
 
 const novo = existsSync(path.join(raiz, 'src/passo.js'));
-const M = await abre(`export { PersonMesh } from './pessoa3d.js'; ${existsSync(path.join(raiz, 'src/arco.js')) ? "export { Tiro } from './arco.js';" : ''}${existsSync(path.join(raiz, 'src/golpes.js')) ? "export { GOLPES } from './golpes.js';" : ''}${novo ? " export { Esqueleto, LIMITES, angulos, nomeDaJunta, ladoDoOsso, PAI } from './esqueleto.js'; export { ficha } from './marcha.js';" : ''}`);
+const M = await abre(`export { PersonMesh } from './pessoa3d.js'; ${existsSync(path.join(raiz, 'src/arco.js')) ? "export { Tiro } from './arco.js';" : ''}${existsSync(path.join(raiz, 'src/golpes.js')) ? "export { GOLPES } from './golpes.js';" : ''}${existsSync(path.join(raiz, 'src/reacao.js')) ? "export { Cambaleio } from './reacao.js';" : ''}${novo ? " export { Esqueleto, LIMITES, angulos, nomeDaJunta, ladoDoOsso, PAI } from './esqueleto.js'; export { ficha } from './marcha.js';" : ''}`);
 const { THREE, PersonMesh } = M, METRO = 48, tudo = process.argv.includes('--tudo'), so = process.argv.find((a) => a.startsWith('--so='))?.slice(5);
 const JUNTAS = ['Hips', 'Spine', 'Spine2', 'Neck', 'Head', ...['Left', 'Right'].flatMap((L) => ['UpLeg', 'Leg', 'Foot', 'ToeBase', 'Arm', 'ForeArm', 'Hand'].map((n) => L + n))];
 // combinado: centímetros por apoio, graus por quadro de 1/60 s
@@ -44,6 +44,13 @@ const golpes = (P, p, t) => { // cada golpe de cada arma, emendando os da mesma 
   if (p.attack && (p.attack.t += 1 / 60) > (P.fila[0] ? p.attack.golpe.solta : p.attack.golpe.dura)) p.attack = null;
   if (!p.attack && P.fila.length) { const g = P.fila.shift(); if (g) { p.weapon = g[0]; p.attack = { t: 0, golpe: g[1] }; } }
 };
+// pancada de bicho como em main.js: o empurrão sai de Cambaleio e os passos de reacao.js. vezes: quando ele leva
+const bate = (x, y, vezes = [1]) => (P, p, t) => {
+  if (!M.Cambaleio) { if (vezes.some((q) => perto(t, q))) { p.vx += x * 620; p.vy += y * 620; p.dor = { x, y, forca: 1.1 }; } return; } // versão antiga, para o "antes"
+  const C = (p.cambaleia ||= new M.Cambaleio());
+  if (vezes.some((q) => perto(t, q))) { C.comeca(p, x, y, 1); p.dor = { x, y, forca: 1.1, cai: true, firme: C.firme, soltaEm: C.soltaEm }; }
+  C.passo(p, 1 / 60);
+};
 // 'teto' da cena: virando parado, o pé gira no lugar sobre a sola, e isso conta como deslize
 // cenas: v(t) em m/s, giro(t) em rad, chão em unidades do jogo; 'desde' ignora o começo
 // morro de 31 graus: mais que o tornozelo dobra. O calcanhar ou a ponta entra alguns centímetros no barro
@@ -53,7 +60,7 @@ const cenas = {
   'trote 2,4 (velocidade normal do jogo)': { v: () => 2.4, desde: 2 }, 'corrida 3,5': { v: () => 3.5, desde: 2 }, 'corrida 4,8 (Shift)': { v: () => 4.8, desde: 2, teto: { muda: 14, pior: 3 } },
   'arranca, corre e para': { v: (t) => (t < 0.7 ? 0 : t < 2.2 ? 2.4 : t < 4 ? 4.8 : 0), solto: true }, 'curvas trotando': { v: () => 2.4, giro: (t) => Math.sin(t * 1.3) * 1.2, desde: 1, solto: true },
   'meia-volta': { v: () => 2.4, giro: (t) => (t < 2 ? 0 : 2.8), solto: true }, 'vira parado': { v: () => 0, giro: (t) => (t < 1 ? 0 : 1.7), solto: true, teto: { meio: 8 } },
-  'ladeira': { v: () => 2.4, chao: (x, y) => 0.22 * x, desde: 1.5, solto: true }, 'degraus': { v: () => 1.3, chao: (x) => 9 * Math.floor(x / 70), desde: 1.5, solto: true, teto: { muda: 22 } }, // degraus de 19 cm
+  'ladeira': { v: () => 2.4, chao: (x, y) => 0.22 * x, desde: 1.5, solto: true }, 'degraus': { v: () => 1.3, chao: (x) => 9 * Math.floor(x / 70), desde: 1.5, solto: true, teto: { muda: 28 } }, // degraus de 19 cm; conforme onde o pé cai na quina, 17 a 36 graus
   'desce morro': { v: () => 2.4, chao: (x) => -0.6 * x, desde: 1.5, solto: true, teto: morro }, 'desce morro correndo': { v: () => 4.8, chao: (x) => -0.6 * x, desde: 1.5, solto: true, teto: morro },
   'sobe morro': { v: () => 2.4, chao: (x) => 0.6 * x, desde: 1.5, solto: true, teto: morro }, 'terreno ondulado': { v: () => 3.5, chao: (x, y) => 9 * Math.sin(x / 55) + 5 * Math.sin(y / 31), desde: 1, solto: true, teto: { muda: 20 } },
   'vai e volta': { v: () => 4.8, giro: (t) => (Math.floor(t / 0.4) % 2 ? 3.1 : 0), solto: true, teto: { muda: 42, fundo: 10 } }, 'pulo parado': { v: () => 0, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } },
@@ -61,6 +68,12 @@ const cenas = {
   'golpes parado': { v: () => 0, solto: true, faz: golpes, teto: { muda: 55, meio: 8 } }, 'golpes trotando': { v: () => 2.4, solto: true, faz: golpes, teto: { muda: 55 } },
   'arco e coleta': { v: () => 0, solto: true, faz: (P, p, t) => { p.weapon = 'arco'; p.tiro ||= new M.Tiro(); p.mira = new THREE.Vector3(1, 0, 0); if (p.t0 === undefined || t < p.t0) p.tiro = new M.Tiro(); p.t0 = t; p.tiro.passo(1 / 60, { segura: t < 2, aperta: perto(t, 0.8), pode: true }); if (perto(t, 3)) P.faz('coletar'); }, teto: { muda: 32 } },
   'pulo correndo': { v: () => 4.8, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } }, // o pulo do jogo cai a 7 m/s: as pernas dobram depressa
+  'mordida por trás': { v: () => 0, giro: () => 0, solto: true, fixo: true, faz: bate(1, 0), teto: { muda: 24 } }, 'mordida pela frente': { v: () => 0, giro: () => 0, solto: true, fixo: true, faz: bate(-1, 0), teto: { muda: 24 } },
+  'mordida de lado': { v: () => 0, giro: () => 0, solto: true, fixo: true, faz: bate(0, 1), teto: { muda: 24 } }, 'mordida na diagonal': { v: () => 0, giro: () => 0, solto: true, fixo: true, faz: bate(-0.707, -0.707), teto: { muda: 24 } },
+  'mordidas seguidas': { v: () => 0, giro: () => 0, solto: true, fixo: true, faz: bate(0, -1, [1, 1.5, 3]), teto: { muda: 30, meio: 2 } }, 'mordida e foge': { v: (t) => (t < 1.2 ? 0 : 4.8), giro: () => 0, solto: true, fixo: true, faz: bate(1, 0), teto: { muda: 30 } },
+  'mordidas de dois bichos e foge': { v: (t) => (t < 1.6 ? 0 : 4.8), giro: () => 0, solto: true, fixo: true, faz: bate(0.8, 0.6, [1, 1.5]), teto: { muda: 30 } },
+  'mordida correndo': { v: () => 4.8, giro: () => 0, solto: true, faz: bate(0, 1), teto: { muda: 24 } }, 'mordida na ladeira': { v: () => 0, giro: () => 0, chao: (x, y) => 0.25 * x + 0.1 * y, solto: true, fixo: true, faz: bate(-1, 0), teto: { muda: 24 } },
+  'pega do chão': { v: () => 0, giro: () => 0, solto: true, faz: (P, p, t) => { if (perto(t, 1) || perto(t, 3)) P.faz('coletar', { x: 30, y: t < 2 ? 6 : -10, z: t < 2 ? 4 : 38 }); }, teto: { muda: 24 } }, 'pega trotando': { v: () => 2.4, giro: () => 0, solto: true, faz: (P, p, t) => { if (perto(t, 2)) P.faz('coletar', { x: p.x + 50, y: 6, z: 4 }); }, teto: { muda: 24 } },
   'nada': { v: () => 1.3, solto: true, faz: (P, p, t) => { p.swimming = t > 1 && t < 4.5; p.grounded = !p.swimming; }, teto: { muda: 25 }, semPe: true },
 };
 const r1 = (x, n = 1) => x.toFixed(n).replace('.', ',');
@@ -74,11 +87,13 @@ for (const corpo of process.argv.slice(2).filter((a) => /^[mf]$/.test(a)).concat
     const p = { x: 0, y: 0, z: chao(0, 0), vx: 0, vy: 0, vz: 0, angle: 0, grounded: true, weapon: 'facao' }, Q = [];
     const desl = []; let passa = {}, fases = [];
     for (let t = 0; t < 6; t += dt) {
-      const v = c.v(t) * METRO, g = c.giro ? c.giro(t) : 0.4, k = 1 - Math.exp(-dt * 14);
+      p.running = c.v(t) > 3;
+      const v = c.v(t) * METRO * (p.cambaleia?.trava ?? 1), g = c.giro ? c.giro(t) : 0.4, k = 1 - Math.exp(-dt * 14);
+      if (c.fixo) c.faz(P, p, t);
       p.vx += (Math.cos(g) * v - p.vx) * k; p.vy += (Math.sin(g) * v - p.vy) * k;
       const vira = Math.atan2(Math.sin(g - p.angle), Math.cos(g - p.angle)); p.angle += vira * (t === 0 ? 1 : 1 - Math.exp(-dt * 12));
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += (chao(p.x, p.y) - p.z) * (1 - Math.exp(-dt * 22));
-      if (c.faz) c.faz(P, p, t);
+      if (c.faz && !c.fixo) c.faz(P, p, t);
       P.update(p, dt);
       if (t < (c.desde ?? 0.4)) { if (P.passo) P.passo.passou = {}; continue; }
       Q.push(le(chao)); fases.push(P.fase);

@@ -7,6 +7,7 @@ import { Salto, planeja } from './salto.js';
 import { Remada } from './remada.js';
 import { Montado } from './montado.js';
 import { Pendura } from './pendura.js';
+import { Reacao, queda } from './reacao.js';
 import { LADOS, LIMITES, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
 
 // Locomoção em cima do esqueleto: junta a ficha da marcha (marcha.js) com o chão de verdade.
@@ -30,7 +31,7 @@ export class Passo {
     this.u = new V(0, 0, 1); this.rumo = 0; // direção do passo, vista do corpo
     this.degrau = 0; // o que falta o corpo subir ou descer depois de um degrau (m)
     this.pes = LADOS.map((L) => ({ L, lado: ladoDoOsso(L), ancora: new V(), giro: 0, inclina: 0, cor: new V(), modo: 'novo', t: 0, rampa: 0, rampaDe: 0, de: new V(), giroDe: 0, onde: new V(), dedo: 0, noChao: false }));
-    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.montado = new Montado(esq); this.remada = new Remada(esq); this.pendura = new Pendura(esq); this.contato = new Contato(esq); this.gesto = new Gesto(esq);
+    this.voa = 0; this.nado = new Nado(esq); this.salto = new Salto(esq); this.montado = new Montado(esq); this.remada = new Remada(esq); this.pendura = new Pendura(esq); this.contato = new Contato(esq); this.gesto = new Gesto(esq); this.reacao = new Reacao(esq);
     this.solta = 0; this.ultima = {}; // no ar: quanto a perna já é a do clipe, e a última pose no chão
     for (const n of PERNAS) this.ultima[n] = new Q();
     this.passou = {}; // maior excesso de limite por junta, para o verificador
@@ -49,8 +50,15 @@ export class Passo {
     const v = dt > 0 ? d.length() / dt : 0;
     this.v = lerp(this.v, v, aprox(dt, 30));
     this.corre = lerp(this.corre, suave(TROCA - 0.15, TROCA + 0.15, this.v), aprox(dt, 9));
-    const andava = this.andando;
-    this.andando = est.solo && !est.monta && !est.escalada && this.v > (andava ? 0.12 : 0.25);
+    const andava = this.andando, R = this.reacao, livre0 = est.solo && !est.nada && !est.monta && !est.escalada && !est.salta;
+    if (!livre0) R.larga();
+    else if (est.dor?.cai && est.dor !== this.dorVista) { // empurrado: os passos que seguram o corpo, para o lado do empurrão
+      const c = new V(est.dor.x, 0, est.dor.y).applyAxisAngle(V_Y, -giro), q = queda(c.x, c.z);
+      R.toca(q.nome, { ...q, pernas: (est.dor.firme ?? this.v < 1.2) && est.chao !== undefined, forca: 1, soltaEm: est.dor.soltaEm });
+    } else this.embalo(est, dt);
+    R.avanca(dt, { quer: est.quer, calmo: livre0 && !est.ataque && !est.semGesto && !est.abatido && !est.empurra && this.v < 0.1 && this.gesto.peso < 0.05 });
+    this.andando = est.solo && !est.monta && !est.escalada && !(R.pernas > 0 && R.tipo === 'cai') && this.v > (andava ? 0.12 : 0.25);
+    if (est.solo && this.solta > 0 && R.modo === 'salta') this.fase = R.espAr ? 0.5 : 0; // cai no pé que ia à frente
     const pulo = !est.solo && !est.agua; // pulando na corrida, o corpo leva a passada para o ar
     this.anda = lerp(this.anda, this.andando || pulo ? suave(0.1, 0.6, this.v) : 0, aprox(dt, 13));
     if (v > 0.05) {
@@ -74,6 +82,8 @@ export class Passo {
     if (this.andando && !andava && this.anda < 0.6) { // voltando de um pulo, a passada continua de onde estava
       const meio = f.pisa / f.passada, [a, b] = this.pes.map((p, i) => (p.modo === 'novo' ? pesClipe[i].pos : this.paraCorpo(p.onde)).dot(this.u));
       this.fase = a <= b ? 0.5 + meio : meio;
+      const ar = this.pes.findIndex((p) => p.segue && p.modo === 'passo'); // saindo de um tombo com um pé já à frente, é esse que pisa primeiro
+      if (ar >= 0 && (ar ? b - a : a - b) > 0.1) this.fase = ar ? 0.45 : 0.95;
     } else if (this.andando) this.fase = (this.fase + d.length() / (f.passada * this.k)) % 1;
 
     const b = bacia(f, this.fase), t = tronco(f, this.fase);
@@ -100,10 +110,16 @@ export class Passo {
         c.pos.lerp(new V(x, e.tornozelo, z), parado); c.D.slerp(gira(0, p.lado * g, 0), parado);
       });
     }
+    const wc = est.colhe ? est.colhe.w : 0; if (est.colhe) this.ondeColhe = est.colhe.ponto;
+    this.wColhe = clamp(wc, (this.wColhe || 0) - dt / 0.3, (this.wColhe || 0) + dt / 0.22); // saiu andando no meio: o corpo se endireita, sem estalo
+    if (this.wColhe > 0) { const w = U.smoothstep(this.wColhe, 0, 1); R.colhe(w, this.paraCorpo(this.ondeColhe.clone()), this.anda, this.pes.map((p, i) => ({ L: p.L, c: pesClipe[i] }))); }
+    R.aplica(this.anda, est.arma);
+    this.salta = est.agua || est.nada || est.ataque ? (R.modo = null) : R.voo(dt, !est.solo, (est.vz || 0) / M, this.v > 2, this.fase < 0.5 ? 'Right' : 'Left');
+    if (this.salta) R.mistura(this.salta.D, (n) => this.salta.w * (n === 'Hips' ? 0.8 : n.startsWith(est.arma === 1 ? 'Left' : 'Right') && est.arma ? 0.6 : 0.95));
     const ct = this.contato;
     if (est.solo && this.quedaV > 2.2 && !est.nada) ct.pouso(this.quedaV);
     this.quedaV = est.solo || est.nada ? 0 : Math.max(0, -(est.vz || 0) / this.METRO);
-    if (est.dor && est.dor !== this.dorVista) { this.dorVista = est.dor; ct.pancada(new V(est.dor.x, 0, est.dor.y).applyAxisAngle(V_Y, -this.giro).multiplyScalar(-1), est.dor.forca); }
+    if (est.dor && est.dor !== this.dorVista) { this.dorVista = est.dor; ct.pancada(new V(est.dor.x, 0, est.dor.y).applyAxisAngle(V_Y, -this.giro).multiplyScalar(-1), est.dor.forca * (est.dor.cai ? 0.4 : 1)); }
     ct.tronco(dt);
     this.pernas(est, f, pesClipe, dt);
     const sup = est.seco ? -1 : (est.rio || 0) / this.METRO - this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
@@ -114,6 +130,14 @@ export class Passo {
     for (const n of CIMA) this.nota(n, e.limita(n));
     if (est.nada > 0.001) this.nado.mistura(est.nada, dt, sup, this.v, est.pressa);
     e.grava();
+  }
+
+  /** Arrancou ou freou de repente: o tronco vai junto com a aceleração. */
+  embalo(est, dt) {
+    const R = this.reacao, v = this.v, alto = (this.vAlta = Math.max(v, (this.vAlta || 0) - dt * 6)), baixo = (this.vBaixa = Math.min(v, (this.vBaixa ?? v) + dt * 6));
+    if (alto > 3.4 && v < 1.9 && !est.ataque && !est.pressa) { this.vAlta = v; R.toca('freia', { pernas: true, espelha: this.fase < 0.5, forca: 0.9 }); }
+    else if (est.pressa && baixo < 0.6 && v > 1 && R.nome !== 'arranca') { this.vBaixa = v; R.toca('arranca', { espelha: this.fase < 0.5 }); }
+    else if (R.nome === 'freia' && (v > 2.2 || est.pressa)) R.larga();
   }
 
   /** Passando por cima de um tronco. est.salta (do jogo, em metros): { modo, t (0 a 1), dura, s, s0, perto, longe, topo, chao0, chao1, fim, mao, livre }. */
@@ -307,13 +331,15 @@ export class Passo {
     pes.forEach((p, i) => {
       const c = clipe[i], frenteClipe = new V(0, 0, 1).applyQuaternion(c.D), giroClipe = this.giro + Math.atan2(frenteClipe.x, frenteClipe.z);
       if (p.modo === 'novo') { // nasceu, caiu ou mudou de lugar: assenta onde o clipe manda
-        p.ancora.copy(this.paraMundo(c.pos)); p.ancora.y = this.altura(est, p.ancora);
+        p.ancora.copy(this.paraMundo(c.pos)); const piso = this.assento(est, p.ancora, giroClipe); p.ancora.y = piso.y;
         p.onde.copy(p.ancora).setY(p.ancora.y + this.pe.alto * k);
-        p.giro = giroClipe - p.lado * PARA_FORA; p.inclina = 0; p.rampa = 0; p.dedo = 0; p.modo = 'solo'; p.cor.set(0, 0, 0);
+        p.giro = giroClipe - p.lado * PARA_FORA; p.inclina = 0; p.rampa = piso.rampa; p.dedo = 0; p.modo = 'solo'; p.cor.set(0, 0, 0);
       }
       if (!est.solo) { p.noChao = false; p.voo = 1; p.erguido = 0; alvo[i] = null; return; } // no ar e na água a perna é do clipe
       if (this.solta > 0) this.pousa(p);
-      const r = this.andando ? this.marcha(est, p, perna(f, this.fase, { ...c0, lado: p.lado }), f, dt) : this.parado(est, p, c, giroClipe, pes[1 - i], dt);
+      const segue = this.reacao.pernas > 0 && this.reacao.tipo === 'cai';
+      if (!segue && p.segue) this.soltaPe(p);
+      const r = segue ? this.segue(est, p, i, dt) : this.andando ? this.marcha(est, p, perna(f, this.fase, { ...c0, lado: p.lado }), f, dt) : this.parado(est, p, c, giroClipe, pes[1 - i], dt);
       p.onde.copy(r.pos);
       alvo[i] = r;
     });
@@ -375,7 +401,8 @@ export class Passo {
     this.baixa = lerp(this.baixa, 0, aprox(dt, 14));
     e.posBacia.y -= this.baixa;
     const t = U.smootherstep(this.solta, 0, 1) * (est.agua ? 1 : 1 - 0.5 * this.anda * (1 - suave(0.2, 0.42, this.voa)));
-    for (const n of PERNAS) e.local[n].copy(this.ultima[n]).slerp(this.clipe[n], t);
+    if (this.salta) { const s = U.smootherstep(Math.min(1, this.solta * 1.5), 0, 1); for (const n of PERNAS) { e.local[n].copy(this.ultima[n]).slerp(e.paraLocal(n, this.salta.D[n]), s); e.anda([n]); } }
+    else for (const n of PERNAS) e.local[n].copy(this.ultima[n]).slerp(this.clipe[n], t);
     e.anda();
     if (!est.agua) for (const p of this.pes) { // perto do chão o pé não atravessa (na água não vale: o chão do jogo ali não é o fundo do rio): a perna dobra
       const z = new V(0, 0, 1).applyQuaternion(e.D[p.L + 'Foot']), pos = this.paraMundo(e.P[p.L + 'Foot']), y = pos.y;
@@ -474,6 +501,42 @@ export class Passo {
     const resta = ((1 - r.u) * (1 - f.apoio) * f.passada) / Math.max(0.3, f.v); // segundos até tocar
     this.livra(est, p, pos, incl, k * Math.min(0.024 * suave(0, 0.1, r.u - Math.min(p.u0, 0.8)), 0.8 * f.desce * resta));
     return { pos, giro: p.giro, inclina: incl, dedo: p.dedo };
+  }
+  /** Passo de um trecho gravado (reacao.js): no chão o pé fica preso onde tocou; no ar vai com o trecho. */
+  segue(est, p, i, dt) {
+    const R = this.reacao, k = this.k, q = R.pe(p.L), z = new V(0, 0, 1).applyQuaternion(q.D), desce = p.segue === R.id && p.assenta > 0, noChao = R.P.toca[i] && !desce && !(p.segue !== R.id && p.modo !== 'solo');
+    const incl = Math.asin(clamp(z.y, -1, 1)) / G, giro = this.giro + clamp(Math.atan2(z.x, z.z), -0.55, 0.55) - p.lado * PARA_FORA, cru = this.paraMundo(q.p);
+    if (p.assenta > 0) p.assenta -= dt;
+    if (p.segue !== R.id) { p.segue = R.id; p.assenta = p.modo === 'solo' ? 0 : 0.15; // pego com o pé no ar: ele primeiro desce
+      p.cor.set(0, 0, 0); p.giroCor = 0; if (p.modo !== 'solo') { p.modo = 'passo'; p.de.copy(p.onde); Object.assign(p, { inclDe: p.inclina, dedoDe: p.dedo, rampaDe: p.rampa }); } p.desceu = false; p.inclCor = p.inclina - incl; p.erguido = 0; p.parado = false; }
+    p.inclCor *= Math.exp(-dt * 12);
+    if (noChao) {
+      if (p.modo !== 'solo') { const c = this.assento(est, p.onde, p.giro + p.lado * PARA_FORA); p.ancora.copy(p.onde).sub(this.rola(p.inclina - (p.erguido || 0), p.giro, p.lado, 0).setY(0)).setY(c.y); p.rampa = c.rampa; p.modo = 'solo'; }
+      p.noChao = true; p.voo = 0; p.inclina = lerp(p.inclina, Math.min(8, incl), aprox(dt, 16)); p.dedo = Math.max(0, -p.inclina);
+      return { pos: p.ancora.clone().add(this.rola(p.inclina, p.giro, p.lado, p.rampa)), giro: p.giro, inclina: p.inclina + p.rampa, dedo: p.dedo, ergue: this.ergue(p, 0) };
+    }
+    if (p.assenta > 0) { // desce reto, sem correr atrás do trecho
+      const q = 1 - p.assenta / 0.15, c = this.assento(est, p.de, p.giro + p.lado * PARA_FORA), s = p.de.clone().setY(c.y).add(this.rola(0, p.giro, p.lado, c.rampa)), pos = p.de.clone().lerp(s, U.smootherstep(q, 0, 1));
+      p.inclina = lerp(p.inclDe, 0, q); p.dedo = lerp(p.dedoDe, 0, q); p.rampa = lerp(p.rampaDe, c.rampa, q); p.noChao = false; p.voo = 1 - q; p.u = 1; p.cor.set(0, 0, 0); p.desceu = true;
+      return { pos, giro: p.giro, inclina: p.inclina + p.rampa, dedo: p.dedo };
+    }
+    if (p.modo === 'solo' || p.desceu) { p.desceu = false; p.modo = 'passo'; p.cor.copy(p.onde).sub(cru); p.cor.y = 0; p.giroCor = angulo(p.giro - giro); p.inclCor = p.inclina - (p.erguido || 0) - incl; p.dedo += p.erguido || 0; p.tv = 0; p.erguido = 0; p.quina = false; }
+    p.tv = (p.tv || 0) + dt;
+    const s = 1 - U.smootherstep(p.tv, 0, 0.24), pos = cru.addScaledVector(p.cor, s), solo = this.altura(est, pos);
+    pos.y += solo - this.pos.y; // em ladeira o passo desce ou sobe com o chão
+    p.giro = giro + p.giroCor * s; p.inclina = incl + p.inclCor; p.dedo = lerp(p.dedo, q.dedo, aprox(dt, 18)); p.noChao = false; p.voo = 1; p.u = 1; p.rampa = lerp(p.rampa, clamp(this.assento(est, pos, p.giro + p.lado * PARA_FORA).rampa, -25, 25), aprox(dt, 16));
+    this.livra(est, p, pos, p.inclina, 0.028 * k * Math.min(1, p.tv / 0.06, R.P.falta[i] / 0.07)); // a folga é medida em relação à ladeira, com o pé paralelo a ela
+    const r = { pos, giro: p.giro, inclina: p.inclina + p.rampa, dedo: p.dedo };
+    if (R.P.falta[i] < 0.13) { // chegando: o calcanhar que a ladeira vai pedir já sobe antes do toque
+      const { inclina, dedo } = p, base = this.rola(inclina, p.giro, p.lado, p.rampa);
+      r.ergue = (graus) => ({ pos: pos.clone().sub(base).add(this.rola(inclina - graus, p.giro, p.lado, p.rampa)), inclina: inclina - graus + p.rampa, dedo: dedo + graus });
+    }
+    return r;
+  }
+  /** Acabou o trecho: o pé volta para quem manda nele, de onde estiver. */
+  soltaPe(p) {
+    p.segue = 0; p.parado = true; p.quina = false; p.sobra = false; p.solto = 0; p.assenta = 0;
+    if (p.modo === 'passo') Object.assign(p, { t: 0, giroDe: p.giro, inclDe: p.inclina - (p.erguido || 0), dedoDe: p.dedo + (p.erguido || 0), rampaDe: p.rampa, dura: 0.2, erguido: 0 }), p.de.copy(p.onde);
   }
   /** Há quina (degrau, tábua, borda) entre os dois pontos? Subida contínua, mesmo forte, não é quina. */
   temQuina(est, a, b) {

@@ -1,0 +1,6 @@
+{"label":"Parado na mata","seconds":14,"events":[
+{"kind":"shift","at":0.4,"duration":5.2,"side":"right","amount":0.06},
+{"kind":"look","at":1.6,"duration":3.0,"yaw":24,"pitch":4,"roll":2},
+{"kind":"shift","at":6.4,"duration":6.0,"side":"left","amount":0.06},
+{"kind":"look","at":7.6,"duration":3.4,"yaw":-26,"pitch":-4,"roll":-2},
+{"kind":"rotate","joint":3,"at":7.4,"duration":4,"xyz":[2,-6,0]}]}
