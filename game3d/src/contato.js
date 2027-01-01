@@ -55,10 +55,13 @@ export class Contato {
     const w = U.smootherstep(this.k, 0, 1), a = this.apoio, l = ladoDoOsso(a.L), nomes = [a.L + 'Arm', a.L + 'ForeArm', a.L + 'Hand'], antes = nomes.map((n) => e.local[n].clone());
     // palma na casca, dedos para cima e um pouco para fora; o punho fica atrás da palma
     const nx = a.normal, cima = new V(l * 0.35, 1, 0).addScaledVector(nx, -new V(l * 0.35, 1, 0).dot(nx)).normalize(), punho = a.ponto.clone().addScaledVector(cima, -0.085).addScaledVector(nx, 0.045);
+    // largou (abaixou para pegar, por exemplo): o braço sai de onde estava, sem seguir um ponto que o corpo já deixou
+    if (!alvo && a.braco) { nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(a.braco[i], w)); e.anda([n]); }); return w; }
     e.braco(a.L, punho, new V(l * 0.75, -0.65, -0.25).normalize(), 60);
     // osso da mão: -Y aponta para os dedos; a palma (lado de dentro na pose neutra) olha para a casca
     const y = cima.clone().negate(), x = nx.clone().multiplyScalar(l), z = new V().crossVectors(x, y).normalize();
     e.poe(a.L + 'Hand', new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V().crossVectors(y, z), y, z))); e.limita(a.L + 'Hand');
+    a.braco = nomes.map((n) => e.local[n].clone());
     nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], w)); e.anda([n]); });
     return w;
   }

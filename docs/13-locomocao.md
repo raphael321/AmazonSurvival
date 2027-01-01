@@ -108,7 +108,7 @@ Sai com erro se algo passar do teto. Tetos nas marchas constantes:
 | Emenda do ciclo | 0,5° |
 | Junta fora do limite | 0,5° |
 
-Situações com partida, freada, golpe, degrau, pulo ou nado têm tetos mais largos, escritos em `anda.mjs`. O mais largo é o pulo (45°), que cai a 7 m/s. As mordidas (por trás, pela frente, de lado, na diagonal, repetidas, na ladeira, fugindo e correndo) e o pegar do chão também têm cena própria. Virando parado, o pé gira sobre a sola, e isso conta como até 8 cm.
+Situações com partida, freada, golpe, degrau, pulo ou nado têm tetos mais largos, escritos em `anda.mjs`. O mais largo é o pulo (45°), que cai a 7 m/s. As mordidas (por trás, pela frente, de lado, na diagonal, repetidas, na ladeira, fugindo e correndo), o pegar do chão e o pegar com a mão apoiada na árvore também têm cena própria. Virando parado, o pé gira sobre a sola, e isso conta como até 8 cm.
 
 Provas irmãs, no mesmo estilo: `arma.mjs` (nenhuma arma entra no corpo e nenhum golpe vira tranco) e `salto.mjs` (passar por cima de tronco: a sola não entra na casca, a mão de apoio não solta antes da hora). Rode `node tools/estudio/salto.mjs m f` depois de mexer em `salto.js`.
 

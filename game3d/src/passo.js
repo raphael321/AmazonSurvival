@@ -124,7 +124,7 @@ export class Passo {
     this.pernas(est, f, pesClipe, dt);
     const sup = est.seco ? -1 : (est.rio || 0) / this.METRO - this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
     if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
-    const ap = est.apoio, livre = ap && wg < 0.05 && est.solo && !est.nada && !fundo;
+    const ap = est.apoio, livre = ap && wg < 0.05 && !est.colhe && est.solo && !est.nada && !fundo;
     ct.mao(dt, est.arma === 1 ? 'Right' : 'Left', livre ? { ponto: this.paraCorpo(ap.ponto), normal: ap.normal.clone().applyAxisAngle(V_Y, -this.giro) } : null);
     if (emp) this.remada.empurra(dt, emp, this.empAntes.maos.map((w) => this.paraCorpo(w.clone().multiplyScalar(1 / M))), this.empAntes.esforco);
     for (const n of CIMA) this.nota(n, e.limita(n));
