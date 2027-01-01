@@ -447,10 +447,10 @@ vTom = vec3(${folha ? '1.08 + 0.46 * t1' : '0.80 + 0.42 * t1'}) * mix(vec3(0.92,
     float contra = max(0.0, -dot(normal, directionalLights[0].direction));
     float olho = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 4.0);
     float forte = smoothstep(1.2, 2.8, dot(directionalLights[0].color, vec3(0.333))); // sol a pino faz a folha faiscar; o luar não
-    reflectedLight.directSpecular *= mix(0.30, 1.5, forte) * (1.0 - 0.85 * kQ); // folhas vizinhas tapam boa parte do sol rasante
+    reflectedLight.directSpecular *= mix(0.30, 0.75, forte) * (1.0 - 0.85 * kQ); // folhas vizinhas tapam boa parte do sol rasante
     // e o brilho não passa da luz que a folha recebe: rasante, a borda ficava branca (visível de noite, ao luar)
     float dD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)), dS = dot(reflectedLight.directSpecular, vec3(0.3, 0.6, 0.1));
-    reflectedLight.directSpecular *= min(1.0, mix(0.8, 4.0, forte) * dD / max(dS, 1e-5));
+    reflectedLight.directSpecular *= min(1.0, mix(0.8, 1.3, forte) * dD / max(dS, 1e-5));
     reflectedLight.directDiffuse += passa * diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * (1.0 - kQ) * (0.30 * contra + 0.42 * olho)${larga ? ' * gPassa' : ''} * RECIPROCAL_PI * 2.0;
   #endif`);
     }

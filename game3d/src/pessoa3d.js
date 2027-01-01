@@ -158,7 +158,7 @@ export class PersonMesh {
   fecha(L, quanto, dt) {
     const d = (this.dedos ||= {}), m = (d[L] ||= { k: 0, ossos: ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'].flatMap((f, i) => [1, 2, 3].map((j) => {
       const o = this.raiz.getObjectByName(`${L}Hand${f}${j}`);
-      return o && { o, base: o.quaternion.clone(), ang: (f === 'Thumb' ? [6, 16, 26] : [36 + i * 2, 62, 44])[j - 1] };
+      return o && { o, base: o.quaternion.clone(), ang: (f === 'Thumb' ? [14, 30, 38] : [50 - i * 2, 66, 46])[j - 1] };
     }).filter(Boolean)) });
     const k = lerp(m.k, quanto, 1 - Math.exp(-dt * 14));
     if (Math.abs(k - m.k) < 1e-4) return;

@@ -183,7 +183,7 @@ export class Dino {
     this.medo = Math.max(0, (this.medo || 0) - Math.max(0, dt));
     this.contorna = Math.max(0, (this.contorna || 0) - dt);
     if (sp.presa) { this.pensaPresa(dt, world, player); return; }
-    const hostile = (sp.aggressive && !this.medo) || this.angry > 0.5;
+    const hostile = (sp.aggressive && !this.medo && (sp.cave || !(world.calma > 0))) || this.angry > 0.5;
     const hunting = ['roar', 'stalk', 'charge', 'arma', 'leap', 'cansa', 'retreat'].includes(this.state);
     // chuva forte abafa cheiro e som; de noite a onça enxerga melhor que você
     const sentido = (1 - 0.3 * tempo.chuva) * (sp.crouch && !sp.cave ? 1 + 0.35 * tempo.noite : 1);
