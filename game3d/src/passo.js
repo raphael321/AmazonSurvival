@@ -340,6 +340,7 @@ export class Passo {
       const segue = this.reacao.pernas > 0 && this.reacao.tipo === 'cai';
       if (!segue && p.segue) this.soltaPe(p);
       const r = segue ? this.segue(est, p, i, dt) : this.andando ? this.marcha(est, p, perna(f, this.fase, { ...c0, lado: p.lado }), f, dt) : this.parado(est, p, c, giroClipe, pes[1 - i], dt);
+      if (!segue) this.semSalto(p, r, dt); else p.cruY = undefined;
       // saindo de uma pose agachada (pegar, levantar) a marcha pede a ponta do pé já dobrada: os dedos chegam lá em alguns quadros
       const max = lerp(900, 4000, this.corre) * dt; if (p.dedoAntes !== undefined) r.dedo = p.dedo = clamp(r.dedo, p.dedoAntes - max, p.dedoAntes + max); p.dedoAntes = r.dedo;
       p.onde.copy(r.pos);
@@ -425,13 +426,31 @@ export class Passo {
       const z = new V(0, 0, 1).applyQuaternion(e.D[p.L + 'Foot']), h = new V(0, 1, 0).applyQuaternion(e.D[p.L + 'Foot']).multiplyScalar(Math.max(0, -z.y)).add(z).setY(0).normalize();
       p.onde.copy(this.paraMundo(e.P[p.L + 'Foot']));
       p.giro = this.giro + Math.atan2(h.x, h.z) - p.lado * PARA_FORA;
-      p.inclina = Math.atan2(z.y, z.dot(h)) / G; p.dedo = clamp(-angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x, -20, 60); p.dedoAntes = undefined;
+      p.inclina = Math.atan2(z.y, z.dot(h)) / G; p.dedo = clamp(-angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x, -20, 60); p.dedoAntes = p.cruY = undefined;
     }
   }
   /** Tocou o chão: o pé sai de onde estava no ar e vai para o lugar dele. */
   pousa(p) {
     p.ancora.copy(p.onde).sub(this.rola(p.inclina, p.giro, p.lado, 0)); // o ponto da sola que, rolado como o pé está, dá na posição de agora
     p.modo = this.andando ? 'solo' : 'ar'; p.solto = this.andando ? 1 : 0; p.sobra = true; p.parado = true; p.rampa = 0; p.erguido = 0; p.quina = false;
+  }
+
+  /**
+   * Em pedra e raiz o chão embaixo do pé pula de altura e de inclinação de um quadro para o outro. O alvo continua o certo;
+   * o pé é que chega nele em uns 0,15 s: o que saltou vira uma sobra que se apaga.
+   */
+  semSalto(p, r, dt) {
+    if (p.cruY === undefined) Object.assign(p, { cruY: r.pos.y, cruI: r.inclina, vY: 0, vI: 0, restoY: 0, restoI: 0 });
+    const passou = (d, v, folga) => d - clamp(d, Math.min(0, v) - folga, Math.max(0, v) + folga); // só o que passa do que o pé já vinha andando
+    const y = passou(r.pos.y - p.cruY, p.vY, 0.03 * this.k), i = passou(r.inclina - p.cruI, p.vI, 11), apaga = 1 - aprox(dt, 16);
+    p.restoY *= apaga; p.restoI *= apaga;
+    if (Math.abs(y) < 0.6) { p.restoY -= y; p.cruY += y; }
+    p.restoI -= i; p.cruI += i;
+    p.vY = r.pos.y - p.cruY; p.vI = r.inclina - p.cruI; p.cruY = r.pos.y; p.cruI = r.inclina;
+    if (Math.abs(p.restoY) < 0.001 && Math.abs(p.restoI) < 0.2) return;
+    const Y = p.restoY, I = p.restoI, ergue = r.ergue;
+    r.pos.y += Y; r.inclina += I;
+    if (ergue) r.ergue = (g) => { const b = ergue(g); b.pos.y += Y; b.inclina += I; return b; };
   }
 
   marcha(est, p, r, f, dt) {

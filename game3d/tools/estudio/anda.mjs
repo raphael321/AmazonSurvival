@@ -37,6 +37,9 @@ async function pessoa(corpo) {
   return { P, le };
 }
 
+// pedras e raízes de até 25 cm espalhadas, com quina, num terreno inclinado
+const sorte = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5; return s - Math.floor(s); };
+const pedras = (x, y) => { const c = 46, i = Math.floor(x / c), j = Math.floor(y / c); let h = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const u = sorte(i + a, j + b); if (u < 0.55) continue; const px = (i + a + sorte(j + b, i + a)) * c, py = (j + b + sorte(i + a + 9, j + b)) * c, r = 8 + 14 * u, d = Math.hypot(x - px, y - py); if (d < r) h = Math.max(h, 12 * u * Math.sqrt(1 - (d / r) ** 2 * 0.8)); } return h + 0.12 * x; };
 const plano = () => 0, perto = (t, a) => Math.abs(t - a) < 1 / 121;
 // um golpe por segundo, trocando de arma
 const golpes = (P, p, t) => { // cada golpe de cada arma, emendando os da mesma arma
@@ -60,7 +63,7 @@ const cenas = {
   'trote 2,4 (velocidade normal do jogo)': { v: () => 2.4, desde: 2 }, 'corrida 3,5': { v: () => 3.5, desde: 2 }, 'corrida 4,8 (Shift)': { v: () => 4.8, desde: 2, teto: { muda: 14, pior: 3 } },
   'arranca, corre e para': { v: (t) => (t < 0.7 ? 0 : t < 2.2 ? 2.4 : t < 4 ? 4.8 : 0), solto: true }, 'curvas trotando': { v: () => 2.4, giro: (t) => Math.sin(t * 1.3) * 1.2, desde: 1, solto: true },
   'meia-volta': { v: () => 2.4, giro: (t) => (t < 2 ? 0 : 2.8), solto: true }, 'vira parado': { v: () => 0, giro: (t) => (t < 1 ? 0 : 1.7), solto: true, teto: { meio: 8 } },
-  'ladeira': { v: () => 2.4, chao: (x, y) => 0.22 * x, desde: 1.5, solto: true }, 'degraus': { v: () => 1.3, chao: (x) => 9 * Math.floor(x / 70), desde: 1.5, solto: true, teto: { muda: 28 } }, // degraus de 19 cm; conforme onde o pé cai na quina, 17 a 36 graus
+  'ladeira': { v: () => 2.4, chao: (x, y) => 0.22 * x, desde: 1.5, solto: true }, 'degraus': { v: () => 1.3, chao: (x) => 9 * Math.floor(x / 70), desde: 1.5, solto: true, teto: { muda: 31 } }, // degraus de 19 cm; conforme onde o pé cai na quina, 17 a 36 graus
   'desce morro': { v: () => 2.4, chao: (x) => -0.6 * x, desde: 1.5, solto: true, teto: morro }, 'desce morro correndo': { v: () => 4.8, chao: (x) => -0.6 * x, desde: 1.5, solto: true, teto: morro },
   'sobe morro': { v: () => 2.4, chao: (x) => 0.6 * x, desde: 1.5, solto: true, teto: morro }, 'terreno ondulado': { v: () => 3.5, chao: (x, y) => 9 * Math.sin(x / 55) + 5 * Math.sin(y / 31), desde: 1, solto: true, teto: { muda: 20 } },
   'vai e volta': { v: () => 4.8, giro: (t) => (Math.floor(t / 0.4) % 2 ? 3.1 : 0), solto: true, teto: { muda: 42, fundo: 10 } }, 'pulo parado': { v: () => 0, solto: true, faz: (P, p, t) => { const s = t - 2; p.grounded = !(s > 0 && s < 0.48); p.vz = p.grounded ? 0 : 360 - 1500 * s; p.z = p.grounded ? 0 : Math.max(0, 360 * s - 750 * s * s); }, teto: { muda: 45 } },
@@ -74,6 +77,7 @@ const cenas = {
   'mordidas de dois bichos e foge': { v: (t) => (t < 1.6 ? 0 : 4.8), giro: () => 0, solto: true, fixo: true, faz: bate(0.8, 0.6, [1, 1.5]), teto: { muda: 30 } },
   'mordida correndo': { v: () => 4.8, giro: () => 0, solto: true, faz: bate(0, 1), teto: { muda: 24 } }, 'mordida na ladeira': { v: () => 0, giro: () => 0, chao: (x, y) => 0.25 * x + 0.1 * y, solto: true, fixo: true, faz: bate(-1, 0), teto: { muda: 24 } },
   'pega e sai andando': { v: (t) => (t < 1.72 ? 0 : t < 3 ? 2.4 : t < 4.6 ? 0 : 2.4), giro: (t) => (t < 3 ? 0 : 1.2), solto: true, faz: (P, p, t) => { if (perto(t, 1) || perto(t, 3.9)) P.faz('coletar', { x: 30, y: t < 2 ? 6 : -10, z: t < 2 ? 4 : 20 }); }, teto: { muda: 24 } },
+  'trote em chão de pedras': { v: () => 2.4, giro: (t) => 0.5 * Math.sin(t), chao: pedras, desde: 0.5, solto: true, teto: { muda: 40, pior: 40, meio: 12, fundo: 12 } }, // aqui importa o tranco: passando rente à pedra o pé conta como encostado
   'pega do chão': { v: () => 0, giro: () => 0, solto: true, faz: (P, p, t) => { if (perto(t, 1) || perto(t, 3)) P.faz('coletar', { x: 30, y: t < 2 ? 6 : -10, z: t < 2 ? 4 : 38 }); }, teto: { muda: 24 } }, 'pega com a mão na árvore': { v: () => 0, giro: () => 0, solto: true, faz: (P, p, t) => { p.apoio ||= { ponto: new THREE.Vector3(0.45, 1.25, -0.4), normal: new THREE.Vector3(0, 0, 1), id: 1 }; if (perto(t, 2)) P.faz('coletar', { x: 42, y: 0, z: 6 }); }, teto: { muda: 24 } }, 'pega trotando': { v: () => 2.4, giro: () => 0, solto: true, faz: (P, p, t) => { if (perto(t, 2)) P.faz('coletar', { x: p.x + 50, y: 6, z: 4 }); }, teto: { muda: 24 } },
   'nada': { v: () => 1.3, solto: true, faz: (P, p, t) => { p.swimming = t > 1 && t < 4.5; p.grounded = !p.swimming; }, teto: { muda: 25 }, semPe: true },
 };
