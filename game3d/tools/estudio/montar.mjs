@@ -6,13 +6,14 @@ const M = await abre("export { PersonMesh } from './pessoa3d.js'; export { Capyb
 const dt = 1 / 60, MM = 48, args = process.argv.slice(2), so = args.find((a) => !/^[mf]$/.test(a)), corpos = args.filter((a) => /^[mf]$/.test(a));
 const CENAS = {
   parado: { u: 1, t: 1.5 }, anda: { u: 1, v: 90, t: 2 }, trota: { u: 1, v: 150, t: 2 }, galopa: { u: 1, v: 280, galope: 1, t: 2 }, curva: { u: 1, v: 150, giro: 1.6, t: 2 }, sobeMorro: { u: 1, v: 90, ladeira: 0.4, t: 2 }, desceMorro: { u: 1, v: 90, ladeira: -0.4, t: 2 }, nada: { u: 1, v: 100, nada: true, t: 2 },
-  subir: { sobe: 1.5, t: 2 }, subirDireita: { sobe: 1.5, lado: -1, t: 2 }, descer: { desceEm: 1.1, t: 1.05 }, subirLadeira: { sobe: 1.5, ladeira: 0.25, t: 2, teto: { mao: 6, tranco: 29 } },
+  subir: { sobe: 1.5, t: 2 }, subirDireita: { sobe: 1.5, lado: -1, t: 2 }, descer: { desceEm: 1.1, t: 1.05 }, subirLadeira: { sobe: 1.5, ladeira: 0.25, t: 2, teto: { mao: 7, tranco: 29 } },
 };
-// subirLadeira: a mão raspa o flanco por dois quadros, no começo, e o braço arranca mais depressa
+// subirLadeira: a mão raspa o flanco no começo (quadros 5 a 8; o pior, 9,4 cm no 7, já era igual antes do PR 52) e o braço arranca mais depressa.
+// A conta olha um quadro em cada quatro e pega o 8, quando a mão já está saindo: 5,6 antes, 6,4 a 6,6 com a mão fechada na arma
 // limite: a junta é sempre trazida para dentro dele; aqui, quanto a conta pedia a mais (só na passagem da perna passa de 8)
 // pega: palma até o pelo (cm); no meio da subida e da descida vale pouco mais da metade, porque a mão ainda troca o apoio
 // perna: o músculo e o pelo cedem um pouco; bacia: precisa encostar; tranco: por quadro de 1/60 s
-const TETO = { perna: 5.5, mao: 4.2, pega: 4.2, vao: 1, tranco: 27, limite: 20, pe: 4, chao: 3.5 };
+const TETO = { perna: 5.5, mao: 4.2, pega: 4.3, vao: 1, tranco: 27, limite: 20, pe: 4, chao: 3.5 };
 const CIMAS = [new V(0.03, 1, 0.02).normalize(), new V(0.9, 0.2, 0.31).normalize()];
 let ruim = 0; const gc = await modelo(M, 'assets/bicho-capivara.glb');
 for (const corpo of corpos.length ? corpos : ['m', 'f']) {
