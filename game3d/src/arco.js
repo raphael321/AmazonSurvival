@@ -85,7 +85,7 @@ export class CorpoDoArco {
     const o = this.o, puxando = tiro.fase === 'puxa', quer = puxando ? U.lerp(REPOUSO, CHEIO, tiro.puxa) : REPOUSO;
     if (tiro.fase === 'solta' && tiro.t < dt * 1.5) this.vibra = 1;
     this.vibra *= Math.exp(-dt * 9);
-    if (w < 0.002 || !mira) { this.braco = this.saiu = this.torce = this.viraMao = null; this.segura = 0; this.flecha.visible = false; this.poeCorda(REPOUSO); return; }
+    if (w < 0.002 || !mira) { this.braco = this.saiu = this.torce = this.viraMao = null; this.segura = 0; if (w < 0.002) this.final = null; this.flecha.visible = false; this.poeCorda(REPOUSO); return; }
     for (const n of MEXE) (this.antes ||= {})[n] = o[n].quaternion.clone();
     this.raiz.updateWorldMatrix(true, true);
     // tronco e braço do arco para a mira
@@ -131,6 +131,7 @@ export class CorpoDoArco {
       o.RightArm.quaternion.copy(q[0]); o.RightForeArm.quaternion.copy(q[1]); o.RightArm.updateWorldMatrix(false, true);
       if (puxando && tiro.puxa > 0) { const r = this.arco.worldToLocal(dedos()); if (segura > 0.99) y = U.clamp(r.y, CHEIO - 0.08, REPOUSO); } // o braço que não chega até lá puxa até onde chega
     }
+    for (const n of MEXE) if (/Arm|Hand/.test(n)) ((this.final ||= {})[n] ||= new Q()).copy(o[n].quaternion);
     this.poeCorda(y);
     this.flecha.visible = puxando && tiro.t > 0.1;
     if (this.flecha.visible) { // rabo na corda, corpo encostado na pega
@@ -138,6 +139,9 @@ export class CorpoDoArco {
       this.flecha.quaternion.setFromUnitVectors(_c.set(0, 1, 0), g); this.flecha.position.copy(n).addScaledVector(g, RABO / M);
     }
   }
+
+  /** Como os braços estavam na mira do quadro anterior, uma vez só. */
+  larga() { const f = this.final; this.final = null; return f; }
 
   alcanca(alvo, para) {
     const o = this.o, A = this.onde(o.RightArm, new V()), B = this.onde(o.RightForeArm, new V()), C = this.onde(o.RightHand, new V()), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = alvo.clone().sub(A), L = U.clamp(d.length(), Math.abs(l1 - l2) + 0.5, (l1 + l2) * 0.998);

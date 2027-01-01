@@ -236,7 +236,7 @@ export class PersonMesh {
     if (arma) this.empunha.atualiza(arma, this.armas[arma], (1 - fc) * (1 - nada) * (1 - this.passo.gesto.peso) * (p.salta && p.salta.modo === 'sobe' ? 1 - this.passo.salto.solta : 1), this.passo.corre * this.passo.anda, dt, this.passo.gesto);
     const cabo = arma ? this.passo.gesto.cabo : 0;
     if (cabo > 0.01) this.passo.seguraCabo(...this.empunha.cabo(this.armas[arma]));
-    this.passo.amacia(dt, arma, !!p.attack?.golpe?.livre);
+    this.passo.amacia(dt, arma, !!p.attack?.golpe?.livre, !!p.attack, arma !== 'arco' ? this.corpoArco.larga() : null);
     this.corpoArco.atualiza(arma === 'arco' ? wArco * (1 - nada) : 0, p.mira, T || SEM_TIRO, dt);
     const livre = p.attack?.golpe?.livre && this.passo.gesto; // mãos livres: quem fecha os dedos é o gesto
     const N = this.passo.pendura, corda = (L) => (p.escalada ? 1.25 * N.pega * (1 - 0.8 * N.solta[L]) : p.salta?.corda ? Math.max(0.2, 1.25 * (this.passo.salto.garra?.[L] ?? 0)) : 0);
