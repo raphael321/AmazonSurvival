@@ -381,7 +381,7 @@ export class Sobrevive {
     const a = this.acao(); if (a && !a.fraco) return null;
     if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) {
       const m = this.pesca.alvo(this.mira());
-      return m ? { texto: 'Clique — fisgar o peixe', onde: { x: m.x, y: m.y, z: 14, anda: true }, fisga: true } : { texto: this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem' };
+      return m ? { texto: 'Clique — fisgar o peixe', onde: { x: m.x, y: m.y, z: 14, anda: true }, fisga: true } : { texto: this.pesca.vazio ? 'Nenhum peixe por aqui: tente outro ponto da margem' : this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem' };
     }
     if (a) return null;
     if (this.pertoDoFogo() && this.v.descanso < 85) return { texto: 'R — sentar perto do fogo' };

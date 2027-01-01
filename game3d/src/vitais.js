@@ -28,7 +28,7 @@ export class Vitais {
     this.fome = 82; this.sede = 74; this.descanso = 100; this.folego = 100; this.febre = 0;
     this.germes = 0; this.doente = 0; this.cha = 0; this.exausto = false; this.frio = 0;
     this.avisos = []; // textos para a tela, na ordem
-    this.avisou = {};
+    this.avisou = {}; this.repete = { sede: 0, fome: 0 };
   }
 
   get teto() { return preso(35 + 0.65 * this.descanso - 0.35 * this.febre, 15); }
@@ -52,7 +52,7 @@ export class Vitais {
     if (this.sede <= 0) vida -= 0.9;
     if (this.febre > 75) vida -= 0.4;
     if (!vida && this.fome > 20 && this.sede > 20 && this.febre < 45) vida = a.senta ? 2.4 : 1.1;
-    this.avisa();
+    this.avisa(dt);
     return vida * dt;
   }
 
@@ -84,11 +84,16 @@ export class Vitais {
   desmaia() { this.fome = Math.max(this.fome, 40); this.sede = Math.max(this.sede, 40); this.descanso = Math.max(this.descanso, 45); this.febre = Math.min(this.febre, 45); this.folego = this.teto; this.exausto = false; this.frio = 0; }
 
   // cada aviso sai uma vez ao cruzar a linha, e só volta depois de melhorar bem
-  avisa() {
+  avisa(dt = 0) {
     for (const [k, ruim, texto] of [['fome', this.fome < 22, 'Você está com fome'], ['sede', this.sede < 22, 'Você está com sede'], ['descanso', this.descanso < 18, 'Você está exausto. Descanse perto do fogo'], ['febre', this.febre > 18, 'Você está com febre. Descanse, beba água limpa ou chá de casca de ipê'], ['frio', this.frio > 0.6, 'Roupa molhada: chegue perto do fogo']]) {
       if (ruim && !this.avisou[k]) { this.avisou[k] = true; this.avisos.push(texto); }
       const bom = { fome: this.fome > 40, sede: this.sede > 40, descanso: this.descanso > 40, febre: this.febre < 3, frio: this.frio < 0.2 }[k];
       if (bom) this.avisou[k] = false;
+    }
+    // no zero a vida começa a cair: diz por quê, e repete enquanto durar
+    for (const [k, texto] of [['sede', 'A sede está tirando a sua vida. Beba água agora'], ['fome', 'A fome está tirando a sua vida. Coma alguma coisa']]) {
+      if (this[k] > 0) this.repete[k] = 0;
+      else if ((this.repete[k] -= dt) <= 0) { this.repete[k] = 30; this.avisos.push(texto); }
     }
   }
 
