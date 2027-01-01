@@ -55,11 +55,11 @@ function tocha(c) {
 // a foto do arco e a da lança viravam um fio na barra: aqui a madeira tem a grossura que dá para ler em 40 px
 function arco(c) {
   c.width = c.height = 128;
-  const x = c.getContext('2d'); x.translate(64, 64); x.rotate(-Math.PI / 4); x.lineCap = x.lineJoin = 'round';
+  const x = c.getContext('2d'); x.translate(66, 62); x.rotate(-Math.PI / 4); x.scale(0.86, 0.86); x.lineCap = x.lineJoin = 'round'; // folga para o número da casa e o das flechas
   const vara = (w, cor) => { x.strokeStyle = cor; x.lineWidth = w; x.beginPath(); x.moveTo(-8, -58); x.bezierCurveTo(20, -42, 26, -16, 20, 0); x.bezierCurveTo(26, 16, 20, 42, -8, 58); x.stroke(); };
   x.strokeStyle = '#d9cfae'; x.lineWidth = 1.8; x.beginPath(); x.moveTo(-8, -57); x.lineTo(-8, 57); x.stroke();
   vara(10, '#33210f'); vara(7, '#8a5f33'); vara(2.2, '#c99a5e');
-  x.strokeStyle = '#3b2c1e'; x.lineWidth = 12; x.beginPath(); x.moveTo(20.5, -9); x.lineTo(20.5, 9); x.stroke();
+  x.strokeStyle = '#33210f'; x.lineWidth = 15; x.beginPath(); x.moveTo(20.5, -9); x.lineTo(20.5, 9); x.stroke(); x.strokeStyle = '#a8814f'; x.lineWidth = 11; x.beginPath(); x.moveTo(20.5, -9); x.lineTo(20.5, 9); x.stroke();
   x.strokeStyle = '#a98a58'; x.lineWidth = 4; x.beginPath(); x.moveTo(-34, 0); x.lineTo(44, 0); x.stroke();
   x.fillStyle = '#d8d2bd'; x.beginPath(); x.moveTo(60, 0); x.lineTo(42, -7); x.lineTo(46, 0); x.lineTo(42, 7); x.fill();
   x.fillStyle = '#6a5f54'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(-34, 0); x.lineTo(-42, s * 8); x.lineTo(-26, s * 8); x.lineTo(-18, 0); x.fill(); }

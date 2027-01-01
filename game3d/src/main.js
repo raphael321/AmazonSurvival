@@ -825,6 +825,7 @@ function update(dt) {
   else if (capy.state !== 'flee' && capyPede()) { if (!vida.ocupado) avisos.poe(player.fruits > 0 ? 'E — oferecer camu-camu' : 'Você precisa de camu-camu (moitas com frutinhas vermelhas)', { x: capy.x, y: capy.y, z: (capy.z || 0) + 44, anda: true }); }
   else if (!vida.ocupado && (uso = minerioPerto())) avisos.poe(`E — recolher ${ITENS[uso.tipo].nome.toLowerCase()}`, { x: uso.pos.x, y: uso.pos.z, z: uso.pos.y + 16 });
   else if (!vida.ocupado && (uso = canoas.oferta(gameCam.yaw) || movel())) avisos.poe(uso.texto, uso.onde);
+  else if (tiro.mirando) uso = null; // com a corda puxada, aviso de colher só disputa o olhar com o alvo
   else if (!player.subsolo && (uso = world.nearestFruitBush(player.x, player.y, 80))) avisos.poe('E — colher camu-camu', { x: uso.x, y: uso.y, z: (uso.z || 0) + 44 });
   else if (!vida.ocupado && !(uso = aoAlcance())?.solto && (linha = naCorda())?.faz) avisos.poe(linha.texto, linha.onde); // mesma ordem de interact()
   else if (!vida.ocupado && semPressa(uso)) avisos.poe(uso.texto, uso.onde);

@@ -17,7 +17,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vect
 const caixa = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
 const prisma = (pts, z0, z1) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(...p))), { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0); g.setIndex([...Array(g.attributes.position.count).keys()]); return g; };
 const F = 1.5, P = [-0.11, 0.04], girado = (g) => g.rotateY(-Math.PI / 2); // perfil desenhado em x passa a correr em z
-const DENTRO = [1, 1.25, 1.15]; // a escada entre dois andares é a de fora esticada até a altura da parede
+const DENTRO = [1, 1.27, 1.15]; // a escada entre dois andares é a de fora esticada até a altura da parede, com o pé uns 5 cm dentro da tábua
 const moldeDe = (tipo, vaga) => (tipo === 'escada' && vaga?.[2] > 0 ? 'escada_dentro' : tipo);
 const CORPOS = {
   fundacao: [caixa(-F, F, -0.22, 0, -F, F), ...[-1.25, 1.25].flatMap((x) => [-1.25, 1.25].map((z) => caixa(x - 0.12, x + 0.12, -3.6, -0.2, z - 0.12, z + 0.12)))],
