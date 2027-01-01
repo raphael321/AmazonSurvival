@@ -682,12 +682,12 @@ let avisoLimite = 0, zoomArco = 0, zoomGrito = 0, luta = 0;
 /** Bicho grande no meio: a câmera para antes do corpo dele. Encostado nele, ela não tem para onde ir e segue livre. */
 function bichoNaFrente(alvo, dir, d) {
   for (const b of dinos.list) {
-    if (!b.pelvis || !b.chest || b.sp.cave || !(b.bodyR > 45) || Math.abs(b.x - alvo.x) > d + 300 || Math.abs(b.y - alvo.z) > d + 300) continue;
-    const r = b.bodyR * 1.1 + 12;
-    for (const k of [0, 0.5, 1]) {
+    if (!b.pelvis || !b.chest || b.sp.cave || !(b.bodyR > 45) || Math.abs(b.x - alvo.x) > d + 400 || Math.abs(b.y - alvo.z) > d + 400) continue;
+    for (const k of [-0.9, -0.45, 0, 0.25, 0.5, 0.75, 1, 1.4]) { // da base do rabo ao pescoço, mais finos nas pontas
+      const r = b.bodyR * (k < -0.6 ? 0.55 : k < 0 || k > 1 ? 0.8 : 1) + 12;
       const x = b.pelvis[0] + (b.chest[0] - b.pelvis[0]) * k - alvo.x, y = b.pelvis[2] + (b.chest[2] - b.pelvis[2]) * k - alvo.y, z = b.pelvis[1] + (b.chest[1] - b.pelvis[1]) * k - alvo.z;
       const t = x * dir.x + y * dir.y + z * dir.z, fora = x * x + y * y + z * z - t * t;
-      if (t > 0 && fora < r * r) { const bate = t - Math.sqrt(r * r - fora); if (bate > 60) d = Math.min(d, bate); }
+      if (t > 0 && fora < r * r) d = Math.min(d, Math.max(56, t - Math.sqrt(r * r - fora))); // encostado nele, um palmo de pele fica para trás da câmera, e pele vista por dentro não se desenha
     }
   }
   return d;

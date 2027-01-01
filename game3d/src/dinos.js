@@ -749,7 +749,7 @@ export class Dinos {
       if (d.pelvis && dist < 600 && !d.sp.cave === !embaixo) for (const c of [d.pelvis, d.chest]) {
         const r = (d.bodyR || d.sp.bodyW * d.scale) + 26;
         const dx = player.x - c[0], dy = player.y - c[1], dd = Math.hypot(dx, dy);
-        if (dd < r && dd > 0.01 && (player.z || 0) < c[2] + d.sp.bodyH * d.scale) { player.x = c[0] + (dx / dd) * r; player.y = c[1] + (dy / dd) * r; }
+        if (dd < r && dd > 0.01 && (player.z || 0) < c[2] + d.sp.bodyH * d.scale) { const e = Math.min(r - dd, 480 * dt); player.x += (dx / dd) * e; player.y += (dy / dd) * e; } // aos poucos: a onça que cai em cima não joga ninguém 1 m para o lado num quadro só
       }
     }
     this.separate(dt);
