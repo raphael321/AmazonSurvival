@@ -51,10 +51,10 @@ export class Inventory {
     ctx.save();
     for (let i = 0; i < n; i++) {
       const x = x0 + i * (S + gap), eu = L[i] === this.sel, im = icone(L[i]);
-      ctx.fillStyle = eu ? 'rgba(74,80,64,0.85)' : 'rgba(44,49,40,0.66)';
+      ctx.fillStyle = eu ? 'rgba(74,80,64,0.88)' : 'rgba(34,38,31,0.76)';
       ctx.fillRect(x, y0, S, S);
       if (eu) { ctx.fillStyle = '#c9b27a'; ctx.fillRect(x, y0 + S - 2, S, 2); }
-      ctx.globalAlpha = eu ? 1 : 0.85;
+      ctx.globalAlpha = eu ? 1 : 0.92;
       if (im && im.width) ctx.drawImage(im, x + 5, y0 + 4, S - 10, S - 10);
       ctx.globalAlpha = 1;
       ctx.fillStyle = 'rgba(226,224,210,0.75)'; ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
@@ -241,8 +241,8 @@ export class Combat {
       // quem cuida da caça liga aoAbater e entrega a carne no corte; sem ninguém ligado, ela vem direto
       const carne = d.sp.carne || 4;
       if (this.aoAbater) this.aoAbater(d); else this.inv.carne += carne;
-      this.say(`${d.sp.nome} abatido!${this.aoAbater ? '' : ` +${carne} carne`}`, x, y, z, '#9fd16b');
-    } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou furioso!` : aberta ? `-${dano} em cheio!` : `-${dano}`, x, y, z, aberta ? '#f2c14e' : '#e2553d');
+      this.say(`${d.sp.nome} ${d.sp.ele ? 'abatido' : 'abatida'}!${this.aoAbater ? '' : ` +${carne} carne`}`, x, y, z, '#9fd16b');
+    } else this.say(wasCalm ? `-${dano} — ${d.sp.nome} ficou ${d.sp.ele ? 'furioso' : 'furiosa'}!` : aberta ? `-${dano} em cheio!` : `-${dano}`, x, y, z, aberta ? '#f2c14e' : '#e2553d');
     this.aoFerir?.(d, { morreu, aberta, dano, x, y });
     return { morreu, aberta };
   }

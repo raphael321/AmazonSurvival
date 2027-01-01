@@ -129,7 +129,7 @@ export class Sobrevive {
       if (P && P.t >= 24) return { onde: noMundo(K.cuia, 18), texto: P.tipo === 'cha' ? 'E — pegar o chá' : 'E — pegar a água fervida', faz: () => this.tiraPanela() };
       const livre = K.livre(ang, F), N = this.noite, falta = N && (F.lenha ?? 1) < (CLIMA.noite > 0.2 ? 0.8 : 0.45) && this.tem('madeira');
       const deitaLenha = { onde: sobre, texto: 'E — pôr lenha no fogo', faz: () => this.poeLenha(ang, F) };
-      if (falta && F.lenha < 0.25) return deitaLenha;
+      if (falta && F.lenha < 0.32) return deitaLenha; // o aviso de fogo baixo sai em 0,3: a tecla já tem de ser esta
       const acende = this.tocha?.acao(); if (acende) return acende; // com a tocha apagada na mão, é isso que se quer do fogo
       if (livre !== null && this.temCuia && this.cuia.nivel > 0 && /barrenta|clara/.test(this.cuia.tipo)) return { onde: sobre, texto: this.tem('casca_ipe') && this.v.febre > 3 ? 'E — ferver o chá de casca de ipê' : 'E — ferver a água da cuia', faz: () => this.poePanela(livre) };
       const cru = this.tem('carne_crua') ? 'carne' : this.tem('peixe_cru') ? 'peixe' : null;
@@ -381,7 +381,7 @@ export class Sobrevive {
     const a = this.acao(); if (a && !a.fraco) return null;
     if (this.inv.id === 'lanca' && this.pesca.beira && !this.player.semArma) {
       const m = this.pesca.alvo(this.mira());
-      return m ? { texto: 'Clique — fisgar o peixe', onde: { x: m.x, y: m.y, z: 14, anda: true }, fisga: true } : { texto: this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem' };
+      return m ? { texto: 'Clique — fisgar o peixe', onde: { x: m.x, y: m.y, z: 14, anda: true }, fisga: true } : { texto: this.pesca.vazio ? 'Nenhum peixe por aqui: tente outro ponto da margem' : this.pesca.quieto > 1 ? 'Fique parado: os peixes estão chegando' : 'Pare na beira da água para os peixes chegarem' };
     }
     if (a) return null;
     if (this.pertoDoFogo() && this.v.descanso < 85) return { texto: 'R — sentar perto do fogo' };

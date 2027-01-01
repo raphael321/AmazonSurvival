@@ -116,7 +116,7 @@ export function descida(f, x, y) {
   return { rot: Math.atan2(-gy, gx), inc: -Math.atan(Math.hypot(gx, gy) / 28) };
 }
 // tronco caído: deita na inclinação do chão e encosta nele. Devolve false se ficaria no ar ou atravessando uma árvore
-const MEIO_TRONCO = { tronco_a: 128, tronco_b: 156 };
+export const MEIO_TRONCO = { tronco_a: 128, tronco_b: 156 };
 export function deita(f, o, arvores) {
   const L = MEIO_TRONCO[o.sp] * o.s, cx = Math.cos(o.rot), cy = -Math.sin(o.rot), N = 9, hs = [];
   let m = 0, k = 0, q = 0;

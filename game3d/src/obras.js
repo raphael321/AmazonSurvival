@@ -17,6 +17,8 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vect
 const caixa = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
 const prisma = (pts, z0, z1) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(...p))), { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0); g.setIndex([...Array(g.attributes.position.count).keys()]); return g; };
 const F = 1.5, P = [-0.11, 0.04], girado = (g) => g.rotateY(-Math.PI / 2); // perfil desenhado em x passa a correr em z
+const DENTRO = [1, 1.27, 1.15]; // a escada entre dois andares é a de fora esticada até a altura da parede, com o pé uns 5 cm dentro da tábua
+const moldeDe = (tipo, vaga) => (tipo === 'escada' && vaga?.[2] > 0 ? 'escada_dentro' : tipo);
 const CORPOS = {
   fundacao: [caixa(-F, F, -0.22, 0, -F, F), ...[-1.25, 1.25].flatMap((x) => [-1.25, 1.25].map((z) => caixa(x - 0.12, x + 0.12, -3.6, -0.2, z - 0.12, z + 0.12)))],
   piso: [caixa(-F, F, -0.18, 0, -F, F)],
@@ -27,6 +29,7 @@ const CORPOS = {
   telhado: [girado(prisma([[-F, 1.68], [-F, 1.84], [2.0, -0.14], [2.0, -0.3]], -F, F))],
   empena: [prisma([[-F, 0], [F, 0], [F, 1.68]], ...P)],
   escada: [girado(prisma([[-0.1, 0], [1.95, -2.25], [1.95, -2.5], [-0.1, -0.25]], -0.66, 0.66))],
+  escada_dentro: [girado(prisma([[-0.1, 0], [1.95 * DENTRO[2], -ALTO], [1.95 * DENTRO[2], -ALTO - 0.2], [-0.1, -0.25]], -0.66, 0.66))],
   cerca: [caixa(-F, F, -0.1, 1.06, -0.03, 0.09)],
   bancada: [caixa(-0.95, 0.95, 0, 0.91, -0.44, 0.44)],
   bau: [caixa(-0.55, 0.55, 0, 0.55, -0.31, 0.31)],
@@ -93,6 +96,7 @@ export class Obras {
       g.setAttribute('aPeca', g.attributes.color); g.deleteAttribute('color'); g.computeBoundingSphere(); g.computeBoundingBox();
       this.geo[o.name] = g;
     });
+    for (const s of ['', '@lod']) { const g = this.geo['escada_dentro' + s] = this.geo['escada' + s].clone().scale(...DENTRO); g.computeBoundingSphere(); g.computeBoundingBox(); }
     const miudo = new Set(['galho', 'pedrinha', 'trouxa']);
     for (const [n, geo] of Object.entries(this.geo)) {
       if (n.endsWith('@lod') || n === 'canoa') continue; // a canoa se mexe: tem malha própria
@@ -203,15 +207,15 @@ export class Obras {
 
   // ---------- erguer e tirar ----------
   prop(tipo, m, dados) {
-    const e = m.elements, b = this.corpos[tipo].geometry.boundingBox, s = Math.hypot(e[0], e[1], e[2]);
-    const p = { id: 'obra' + this.n++, kind: 'obra', tipo, x: e[12], y: e[14], z: e[13], m, parts: [], ...dados };
-    p.phys = { name: tipo, model: this.corpos[tipo], m, reach: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * 1.42 * s };
+    const molde = moldeDe(tipo, dados?.peca?.vaga), e = m.elements, b = this.corpos[molde].geometry.boundingBox, s = Math.hypot(e[0], e[1], e[2]);
+    const p = { id: 'obra' + this.n++, kind: 'obra', tipo, molde, x: e[12], y: e[14], z: e[13], m, parts: [], ...dados };
+    p.phys = { name: molde, model: this.corpos[molde], m, reach: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * 1.42 * s };
     this.world.obras.push(p);
     return p;
   }
   mostra(p) {
     if (p.fechada || p.tipo === 'fogueira') return;
-    p.parts = [['o:' + p.tipo, p.m], ['o:' + p.tipo + '@lod', p.m]]; this.world.pool.velho = true;
+    p.parts = [['o:' + p.molde, p.m], ['o:' + p.molde + '@lod', p.m]]; this.world.pool.velho = true;
   }
   esconde(p) { const L = this.world.obras, i = L.indexOf(p); if (i >= 0) L.splice(i, 1); this.world.pool.velho = true; }
 
@@ -260,7 +264,7 @@ export class Obras {
   // peça nova desce um palmo e se acomoda; o PropPool leva alguns quadros para desenhá-la, e até lá vale esta malha
   assenta(p) {
     if (p.tipo === 'fogueira') return;
-    this.anim.push({ modo: 'pousa', t: 0, prop: p, m0: (p.fechada || p.m).clone(), malha: p.malha || this.malha(p.tipo, p.m) });
+    this.anim.push({ modo: 'pousa', t: 0, prop: p, m0: (p.fechada || p.m).clone(), malha: p.malha || this.malha(p.molde, p.m) });
   }
   /** Peça que perdeu o apoio ou foi desmontada: cai, tomba e se desfaz em lascas no chão. */
   derruba(p, atraso = 0) {
@@ -268,7 +272,7 @@ export class Obras {
     for (const a of this.anim) if (a.prop === p) { a.fim = true; if (!p.malha) this.scene.remove(a.malha); }
     const e = p.m.elements;
     if (p.grupo) { this.scene.remove(p.grupo); this.fogos.splice(this.fogos.indexOf(p), 1); if (this.aceso === p) this.acende(this.fogos[0]); this.lascas(p, 10); return; }
-    this.anim.push({ modo: 'cai', t: -atraso, prop: p, m0: p.m.clone(), malha: p.malha || this.malha(p.tipo, p.m), eixo: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(), chao: this.world.groundZ(e[12], e[14]) });
+    this.anim.push({ modo: 'cai', t: -atraso, prop: p, m0: p.m.clone(), malha: p.malha || this.malha(p.molde, p.m), eixo: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(), chao: this.world.groundZ(e[12], e[14]) });
   }
   lascas(p, n = 14) { this.impactos.solta(p.tipo === 'telhado' ? 'folha' : 'madeira', new THREE.Vector3(p.x, p.z + 40, p.y), Y, _v.set(Math.random() - 0.5, 0.3, Math.random() - 0.5), n, 0.9); }
 
@@ -312,7 +316,7 @@ export class Obras {
       const g = (A.casa.casa.natural(t, A.vaga) + this.giro * (deBorda(t) ? 2 : 1)) % 4;
       A.m.copy(this.matrizDe(A.casa, t, A.vaga, t === 'escada' ? A.casa.casa.natural(t, A.vaga) : g)); A.pode = true;
       if (t === 'fundacao') this.assentavel(A, false);
-      if (t === 'escada') { _v.set(0, -2.2, 1.9).applyMatrix4(A.m); if (this.world.field.H(_v.x, _v.z) < _v.y - 6) { A.pode = false; A.motivo = 'Daqui a escada não alcança o chão'; } }
+      if (t === 'escada' && !A.vaga[2]) { _v.set(0, -2.2, 1.9).applyMatrix4(A.m); if (this.world.field.H(_v.x, _v.z) < _v.y - 6) { A.pode = false; A.motivo = 'Daqui a escada não alcança o chão'; } }
     } else if (t === 'fundacao') {
       // nasce à frente de quem constrói, nunca em volta dele
       const fx = Math.cos(yaw), fy = Math.sin(yaw), f = (r.ponto.x - player.x) * fx + (r.ponto.z - player.y) * fy, k = Math.max(0, 2.3 * M - f);
@@ -321,15 +325,18 @@ export class Obras {
       A.ang = ang;
     } else {
       A.m.copy(matriz(r.ponto.x, r.ponto.z, r.ponto.y, ang));
-      A.motivo = { telhado: 'O telhado precisa de uma parede embaixo', porta: 'A porta encaixa na parede com vão', escada: 'A escada encaixa na beira da fundação', chao: 'O piso de cima precisa de paredes embaixo' }[camadaDe(t)] || (t === 'empena' ? 'A empena vai em cima de uma parede' : 'Encaixe na beira de uma fundação');
+      A.motivo = { telhado: 'O telhado precisa de uma parede embaixo', porta: 'A porta encaixa na parede com vão', escada: 'A escada encaixa na beira da fundação ou do piso de cima', chao: 'O piso de cima precisa de paredes embaixo' }[camadaDe(t)] || (t === 'empena' ? 'A empena vai em cima de uma parede' : 'Encaixe na beira de uma fundação');
     }
   }
 
+  /** Pontos do corpo de cada bicho por perto: { x, y, z, r }. main.js troca. */
+  bichos() { return []; }
+
   /** A peça mirada prenderia o jogador dentro dela? */
-  prende(player) {
-    const A = this.alvo, b = this.corpos[this.modo].geometry.boundingBox;
+  prende(player, raio = 15) {
+    const A = this.alvo, b = this.corpos[moldeDe(this.modo, A.vaga)].geometry.boundingBox;
     _v.set(player.x, player.z + 44, player.y).applyMatrix4(_m.copy(A.m).invert());
-    const f = this.modo === 'fogueira' ? 1 : M, r = 15 / f, h = 40 / f, y0 = this.modo === 'fundacao' ? -0.22 : b.min.y;
+    const f = this.modo === 'fogueira' ? 1 : M, r = raio / f, h = 40 / f, y0 = this.modo === 'fundacao' ? -0.22 : b.min.y;
     return _v.x > b.min.x - r && _v.x < b.max.x + r && _v.z > b.min.z - r && _v.z < b.max.z + r && _v.y > y0 - h && _v.y < b.max.y + h;
   }
 
@@ -510,6 +517,8 @@ export class Obras {
     if (!this.modo) { f.visible = false; return; }
     this.encaixa(camera, player, this.yaw);
     if (this.alvo.pode && this.modo !== 'telhado' && this.modo !== 'escada' && this.prende(player)) { this.alvo.pode = false; this.alvo.motivo = 'Você está no caminho da peça'; }
+    if (this.alvo.pode && this.modo !== 'telhado' && this.bichos().some((b) => this.prende(b, b.r))) { this.alvo.pode = false; this.alvo.motivo = 'Tem um bicho no caminho'; }
+    if (this.modo === 'escada') f.geometry = f.children[0].geometry = this.geo[moldeDe('escada', this.alvo.vaga)];
     f.visible = true; f.matrix.copy(this.alvo.m); f.matrixWorldNeedsUpdate = true;
     f.material.uniforms.uT.value += dt;
     f.material.uniforms.uCor.value.set(this.alvo.pode && mochila.tem(OBRAS[this.modo].pede) ? '#b9d98a' : '#e07a55');

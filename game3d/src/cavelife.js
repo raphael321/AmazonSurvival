@@ -259,7 +259,7 @@ Object.assign(SPECIES, {
     bodyW: 12, bodyH: 10,
   },
   morcego: {
-    nome: 'Morcego', biped: false, cave: true, rig: 'morcego', makeBody: (scene, rig, d) => new BatBody(scene, rig, d),
+    nome: 'Morcego', ele: true, biped: false, cave: true, rig: 'morcego', makeBody: (scene, rig, d) => new BatBody(scene, rig, d),
     walk: 160, run: 360, aggressive: true, habitat: 'caverna', bite: 4, ring: 170, turn: 4, hp: 10, carne: 0,
     bodyW: 8, bodyH: 8,
   },

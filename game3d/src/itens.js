@@ -62,7 +62,7 @@ obra('parede_janela', 'Parede com janela', 'Janela com aba de palha.', { madeira
 obra('porta', 'Porta', 'Encaixa na parede com vão.', { madeira: 3, corda: 1 });
 obra('telhado', 'Telhado de palha', 'Precisa de uma parede embaixo. Duas águas se encontram na cumeeira.', { madeira: 4, palha: 10, corda: 1 });
 obra('empena', 'Empena', 'Fecha o triângulo entre a parede e o telhado.', { madeira: 3, corda: 1 });
-obra('escada', 'Escada', 'Desce da beira da fundação até o chão.', { madeira: 4, corda: 1 });
+obra('escada', 'Escada', 'Da beira da fundação ao chão, ou do piso de cima ao assoalho de baixo.', { madeira: 4, corda: 1 });
 obra('cerca', 'Guarda-corpo', 'Para a varanda.', { madeira: 2, corda: 1 });
 obra('piso', 'Piso de cima', 'O segundo andar, apoiado nas paredes.', { madeira: 7, corda: 1 });
 obra('fogueira', 'Fogueira', 'Para cozinhar, fazer carvão e fundir minério. À noite, com lenha, a onça não chega perto.', { madeira: 4, pedra: 8 }, { movel: true });

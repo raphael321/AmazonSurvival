@@ -251,7 +251,8 @@ export class Physics {
     e.wantJump = false;
     // descendo encosta andando: acompanha o chão (sem "pulinhos"); queda maior vira queda de verdade
     if (e.vz <= 0 && e.grounded && e.z > g && e.z - g < STEP * 1.2) {
-      e.z = g;
+      // na ladeira fica colado; o degrau de até 60 cm desce em uns quatro quadros, como sobe: num quadro só o corpo dava um tranco para baixo
+      e.z -= Math.min(e.z - g, Math.max(360 * dt, (e.z - g) * (1 - Math.exp(-dt * 22))));
       return e.z;
     }
     if (e.vz > 0 || e.z > g + 2) {
