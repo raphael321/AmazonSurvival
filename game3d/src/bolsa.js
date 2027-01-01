@@ -113,7 +113,7 @@ export class Bolsa {
   abre(aba, bau = null) {
     if (this.aberta && this.aba === aba && !bau) { this.fecha(); return; }
     const era = this.aberta;
-    this.aba = aba; this.bau = bau; this.casa = null; this.aberta = true; this.raiz.classList.add('aberta');
+    this.aba = aba; this.bau = bau; this.casa = this.foco = null; this.aberta = true; this.raiz.classList.add('aberta');
     if (aba === 'fabrica' && !this.receita) this.receita = RECEITAS[0];
     this.desenha(); if (!era) this.aoAbrir();
   }

@@ -127,7 +127,7 @@ export class Passo {
     const ap = est.apoio, livre = ap && wg < 0.05 && !est.colhe && est.solo && !est.nada && !fundo;
     ct.mao(dt, est.arma === 1 ? 'Right' : 'Left', livre ? { ponto: this.paraCorpo(ap.ponto), normal: ap.normal.clone().applyAxisAngle(V_Y, -this.giro) } : null);
     if (emp) this.remada.empurra(dt, emp, this.empAntes.maos.map((w) => this.paraCorpo(w.clone().multiplyScalar(1 / M))), this.empAntes.esforco);
-    for (const n of CIMA) this.nota(n, e.limita(n));
+    for (const n of CIMA) if (n !== 'RightArm' || !(R.alto && this.wColhe > 0)) this.nota(n, e.limita(n));
     if (est.nada > 0.001) this.nado.mistura(est.nada, dt, sup, this.v, est.pressa);
     e.grava();
   }
@@ -259,9 +259,12 @@ export class Passo {
     if (this.eraLivre && !livre) { this.troca = 1; this.deTroca = f.map((q) => q.clone()); } // acabou um gesto de mãos livres: os braços voltam à guarda da arma, sem estalo
     this.eraLivre = livre;
     if (arma !== this.armaFinal) { this.troca = this.armaFinal === undefined ? 0 : 1; this.armaFinal = arma; this.deTroca = f.map((q) => q.clone()); }
+    const erguido = !arma && !!this.reacao.alto && this.wColhe > 0; // colhendo no alto o braço já sai de onde estava; misturá-lo com o de antes, quase oposto, o viraria do avesso
+    if (this.eraErguido && !erguido) { this.troca = 1; this.deTroca = f.map((q) => q.clone()); }
+    this.eraErguido = erguido;
     if (this.troca > 0) {
       this.troca = Math.max(0, this.troca - dt / 0.28);
-      BRACOS.forEach((n, i) => this.e.o[n].quaternion.slerp(this.deTroca[i], U.smootherstep(this.troca, 0, 1)));
+      BRACOS.forEach((n, i) => this.e.o[n].quaternion.slerp(this.deTroca[i], U.smootherstep(this.troca, 0, 1) * (erguido && n.startsWith('Right') ? 1 - U.smoothstep(this.wColhe, 0.05, 0.45) : 1)));
     }
     BRACOS.forEach((n, i) => f[i].copy(this.e.o[n].quaternion));
   }

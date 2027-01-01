@@ -144,10 +144,23 @@ export class Reacao {
     // a mão vai até onde o braço alcança, com a palma para baixo, e volta trazendo
     const k = U.smoothstep(w, 0.2, 1), nomes = ['RightArm', 'RightForeArm', 'RightHand'], antes = nomes.map((n) => e.local[n].clone());
     const alvo = ponto.clone(); alvo.y += 0.1; alvo.x = U.clamp(alvo.x, -0.55, 0.3);
-    e.braco('Right', alvo, null, 60); e.poe('RightHand', e.D.RightForeArm.clone().multiply(gira(-10))); e.limita('RightHand');
-    nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], k)); e.anda([n]); });
+    if (w < 0.05 || this.alto === undefined) this.alto = ponto.y > 0.72;
+    if (this.alto) this.alcanca(alvo, w, nomes, antes); // misturar as juntas com o braço de agora, abaixado, virava o braço do avesso: do chão ao alto são quase 180 graus
+    else {
+      e.braco('Right', alvo, null, 60); e.poe('RightHand', e.D.RightForeArm.clone().multiply(gira(-10))); e.limita('RightHand');
+      nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], k)); e.anda([n]); });
+    }
     const vira = U.clamp(Math.atan2(ponto.x, Math.max(0.35, ponto.z)) * G, -35, 35) * U.smoothstep(ponto.z, 0.1, 0.5); this.olha = w < 0.05 ? vira : U.lerp(this.olha ?? vira, vira, 0.15);
     e.poe('Head', e.D.Head.clone().slerp(gira(38, this.olha, 0), 0.6 * w)); e.limita('Head'); e.anda();
+  }
+
+  /** Fruta do peito para cima: o braço sobe pela frente, por três ângulos (ombro, rumo e cotovelo), e volta pelo mesmo caminho. Os ângulos já saem dentro do que o ombro faz; o limite geral, medido pelo giro do osso, não vale com o braço erguido. */
+  alcanca(alvo, w, nomes, antes) {
+    const e = this.e, l1 = e.desvio.RightForeArm.length(), l2 = e.desvio.RightHand.length(), d = _v.copy(alvo).sub(e.P.RightArm), L = U.clamp(d.length(), 0.3, (l1 + l2) * 0.97), plano = Math.hypot(d.x, d.z);
+    const rumo = U.clamp(Math.atan2(d.x, Math.max(0.15, d.z)) * G, -55, 30), sobe = Math.atan2(plano, -d.y) * G, cot = 180 - Math.acos(U.clamp((l1 * l1 + l2 * l2 - L * L) / (2 * l1 * l2), -1, 1)) * G, A = Math.acos(U.clamp((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1)) * G;
+    const k = U.smoothstep(w, 0.02, 1), f = (a, b) => U.lerp(a, b, k), braco = gira(0, f(0, rumo), 0).multiply(gira(-f(4, Math.min(165, sobe - A))));
+    e.poe('RightArm', braco); e.poe('RightForeArm', e.D.RightArm.clone().multiply(gira(-f(14, cot), f(0, 35), 0))); e.limita('RightForeArm'); e.poe('RightHand', e.D.RightForeArm.clone().multiply(gira(-10))); e.limita('RightHand');
+    nomes.forEach((n, i) => { e.local[n].copy(antes[i].slerp(e.local[n], U.smoothstep(k, 0, 0.12))); e.anda([n]); });
   }
 
   /** No ar: pose do salto pelo andamento do voo (vz em m/s) e, depois do toque, a queda. Devolve { D, w } ou null. */

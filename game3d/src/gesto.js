@@ -41,7 +41,7 @@ export class Gesto {
 
   /** ataque: { t, golpe, bateu } do Player, ou null. anda: 0 parado, 1 em marcha. */
   avanca(dt, ataque, arma, anda) {
-    this.t += dt;
+    this.t += dt; this.dt = dt;
     const base = lista(GUARDAS[arma] || GUARDAS.facao);
     if (arma !== this.arma) { this.arma = arma; if (this.peso < 0.05) this.vec = base; this.sobra = Math.min(this.sobra, 0.1); this.curva = null; }
     if (ataque && ataque.golpe) {
@@ -125,7 +125,7 @@ export class Gesto {
       }
     }
     const s = U.smoothstep(g('k'), 0, 1); // mão no cabo: quem leva é passo.seguraCabo(), depois que a arma assenta
-    const pol = this.v3('m');
+    const pol = this.v3('m'), pol0 = pol.lengthSq();
     if (pol.lengthSq() > 0.2) { // mão esquerda com gesto próprio
       const p = c0.clone().add(this.v3('e')), sep = new V(...(G?.separa || [0.09, 0, 0]));
       if (g('a', 2) > 0.001) p.lerp(boca().add(sep), U.clamp(g('a', 2), 0, 1));
@@ -133,6 +133,12 @@ export class Gesto {
       const q = this.v3('q'); q.x *= -1;
       e.agarra('Left', p, pol.normalize(), q.normalize(), this.v3('n'));
     } else if (s < 0.999) { e.braco('Left', c0.clone().add(this.v3('e')), null, 35); e.poe('LeftHand', e.D.LeftForeArm.clone().multiply(gira(-8))); e.limita('LeftHand'); }
+    // a mão esquerda passa de solta a dirigida (ou o contrário) e a conta do cotovelo é outra: o que mudou se apaga em 0,16 s
+    const modo = pol0 > 0.2 ? 1 : s < 0.999 ? 0 : 2, E = ['LeftArm', 'LeftForeArm', 'LeftHand'];
+    if (this.modoE !== undefined && modo !== this.modoE && modo < 2 && this.modoE < 2 && this.eraE) { this.deE = this.eraE; this.passaE = 1; }
+    this.modoE = modo;
+    if (modo < 2 && this.passaE > 0) { this.passaE -= (this.dt || 0) / 0.16; const k = U.smootherstep(this.passaE, 0, 1); E.forEach((n, i) => { e.local[n].slerp(this.deE[i], k); e.anda([n]); }); }
+    this.eraE = E.map((n) => e.local[n].clone());
     this.cabo = s * w; // a mão esquerda fecha no cabo
     for (const n of OSSOS) if (!/Leg|Foot|Toe|Hips/.test(n)) e.local[n].copy(this.antes[n].slerp(e.local[n], /Arm|Hand|Shoulder|Neck|Head/.test(n) ? w : 1));
     e.anda();
