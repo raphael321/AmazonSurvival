@@ -145,6 +145,7 @@ export class Noite {
 
   /** Estado 'ronda' do bicho (dinos.js chama): dá a volta em quem está protegido, para, encara; desprotegido, espreita e ataca. */
   ronda(d, dt, world, player) {
+    if (world.calma > 0 && !(d.angry > 0.5)) return this.vaiEmbora(d); // começo de jogo novo: nem cerca quem está ao pé do fogo para atacar depois
     if (!d.ronda && this.rondas.length >= NOITE.juntas(this.noites)) return this.vaiEmbora(d); // uma de cada vez nas primeiras noites
     const R = d.ronda ||= this.nova(40), A = this.abrigoDe(d), dp = Math.hypot(player.x - d.x, player.y - d.y), sp = d.sp;
     const cx = A ? A.x : player.x, cy = A ? A.y : player.y, raio = A ? A.r + 120 : 470, dc = Math.hypot(d.x - cx, d.y - cy);
