@@ -74,6 +74,21 @@ Alguns valores passam da tabela do DVA de propósito. O quadril vai a 122°, por
 7. **Morro:** o pé no ar acompanha o chão que passa embaixo. Em morro forte o passo encurta até 30% e a bacia desce um pouco.
 8. **Nado:** batida de pernas alternada que nasce no quadril. O clipe deixava as pernas paradas.
 
+## Reações do corpo inteiro
+
+`src/reacao.js` toca trechos do Ajian Motion por cima da marcha. Quem prende o pé no chão continua sendo `passo.js` (`segue`): o trecho diz quando e para onde cada pé vai, e o chão de verdade diz a altura.
+
+| Trecho | Quando entra | O que manda |
+|---|---|---|
+| `cai0` a `cai180` | mordida ou pancada com a pessoa em pé (`player.dor.cai`) | corpo inteiro, com os passos; correndo, só tronco e braços |
+| `arranca` | começou a correr vindo de parado | tronco e braços |
+| `freia` | soltou a corrida | tronco, braços e joelhos dobrando |
+| `pula`, `salta` | pulo parado e pulo correndo | corpo inteiro no ar e na queda |
+| `agacha` | pegar algo (`playerMesh.faz('coletar', lugar)`) | joelhos e tronco conforme a altura; a mão direita vai até a coisa |
+| `parado` | sem fazer nada | troca o peso de perna e olha em volta |
+
+`Cambaleio` (mesmo arquivo) move o jogador durante a mordida no ritmo dos passos. Para gerar os dados de novo: `node tools/ajian/extrai.mjs <repositório do Ajian> <pasta com as quedas geradas>`. As cinco quedas saem do motor deles, com `--preset balance/SaveLeft --set direction=<0, 45, 90, 135 ou 180> --set peak=1.43 --set seed=7`; o parado, de `tools/ajian/parado-cena.json`.
+
 ## Prova automática
 
 ```
@@ -93,7 +108,7 @@ Sai com erro se algo passar do teto. Tetos nas marchas constantes:
 | Emenda do ciclo | 0,5° |
 | Junta fora do limite | 0,5° |
 
-Situações com partida, freada, golpe, degrau, pulo ou nado têm tetos mais largos, escritos em `anda.mjs`. O mais largo é o pulo (45°), que cai a 7 m/s. Virando parado, o pé gira sobre a sola, e isso conta como até 8 cm.
+Situações com partida, freada, golpe, degrau, pulo ou nado têm tetos mais largos, escritos em `anda.mjs`. O mais largo é o pulo (45°), que cai a 7 m/s. As mordidas (por trás, pela frente, de lado, na diagonal, repetidas, na ladeira, fugindo e correndo) e o pegar do chão também têm cena própria. Virando parado, o pé gira sobre a sola, e isso conta como até 8 cm.
 
 Provas irmãs, no mesmo estilo: `arma.mjs` (nenhuma arma entra no corpo e nenhum golpe vira tranco) e `salto.mjs` (passar por cima de tronco: a sola não entra na casca, a mão de apoio não solta antes da hora). Rode `node tools/estudio/salto.mjs m f` depois de mexer em `salto.js`.
 

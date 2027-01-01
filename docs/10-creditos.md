@@ -34,6 +34,7 @@ Lista completa, com item, arquivo e licença de cada gravação, em `unity/tools
 ### Jogo no navegador (`game3d/`)
 
 - Pessoas, roupas e movimentos: MakeHuman (CC0) e CMU Motion Capture, os mesmos listados acima, convertidos por `game3d/tools/blender/exporta.py`.
+- Reações do corpo (`src/ajian-dados.js`): **Ajian Motion** 6.5, github.com/Ajian-Motion/ajian-motion, commit f2fcfed, licença **MIT** para motor, movimentos e dados gerados. Pede manter o aviso de direitos e o texto da licença, que vão no topo do arquivo e no jogo montado. A personagem AC02 do mesmo repositório **não** foi usada: é só para uso não comercial.
 - Animais: modelos do Raphael (Tripo) e tucunaré por script, também convertidos do projeto Unity.
 - Capivara, cutia, paca, aranha, morcego, pirarucu (`game3d/tools/bichos/`), espada, facão, machado, lança, lascas de golpe e sons de lança, madeira e baque: feitos por script neste projeto.
 - Lendas (`bicho-mapinguari.glb`, `bicho-curupira.glb`, `bicho-boitata.glb`): feitas por script neste projeto (`game3d/tools/bichos/lendas.py`). Cabeça e mãos do Curupira partem do corpo MakeHuman (CC0) do jogo, deformadas por script. Vozes e assobio criados na hora (`src/voz-lendas.js`).

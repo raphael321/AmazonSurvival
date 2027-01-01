@@ -53,8 +53,8 @@ export class Coleta {
     if (this.espera > 0) return;
     const n = o.planta && arma === 'facao' ? o.n * 2 : o.n, sobra = recebe(o.id, n);
     if (sobra === n) { this.aviso('Mochila cheia', true); return; }
-    this.espera = 0.45; this.gesto();
-    const p = new THREE.Vector3(q.x, (q.z || 0) + (o.planta ? 34 : 6), q.y);
+    this.espera = 0.45;
+    const p = new THREE.Vector3(q.x, (q.z || 0) + (o.planta ? 34 : 6), q.y); this.gesto({ x: p.x, y: p.z, z: p.y });
     this.som(o.planta ? 'passo_folha_' + (1 + (Math.random() * 6 | 0)) : 'madeira', o.planta ? 0.5 : 0.16, o.planta ? 1.3 : o.id === 'pedra' ? 2.2 : 1.5);
     this.impactos.solta(o.planta ? 'folha' : o.id === 'pedra' ? 'pedra' : 'casca', p, CIMA, CIMA, o.planta ? 9 : 3, 0.45);
     if (q.item) { if (sobra) { q.qtd = sobra; this.aviso('Mochila cheia', true); } else this.some(q); return; }
