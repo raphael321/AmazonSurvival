@@ -211,7 +211,8 @@ export class PersonMesh {
     const wArco = suave(0, 1, this.pArco);
     if (wArco > 0 && T) {
       const quer = T.mirando ? 0.13 + 0.05 * suave(0, ERGUE, T.t) + 0.22 * T.puxa : T.fase === 'solta' ? lerp(0.4, 0.5, T.t / SEGUE) : this.ondeArco;
-      this.ondeArco = quer; gesto = 'arco'; onde = quer; forca = wArco;
+      // flecha nova logo depois de um tiro: o braço volta para o começo do gesto em 0,3 s, não num quadro
+      this.ondeArco = this.pArco > 0.1 && this.ondeArco !== undefined && quer < this.ondeArco ? Math.max(quer, this.ondeArco - 1.3 * dt) : quer; gesto = 'arco'; onde = this.ondeArco; forca = wArco;
     }
     // pegar: o corpo vem de reacao.js, com a mão no que se pega
     const S = this.gesto, colhe = S && S.nome === 'coletar' ? { w: forca, ponto: S.ponto ? new THREE.Vector3(S.ponto.x, S.ponto.z, S.ponto.y).divideScalar(METRO) : new THREE.Vector3(Math.cos(this.giro) * 26 + p.x, p.z + 6, Math.sin(this.giro) * 26 + p.y).divideScalar(METRO) } : null;
