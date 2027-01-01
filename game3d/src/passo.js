@@ -38,7 +38,7 @@ export class Passo {
     for (const n of OSSOS) this.clipe[n] = new Q();
   }
 
-  /** est: { x, y, z, angulo, dt, chao(x, y, z), peso: { chao, cima, baixo }, arma, nada, pressa } nas unidades do jogo. A água está na altura 0. */
+  /** est: { x, y, z, angulo, dt, chao(x, y, z), peso: { chao, cima, baixo }, arma, nada, pressa } nas unidades do jogo. rio: a altura da água, que sobe na cheia. */
   atualiza(est) {
     const { dt, peso } = est, e = this.e, M = this.METRO;
     // de onde veio e para onde vai: a passada anda com o deslocamento real, então parede não faz patinar
@@ -106,7 +106,7 @@ export class Passo {
     if (est.dor && est.dor !== this.dorVista) { this.dorVista = est.dor; ct.pancada(new V(est.dor.x, 0, est.dor.y).applyAxisAngle(V_Y, -this.giro).multiplyScalar(-1), est.dor.forca); }
     ct.tronco(dt);
     this.pernas(est, f, pesClipe, dt);
-    const sup = est.seco ? -1 : -this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
+    const sup = est.seco ? -1 : (est.rio || 0) / this.METRO - this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
     if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
     const ap = est.apoio, livre = ap && wg < 0.05 && est.solo && !est.nada && !fundo;
     ct.mao(dt, est.arma === 1 ? 'Right' : 'Left', livre ? { ponto: this.paraCorpo(ap.ponto), normal: ap.normal.clone().applyAxisAngle(V_Y, -this.giro) } : null);
