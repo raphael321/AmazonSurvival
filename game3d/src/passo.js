@@ -257,17 +257,15 @@ export class Passo {
     if (this.montou || this.subiu) { this.ultimaMonta ||= {}; for (const n of OSSOS) (this.ultimaMonta[n] ||= new Q()).copy(this.e.o[n].quaternion); }
     const f = (this.finais ||= BRACOS.map((n) => this.e.o[n].quaternion.clone()));
     if (deArco) BRACOS.forEach((n, i) => { if (deArco[n]) f[i].copy(deArco[n]); }); // largou o arco no meio da mira: os braços saem de onde a mira os tinha posto
-    // guarda quanto o braço de antes difere do de agora e apaga essa diferença; misturar com a pose de antes, parada, trocava de lado quando as duas passavam por opostas
-    const desvio = () => f.map((q, i) => { const d = q.clone().multiply(_qa.copy(this.e.o[BRACOS[i]].quaternion).invert()); return d.w < 0 ? d.set(-d.x, -d.y, -d.z, -d.w) : d; });
-    if (this.eraLivre && !livre) { this.troca = 1; this.deTroca = desvio(); } // acabou um gesto de mãos livres: os braços voltam à guarda da arma, sem estalo
+    if (this.eraLivre && !livre) { this.troca = 1; this.deTroca = f.map((q) => q.clone()); } // acabou um gesto de mãos livres: os braços voltam à guarda da arma, sem estalo
     this.eraLivre = livre;
-    if (arma !== this.armaFinal) { this.troca = this.armaFinal === undefined ? 0 : 1; this.armaFinal = arma; this.deTroca = desvio(); }
+    if (arma !== this.armaFinal) { this.troca = this.armaFinal === undefined ? 0 : 1; this.armaFinal = arma; this.deTroca = f.map((q) => q.clone()); }
     const erguido = !arma && !!this.reacao.alto && this.wColhe > 0; // colhendo no alto o braço já sai de onde estava; misturá-lo com o de antes, quase oposto, o viraria do avesso
-    if (this.eraErguido && !erguido) { this.troca = 1; this.deTroca = desvio(); }
+    if (this.eraErguido && !erguido) { this.troca = 1; this.deTroca = f.map((q) => q.clone()); }
     this.eraErguido = erguido;
     if (this.troca > 0) {
       this.troca = Math.max(0, this.troca - dt / 0.28);
-      BRACOS.forEach((n, i) => this.e.o[n].quaternion.premultiply(_qa.identity().slerp(this.deTroca[i], U.smootherstep(this.troca, 0, 1) * (erguido && n.startsWith('Right') ? 1 - U.smoothstep(this.wColhe, 0.05, 0.45) : 1))));
+      BRACOS.forEach((n, i) => this.e.o[n].quaternion.slerp(this.deTroca[i], U.smootherstep(this.troca, 0, 1) * (erguido && n.startsWith('Right') ? 1 - U.smoothstep(this.wColhe, 0.05, 0.45) : 1)));
     }
     // rede de segurança: gesto cortado no meio (andar, levar mordida, trocar de arma) pode cair em duas poses opostas. Nenhuma junta do braço gira mais do que um golpe de verdade gira
     const max = (golpe && !livre ? 46 : 32) * G * Math.max(0.25, Math.min(dt, 0.05) * 60);
