@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LADOS, OSSOS, gira, ladoDoOsso } from './esqueleto.js';
+import { LADOS, OSSOS, PAI, angulos, gira, ladoDoOsso } from './esqueleto.js';
 import { CAMPOS, GUARDAS } from './golpes.js';
 
 // Toca os quadros de golpes.js no esqueleto: bacia, tronco, cabeça, as duas mãos no cabo e o lugar de cada pé.
@@ -8,7 +8,10 @@ import { CAMPOS, GUARDAS } from './golpes.js';
 const { Vector3: V, Quaternion: Q, MathUtils: U } = THREE;
 const N = Object.values(CAMPOS).reduce((a, b) => a + b, 0), ONDE = {};
 { let i = 0; for (const [k, n] of Object.entries(CAMPOS)) { ONDE[k] = i; i += n; } }
+const _e = new THREE.Euler();
 const BOCA = [-0.01, 0.03, 0.13]; // da junta da cabeça, no espaço dela (m)
+// a mão direita no cabo da arma guardada nas costas: braço erguido, cotovelo à frente e para fora, antebraço caído para trás
+const NAS_COSTAS = { Shoulder: gira(0, 0, -14), Arm: gira(-142, 0, 0).multiply(gira(0, 0, -16)), ForeArm: -132, Hand: 0 }; // cotovelo e punho: só a dobra, em graus
 const lista = (q, base) => { const v = base ? base.slice() : new Array(N).fill(0); for (const k in CAMPOS) if (q[k]) q[k].forEach((x, i) => (v[ONDE[k] + i] = x)); return v; };
 
 /** Curva por todas as poses, sem quina e sem passar do ponto. quadros: [[t, números]] */
@@ -38,7 +41,7 @@ export class Gesto {
 
   /** ataque: { t, golpe, bateu } do Player, ou null. anda: 0 parado, 1 em marcha. */
   avanca(dt, ataque, arma, anda) {
-    this.t += dt;
+    this.t += dt; this.dt = dt;
     const base = lista(GUARDAS[arma] || GUARDAS.facao);
     if (arma !== this.arma) { this.arma = arma; if (this.peso < 0.05) this.vec = base; this.sobra = Math.min(this.sobra, 0.1); this.curva = null; }
     if (ataque && ataque.golpe) {
@@ -111,8 +114,18 @@ export class Gesto {
     if (alvo && g('a', 1) > 0.001) ponto.lerp(alvo, U.clamp(g('a', 1), 0, 1));
     e.agarra('Right', ponto, dir, this.v3('q').normalize(), this.v3('g'));
     this.mira.copy(dir);
+    // arma nas costas: por posição a mão passaria colada no ombro, onde o cotovelo não tem lado certo e o braço estala; aqui cada junta vai direto ao ângulo dela
+    for (const c of G?.costas || []) {
+      const t = this.atual.t, k = U.smootherstep(t, c - 0.33, c) * (1 - U.smootherstep(t, c, c + 0.3)); if (k < 0.001) continue;
+      const era = Object.keys(NAS_COSTAS).map((n) => [n, e.junta('Right' + n)]);
+      for (const [n, j] of era) {
+        const o = 'Right' + n, fim = NAS_COSTAS[n];
+        if (fim.isQuaternion) j.slerp(fim, k); else { const a = angulos(j, -1); _e.set(U.lerp(a.x, fim, k) * U.DEG2RAD, -a.y * (1 - k) * U.DEG2RAD, -a.z * (1 - k) * U.DEG2RAD, 'XZY'); j.setFromEuler(_e); } // por ângulo: cotovelo e palma virados juntos dariam a volta pelo outro lado
+        e.poe(o, e.D[PAI[o]].clone().multiply(j)); e.limita(o);
+      }
+    }
     const s = U.smoothstep(g('k'), 0, 1); // mão no cabo: quem leva é passo.seguraCabo(), depois que a arma assenta
-    const pol = this.v3('m');
+    const pol = this.v3('m'), pol0 = pol.lengthSq();
     if (pol.lengthSq() > 0.2) { // mão esquerda com gesto próprio
       const p = c0.clone().add(this.v3('e')), sep = new V(...(G?.separa || [0.09, 0, 0]));
       if (g('a', 2) > 0.001) p.lerp(boca().add(sep), U.clamp(g('a', 2), 0, 1));
@@ -120,6 +133,12 @@ export class Gesto {
       const q = this.v3('q'); q.x *= -1;
       e.agarra('Left', p, pol.normalize(), q.normalize(), this.v3('n'));
     } else if (s < 0.999) { e.braco('Left', c0.clone().add(this.v3('e')), null, 35); e.poe('LeftHand', e.D.LeftForeArm.clone().multiply(gira(-8))); e.limita('LeftHand'); }
+    // a mão esquerda passa de solta a dirigida (ou o contrário) e a conta do cotovelo é outra: o que mudou se apaga em 0,16 s
+    const modo = pol0 > 0.2 ? 1 : s < 0.999 ? 0 : 2, E = ['LeftArm', 'LeftForeArm', 'LeftHand'];
+    if (this.modoE !== undefined && modo !== this.modoE && modo < 2 && this.modoE < 2 && this.eraE) { this.deE = this.eraE; this.passaE = 1; }
+    this.modoE = modo;
+    if (modo < 2 && this.passaE > 0) { this.passaE -= (this.dt || 0) / 0.16; const k = U.smootherstep(this.passaE, 0, 1); E.forEach((n, i) => { e.local[n].slerp(this.deE[i], k); e.anda([n]); }); }
+    this.eraE = E.map((n) => e.local[n].clone());
     this.cabo = s * w; // a mão esquerda fecha no cabo
     for (const n of OSSOS) if (!/Leg|Foot|Toe|Hips/.test(n)) e.local[n].copy(this.antes[n].slerp(e.local[n], /Arm|Hand|Shoulder|Neck|Head/.test(n) ? w : 1));
     e.anda();

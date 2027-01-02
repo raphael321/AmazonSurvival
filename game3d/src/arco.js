@@ -85,7 +85,7 @@ export class CorpoDoArco {
     const o = this.o, puxando = tiro.fase === 'puxa', quer = puxando ? U.lerp(REPOUSO, CHEIO, tiro.puxa) : REPOUSO;
     if (tiro.fase === 'solta' && tiro.t < dt * 1.5) this.vibra = 1;
     this.vibra *= Math.exp(-dt * 9);
-    if (w < 0.002 || !mira) { this.braco = this.saiu = null; this.flecha.visible = false; this.poeCorda(REPOUSO); return; }
+    if (w < 0.002 || !mira) { this.braco = this.saiu = this.torce = this.viraMao = null; this.segura = 0; if (w < 0.002) this.final = null; this.flecha.visible = false; this.poeCorda(REPOUSO); return; }
     for (const n of MEXE) (this.antes ||= {})[n] = o[n].quaternion.clone();
     this.raiz.updateWorldMatrix(true, true);
     // tronco e braço do arco para a mira
@@ -100,10 +100,18 @@ export class CorpoDoArco {
     const atual = this.arco.getWorldQuaternion(new Q()), z0 = new V(0, 0, 1).applyQuaternion(atual);
     if (!this.lado || w < 0.05) this.lado = z0.dot(up) < 0 ? -1 : 1; // o arco é igual dos dois lados: fica o que já estava para cima
     const alvo = quat(up.clone().multiplyScalar(this.lado)), falta = () => alvo.clone().multiply(this.arco.getWorldQuaternion(new Q()).invert());
-    { const e = this.onde(o.LeftHand, new V()).sub(this.onde(o.LeftForeArm, _b)).normalize(), q = falta(); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); this.gira(o.LeftForeArm, new Q().setFromAxisAngle(e, U.clamp(2 * Math.atan2(q.x * e.x + q.y * e.y + q.z * e.z, q.w), -95 * G, 95 * G) * w)); }
-    { const q = falta(); this.punho = (2 * Math.acos(U.clamp(Math.abs(q.w), 0, 1))) / G; this.gira(o.LeftHand, UM.clone().slerp(q, w)); }
+    { const e = this.onde(o.LeftHand, new V()).sub(this.onde(o.LeftForeArm, _b)).normalize(), q = falta(); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); 
+      // perto de meia volta os dois lados servem: segue o lado em que o antebraço já vinha torcendo, senão ele ia de +95 a -95 graus num quadro
+      let t = 2 * Math.atan2(q.x * e.x + q.y * e.y + q.z * e.z, q.w); if (this.torce != null) t += Math.round((this.torce - t) / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(t) > 1.5 * Math.PI) t -= Math.sign(t) * 2 * Math.PI; this.torce = t;
+      this.gira(o.LeftForeArm, new Q().setFromAxisAngle(e, U.clamp(t, -95 * G, 95 * G) * w)); }
+    { const q = falta(); this.punho = (2 * Math.acos(U.clamp(Math.abs(q.w), 0, 1))) / G; 
+      // o mesmo cuidado no punho: de dois caminhos opostos até a pega, segue o do quadro anterior
+      if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const k = this.punho * G, r = new V(q.x, q.y, q.z).normalize(); let v = r.clone().multiplyScalar(k); const r2 = r.clone().multiplyScalar(k - 2 * Math.PI);
+      if (this.viraMao && k > 1.9 && r2.distanceTo(this.viraMao) < v.distanceTo(this.viraMao)) v = r2; this.viraMao = v;
+      const a = v.length() * w; this.gira(o.LeftHand, new Q().setFromAxisAngle(a > 1e-5 ? v.clone().normalize() : v.set(0, 0, 1), a)); }
     // mão direita na corda: dois ossos até o encaixe da flecha
-    const segura = puxando ? U.smoothstep(tiro.t, 0.08, 0.26) : tiro.fase === 'solta' ? 1 - U.smoothstep(tiro.t, 0.02, 0.24) : 0;
+    const larga = Math.max(0, (this.segura || 0) - dt / 0.22); // baixou o arco sem atirar, ou flecha nova em cima do tiro: a mão sai da corda aos poucos
+    const segura = Math.max(larga, puxando ? U.smoothstep(tiro.t, 0.08, 0.26) : tiro.fase === 'solta' ? 1 - U.smoothstep(tiro.t, 0.02, 0.24) : 0);
     this.segura = segura;
     let y = quer + (tiro.fase === 'solta' ? this.vibra * 0.03 * Math.sin(tiro.t * 170) : 0);
     if (segura <= 0.001) this.braco = this.saiu = null;
@@ -123,6 +131,7 @@ export class CorpoDoArco {
       o.RightArm.quaternion.copy(q[0]); o.RightForeArm.quaternion.copy(q[1]); o.RightArm.updateWorldMatrix(false, true);
       if (puxando && tiro.puxa > 0) { const r = this.arco.worldToLocal(dedos()); if (segura > 0.99) y = U.clamp(r.y, CHEIO - 0.08, REPOUSO); } // o braço que não chega até lá puxa até onde chega
     }
+    for (const n of MEXE) if (/Arm|Hand/.test(n)) ((this.final ||= {})[n] ||= new Q()).copy(o[n].quaternion);
     this.poeCorda(y);
     this.flecha.visible = puxando && tiro.t > 0.1;
     if (this.flecha.visible) { // rabo na corda, corpo encostado na pega
@@ -130,6 +139,9 @@ export class CorpoDoArco {
       this.flecha.quaternion.setFromUnitVectors(_c.set(0, 1, 0), g); this.flecha.position.copy(n).addScaledVector(g, RABO / M);
     }
   }
+
+  /** Como os braços estavam na mira do quadro anterior, uma vez só. */
+  larga() { const f = this.final; this.final = null; return f; }
 
   alcanca(alvo, para) {
     const o = this.o, A = this.onde(o.RightArm, new V()), B = this.onde(o.RightForeArm, new V()), C = this.onde(o.RightHand, new V()), l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = alvo.clone().sub(A), L = U.clamp(d.length(), Math.abs(l1 - l2) + 0.5, (l1 + l2) * 0.998);

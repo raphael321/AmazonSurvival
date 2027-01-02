@@ -125,9 +125,9 @@ export class Passo {
     const sup = est.seco ? -1 : (est.rio || 0) / this.METRO - this.pos.y, fundo = est.solo ? suave(0.5, 0.9, sup) * peso.cima : 0; // sup = quanta água há acima dos pés
     if (fundo > 0) this.nado.vadeia(fundo, sup, this.fase, dt);
     const ap = est.apoio, livre = ap && wg < 0.05 && !est.colhe && est.solo && !est.nada && !fundo;
-    ct.mao(dt, est.arma === 1 ? 'Right' : 'Left', livre ? { ponto: this.paraCorpo(ap.ponto), normal: ap.normal.clone().applyAxisAngle(V_Y, -this.giro) } : null);
+    ct.mao(dt, est.arma === 1 ? 'Right' : 'Left', livre ? { ponto: this.paraCorpo(ap.ponto), normal: ap.normal.clone().applyAxisAngle(V_Y, -this.giro), id: ap } : null);
     if (emp) this.remada.empurra(dt, emp, this.empAntes.maos.map((w) => this.paraCorpo(w.clone().multiplyScalar(1 / M))), this.empAntes.esforco);
-    for (const n of CIMA) this.nota(n, e.limita(n));
+    for (const n of CIMA) if (n !== 'RightArm' || !(R.alto && this.wColhe > 0)) this.nota(n, e.limita(n));
     if (est.nada > 0.001) this.nado.mistura(est.nada, dt, sup, this.v, est.pressa);
     e.grava();
   }
@@ -248,7 +248,7 @@ export class Passo {
   }
 
   /** Trocou de arma: os braços saem de onde estavam e chegam à pose nova em um quarto de segundo. Roda por último. */
-  amacia(dt, arma, livre = false) {
+  amacia(dt, arma, livre = false, golpe = false, deArco = null) {
     // saiu do lombo: o corpo vai daquela pose para a de agora em vez de saltar; em chão firme as pernas já estão no lugar
     if (this.sai) {
       const S = this.sai, e = this.e, k = 1 - U.smootherstep((S.t += dt), 0, S.molhado ? 0.45 : 0.3);
@@ -256,14 +256,20 @@ export class Passo {
     }
     if (this.montou || this.subiu) { this.ultimaMonta ||= {}; for (const n of OSSOS) (this.ultimaMonta[n] ||= new Q()).copy(this.e.o[n].quaternion); }
     const f = (this.finais ||= BRACOS.map((n) => this.e.o[n].quaternion.clone()));
+    if (deArco) BRACOS.forEach((n, i) => { if (deArco[n]) f[i].copy(deArco[n]); }); // largou o arco no meio da mira: os braços saem de onde a mira os tinha posto
     if (this.eraLivre && !livre) { this.troca = 1; this.deTroca = f.map((q) => q.clone()); } // acabou um gesto de mãos livres: os braços voltam à guarda da arma, sem estalo
     this.eraLivre = livre;
     if (arma !== this.armaFinal) { this.troca = this.armaFinal === undefined ? 0 : 1; this.armaFinal = arma; this.deTroca = f.map((q) => q.clone()); }
+    const erguido = !arma && !!this.reacao.alto && this.wColhe > 0; // colhendo no alto o braço já sai de onde estava; misturá-lo com o de antes, quase oposto, o viraria do avesso
+    if (this.eraErguido && !erguido) { this.troca = 1; this.deTroca = f.map((q) => q.clone()); }
+    this.eraErguido = erguido;
     if (this.troca > 0) {
       this.troca = Math.max(0, this.troca - dt / 0.28);
-      BRACOS.forEach((n, i) => this.e.o[n].quaternion.slerp(this.deTroca[i], U.smootherstep(this.troca, 0, 1)));
+      BRACOS.forEach((n, i) => this.e.o[n].quaternion.slerp(this.deTroca[i], U.smootherstep(this.troca, 0, 1) * (erguido && n.startsWith('Right') ? 1 - U.smoothstep(this.wColhe, 0.05, 0.45) : 1)));
     }
-    BRACOS.forEach((n, i) => f[i].copy(this.e.o[n].quaternion));
+    // rede de segurança: gesto cortado no meio (andar, levar mordida, trocar de arma) pode cair em duas poses opostas. Nenhuma junta do braço gira mais do que um golpe de verdade gira
+    const max = (golpe && !livre ? 46 : 32) * G * Math.max(0.25, Math.min(dt, 0.05) * 60);
+    BRACOS.forEach((n, i) => { const q = this.e.o[n].quaternion, d = f[i].angleTo(q); if (d > max) q.copy(_qa.copy(f[i]).slerp(q, max / d)); f[i].copy(q); });
   }
 
   /** Devolve aos ossos a pose do clipe. O mixer só escreve o que mudou desde o quadro anterior; sem isto ele deixaria a nossa pose lá. */
@@ -340,10 +346,13 @@ export class Passo {
       const segue = this.reacao.pernas > 0 && this.reacao.tipo === 'cai';
       if (!segue && p.segue) this.soltaPe(p);
       const r = segue ? this.segue(est, p, i, dt) : this.andando ? this.marcha(est, p, perna(f, this.fase, { ...c0, lado: p.lado }), f, dt) : this.parado(est, p, c, giroClipe, pes[1 - i], dt);
+      if (!segue) this.semSalto(p, r, dt); else p.cruY = undefined;
+      // saindo de uma pose agachada (pegar, levantar) a marcha pede a ponta do pé já dobrada: os dedos chegam lá em alguns quadros
+      const max = lerp(900, 4000, this.corre) * dt; if (p.dedoAntes !== undefined) r.dedo = p.dedo = clamp(r.dedo, p.dedoAntes - max, p.dedoAntes + max); p.dedoAntes = r.dedo;
       p.onde.copy(r.pos);
       alvo[i] = r;
     });
-    if (!est.solo) { this.emVoo(est, dt); return; }
+    if (!est.solo) { this.emVoo(est, dt); this.noSolo = 0; return; }
     this.solta = 0;
     // bacia desce o que faltar para os dois pés alcançarem o chão
     const alcance = e.pernaToda * lerp(0.9945, 0.985, this.corre);
@@ -390,6 +399,10 @@ export class Passo {
       } else p.erguido = 0;
       for (const n of ['UpLeg', 'Leg', 'Foot', 'ToeBase']) this.nota(p.L + n, e.limita(p.L + n));
     });
+    // barranco a pique e pedra alta: o chão foge do pé mais depressa do que uma perna se mexe. A junta gira até 28 graus por quadro de 1/60 s e o resto vem nos seguintes
+    const max = 28 * G * 60 * Math.min(dt, 0.05);
+    if (this.noSolo > 0.25) for (const n of PERNAS) { const d = this.ultima[n].angleTo(e.local[n]); if (d > max) { e.local[n].copy(_qa.copy(this.ultima[n]).slerp(e.local[n], max / d)); } }
+    e.anda(); this.noSolo = (this.noSolo || 0) + dt; // no pouso as pernas dobram mesmo de uma vez
     for (const n of PERNAS) this.ultima[n].copy(e.local[n]);
   }
 
@@ -423,13 +436,31 @@ export class Passo {
       const z = new V(0, 0, 1).applyQuaternion(e.D[p.L + 'Foot']), h = new V(0, 1, 0).applyQuaternion(e.D[p.L + 'Foot']).multiplyScalar(Math.max(0, -z.y)).add(z).setY(0).normalize();
       p.onde.copy(this.paraMundo(e.P[p.L + 'Foot']));
       p.giro = this.giro + Math.atan2(h.x, h.z) - p.lado * PARA_FORA;
-      p.inclina = Math.atan2(z.y, z.dot(h)) / G; p.dedo = clamp(-angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x, -20, 60);
+      p.inclina = Math.atan2(z.y, z.dot(h)) / G; p.dedo = clamp(-angulos(e.junta(p.L + 'ToeBase', new Q()), p.lado).x, -20, 60); p.dedoAntes = p.cruY = undefined;
     }
   }
   /** Tocou o chão: o pé sai de onde estava no ar e vai para o lugar dele. */
   pousa(p) {
     p.ancora.copy(p.onde).sub(this.rola(p.inclina, p.giro, p.lado, 0)); // o ponto da sola que, rolado como o pé está, dá na posição de agora
     p.modo = this.andando ? 'solo' : 'ar'; p.solto = this.andando ? 1 : 0; p.sobra = true; p.parado = true; p.rampa = 0; p.erguido = 0; p.quina = false;
+  }
+
+  /**
+   * Em pedra e raiz o chão embaixo do pé pula de altura e de inclinação de um quadro para o outro. O alvo continua o certo;
+   * o pé é que chega nele em uns 0,15 s: o que saltou vira uma sobra que se apaga.
+   */
+  semSalto(p, r, dt) {
+    if (p.cruY === undefined) Object.assign(p, { cruY: r.pos.y, cruI: r.inclina, vY: 0, vI: 0, restoY: 0, restoI: 0 });
+    const passou = (d, v, folga) => d - clamp(d, Math.min(0, v) - folga, Math.max(0, v) + folga); // só o que passa do que o pé já vinha andando
+    const y = passou(r.pos.y - p.cruY, p.vY, 0.03 * this.k), i = passou(r.inclina - p.cruI, p.vI, 11), apaga = 1 - aprox(dt, 16);
+    p.restoY *= apaga; p.restoI *= apaga;
+    if (Math.abs(y) < 0.6) { p.restoY -= y; p.cruY += y; }
+    p.restoI -= i; p.cruI += i;
+    p.vY = r.pos.y - p.cruY; p.vI = r.inclina - p.cruI; p.cruY = r.pos.y; p.cruI = r.inclina;
+    if (Math.abs(p.restoY) < 0.001 && Math.abs(p.restoI) < 0.2) return;
+    const Y = p.restoY, I = p.restoI, ergue = r.ergue;
+    r.pos.y += Y; r.inclina += I;
+    if (ergue) r.ergue = (g) => { const b = ergue(g); b.pos.y += Y; b.inclina += I; return b; };
   }
 
   marcha(est, p, r, f, dt) {
@@ -623,4 +654,4 @@ export class Passo {
     return { pos, giro: p.giro, inclina: p.inclina + p.rampa, dedo: p.dedo, ergue };
   }
 }
-const V_Y = new V(0, 1, 0), _polo = new V(0.55, -0.45, -0.7).normalize();
+const V_Y = new V(0, 1, 0), _qa = new Q(), _polo = new V(0.55, -0.45, -0.7).normalize();

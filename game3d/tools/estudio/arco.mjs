@@ -34,4 +34,12 @@ for (const corpo of process.argv[2] ? [process.argv[2]] : ['m', 'f']) {
     diz(pior.mira < 4 && pior.mao < 3 && pior.punho < 75 && pior.dentro < 1.5 && pior.salto < 11 && pior.estica > 0.45, `${corpo} ${nome}: flecha x mira ${pior.mira.toFixed(1)}° | mão x corda ${pior.mao.toFixed(1)} cm (${onde.mao}) | punho ${pior.punho.toFixed(0)}° (${onde.punho}) | arco no corpo ${pior.dentro.toFixed(1)} cm (${onde.dentro || '-'}) | junta ${pior.salto.toFixed(1)} m/s (${onde.salto}) | corda a ${(pior.estica * 100).toFixed(0)} cm`);
   }
 }
+// tiros seguidos, mirando e virando: nenhum osso do braço pode saltar num quadro (antes: 180 graus)
+for (const corpo of process.argv[2] ? [process.argv[2]] : ['m', 'f']) { const itens = (await modelo(M, 'assets/ferramentas.glb')).scene, P = new PersonMesh(new THREE.Scene()); P.pedido=corpo; P.monta(await modelo(M, `assets/pessoa-${corpo}.glb`), { scene: itens }); P.chao=()=>0;
+ const nomes=['Shoulder','Arm','ForeArm','Hand'].flatMap(n=>['Left'+n,'Right'+n]), O=nomes.map(n=>P.raiz.getObjectByName(n)); let pior=[0,''];
+ for (const giro of [0,-4,8]) for (const ciclo of [0.5,0.9,1.3,2]) { const T=new Tiro(),dt=1/60,p={x:0,y:0,z:0,vx:0,vy:0,vz:0,angle:0,grounded:true,weapon:'arco',tiro:T,mira:new V(1,0,0)}; let an=null,max=0,q='',em=0,arma0;
+  for(let t=0;t<6;t+=dt){ const f=(t%(ciclo+0.35)), seg=t>0.5&&f<ciclo; p.angle+=giro*dt*Math.sin(t*1.7); const el=0.3*Math.sin(t*2); p.mira.set(Math.cos(p.angle)*Math.cos(el),Math.sin(el),Math.sin(p.angle)*Math.cos(el)); T.passo(dt,{segura:seg,aperta:seg&&f<dt+1e-9,pode:true}); if(t<1)p.vx=60;else p.vx=0; p.x+=p.vx*dt; P.update(p,dt);
+   const n=O.map(o=>o.quaternion.clone()); if(an&&t>0.4) n.forEach((a,i)=>{const g=a.angleTo(an[i])*G; if(g>max){max=g;q=nomes[i];em=t;arma0=T.fase+T.t.toFixed(2)+' p'+T.puxa.toFixed(2);}}); an=n; }
+  if(max>pior[0]) pior=[max,`${q}, giro ${giro}, segurando ${ciclo} s, aos ${em.toFixed(2)} s, ${arma0}`]; }
+ diz(pior[0]<30,`${corpo} tiros seguidos: maior giro ${pior[0].toFixed(0)}° (${pior[1]})`); }
 process.exit(ruim ? 1 : 0);

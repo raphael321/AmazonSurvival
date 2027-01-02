@@ -7,7 +7,7 @@ import { encosta } from './rastro.js';
 import { Sobrevive } from './sobrevive.js';
 import { Pane } from 'tweakpane';
 import { Input } from '../../game/src/engine/input.js';
-import { Controles } from './controles.js';
+import { Controles, MAOS } from './controles.js';
 import { dentroDoMapa, paraOMundo, tempoDoQuadro } from './andar.js';
 import { Player } from '../../game/src/entities/player.js';
 import { Capybara } from '../../game/src/entities/capybara.js';
@@ -661,7 +661,7 @@ const abreMovel = (tipo, movel) => bolsa.abre(tipo === 'bau' ? 'mochila' : 'fabr
 let _apT = 0;
 function apoiaMao(dt) {
   const v = Math.hypot(player.vx, player.vy), l = player.weapon === 'arco' ? 1 : -1, c = Math.cos(player.angle), s = Math.sin(player.angle);
-  if (semMaos() || player.attack || player.salta || player.swimming || player.grounded === false || v > 150 || caveLight > 0.4) { player.apoio = null; return; }
+  if (semMaos() || player.attack || player.tiro?.mirando || player.salta || player.swimming || player.grounded === false || v > 150 || caveLight > 0.4) { player.apoio = null; return; }
   const ox = player.x - s * l * 10, oy = player.y + c * l * 10, oz = player.z + 66; // ombro livre
   if (player.apoio) {
     const p = player.apoio.ponto, dx = p.x * 48 - ox, dy = p.z * 48 - oy;
@@ -751,6 +751,7 @@ function apresenta(d, texto, dt) { const t = (lido[d.kind] = (lido[d.kind] || 0)
 
 function update(dt) {
   controles.le();
+  if (MAOS.controle && controles.novos.size) { const s = document.getElementById('start'); if (s && !s.hidden) { s.hidden = true; controles.novos.clear(); } } // no controle não há clique para começar
   gameCam.gira(controles.olha[0] * Math.abs(controles.olha[0]) * 3.2 * dt, controles.olha[1] * Math.abs(controles.olha[1]) * 2 * dt);
   vida.pilha = 0;
   quer = vida.antes(dt, controles, paraOMundo(controles.eixo(), gameCam.basis()));
@@ -762,7 +763,8 @@ function update(dt) {
   }
   if (controles.aperta('mochila')) bolsa.abre('mochila');
   if (controles.aperta('fabrica')) bolsa.abre('fabrica');
-  if (controles.aperta('construir')) bolsa.abre('constroi');
+  if (controles.aperta('construir') && !(bolsa.aberta && controles.novos.has(12))) bolsa.abre('constroi'); // com a tela aberta, a seta para cima do controle anda por ela
+  else bolsa.comControle(controles, dt);
   player.noclip = view.fly;
   // na água o passo pesa: teto de velocidade pela profundidade (medido em piscina: com água no peito, metade do passo em terra)
   const agua = view.fly || player.subsolo || (player.z || 0) > RIO.z ? 0 : RIO.z - player.z, // a caverna fica abaixo do nível do rio, e ali não há água
@@ -832,7 +834,7 @@ function update(dt) {
   if (construindo) {
     if (controles.aperta('golpe')) obras.coloca();
     if (controles.aperta('gira')) obras.gira(1);
-    if (input.clicked2 || player.swimming || player.subsolo) obras.escolhe(null);
+    if (input.clicked2 || controles.aperta('volta') || player.swimming || player.subsolo) obras.escolhe(null);
   }
   const desmonta = controles.segura('desmonta') && !vida.ocupado && !semMaos() ? obras.desmonta(dt, camera, player, (id, n) => { const sobra = recebe(id, n); if (sobra) coleta.larga(id, sobra); }) : ((obras.tDesmonta = 0), null);
   bolsa.modo(obras.modo, obras.alvo.motivo, desmonta);
@@ -1003,7 +1005,7 @@ function drawOverlay() {
     if (ok) for (let i = 0; i < 3; i++) drawHeart(hctx, x - 16 + i * 16, y, 0.75, i < capy.trust);
   }
   popups.draw(hctx);
-  drawHud(hctx, sw, sh, { player, capy, hint: '', fps, showFps: true, teclas: 'E pegar e usar · Tab mochila · C fabricar · B construir' });
+  drawHud(hctx, sw, sh, { player, capy, hint: '', fps, showFps: true, teclas: MAOS.controle ? 'X pegar e usar · Start mochila · Y fabricar · ▲ construir' : 'E pegar e usar · Tab mochila · C fabricar · B construir' });
   // o que a placa está desenhando de verdade: serve para saber por que a imagem borrou
   const b = renderer.domElement, linha = (t, y, cor) => { hctx.font = '12px system-ui, sans-serif'; hctx.textAlign = 'right'; hctx.lineWidth = 3; hctx.lineJoin = 'round'; hctx.strokeStyle = 'rgba(12,10,6,0.75)'; hctx.strokeText(t, sw - 14, y); hctx.fillStyle = cor; hctx.fillText(t, sw - 14, y); };
   let y = sw < 760 ? 128 : 42; // janela estreita: embaixo do quadro de vida

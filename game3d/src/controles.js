@@ -23,8 +23,14 @@ export const LIGACOES = {
   imagem: { teclas: ['KeyG'], botoes: [] },
   itemAntes: { teclas: [], botoes: [4] },
   itemDepois: { teclas: [], botoes: [5] },
+  volta: { teclas: [], botoes: [1] }, // B: fecha a tela, sai do modo de construir
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => ['item' + n, { teclas: ['Digit' + n, 'Numpad' + n], botoes: [] }])),
 };
+
+/** Como cada tecla dos avisos se chama no controle. */
+const NO_CONTROLE = { E: 'X', Q: '◀', R: 'R3', C: 'Y', B: '▲', X: '▼', F: 'LT', M: 'Select', Tab: 'Start', Shift: 'L3', Espaço: 'A', Clique: 'RT', clique: 'RT', 'botão direito': 'LT', Esc: 'B' };
+/** Quem está jogando com o controle lê os botões dele; quem volta ao teclado, as teclas. */
+export const MAOS = { controle: false, tecla: (t) => (MAOS.controle && NO_CONTROLE[t]) || t };
 
 const MORTA = 0.18; // folga do direcional: parado, ele nunca marca zero exato
 
@@ -44,6 +50,7 @@ export class Controles {
   constructor(entrada, { mouse2 = () => true, ligacoes = LIGACOES } = {}) {
     this.e = entrada; this.mouse2 = mouse2; this.lig = ligacoes;
     this.botoes = new Set(); this.novos = new Set(); this.anda = [0, 0]; this.olha = [0, 0]; this.corrida = false;
+    if (typeof window !== 'undefined') for (const q of ['keydown', 'pointerdown']) window.addEventListener?.(q, (e) => { if (e.isTrusted !== false) MAOS.controle = false; }, true);
     this.calado = null; // conjunto das únicas ações que valem agora (tela aberta); null = todas
   }
 
@@ -59,6 +66,7 @@ export class Controles {
     // no controle a corrida fica ligada até soltar o direcional, sem precisar segurá-lo apertado
     if (this.lig.corre.botoes.some((b) => this.novos.has(b))) this.corrida = !this.corrida;
     if (!this.anda[0] && !this.anda[1]) this.corrida = false;
+    if (this.novos.size || this.anda[0] || this.anda[1] || this.olha[0] || this.olha[1]) MAOS.controle = true;
   }
 
   segura(acao) {

@@ -211,7 +211,8 @@ export class PersonMesh {
     const wArco = suave(0, 1, this.pArco);
     if (wArco > 0 && T) {
       const quer = T.mirando ? 0.13 + 0.05 * suave(0, ERGUE, T.t) + 0.22 * T.puxa : T.fase === 'solta' ? lerp(0.4, 0.5, T.t / SEGUE) : this.ondeArco;
-      this.ondeArco = quer; gesto = 'arco'; onde = quer; forca = wArco;
+      // flecha nova logo depois de um tiro: o braço volta para o começo do gesto em 0,3 s, não num quadro
+      this.ondeArco = this.pArco > 0.1 && this.ondeArco !== undefined && quer < this.ondeArco ? Math.max(quer, this.ondeArco - 1.3 * dt) : quer; gesto = 'arco'; onde = this.ondeArco; forca = wArco;
     }
     // pegar: o corpo vem de reacao.js, com a mão no que se pega
     const S = this.gesto, colhe = S && S.nome === 'coletar' ? { w: forca, ponto: S.ponto ? new THREE.Vector3(S.ponto.x, S.ponto.z, S.ponto.y).divideScalar(METRO) : new THREE.Vector3(Math.cos(this.giro) * 26 + p.x, p.z + 6, Math.sin(this.giro) * 26 + p.y).divideScalar(METRO) } : null;
@@ -235,7 +236,7 @@ export class PersonMesh {
     if (arma) this.empunha.atualiza(arma, this.armas[arma], (1 - fc) * (1 - nada) * (1 - this.passo.gesto.peso) * (p.salta && p.salta.modo === 'sobe' ? 1 - this.passo.salto.solta : 1), this.passo.corre * this.passo.anda, dt, this.passo.gesto);
     const cabo = arma ? this.passo.gesto.cabo : 0;
     if (cabo > 0.01) this.passo.seguraCabo(...this.empunha.cabo(this.armas[arma]));
-    this.passo.amacia(dt, arma, !!p.attack?.golpe?.livre);
+    this.passo.amacia(dt, arma, !!p.attack?.golpe?.livre, !!p.attack, arma !== 'arco' ? this.corpoArco.larga() : null);
     this.corpoArco.atualiza(arma === 'arco' ? wArco * (1 - nada) : 0, p.mira, T || SEM_TIRO, dt);
     const livre = p.attack?.golpe?.livre && this.passo.gesto; // mãos livres: quem fecha os dedos é o gesto
     const N = this.passo.pendura, corda = (L) => (p.escalada ? 1.25 * N.pega * (1 - 0.8 * N.solta[L]) : p.salta?.corda ? Math.max(0.2, 1.25 * (this.passo.salto.garra?.[L] ?? 0)) : 0);
