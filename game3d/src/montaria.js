@@ -139,9 +139,9 @@ export class Montaria {
     if ( c.swimming || this.naGruta()) { this.esquiva = this.quer = 0; return 0; }
     if ((this.sonda = (this.sonda || 0) - dt) <= 0) { // vinte vezes por segundo bastam
       this.sonda = 0.05;
-      // um corpo de mentira anda na frente dela: o que o segura ou o empurra para o lado vai segurar a capivara
+      // um corpo de mentira anda na frente dela: o que o segura ou o empurra para o lado vai segurar a capivara. A altura é a dela com quem monta: por baixo de tora caída ela passa sozinha, com gente no lombo não
       const livre = (o) => {
-        const a = rumo + o, x = Math.cos(a), y = Math.sin(a), e = { x: c.x, y: c.y, z: c.z, height: 62, grounded: true, swimming: false };
+        const a = rumo + o, x = Math.cos(a), y = Math.sin(a), e = { x: c.x, y: c.y, z: c.z, height: this.montado ? 108 : 62, grounded: true, swimming: false };
         for (let s = 22; s < (Math.abs(o) > 1.2 ? Math.min(longe, 110) : longe); s += 22) { // andando rente à tora basta ver o próximo corpo
           const px = e.x, py = e.y; e.x = c.x + x * s; e.y = c.y + y * s; W.resolve(e, PEITO + 3, px, py);
           const ex = e.x - c.x - x * s, ey = e.y - c.y - y * s, atras = -(ex * x + ey * y); // encostada, o primeiro passo ainda raspa de lado; o que empurra para trás é parede
