@@ -1,208 +1,84 @@
 import * as THREE from 'three';
-import { windAt, windUniforms } from './wind.js';
+import { windAt, windUniforms, WIND_GLSL } from './wind.js';
 import { makePerlin } from '../../game/src/engine/perlin.js';
-import { toon } from './toon.js';
 
-// Efeitos que o vento carrega: traços brancos estilizados no ar e a fumaça da fogueira.
-// Ambos leem o mesmo campo de vento (Perlin) que a grama e as árvores.
+// Folhas que o vento carrega (a fogueira está em fogueira.js).
+// Leem o mesmo campo de vento (Perlin) que a grama e as árvores.
 
 const noise = makePerlin(911);
-const toThree = (x, y, z) => new THREE.Vector3(x, z, y);
 
-// ---------- traços brancos do vento ----------
-const TRAILS = 22, SEG = 26;
+// ---------- folhas que o vento arranca ----------
+// Poucas com brisa, muitas no temporal. Mesmo campo de vento do capim, então vão para o mesmo lado.
+const FOLHAS = 90;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+
+/** Folha com cabo, ponta fina, borda ondulada e dobra na nervura, enrolada como folha seca. */
+function formaFolha() {
+  const N = 9, pos = [], cor = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, x = u * 2.4 - 1.2, v = Math.max(0, (u - 0.14) / 0.86); // o começo é só o cabo
+    const larg = 0.025 + 0.46 * Math.pow(Math.sin(Math.PI * Math.pow(v, 0.72)), 0.9) * (v > 0 && v < 1 ? 1 : 0);
+    const curva = 0.26 * x * x, onda = 0.05 * Math.sin(i * 2.3);
+    pos.push(x, curva + larg * 0.35 + onda, larg, x, curva, 0, x, curva + larg * 0.35 - onda, -larg);
+    const seca = 0.72 + 0.28 * Math.sin(Math.PI * v); // ponta e cabo mais queimados
+    cor.push(seca, seca, seca * 0.9, 1.18, 1.15, 0.95, seca * 0.94, seca * 0.94, seca * 0.85);
+    if (i < N) { const a = i * 3, b = a + 3; idx.push(a, a + 1, b, a + 1, b + 1, b, a + 1, a + 2, b + 1, a + 2, b + 2, b + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 
 export class WindTrails {
   constructor(scene, world) {
     this.world = world;
-    this.trails = [];
-    const nv = TRAILS * (SEG - 1) * 6;
-    this.pos = new Float32Array(nv * 3);
-    this.alpha = new Float32Array(nv);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      vertexShader: 'attribute float aAlpha; varying float vA; void main(){ vA = aAlpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(1.0, 1.0, 0.98, vA); }',
-    });
-    this.mesh = new THREE.Mesh(g, mat);
+    this.folhas = [];
+    // perto demais da câmera a folha some: solta no ar, tapava a vista
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  transformed *= smoothstep(60.0, 110.0, distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, cameraPosition));`);
+    };
+    this.mesh = new THREE.InstancedMesh(formaFolha(), mat, FOLHAS);
+    const tons = ['#5d6b2c', '#7c7a35', '#8a6a35', '#6b4a28', '#4c6230'].map((c) => new THREE.Color(c));
+    for (let i = 0; i < FOLHAS; i++) this.mesh.setColorAt(i, tons[i % tons.length]);
+    this.mesh.count = 0;
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 3;
+    this.mesh.layers.set(2); // se move depressa: desenhada depois do antisserrilhado temporal
     scene.add(this.mesh);
   }
 
-  spawn(px, py, t) {
-    const a = Math.random() * Math.PI * 2, r = 150 + Math.random() * 650;
+  spawn(px, py) {
+    const a = Math.random() * Math.PI * 2, r = 80 + Math.random() * 720;
     const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r;
-    return { x, y, z: this.world.groundZ(x, y) + 60 + Math.random() * 120, age: 0, life: 2.2 + Math.random() * 2, hist: [], seed: Math.random() * 100, t0: t };
+    return { x, y, z: this.world.groundZ(x, y) + 120 + Math.random() * 260, idade: 0, vida: 5 + Math.random() * 5, s: Math.random() * 100, t: 2.4 + Math.random() * 2.2, g: [Math.random() * 6, Math.random() * 6, Math.random() * 6] };
   }
 
   update(dt, t, px, py) {
-    const str = windUniforms.uWindStr.value;
-    const want = Math.round(TRAILS * Math.min(1, str * 0.8));
-    while (this.trails.length < want) this.trails.push(this.spawn(px, py, t));
-    let v = 0;
-    for (let k = this.trails.length - 1; k >= 0; k--) {
-      const tr = this.trails[k];
-      tr.age += dt;
-      if (tr.age > tr.life || Math.hypot(tr.x - px, tr.y - py) > 1100) { this.trails.splice(k, 1); continue; }
-      // segue o vento + volteios de ruído (dá o caracol estilizado)
-      const [wx, wy] = windAt(tr.x, tr.y, t);
-      const curl = noise.noise(tr.seed + tr.age * 1.3, 2.7) * 2.2;
-      const sp = 190;
-      const dx = wx * Math.cos(curl) - wy * Math.sin(curl), dy = wx * Math.sin(curl) + wy * Math.cos(curl);
-      tr.x += dx * sp * dt;
-      tr.y += dy * sp * dt;
-      tr.z += Math.sin(tr.age * 4 + tr.seed) * 14 * dt;
-      tr.hist.unshift([tr.x, tr.y, tr.z]);
-      if (tr.hist.length > SEG) tr.hist.pop();
-    }
-    for (const tr of this.trails) {
-      const h = tr.hist;
-      const life = Math.min(1, tr.age / 0.4, (tr.life - tr.age) / 0.6);
-      for (let s = 0; s < h.length - 1 && s < SEG - 1; s++) {
-        const a = h[s], b = h[s + 1];
-        let ux = b[0] - a[0], uy = b[1] - a[1];
-        const l = Math.hypot(ux, uy) || 1;
-        // fita horizontal, mais grossa no meio
-        const w = 1.1 * Math.sin(Math.PI * (s / (SEG - 1)));
-        const nx = (-uy / l) * w, ny = (ux / l) * w;
-        const al = life * 0.16 * Math.sin(Math.PI * (s / (SEG - 1)));
-        const quad = [[a, 1], [b, 1], [b, -1], [a, 1], [b, -1], [a, -1]];
-        for (const [q, side] of quad) {
-          this.pos[v * 3] = q[0] + nx * side;
-          this.pos[v * 3 + 1] = q[2];
-          this.pos[v * 3 + 2] = q[1] + ny * side;
-          this.alpha[v] = al;
-          v++;
-        }
-      }
-    }
-    const g = this.mesh.geometry;
-    g.setDrawRange(0, v);
-    g.attributes.position.needsUpdate = true;
-    g.attributes.aAlpha.needsUpdate = true;
-  }
-}
-
-// ---------- fogueira com fumaça ----------
-const PUFFS = 46;
-
-function puffTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)');
-  gr.addColorStop(0.55, 'rgba(255,255,255,0.55)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
-
-export class Campfire {
-  constructor(scene, world, x, y) {
-    this.world = world;
-    this.x = x;
-    this.y = y;
-    const z = world.groundZ(x, y);
-    this.z = z;
-    this.group = new THREE.Group();
-    this.group.position.copy(toThree(x, y, z));
-    // pedras em volta e lenha cruzada
-    const stone = toon('#8a8470'), wood = toon('#6b4a2e');
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(7, 0), stone);
-      m.position.set(Math.cos(a) * 22, 3, Math.sin(a) * 22);
-      m.scale.set(1, 0.7, 1);
-      m.castShadow = true;
-      this.group.add(m);
-    }
-    for (let k = 0; k < 4; k++) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 34, 6), wood);
-      m.rotation.set(0.9, (k / 4) * Math.PI * 2, 0);
-      m.position.set(0, 9, 0);
-      this.group.add(m);
-    }
-    // chamas: cones que tremulam
-    this.flames = ['#f29a4b', '#e3743b', '#f7dc9a'].map((c, k) => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(9 - k * 2.5, 30 - k * 6, 7), new THREE.MeshBasicMaterial({ color: c }));
-      m.position.y = 18 - k * 2;
-      this.group.add(m);
-      return m;
-    });
-    this.light = new THREE.PointLight('#ffb070', 2.2, 420, 1.6);
-    this.light.position.set(0, 40, 0);
-    this.group.add(this.light);
-    scene.add(this.group);
-    // fumaça: pontos com textura macia, um só desenho
-    this.puffs = [];
-    this.ppos = new Float32Array(PUFFS * 3);
-    this.psize = new Float32Array(PUFFS);
-    this.palpha = new Float32Array(PUFFS);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.ppos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aSize', new THREE.BufferAttribute(this.psize, 1).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aAlpha', new THREE.BufferAttribute(this.palpha, 1).setUsage(THREE.DynamicDrawUsage));
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uTex: { value: puffTexture() }, uScale: { value: 600 } },
-      vertexShader: 'attribute float aSize; attribute float aAlpha; uniform float uScale; varying float vA; void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform sampler2D uTex; varying float vA; void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vec3(0.82, 0.83, 0.8), t.a * vA); }',
-    });
-    this.smoke = new THREE.Points(g, mat);
-    this.smoke.frustumCulled = false;
-    this.smoke.renderOrder = 2;
-    scene.add(this.smoke);
-    this.acc = 0;
-  }
-
-  update(dt, t, camera, sh) {
-    // chama tremulando (ruído) e luz acompanhando
-    this.flames.forEach((m, k) => {
-      const n = noise.noise(t * 6 + k * 3, 1.3);
-      m.scale.set(1 + n * 0.15, 1 + n * 0.35, 1 + n * 0.15);
-      const [wx, wy] = windAt(this.x, this.y, t);
-      m.rotation.set(wy * 0.25, 0, -wx * 0.25); // chama deita no vento
-    });
-    this.light.intensity = 2 + noise.noise(t * 9, 4.2) * 0.6;
-    this.smoke.material.uniforms.uScale.value = sh / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    // emite e move a fumaça: sobe, cresce, esmaece e é levada pelo vento
-    this.acc += dt;
-    while (this.acc > 0.11 && this.puffs.length < PUFFS) {
-      this.acc -= 0.11;
-      this.puffs.push({ x: this.x + (Math.random() - 0.5) * 8, y: this.y + (Math.random() - 0.5) * 8, z: this.z + 30, age: 0, life: 4 + Math.random() * 2, s: Math.random() * 10 });
-    }
+    const forca = windUniforms.uWindStr.value;
+    const quer = Math.round(FOLHAS * THREE.MathUtils.clamp((forca - 0.35) / 1.5, 0, 1));
+    if (this.folhas.length < quer && Math.random() < dt * 30) this.folhas.push(this.spawn(px, py));
     let n = 0;
-    for (let k = this.puffs.length - 1; k >= 0; k--) {
-      const p = this.puffs[k];
-      p.age += dt;
-      if (p.age > p.life) { this.puffs.splice(k, 1); continue; }
-      const [wx, wy] = windAt(p.x, p.y, t);
-      const turb = noise.noise(p.s + p.age * 0.8, t * 0.3);
-      const push = Math.min(1, p.age / 1.2); // perto da chama sobe reto, depois o vento leva
-      p.x += (wx * 110 * push + turb * 18) * dt;
-      p.y += (wy * 110 * push + noise.noise(p.s + 5, p.age) * 18) * dt;
-      p.z += (55 - 18 * push) * dt;
+    for (let k = this.folhas.length - 1; k >= 0; k--) {
+      const f = this.folhas[k], chao = this.world.groundZ(f.x, f.y) + 1.5;
+      f.idade += dt;
+      if (f.idade > f.vida || Math.hypot(f.x - px, f.y - py) > 1100) { this.folhas.splice(k, 1); continue; }
+      const [wx, wy] = windAt(f.x, f.y, t), solta = f.z > chao ? 1 : 0.12;
+      const v = noise.noise(f.s, f.idade * 1.1), u = noise.noise(f.s + 9, f.idade * 1.4);
+      f.x += (wx * 210 + v * 60) * solta * dt;
+      f.y += (wy * 210 + u * 60) * solta * dt;
+      f.z = Math.max(chao, f.z + (-42 + 75 * noise.noise(f.s + 4, f.idade * 0.9) * Math.min(1.6, forca)) * dt);
+      for (let i = 0; i < 3; i++) f.g[i] += (2 + i + forca * 2.2) * solta * dt;
+      const cresce = Math.min(1, f.idade * 3, (f.vida - f.idade) * 2);
+      _m.compose(_p.set(f.x, f.z, f.y), _q.setFromEuler(_e.set(f.g[0], f.g[1], f.g[2])), _s.setScalar(f.t * cresce));
+      this.mesh.setMatrixAt(n++, _m);
     }
-    for (const p of this.puffs) {
-      const k = p.age / p.life;
-      this.ppos[n * 3] = p.x;
-      this.ppos[n * 3 + 1] = p.z;
-      this.ppos[n * 3 + 2] = p.y;
-      this.psize[n] = 18 + k * 90;
-      this.palpha[n] = Math.min(1, p.age / 0.4) * (1 - k) * 0.3;
-      n++;
-    }
-    const g = this.smoke.geometry;
-    g.setDrawRange(0, n);
-    for (const a of ['position', 'aSize', 'aAlpha']) g.attributes[a].needsUpdate = true;
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+
+export { Campfire } from './fogueira.js';

@@ -4,3 +4,4 @@ test-results/
 *.log
 game3d/www/main.js
 game3d/dist/
+__pycache__/

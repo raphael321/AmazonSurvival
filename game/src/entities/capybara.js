@@ -72,7 +72,7 @@ export class Capybara {
   update(dt, world, player) {
     this.time += dt;
     const dx = player.x - this.x, dy = player.y - this.y;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.hypot(dx, dy), P = this.porte || 1; // quem é maior segue mais de longe
 
     if (!this.tamed && player.running && dist < 170 && this.state !== 'flee') this.scare(player.x, player.y);
 
@@ -81,7 +81,7 @@ export class Capybara {
     switch (this.state) {
       case 'idle':
         wantGraze = 1;
-        if (this.tamed && dist > 110) this.state = 'follow';
+        if (this.tamed && dist > 110 * P) this.state = 'follow';
         else if (this.timer <= 0) {
           if (this.tamed) { this.timer = 2; break; }
           for (let i = 0; i < 10; i++) {
@@ -91,6 +91,9 @@ export class Capybara {
           }
           this.timer = 2 + this.r() * 3;
         }
+        break;
+      case 'atenta': // parada, esperando alguém chegar perto (a fruta, quem vai montar)
+        if (this.timer <= 0) { this.state = 'idle'; this.timer = 1; }
         break;
       case 'wander': {
         const ex = this.target[0] - this.x, ey = this.target[1] - this.y, d = Math.hypot(ex, ey);
@@ -112,9 +115,9 @@ export class Capybara {
         break;
       case 'follow': {
         // segue atrás do jogador, sem colar
-        const back = [player.x - Math.cos(player.angle) * 55, player.y - Math.sin(player.angle) * 55];
+        const back = [player.x - Math.cos(player.angle) * 55 * P, player.y - Math.sin(player.angle) * 55 * P];
         const ex = back[0] - this.x, ey = back[1] - this.y, d = Math.hypot(ex, ey);
-        if (dist < 75 && Math.hypot(player.vx, player.vy) < 10) { this.state = 'idle'; this.timer = 1; break; }
+        if (dist < 75 * P && Math.hypot(player.vx, player.vy) < 10) { this.state = 'idle'; this.timer = 1; break; }
         const sp = Math.min(Math.max(player.running ? 240 : 125, d * 1.5), d * 4);
         tvx = (ex / (d || 1)) * sp;
         tvy = (ey / (d || 1)) * sp;
@@ -129,7 +132,7 @@ export class Capybara {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     const bx = this.x, by = this.y;
-    world.resolve(this, 20, px, py);
+    world.resolve(this, 16, px, py); // com 20 ela entalava entre os postes do meio da ponte
     if (world.stepZ) this.z = world.stepZ(this, dt);
     else this.z += (world.groundZ(this.x, this.y) - this.z) * (1 - Math.exp(-dt * 12));
     // se bateu em algo ao vagar, desiste do alvo
@@ -139,7 +142,7 @@ export class Capybara {
     if (this.state === 'eat') {
       // continua virada para quem deu a fruta
     } else if (speed > 6) this.angle = angleLerp(this.angle, Math.atan2(this.vy, this.vx), 1 - Math.exp(-dt * 7));
-    else if (this.tamed || dist < 140) this.angle = angleLerp(this.angle, Math.atan2(dy, dx), 1 - Math.exp(-dt * 2));
+    else if (!this.naoVira && (this.tamed || dist < 140)) this.angle = angleLerp(this.angle, Math.atan2(dy, dx), 1 - Math.exp(-dt * 2));
 
     if (speed > 15 || this.state === 'eat') wantGraze = 0;
     this.graze = lerp(this.graze, wantGraze, 1 - Math.exp(-dt * 2.5));

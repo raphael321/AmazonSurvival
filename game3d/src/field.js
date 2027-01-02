@@ -1,5 +1,6 @@
 import { Gen, T, HL, BLOCK, DEFAULTS } from '../../game/src/world/gen.js';
 import { Amazonia, smooth } from './amazonia.js';
+import { RIO } from './nivel.js';
 
 // Campo de altura e ambientes do mundo 3D. O relevo e os rios vêm de amazonia.js (geografia
 // da várzea amazônica); do gerador 2D ficam só as manchas de clareira.
@@ -32,17 +33,33 @@ export const DEFAULTS3D = {
   blackWater: 0.5, // fração das bacias de água preta/clara; o resto é barrenta (tipo Solimões)
 };
 
+// sobe o chão até a.h em volta do trecho de a para b, com rampa longa: vira um terraço baixo, não um degrau
+function levanta(a, x, y, h) {
+  const ex = a.bx - a.ax, ey = a.by - a.ay, t = Math.max(0, Math.min(1, ((x - a.ax) * ex + (y - a.ay) * ey) / (ex * ex + ey * ey))), d = Math.hypot(x - a.ax - ex * t, y - a.ay - ey * t);
+  if (d > a.some || h > a.h) return h;
+  const k = smooth(a.some, a.r, d) * smooth(-9, 3, h); // o igarapé ao lado fica onde está
+  return h + Math.max(0, a.h + (h - 13) * 0.5 - h) * k;
+}
+
 export class Field {
   constructor(params) {
     this.p = { ...DEFAULTS3D, ...params };
     this.gen = new Gen(this.p);
     this.amz = new Amazonia(this.p);
+    this.alto = null; // chão que a cheia não alcança, em volta da boca da caverna: { ax, ay, bx, by, r, some, h }
+    this.trilha = null; // trilha de barro e poças perto do início (trilha.js)
   }
 
   // altura em unidades do jogo (negativa = abaixo d'água)
   H(x, y) {
-    return this.amz.at(x, y).h;
+    const t = this.trilha, a = this.alto;
+    let h = this.amz.at(x, y).h;
+    if (a !== null && Math.abs(x - a.ax) < 900 && Math.abs(y - a.ay) < 900) h = levanta(a, x, y, h);
+    return t === null || x < t.x0 || x >= t.x1 || y < t.y0 || y >= t.y1 ? h : t.altura(x, y, h);
   }
+
+  /** Altura do chão contada a partir da água de agora: negativa = debaixo d'água, quanto. */
+  A(x, y) { return this.H(x, y) - RIO.z; }
 
   slope(x, y) {
     const d = 12;
@@ -62,7 +79,7 @@ export class Field {
 
   // tudo o que o chão precisa por vértice: altura, pesos das texturas e cor (o resto é folhiço)
   ground(x, y, slope, out) {
-    const o = this.amz.at(x, y), { h, e0, d1, w1, bar, terra, serra } = o;
+    const o = this.amz.at(x, y), { e0, d1, w1, bar, terra, serra } = o, h = this.alto === null ? o.h : Math.max(o.h, levanta(this.alto, x, y, o.h));
     const mata = this.gen.forestAt(x / T, y / T) > this.gen.forestTh, baixio = terra > 0.5 ? smooth(130 + w1 * 3, 60 + w1 * 3, d1) * smooth(80, 50, h) : 0;
     const areia = smooth(0.12, 0.34, bar) * smooth(250, 170, e0) * smooth(44, 26, h);
     const rocha = Math.max(serra > 0.2 ? smooth(this.rockH - 40, this.rockH + 60, h) : 0, smooth(0.85, 1.15, slope) * (0.35 + 0.65 * Math.min(1, serra * 3)));
@@ -75,6 +92,16 @@ export class Field {
     out.rocha = rocha;
     out.laterita = barranco * smooth(14, 40, h); // barranco de laterita: terra vermelha exposta
     out.sombra = (mata || terra < 0.5) && h > 2 ? (1 - areia) * (1 - baixio * 0.7) * (1 - rocha) : 0;
+    // trilha: barro batido no meio, folhas invadindo as bordas
+    const b = this.trilha === null ? 0 : this.trilha.peso(x, y);
+    if (b > 0) {
+      out.capim *= 1 - b;
+      out.areia *= 1 - 0.75 * b;
+      out.rocha *= 1 - b;
+      out.lama += (1 - 0.35 * out.areia - out.lama) * b;
+      out.laterita *= 1 - 0.6 * b;
+      out.sombra *= 1 - 0.45 * b;
+    }
     return out;
   }
 
@@ -86,7 +113,7 @@ export class Field {
 
   // correnteza: direção (unitária) e força 0..1
   flow(x, y) {
-    const o = this.amz.at(x, y), l = Math.hypot(o.tx, o.ty) || 1, k = o.e0 < 60 ? 1 : o.d1 < 40 ? 0.7 : 0.05;
+    const o = this.amz.at(x, y), l = Math.hypot(o.tx, o.ty) || 1, k = o.e0 < 60 ? 1 : Math.max(o.d1 < 40 ? 0.7 : 0.05, smooth(260, 60, o.e0)); // na mata alagada a água quase não corre
     return [(o.tx / l) * k, (o.ty / l) * k];
   }
 

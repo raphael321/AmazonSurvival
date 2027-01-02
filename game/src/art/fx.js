@@ -34,9 +34,19 @@ export class Popups {
     this.items = this.items.filter((p) => p.t < p.life);
   }
   draw(ctx) {
+    const postos = []; // recado novo em cima de um que ainda está na tela fica embaixo dele, nunca por cima
     for (const p of this.items) {
       const k = p.t / p.life;
-      const y = p.y - 26 * Math.sqrt(k);
+      let y = p.y - 26 * Math.sqrt(k);
+      if (p.text) {
+        ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+        p.meia ??= ctx.measureText(p.text).width / 2;
+        const livre = y;
+        for (const o of postos) if (Math.abs(o.x - p.x) < o.meia + p.meia + 6 && Math.abs(o.y - y) < 17) y = o.y + 17;
+        p.desce = Math.max(y - livre, (p.desce || 0) * 0.85); // some o de cima: sobe devagar para o lugar
+        y = livre + p.desce;
+        postos.push({ x: p.x, y, meia: p.meia });
+      }
       ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       if (p.heart) drawHeart(ctx, p.x, y, 1.4 + Math.sin(Math.min(1, k * 4) * Math.PI) * 0.4);
       if (p.text) {

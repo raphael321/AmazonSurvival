@@ -1,26 +1,28 @@
+import { VISTA } from './vista.js';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { toonRamp, INK_MATERIAL } from './toon.js';
-import { terrainHole, terrainHoleB } from './terrain3d.js';
-import { inflate } from './assets.js';
+import { bocaPedra, rochaViva } from './pedras.js';
+import { material } from './flora.js';
+import { Gruta, sm, sorte, ruido } from './gruta.js';
+import { LUZ, facho, ligaVolume, rochaGruta } from './rochagruta.js';
+import { Minerios, escolheVeios, veioEm } from './minerio.js';
+import { corte, terrainHole, terrainHoleB } from './terrain3d.js';
+import { CHEIA } from './nivel.js';
 
-// Caverna "híbrida": a boca (modelo da Tripo) fica no chão; o terreno ganha um buraco embaixo
-// dela e um túnel gerado por código desce por baixo do morro até um salão. Sem tela de
-// carregamento: entra andando. Dentro, a física e a câmera usam a malha da caverna (o terreno
-// lá em cima vira teto), a luz do sol some e uma tocha ilumina.
+// Caverna "híbrida": a boca (pedras.js) fica no chão; o terreno ganha um buraco embaixo dela e um túnel desce por baixo
+// do morro até um salão com galerias (forma em gruta.js, minérios em minerio.js). Sem tela de carregamento: entra andando.
+// Dentro, a física e a câmera usam a malha da caverna (o terreno lá em cima vira teto), a luz do sol some e uma tocha ilumina.
 // Coordenadas do jogo: x leste, y sul, z cima; three = (x, z, y).
-
-const T3 = (x, y, z) => new THREE.Vector3(x, z, y);
 
 function hash(x, y) {
   const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
   return s - Math.floor(s);
 }
-function vnoise(x, y) {
-  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j;
-  const u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
-  return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
-}
+
+const uBoca = VISTA.uBoca; // posição da boca e para onde ela olha
+// arenito: bege, ocre, rosado e a faixa escura de ferro; e a areia do piso (linear)
+const TONS = [[0.56, 0.43, 0.29], [0.50, 0.34, 0.20], [0.47, 0.30, 0.215], [0.60, 0.49, 0.36], [0.30, 0.18, 0.12], [0.53, 0.40, 0.27]], AREIA = [0.36, 0.265, 0.17];
+const FUNDO = new THREE.Color('#2b2620');
 
 export class Cave {
   constructor(scene, world) {
@@ -32,6 +34,7 @@ export class Cave {
 
   // ponto plano em terra, perto do início, com o morro subindo atrás (o túnel fica enterrado)
   find(sx, sy) {
+    this.world.field.alto = null; // procura no relevo de origem, sem o terraço da caverna de antes
     const f = this.world.field;
     let best = null;
     for (let r = 500; r <= 2600; r += 150)
@@ -51,9 +54,16 @@ export class Cave {
     return best;
   }
 
+  /** De onde a onde a entrada rasga o chão. */
+  trecho({ x, y, front: [fx, fy] }) { const p = (d) => [x + fx * d, y + fy * d], [ax, ay] = p(this.size * 0.28), [bx, by] = p(-this.size * 0.4); return { ax, ay, bx, by }; }
+
   build(site, models) {
     const f = this.world.field, S = this.size;
     this.site = site;
+    // a boca é uma descida para baixo do nível do rio: fica num terraço que a cheia não alcança
+    f.alto = null; const antes = f.H(site.x, site.y), x0 = site.x + site.front[0] * this.size * 0.34, y0 = site.y + site.front[1] * this.size * 0.34, piso0 = Math.min(antes, f.H(x0, y0));
+    f.alto = { ...this.trecho(site), r: 175, some: 430, h: CHEIA + 13 };
+    site.h = f.H(site.x, site.y);
     const [fx, fy] = site.front, inx = -fx, iny = -fy;
     const mx = site.x, my = site.y, h0 = site.h;
     // ---- caminho do túnel: entra pela boca descendo forte, faz curva e chega ao salão ----
@@ -64,11 +74,12 @@ export class Cave {
     let x = mx + fx * S * 0.34, y = my + fy * S * 0.34, dir = Math.atan2(iny, inx);
     // o piso do túnel começa na altura do chão em frente ao arco (o terreno pode descer ali)
     let floor = Math.min(h0, f.H(x, y));
+    const mais = (floor - piso0) / 640; // o que a boca subiu a primeira descida devolve: dali para dentro a caverna é a mesma
     this.mouthZ = floor - 6;
     const turn = (hash(mx, my) < 0.5 ? 1 : -1) * 0.0011;
     for (let s = 0; s <= 1700; s += 40) {
       // boca no nível do chão; depois desce (0,5 dentro do morro, 0,3 adiante)
-      const desc = s < 60 ? 0 : s < 700 ? 0.5 : 0.3;
+      const desc = s < 60 ? 0 : s < 700 ? 0.5 + mais : 0.3;
       if (s > 0) {
         floor -= 40 * desc;
         if (s > 700) dir += turn * 40;
@@ -76,7 +87,8 @@ export class Cave {
         y += Math.sin(dir) * 40;
       }
       // fundo o bastante: o teto do túnel nunca sai na superfície
-      if (s > 400) floor = Math.min(floor, f.H(x, y) - R * 2.2 - 50);
+      // (desce aos poucos: um degrau aqui prendia quem voltava)
+      if (s > 280) floor = Math.max(Math.min(floor, f.H(x, y) - R * 2.2 - 50), path[path.length - 1].floor - 29);
       if (path.length) floor = Math.min(floor, path[path.length - 1].floor);
       path.push({ x, y, floor, dir });
     }
@@ -96,78 +108,24 @@ export class Cave {
     this.path = path;
     this.hall = { x: hc[0], y: hc[1], floor: hallFloor, r: HR, h: HH };
 
-    // ---- malha: túnel (anéis com piso achatado) + salão (elipsoide com abertura) ----
-    const pos = [], col = [], idx = [];
-    const SEG = 20;
-    const rock = new THREE.Color('#5d554a'), rockDark = new THREE.Color('#3b352d'), mud = new THREE.Color('#4a3d2c'), c = new THREE.Color();
-    const pushV = (X, Y, Z, floorish, n) => {
-      pos.push(X, Z, Y); // three
-      c.copy(floorish ? mud : rockDark).lerp(rock, n);
-      col.push(c.r, c.g, c.b);
-    };
-    path.forEach((p, i) => {
-      const sx = -Math.sin(p.dir), sy = Math.cos(p.dir);
-      for (let k = 0; k < SEG; k++) {
-        const a = (k / SEG) * Math.PI * 2, n = vnoise(i * 0.35, k * 0.6);
-        const rw = R * (0.9 + 0.3 * n), rh = R * (0.95 + 0.25 * vnoise(i * 0.3 + 7, k * 0.5));
-        let up = Math.sin(a) * rh;
-        const floorish = up < -0.5 * rh;
-        if (floorish) up = -0.5 * rh; // piso plano para andar
-        const cz = p.floor + 0.5 * rh;
-        pushV(p.x + sx * Math.cos(a) * rw, p.y + sy * Math.cos(a) * rw, cz + up, floorish, n);
-      }
-    });
-    const hcx = path[path.length - 1].x + Math.cos(path[path.length - 1].dir) * HR0 * 0.85, hcy = path[path.length - 1].y + Math.sin(path[path.length - 1].dir) * HR0 * 0.85;
-    for (let i = 0; i < path.length - 1; i++)
-      for (let k = 0; k < SEG; k++) {
-        const a = i * SEG + k, b = i * SEG + ((k + 1) % SEG), c2 = (i + 1) * SEG + k, d = (i + 1) * SEG + ((k + 1) % SEG);
-        // anel que já entrou no salão vira "parede solta" lá dentro: fica de fora
-        const cx = (pos[a * 3] + pos[d * 3]) / 2, cy = (pos[a * 3 + 2] + pos[d * 3 + 2]) / 2;
-        if (Math.hypot(cx - hcx, cy - hcy) < HR0 * 0.62) continue;
-        idx.push(a, c2, b, b, c2, d);
-      }
-    // salão: esfera achatada com ruído; piso plano; abertura onde o túnel chega
-    const base = pos.length / 3, NU = 40, NV = 22;
-    const tunnelEnd = path[path.length - 3]; // onde o túnel cruza a parede do salão
-    const hallVerts = [];
-    for (let v = 0; v <= NV; v++)
-      for (let u = 0; u <= NU; u++) {
-        const th = (u / NU) * Math.PI * 2, ph = (v / NV) * Math.PI - Math.PI / 2;
-        const n = vnoise(u * 0.4, v * 0.5) * 0.18 + vnoise(u * 1.3, v * 1.6) * 0.08;
-        let X = hc[0] + Math.cos(th) * Math.cos(ph) * HR * (0.85 + n), Y = hc[1] + Math.sin(th) * Math.cos(ph) * HR * (0.85 + n);
-        let Z = Math.sin(ph) * HH * (0.9 + n * 0.8);
-        const floorish = Z < -0.55 * HH;
-        if (floorish) Z = -0.55 * HH;
-        Z += hallFloor + 0.55 * HH;
-        hallVerts.push([X, Y, Z]);
-        pushV(X, Y, Z, floorish, n * 2);
-      }
-    for (let v = 0; v < NV; v++)
-      for (let u = 0; u < NU; u++) {
-        const a = base + v * (NU + 1) + u, b = a + 1, c2 = a + NU + 1, d = c2 + 1;
-        // abertura: tira as faces perto da boca do túnel
-        const q = hallVerts[v * (NU + 1) + u];
-        // (só parede: o piso do salão continua inteiro)
-        if (q[2] > hallFloor + 2 && Math.hypot(q[0] - tunnelEnd.x, q[1] - tunnelEnd.y, q[2] - (tunnelEnd.floor + R * 0.5)) < R * 0.92) continue;
-        idx.push(a, b, c2, b, d, c2);
-      }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
-    this.mesh = new THREE.Mesh(geo, mat);
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = true;
-    this.scene.add(this.mesh);
-    this.bvh = new MeshBVH(geo);
-    this.body = { model: { geometry: geo }, bvh: this.bvh, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), s: 1, cave: true };
+    // ---- malha única: túnel, salão, galerias, blocos e nichos de minério ----
+    const G = (this.gruta = new Gruta(path, this.hall, R, (a, b) => f.H(a, b)));
+    this.raio = R;
+    const veios = escolheVeios(G);
+    G.calca();
+    this.volume = G.malha(12);
+    this.veste(this.volume, veios);
+    this.minerios = new Minerios(this.scene, this, veios);
+    // claridade que cai da chaminé: uma luz só, sempre ligada (número de luzes não muda durante o jogo)
+    const { a, b } = G.chamine;
+    LUZ.uCham.value.set((a[0] + b[0]) / 2, a[2] - 10, (a[1] + b[1]) / 2, b[2]);
+    this.claro = new THREE.PointLight('#cfe0ea', 0, 1100, 1.1); this.claro.position.set(a[0] * 0.7 + b[0] * 0.3, a[2] + 45, a[1] * 0.7 + b[1] * 0.3); this.scene.add(this.claro);
+    const d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], t = (a[2] - this.hall.floor) / -d[2];
+    this.facho = facho(new THREE.Vector3(a[0] - d[0] * 0.25, a[2] - d[2] * 0.25, a[1] - d[1] * 0.25), new THREE.Vector3(a[0] + d[0] * t * 0.6, this.hall.floor, a[1] + d[1] * t * 0.6), 52, 92); this.fundo.add(this.facho);
 
-    // ---- enfeites: estalactites, estalagmites e cristais que brilham ----
-    this.decorate();
     // ---- boca: modelo da Tripo, de frente para o início ----
     this.mouth = { x: mx, y: my, z: this.mouthZ, rot: Math.atan2(fx, fy) };
+    uBoca.value.set(mx, my, fx, fy); VISTA.uBocaAlto.value = this.mouthZ + 260;
     const p0 = path[0];
     let pB = path[path.length - 1];
     for (const q of path) if (q.floor + R * 1.9 < f.H(q.x, q.y) - 20) { pB = q; break; }
@@ -177,6 +135,7 @@ export class Cave {
     this.holeR = R * 1.08;
     terrainHole.value.set(this.holeA[0], this.holeA[1], this.holeR);
     terrainHoleB.value.set(this.holeB[0], this.holeB[1]);
+    corte.em = (x, y) => this.corteEm(x, y, 2); // o desenho para um dedo atrás da parede: senão sobra um fio de chão à vista
     if (models) this.setModels(models);
     // tocha do jogador (acende dentro)
     this.torch = new THREE.PointLight('#ffb35a', 0, 1400, 1.1);
@@ -186,76 +145,72 @@ export class Cave {
   }
 
   setModels(models) {
-    const m = models.boca_caverna;
-    if (!m || this.mouthMesh || !this.mouth) return;
-    const k = this.size / m.size.x;
-    const g = new THREE.Group();
-    const mesh = new THREE.Mesh(m.geometry, m.material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    g.add(mesh, new THREE.Mesh(inflate(m.geometry, 1.6 / k), INK_MATERIAL));
+    if (this.mouthMesh || !this.mouth) return;
+    const { rocha, caule, folha } = bocaPedra(), g = new THREE.Group();
+    const mesh = new THREE.Mesh(rocha, rochaViva()); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+    for (const [geo, nome] of [[caule, 'casca_rugosa'], [folha, 'folhagem']]) { const v = new THREE.Mesh(geo, material(nome)); v.scale.setScalar(48); v.receiveShadow = true; g.add(v); }
     g.position.set(this.mouth.x, this.mouth.z, this.mouth.y);
     g.rotation.y = this.mouth.rot;
-    g.scale.setScalar(k);
     g.updateMatrixWorld(true);
     this.scene.add(g);
     this.mouthMesh = g;
     // paredes da boca também colidem (forma real)
     const mm = g.matrixWorld.clone();
-    this.mouthBody = { model: m, bvh: new MeshBVH(m.geometry), m: mm, inv: mm.clone().invert(), s: k };
+    this.mouthBody = { model: { geometry: rocha }, bvh: new MeshBVH(rocha), m: mm, inv: mm.clone().invert(), s: 1 };
+    rocha.computeBoundingSphere(); this.mouthBody.raio = rocha.boundingSphere.center.length() + rocha.boundingSphere.radius;
   }
 
-  decorate() {
-    const { x, y, floor, r, h } = this.hall;
-    const cone = new THREE.ConeGeometry(1, 1, 7);
-    const stoneMat = new THREE.MeshToonMaterial({ color: '#6a6052', gradientMap: toonRamp() });
-    const crystalMat = new THREE.MeshBasicMaterial({ color: '#7fe3ff' });
-    const crystal2 = new THREE.MeshBasicMaterial({ color: '#c79bff' });
-    const g = new THREE.Group();
-    const ceilAt = (px, py) => floor + 0.55 * h + h * 0.85 * Math.sqrt(Math.max(0, 1 - ((px - x) ** 2 + (py - y) ** 2) / (r * r * 0.7)));
-    for (let i = 0; i < 46; i++) {
-      const a = hash(i, 3) * 6.28, d = Math.sqrt(hash(i, 5)) * r * 0.7, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
-      const len = 40 + hash(i, 9) * 90, w = 10 + hash(i, 11) * 14;
-      const down = new THREE.Mesh(cone, stoneMat);
-      down.scale.set(w, len, w);
-      down.rotation.x = Math.PI;
-      down.position.copy(T3(px, py, ceilAt(px, py) - len / 2 + 10));
-      g.add(down);
-      if (i % 2 === 0) {
-        const up = new THREE.Mesh(cone, stoneMat);
-        up.scale.set(w * 1.2, len * 0.7, w * 1.2);
-        up.position.copy(T3(px + 30, py - 20, floor + len * 0.35 - 4));
-        g.add(up);
-      }
+  /** Cor, oclusão, umidade e minério em cada ponto; pedaços de malha que saem da vista sozinhos; e a malha de colisão. */
+  veste({ pos, idx, volume }, veios) {
+    const G = this.gruta, tex = ligaVolume(volume), n = pos.length / 3, P = new Float32Array(n * 3), cor = new Float32Array(n * 3), aG = new Float32Array(n * 3), aV = new Float32Array(n * 4), v4 = [0, 0, 0, 0];
+    for (let i = 0; i < n; i++) { P[i * 3] = pos[i * 3]; P[i * 3 + 1] = pos[i * 3 + 2]; P[i * 3 + 2] = pos[i * 3 + 1]; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+    const N = g.attributes.normal, { dados, lados: [lx, ly, lz], min, passo, teto } = volume;
+    const ar = (x, y, z) => { // distância até a parede, da mesma textura que a luz usa
+      const a = Math.max(0, Math.min(lx - 1.001, (x - min[0]) / passo)), b = Math.max(0, Math.min(ly - 1.001, (y - min[1]) / passo)), c = Math.max(0, Math.min(lz - 1.001, (z - min[2]) / passo)), i = a | 0, j = b | 0, k = c | 0, q = i + lx * (j + ly * k), u = a - i, v = b - j, w = c - k, l = (p) => dados[p] * (1 - u) + dados[p + 1] * u;
+      return (((l(q) * (1 - v) + l(q + lx) * v) * (1 - w) + (l(q + lx * ly) * (1 - v) + l(q + lx * ly + lx) * v) * w) / 255 - 0.5) * 2 * teto;
+    };
+    for (let i = 0; i < n; i++) {
+      const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], a = N.getX(i), b = N.getZ(i), c = N.getY(i);
+      let o = 0; for (const [d, p] of [[22, 0.4], [44, 0.35], [62, 0.25]]) o += p * Math.max(0, Math.min(1, ar(x + a * d, y + b * d, z + c * d) / (d * 0.8)));
+      const camada = Math.floor((z + 34 * (ruido(x / 260, y / 260, G.semente + 3) - 0.5)) / 31), t = TONS[Math.floor(sorte(camada, 77) * TONS.length)], k = 0.82 + 0.36 * ruido(x / 60, y / 60, z / 18);
+      let piso = 0, agua = 0; if (c > 0.72) { G.d(x, y, z + 2); piso = sm(0.72, 0.93, c) * sm(30, 6, Math.abs(z - G.chaoEm)); agua = G.agua; }
+      for (let e = 0; e < 3; e++) cor[i * 3 + e] = (t[e] * k) * (1 - piso) + AREIA[e] * (0.8 + 0.4 * ruido(x / 45, y / 45, 9)) * piso;
+      aG[i * 3] = 0.12 + 0.88 * o; aG[i * 3 + 1] = piso * 0.6 * sm(-7, 0, agua); aG[i * 3 + 2] = piso * sm(-1.2, 0.8, agua);
+      veioEm(veios, x, y, z, v4); aV.set(v4, i * 4);
     }
-    // aglomerados de cristal com luz própria (ajudam a enxergar o salão)
-    this.crystals = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * 6.28 + 0.4, d = r * (0.45 + hash(i, 21) * 0.2), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
-      for (let k = 0; k < 5; k++) {
-        const m = new THREE.Mesh(cone, i % 2 ? crystal2 : crystalMat);
-        const s = 8 + hash(i, k) * 10;
-        m.scale.set(s, s * 4, s);
-        m.position.copy(T3(px + (hash(k, i) - 0.5) * 40, py + (hash(i + 5, k) - 0.5) * 40, floor + s * 1.5));
-        m.rotation.set((hash(k, 2) - 0.5) * 0.8, 0, (hash(2, k) - 0.5) * 0.8);
-        g.add(m);
-      }
-      if (i % 2 === 0) {
-        const L = new THREE.PointLight(i % 4 ? '#c79bff' : '#7fe3ff', 7, 1000, 1.1);
-        L.position.copy(T3(px, py, floor + 60));
-        g.add(L);
-        this.crystals.push(L);
-      }
+    g.setAttribute('color', new THREE.BufferAttribute(cor, 3)); g.setAttribute('aG', new THREE.BufferAttribute(aG, 3)); g.setAttribute('aV', new THREE.BufferAttribute(aV, 4));
+    // pedaços de 520 de lado: dividem os pontos, cada um com a sua lista de faces
+    const mat = rochaGruta(), P0 = this.path[0], L = new Map(); mat.volume = tex;
+    for (let i = 0; i < idx.length; i += 3) { const v = idx[i] * 3, k = Math.floor(P[v] / 520) + ',' + Math.floor(P[v + 2] / 520); let l = L.get(k); if (!l) L.set(k, (l = [])); l.push(idx[i], idx[i + 1], idx[i + 2]); }
+    this.mesh = new THREE.Group(); this.fundo = new THREE.Group(); this.mesh.add(this.fundo); this.scene.add(this.mesh);
+    const p = new THREE.Vector3(), caixa = new THREE.Box3();
+    for (const l of L.values()) {
+      const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(l);
+      caixa.makeEmpty(); for (const v of l) caixa.expandByPoint(p.fromArray(P, v * 3)); q.boundingBox = caixa.clone(); q.boundingSphere = caixa.getBoundingSphere(new THREE.Sphere());
+      const o = new THREE.Mesh(q, mat), boca = caixa.distanceToPoint(p.set(P0.x, P0.floor, P0.y)) < 700;
+      o.castShadow = boca; o.receiveShadow = true; (boca ? this.mesh : this.fundo).add(o);
     }
-    this.scene.add(g);
-    this.deco = g;
+    this.corpo = new THREE.BufferGeometry(); this.corpo.setAttribute('position', g.attributes.position); this.corpo.setIndex(new THREE.BufferAttribute(idx.slice(), 1));
+    this.bvh = new MeshBVH(this.corpo);
+    this.body = { model: { geometry: this.corpo }, bvh: this.bvh, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), s: 1, cave: true };
   }
 
-  // dentro da caverna? (perto do túnel/salão e abaixo da superfície, ou no buraco da boca)
+  // perto (no plano) de uma galeria ou da câmara dela; devolve o piso
+  naGaleria(x, y, pad = 0) {
+    for (const g of this.gruta.galerias) {
+      if (Math.hypot(x - g.cam.x, y - g.cam.y) < g.cam.W * 1.3 + 30 + pad) return g.cam.floor;
+      for (const p of g.pts) if (Math.hypot(x - p.x, y - p.y) < 170 + pad) return p.floor;
+    }
+    return null;
+  }
+
+  // dentro da caverna? (perto do túnel, do salão ou das galerias e abaixo da superfície, ou no buraco da boca)
   inside(x, y, z) {
     if (!this.ready) return false;
     const f = this.world.field;
     const H = f.H(x, y);
-    if (this.inHole(x, y) && z < H + 40) return true;
+    if (this.inHole(x, y) && z < H + 40 && this.gruta.d(x, y, z + 48) < 8) return true; // em cima do tubo é do lado de fora
     if (z > H - 30) return false;
     const hl = this.hall;
     if (Math.hypot(x - hl.x, y - hl.y) < hl.r * 1.2) return true;
@@ -263,25 +218,63 @@ export class Cave {
     const p0 = this.path[0];
     if ((x - p0.x) * Math.cos(p0.dir) + (y - p0.y) * Math.sin(p0.dir) < 0) return false;
     for (const p of this.path) if (Math.abs(p.x - x) < 180 && Math.abs(p.y - y) < 180 && z > p.floor - 90) return true;
-    return false;
+    const g = z < hl.floor + 400 ? this.naGaleria(x, y) : null;
+    return g !== null && z > g - 90;
   }
 
-  inHole(x, y) {
-    const [ax, ay] = this.holeA, [bx, by] = this.holeB;
-    const t0 = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1);
-    if (t0 <= 0) return false; // começo reto, igual ao buraco desenhado
-    const t = Math.min(1, t0);
-    return Math.hypot(x - (ax + (bx - ax) * t), y - (ay + (by - ay) * t)) < this.holeR;
+  /** Quanto o chão em (x, y) está dentro do ar da caverna; negativo ou zero: ali o chão fica. */
+  corteEm(x, y, folga = -3) {
+    const [ax, ay] = this.holeA, [bx, by] = this.holeB, ex = bx - ax, ey = by - ay, l = Math.hypot(ex, ey) || 1;
+    const s = ((x - ax) * ex + (y - ay) * ey) / l, t = Math.max(0, Math.min(l, s));
+    if (s < -60 || Math.hypot(x - ax - (ex / l) * t, y - ay - (ey / l) * t) > this.holeR + 60) return -60;
+    return Math.max(-60, Math.min(s, -this.gruta.d(x, y, this.world.field.H(x, y)) + folga)); // começo reto: antes dele o próprio chão segura o jogador
   }
 
-  // perto (no plano) do túnel, do salão ou da boca
+  inHole(x, y) { return this.corteEm(x, y) > 0; }
+
+  /** Dentro da pedra oca da entrada, fora do túnel? Ali ninguém entra: por dentro a pedra não tem face, e o que está nela parecia voar. */
+  naCasca(x, y, z) {
+    const b = this.mouthBody; if (!b) return false;
+    const m = this.mouth, dx = x - m.x, dy = y - m.y, [fx, fy] = this.site.front, frente = dx * fx + dy * fy;
+    if (frente > 90 || Math.hypot(dx, dy) > b.raio || z < m.z - 25 || this.gruta.d(x, y, z + 48) < 3) return false;
+    // dentro, há um número ímpar de faces para cima; debaixo de uma aba da pedra, do lado de fora, é par
+    const h = b.bvh.raycast(new THREE.Ray(new THREE.Vector3(x, z + 60, y).applyMatrix4(b.inv), new THREE.Vector3(0, 1, 0)), THREE.DoubleSide).map((q) => q.distance).sort((p, q) => p - q);
+    return h.filter((d, i) => !i || d - h[i - 1] > 0.01).length % 2 === 1;
+  }
+
+  /** Barra quem ia entrar na pedra oca; quem caiu lá dentro volta para onde pisava. */
+  barraCasca(e, px, py) {
+    if (!this.mouthBody) return;
+    const z = e.z || 0, m = this.mouth, perto = Math.hypot(e.x - m.x, e.y - m.y) < this.mouthBody.raio + 40;
+    if (!perto || !this.naCasca(e.x, e.y, z)) { if (perto && e.grounded) e.firme = [e.x, e.y, z]; return; }
+    if (!this.naCasca(e.x, py, z)) { e.y = py; return; }
+    if (!this.naCasca(px, e.y, z)) { e.x = px; return; }
+    if (!this.naCasca(px, py, z)) { e.x = px; e.y = py; return; }
+    if (e.firme && !this.naCasca(...e.firme)) { [e.x, e.y, e.z] = e.firme; e.vz = 0; return; } // caiu numa fresta: volta para onde pisava
+    const [fx, fy] = this.site.front; e.x = m.x + fx * 330; e.y = m.y + fy * 330; e.z = this.world.groundZ(e.x, e.y); e.vz = 0;
+  }
+
+  // perto (no plano) do túnel, do salão, das galerias ou da boca
   near2D(x, y, pad = 0) {
     if (!this.ready) return false;
     if (Math.hypot(x - this.mouth.x, y - this.mouth.y) < this.size + pad) return true;
     const hl = this.hall;
     if (Math.hypot(x - hl.x, y - hl.y) < hl.r * 1.2 + pad) return true;
     for (const p of this.path) if (Math.abs(p.x - x) < 180 + pad && Math.abs(p.y - y) < 180 + pad) return true;
-    return false;
+    return this.naGaleria(x, y, pad) !== null;
+  }
+
+  // rede de segurança: quem foi parar com o peito dentro da pedra volta para o lado do ar
+  segura(e) {
+    if (!this.ready) return;
+    const p0 = this.path[0], s = (e.x - p0.x) * Math.cos(p0.dir) + (e.y - p0.y) * Math.sin(p0.dir);
+    if ((s < 420 && Math.hypot(e.x - p0.x, e.y - p0.y) < 700) || !this.inside(e.x, e.y, e.z)) return;
+    const G = this.gruta, z = e.z + 48;
+    for (let i = 0; i < 4; i++) {
+      const d = G.d(e.x, e.y, z); if (d < -5) return;
+      const n = G.normal(e.x, e.y, z, 8), h = Math.hypot(n[0], n[1]); if (h < 0.1) return;
+      e.x += (n[0] / h) * Math.min(20, d + 9); e.y += (n[1] / h) * Math.min(20, d + 9);
+    }
   }
 
   // chão da caverna sob o ponto (raio de cima para baixo na malha)
@@ -291,16 +284,27 @@ export class Cave {
     return hit ? hit.point.y : -Infinity;
   }
 
-  // onde andam as criaturas da caverna
+  // onde andam as criaturas da caverna: no salão, longe das paredes, dos pilares e dos blocos
   walkable(x, y) {
-    const hl = this.hall;
-    return Math.hypot(x - hl.x, y - hl.y) < hl.r * 0.7;
+    const hl = this.hall, d = Math.hypot(x - hl.x, y - hl.y);
+    return d < hl.r * 0.7 && this.gruta.d(x, y, hl.floor + 34) < -20;
   }
 
   // câmera não atravessa a rocha: distância livre de "from" na direção "dir" (three)
   rayFree(from, dir, maxD) {
     const hit = this.bvh.raycastFirst(new THREE.Ray(from, dir), THREE.DoubleSide);
-    return hit && hit.distance < maxD ? Math.max(40, hit.distance - 18) : maxD;
+    const d = hit && hit.distance < maxD ? Math.max(40, hit.distance - 18) : maxD;
+    return this.livreDaBoca(from, dir, d);
+  }
+
+  // o arco de pedra da entrada também para a câmera (vale dos dois lados da boca)
+  livreDaBoca(from, dir, maxD) {
+    const b = this.mouthBody;
+    if (!b) return maxD;
+    const hit = b.bvh.raycastFirst(new THREE.Ray(from.clone(), dir.clone()).applyMatrix4(b.inv), THREE.DoubleSide);
+    if (!hit) return maxD;
+    const d = hit.point.applyMatrix4(b.m).distanceTo(from);
+    return d < maxD ? Math.max(40, d - 18) : maxD;
   }
 
   // luz e clima: escurece conforme entra, tocha acende
@@ -310,14 +314,20 @@ export class Cave {
     const depth = inside ? Math.max(0, this.world.field.H(player.x, player.y) - player.z) : 0;
     const target = inside ? Math.min(1, 0.35 + depth / 220) : 0;
     this.f = (this.f || 0) + (target - (this.f || 0)) * (1 - Math.exp(-dt * 2.5));
-    const f = this.f;
-    this.torch.intensity = f * 16;
-    this.torch.position.set(player.x + 20, player.z + 95, player.y + 10);
-    light.hemi.intensity = light.hemiBase * (1 - f * 0.72); // um pouco de luz difusa: dá para ver as formas
+    const f = this.f, t = performance.now(), ensaia = !!this.world.pool.ensaio;
+    if (ensaia !== this.ensaia) { this.ensaia = ensaia; for (const g of [this.mesh, this.minerios.grupo]) g.traverse((o) => { if (o.isMesh) o.frustumCulled = !ensaia; }); } // na abertura tudo é desenhado uma vez, para nada subir à placa na entrada
+    // o fundo só é desenhado para quem está dentro ou diante da boca
+    this.fundo.visible = this.minerios.grupo.visible = ensaia || inside || f > 0.01 || Math.hypot(player.x - this.mouth.x, player.y - this.mouth.y) < 1500;
+    this.torch.intensity = f * (120 + 9 * Math.sin(t * 0.011) * Math.sin(t * 0.0047));
+    this.torch.position.set(player.x + Math.cos(player.angle || 0) * 14, player.z + 92, player.y + Math.sin(player.angle || 0) * 14);
+    const dia = light.hemiBase / 2.6; // o dia lá fora: de noite a chaminé apaga
+    LUZ.uDia.value.copy(light.fogBase).multiplyScalar(2.4 * dia * f);
+    this.claro.intensity = 85 * dia * f;
+    light.hemi.intensity = light.hemiBase * (1 - f * 0.74); // resto de luz difusa: dá para ver as formas
     light.sun.intensity = light.sunBase * (1 - f * 0.97);
-    light.fog.color.copy(light.fogBase).lerp(new THREE.Color('#231d17'), f);
+    light.fog.color.copy(light.fogBase).lerp(FUNDO, f);
     light.fog.density = light.fogDensity + f * 0.00025;
-    for (const L of this.crystals) L.intensity = 7 * (0.85 + Math.sin(performance.now() * 0.002 + L.id) * 0.15);
+    this.minerios.update(dt);
     return f;
   }
 }

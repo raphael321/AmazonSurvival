@@ -8,8 +8,9 @@ Tiers: **T1** início · **T2** meio · **T3** megafauna · **T4** ecos do Cret�
 
 | Criatura | Esq. | Tier | Papel | Como domar (ideia) |
 |---|---|---|---|---|
-| Capivara | Q | T1 | Companheira, carrega pouco, acalma outros bichos | Oferecer capim/frutas devagar, sem correr |
-| Cutia | Q | T1 | Encontra sementes/castanhas | Deixar castanhas e esperar |
+| Capivara (porte do *Neochoerus*, parente extinto) | Q | T1 | Companheira e **montaria** (terra e rio, sem sela), carrega pouco, acalma outros bichos | Oferecer camu-camu na palma, devagar, sem correr (três vezes) |
+| Cutia | Q | T1 | Caça pequena (2 carnes): ouve quem corre, foge em zigue-zague. Depois: encontra sementes/castanhas | Deixar castanhas e esperar |
+| Paca | Q | T1 | Caça pequena da noite (3 carnes): dorme de dia, gela ao ouvir gente, corre para o rio, mergulha e volta à terra quando o perigo passa | Chegar devagar, pelo lado da água |
 | Anta | Q | T1 | Carga, abre trilhas na mata | Frutos de palmeira em sequência |
 | Queixada | Q | T1 | Anda em bando; perigosa em grupo | Domar o líder do bando |
 | Arara | A | T1 | Batedora: revela mapa ao redor | Frutos + não assustar |
@@ -69,3 +70,13 @@ Notas de pesquisa:
 - Primeiro piloto: **capivara** (dócil, Q). MVP: capivara, anta, jacaré (Q, Q, R) para validar os três esqueletos de chão.
 
 > **No jogo (3D):** Amazonssauro, Pycnonemosaurus e Oxalaia já estão no mundo (`game3d/src/dinos.js`). Ainda faltam domar, montar e o evento de chefe do Oxalaia na cheia.
+
+### Lendas no jogo do navegador (2026-12-31)
+
+Curupira, Boitatá e Mapinguari já existem em `game3d/` como encontros raros; regras e números em `docs/07-decisoes.md` e em `LENDAS` (`game3d/src/lendas.js`). Para vê-los na hora: painel (tecla `) > Lendas.
+
+Fontes consultadas:
+
+- Mapinguari: narrativas de seringueiros do Acre (periodicos.ufac.br) e o verbete "Mapinguari" da Wikipédia (umbigo como ponto fraco, hipótese da preguiça-gigante de David Oren).
+- Curupira: verbete da Wikipédia (pés virados, assobio, cipó trançado que ele para para desatar, punição a quem caça por gosto).
+- Boitatá: portalamazonia.com e todamateria.com.br (cobra de fogo, protege os campos de quem põe fogo, quem olha fica cego).

@@ -1,5 +1,7 @@
 # 06 — Roadmap
 
+> **Atualização 2026-12-27:** o jogo voltou para o navegador (`game3d/`, Three.js). O plano Unity abaixo está parado.
+
 > **Atualização 2026-12-25:** o jogo mudou para o Unity (ver `07-decisoes.md`). As etapas abaixo são da versão de navegador; o plano atual é este:
 
 ## Plano Unity
@@ -48,11 +50,11 @@ Prompt: `prompts/01-piloto.md`
 
 ## Etapa 2 — Floresta viva (v2)
 
-- [ ] Ciclo **cheia/seca** transformando o mapa; canoa
+- [x] Ciclo **cheia/seca** transformando o mapa; canoa (navegador, 2026-12-30)
 - [ ] Terra firme e igapó como novas regiões
 - [ ] Primeira megafauna: **preguiça-gigante** (carga)
 - [ ] Harpia (ovo → montaria aérea curta)
-- [ ] Mecânica de **equilíbrio da floresta** + primeira aparição do **Curupira**
+- [x] Mecânica de **equilíbrio da floresta** + primeira aparição do **Curupira** (`game3d/src/lendas.js`)
 - [ ] Diário do Naturalista (catálogo das criaturas)
 - [ ] Save na nuvem (avaliar Supabase)
 - [ ] Publicação em CrazyGames/Poki

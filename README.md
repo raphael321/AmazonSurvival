@@ -2,7 +2,9 @@
 
 Jogo de sobrevivência e domar criaturas inspirado em ARK, ambientado na Amazônia — fauna real, megafauna pré-histórica e folclore — para PC (Steam), com visual realista.
 
-> **O jogo atual está em `unity/`** (Unity 6.3 LTS + HDRP). Passo a passo: [`docs/11-unity.md`](docs/11-unity.md). As pastas `game3d/` e `game/` são os protótipos de navegador.
+> **O jogo atual está em `game3d/`** (Three.js, no navegador; decisão de 2026-12-27): `cd game3d && npm install && npm run dev`. O projeto Unity abaixo está parado e guardado.
+>
+> **Versão Unity: `unity/`** (Unity 6.3 LTS + HDRP). Passo a passo: [`docs/11-unity.md`](docs/11-unity.md). As pastas `game3d/` e `game/` são os protótipos de navegador.
 
 ## Abrir no seu PC
 
